@@ -1,10 +1,5 @@
 import { motion } from "motion/react";
-import {
-  CheckCircle2Icon,
-  ClipboardList,
-  FileTextIcon,
-  UploadIcon,
-} from "lucide-react";
+import { CheckCircle2Icon, ClipboardList, UploadIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface UploadCompleteProps {
