@@ -144,7 +144,7 @@ class Settings(BaseSettings):
     MINIO_ROOT_PASSWORD: str 
     SECRET_KEY: str = "your-very-secret-key"
     PASSWORD_RESET_TOKEN_EXPIRES: int = 3600  # 1 hour
-    BASE_URL: str 
+    BASE_URL: str = "http://localhost:8000"
     notificationMessage: str = "You have a new notification."
     GOOGLE_CLIENT_ID: str = "1054139531486-amoevmmhnalq2s33lnhuk89qju7430i5.apps.googleusercontent.com"
     TESSERACT_PATH: Optional[str] = None 
@@ -186,12 +186,13 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     JWT_SECRET: str = Field(default=...)
     ENV: str = Field(default="development")
-    MAILJET_API_KEY: str
-    MAILJET_SECRET_KEY: str
-    MAIL_FROM_ADDRESS: str
-    ZR_EXPRESS_TOKEN: str
-    ZR_EXPRESS_KEY: str
-    GOOGLE_EMBEDDING_API_KEY:str
+    # Legacy/unused integrations — optional so a fresh clone boots from .env.example.
+    MAILJET_API_KEY: Optional[str] = None
+    MAILJET_SECRET_KEY: Optional[str] = None
+    MAIL_FROM_ADDRESS: Optional[str] = None
+    ZR_EXPRESS_TOKEN: Optional[str] = None
+    ZR_EXPRESS_KEY: Optional[str] = None
+    GOOGLE_EMBEDDING_API_KEY: Optional[str] = None
     EMBEDDING_MODEL:str="gemini-embedding-001"
     model_config = SettingsConfigDict(
         case_sensitive=True,

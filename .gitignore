@@ -1,2 +1,26 @@
-.env.dev
+# Secrets — only the template is committed
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Node / frontend
+node_modules/
 frontend/.pnpm-store/
+frontend/dist/
+
+# OS / editors
+.DS_Store
+*.log
+
+# Agent-local state (shared config lives in .agents/, .claude/)
+.claude/settings.local.json
