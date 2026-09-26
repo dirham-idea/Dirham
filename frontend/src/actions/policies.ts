@@ -27,6 +27,7 @@ export interface Policy {
   created_at: string;
   updated_at: string;
   status: PolicyStatus;
+  source_policy_id?: string | null;
 }
 
 export interface PolicyCreate {
@@ -49,6 +50,19 @@ export interface PolicyUpdate {
 export interface PoliciesListParams {
   country?: string;
   policy_type?: string;
+  q?: string;
+  status?: PolicyStatus;
+}
+
+export interface PolicyFacets {
+  countries: string[];
+  policy_types: string[];
+}
+
+export interface PolicyImport {
+  source_policy_id: string;
+  custom_name: string;
+  created_by: string;
 }
 
 export const policyActions = {
@@ -58,11 +72,23 @@ export const policyActions = {
     if (params?.country) queryParams.append("country", params.country);
     if (params?.policy_type)
       queryParams.append("policy_type", params.policy_type);
+    if (params?.q) queryParams.append("q", params.q);
+    if (params?.status) queryParams.append("status", params.status);
 
     const queryString = queryParams.toString();
     return api.get<Policy[]>(
       `/templates${queryString ? `?${queryString}` : ""}`
     );
+  },
+
+  // Get the distinct countries/policy types currently in use, for dynamic pickers
+  async getFacets(): Promise<PolicyFacets> {
+    return api.get<PolicyFacets>("/templates/facets");
+  },
+
+  // Clone an existing policy under a custom name into the current user's library
+  async importPolicy(data: PolicyImport): Promise<Policy> {
+    return api.post<Policy>("/templates/import", data);
   },
 
   // Get a single policy by ID

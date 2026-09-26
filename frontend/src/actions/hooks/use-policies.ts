@@ -6,6 +6,7 @@ import {
   type PolicyCreate,
   type PolicyUpdate,
   type PoliciesListParams,
+  type PolicyImport,
 } from "../policies";
 
 // Query keys
@@ -16,6 +17,7 @@ export const policyKeys = {
     [...policyKeys.lists(), params] as const,
   details: () => [...policyKeys.all, "detail"] as const,
   detail: (id: string) => [...policyKeys.details(), id] as const,
+  facets: () => [...policyKeys.all, "facets"] as const,
 };
 
 // Hook to get list of policies
@@ -81,6 +83,30 @@ export function useDeletePolicy() {
     },
     onError: (error) => {
       toast.error(extractErrorMessage(error) || "Failed to delete policy");
+    },
+  });
+}
+
+// Hook to get the distinct countries/policy types currently in use
+export function usePolicyFacets() {
+  return useQuery({
+    queryKey: policyKeys.facets(),
+    queryFn: () => policyActions.getFacets(),
+  });
+}
+
+// Hook to import (clone) a policy under a custom name
+export function useImportPolicy() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (data: PolicyImport) => policyActions.importPolicy(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: policyKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: policyKeys.facets() });
+    },
+    onError: (error) => {
+      toast.error(extractErrorMessage(error) || "Failed to save policy");
     },
   });
 }

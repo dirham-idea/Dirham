@@ -8,13 +8,6 @@ import {
   InputGroupTextarea,
 } from "@/components/ui/input-group";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
   Plus,
   Loader2,
   CheckCircle,
@@ -44,6 +37,7 @@ import {
   useCreatePolicy,
   useUpdatePolicy,
   useDeletePolicy,
+  usePolicyFacets,
 } from "@/actions/hooks/use-policies";
 import type { PolicyCreate, PolicyUpdate } from "@/actions/policies";
 import { PolicyStatus } from "@/actions/policies";
@@ -66,15 +60,22 @@ interface PolicyFormProps {
   saveButtonText?: string;
 }
 
-const COUNTRIES = [
+// Fallback suggestions so the fields never sit empty before any policies
+// exist yet; real values are merged in dynamically from /templates/facets.
+const FALLBACK_COUNTRIES = [
   "Qatar",
   "United States",
   "United Kingdom",
   "Canada",
   "Australia",
+  "Germany",
+  "France",
+  "United Arab Emirates",
+  "Saudi Arabia",
+  "Singapore",
 ];
 
-const POLICY_TYPES = [
+const FALLBACK_POLICY_TYPES = [
   "Privacy",
   "Security",
   "Data Protection",
@@ -85,6 +86,8 @@ const POLICY_TYPES = [
   "Vendor Management",
   "IT Security",
   "Risk Management",
+  "Labor",
+  "Finance",
 ];
 
 export function PolicyForm({
@@ -114,6 +117,14 @@ export function PolicyForm({
   const createPolicy = useCreatePolicy();
   const updatePolicy = useUpdatePolicy();
   const deletePolicy = useDeletePolicy();
+  const { data: facets } = usePolicyFacets();
+
+  const countryOptions = Array.from(
+    new Set([...(facets?.countries || []), ...FALLBACK_COUNTRIES])
+  ).sort();
+  const policyTypeOptions = Array.from(
+    new Set([...(facets?.policy_types || []), ...FALLBACK_POLICY_TYPES])
+  ).sort();
 
   const prevInitialsRef = useRef({
     policyName: initialPolicyName,
@@ -289,41 +300,35 @@ export function PolicyForm({
               <>
                 <div>
                   <Label className="mb-2 block">Country *</Label>
-                  <Select
+                  <Input
                     value={country}
-                    onValueChange={setCountry}
+                    onChange={(e) => setCountry(e.target.value)}
+                    placeholder="Select or type a country..."
+                    list="policy-form-countries"
+                    className="bg-muted!"
                     disabled={isLoading}
-                  >
-                    <SelectTrigger className="w-full bg-muted!">
-                      <SelectValue placeholder="Select country..." />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {COUNTRIES.map((country) => (
-                        <SelectItem key={country} value={country}>
-                          {country}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  />
+                  <datalist id="policy-form-countries">
+                    {countryOptions.map((c) => (
+                      <option key={c} value={c} />
+                    ))}
+                  </datalist>
                 </div>
                 <div>
                   <Label className="mb-2 block">Policy Type *</Label>
-                  <Select
+                  <Input
                     value={policyType}
-                    onValueChange={setPolicyType}
+                    onChange={(e) => setPolicyType(e.target.value)}
+                    placeholder="Select or type a field/domain..."
+                    list="policy-form-policy-types"
+                    className="bg-muted!"
                     disabled={isLoading}
-                  >
-                    <SelectTrigger className="w-full bg-muted!">
-                      <SelectValue placeholder="Select policy type..." />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {POLICY_TYPES.map((type) => (
-                        <SelectItem key={type} value={type}>
-                          {type}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  />
+                  <datalist id="policy-form-policy-types">
+                    {policyTypeOptions.map((t) => (
+                      <option key={t} value={t} />
+                    ))}
+                  </datalist>
                 </div>
                 <div>
                   <Label className="mb-2 block">Created By *</Label>

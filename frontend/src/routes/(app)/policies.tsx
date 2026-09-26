@@ -4,6 +4,7 @@ import { Tabs, TabContent, useTabs } from "@/components/ui/tabs";
 import { NewPolicyForm } from "@/components/policies/new-policy-form";
 import { PoliciesList } from "@/components/policies/policies-list";
 import { EditPolicyForm } from "@/components/policies/edit-policy-form";
+import { PolicyDiscovery } from "@/components/policies/policy-discovery";
 
 export const Route = createFileRoute("/(app)/policies")({
   component: RouteComponent,
@@ -11,6 +12,7 @@ export const Route = createFileRoute("/(app)/policies")({
 
 const tabs = [
   { id: "policies", label: "Policies" },
+  { id: "discover", label: "Discover" },
   { id: "new-policy", label: "New Policy" },
   { id: "edit-policy", label: "Edit Policy", hidden: true },
 ];
@@ -25,6 +27,9 @@ function RouteComponent() {
     <Tabs tabs={tabs} activeTab={activeTab} onTabChange={setActiveTab}>
       <TabContent value="policies" activeTab={activeTab}>
         <PoliciesList setActiveTab={setActiveTab} />
+      </TabContent>
+      <TabContent value="discover" activeTab={activeTab}>
+        <PolicyDiscovery setActiveTab={setActiveTab} />
       </TabContent>
       <TabContent value="new-policy" activeTab={activeTab}>
         <NewPolicyForm setActiveTab={setActiveTab} />
