@@ -16,6 +16,7 @@ import { SecuritySettings } from "@/components/settings/account/security-setting
 import { TwoFactorAuth } from "@/components/settings/account/two-factor-auth";
 import { ThemeSelector } from "@/components/settings/preferences/theme-selector";
 import { TeamTab } from "@/components/settings/team/team-tab";
+import { ActivityTab } from "@/components/settings/activity/activity-tab";
 
 export const Route = createFileRoute("/(app)/settings")({
   component: RouteComponent,
@@ -27,6 +28,7 @@ const tabs = [
   { id: "preferences", label: "Preferences" },
   { id: "contracts", label: "Contract Defaults" },
   { id: "team", label: "Team" },
+  { id: "activity", label: "Activity" },
 ];
 
 function RouteComponent() {
@@ -197,6 +199,10 @@ function RouteComponent() {
 
         <TabContent value="team" activeTab={activeTab}>
           <TeamTab />
+        </TabContent>
+
+        <TabContent value="activity" activeTab={activeTab}>
+          <ActivityTab />
         </TabContent>
       </Tabs>
     </>
