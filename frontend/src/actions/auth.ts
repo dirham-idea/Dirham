@@ -5,6 +5,9 @@ export interface User {
   email: string;
   full_name: string;
   created_at: string;
+  // True when registration auto-joined an existing org via a pending
+  // invite — used to skip onboarding's "create your organization" step.
+  joined_org?: boolean;
 }
 
 export interface RegisterPayload {

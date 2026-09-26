@@ -19,3 +19,7 @@ class UserResponse(BaseModel):
     email: str
     full_name: str
     created_at: datetime
+    # True when registration auto-joined an existing org via a pending
+    # invite — the frontend uses this to skip the "create your
+    # organization" onboarding step for invited teammates.
+    joined_org: bool = False
