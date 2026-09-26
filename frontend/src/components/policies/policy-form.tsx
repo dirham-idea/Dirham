@@ -236,7 +236,7 @@ export function PolicyForm({
     }
 
     if (isNew) {
-      if (!country.trim() || !policyType.trim() || !createdBy.trim()) {
+      if (!country.trim() || !policyType.trim()) {
         toast.error("Please fill in all required fields");
         return;
       }
@@ -247,7 +247,6 @@ export function PolicyForm({
         policy_type: policyType,
         description,
         clauses,
-        created_by: createdBy,
         status: status as PolicyStatus,
       };
 
@@ -329,16 +328,6 @@ export function PolicyForm({
                       <option key={t} value={t} />
                     ))}
                   </datalist>
-                </div>
-                <div>
-                  <Label className="mb-2 block">Created By *</Label>
-                  <Input
-                    value={createdBy}
-                    onChange={(e) => setCreatedBy(e.target.value)}
-                    placeholder="Your name or email"
-                    className="bg-muted!"
-                    disabled={isLoading}
-                  />
                 </div>
               </>
             ) : (

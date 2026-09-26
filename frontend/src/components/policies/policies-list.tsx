@@ -1,10 +1,12 @@
 import { Accordion } from "@/components/ui/accordion";
 import { Loader2 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import {
   usePolicies,
   useUpdatePolicy,
   usePolicyFacets,
 } from "@/actions/hooks/use-policies";
+import { currentUserQueryOptions } from "@/routes/(app)/route";
 import { PolicyStatus } from "@/actions/policies";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -33,14 +35,21 @@ export function PoliciesList({
   const [country, setCountry] = useState("");
   const [policyType, setPolicyType] = useState("");
   const { data: facets } = usePolicyFacets();
+  const { data: currentUser } = useQuery(currentUserQueryOptions);
   const {
     data: policies,
     isLoading,
     error,
-  } = usePolicies({
-    country: country || undefined,
-    policy_type: policyType || undefined,
-  });
+  } = usePolicies(
+    {
+      country: country || undefined,
+      policy_type: policyType || undefined,
+      // "My library" — only the current user's own created/imported
+      // policies, never the global discovery pool.
+      created_by: currentUser?.email,
+    },
+    { enabled: !!currentUser?.email }
+  );
   const updatePolicy = useUpdatePolicy();
   const [selectedPolicy, setSelectedPolicy] = useState<{
     id: string;

@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Loader2, ShieldCheck, AlertTriangle } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { usePolicies } from "@/actions/hooks/use-policies";
+import { currentUserQueryOptions } from "@/routes/(app)/route";
 import { PolicyStatus } from "@/actions/policies";
 import { extractErrorMessage } from "@/actions/api";
 
@@ -11,15 +13,22 @@ interface PolicySelectorProps {
 }
 
 export default function PolicySelector({ onContinue }: PolicySelectorProps) {
+  const { data: currentUser } = useQuery(currentUserQueryOptions);
   const {
     data: policies,
     isLoading,
     error,
     refetch,
     isFetching,
-  } = usePolicies({
-    status: PolicyStatus.ACTIVE,
-  });
+  } = usePolicies(
+    {
+      status: PolicyStatus.ACTIVE,
+      // Only the current user's own library — never someone else's
+      // policies or unimported discovery candidates.
+      created_by: currentUser?.email,
+    },
+    { enabled: !!currentUser?.email }
+  );
   const [selected, setSelected] = useState<Record<string, boolean>>({});
 
   // Default to checking against every active policy in the library

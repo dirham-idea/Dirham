@@ -36,7 +36,6 @@ export interface PolicyCreate {
   policy_type: string;
   description?: string;
   clauses?: Clause[];
-  created_by: string;
   status?: PolicyStatus;
 }
 
@@ -52,6 +51,8 @@ export interface PoliciesListParams {
   policy_type?: string;
   q?: string;
   status?: PolicyStatus;
+  // Scopes to "my library" — omit entirely for the global discovery browse.
+  created_by?: string;
 }
 
 export interface PolicyFacets {
@@ -73,6 +74,7 @@ export const policyActions = {
       queryParams.append("policy_type", params.policy_type);
     if (params?.q) queryParams.append("q", params.q);
     if (params?.status) queryParams.append("status", params.status);
+    if (params?.created_by) queryParams.append("created_by", params.created_by);
 
     const queryString = queryParams.toString();
     return api.get<Policy[]>(

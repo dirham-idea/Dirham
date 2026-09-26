@@ -20,11 +20,18 @@ export const policyKeys = {
   facets: () => [...policyKeys.all, "facets"] as const,
 };
 
-// Hook to get list of policies
-export function usePolicies(params?: PoliciesListParams) {
+// Hook to get list of policies. Pass `enabled: false` while a required
+// scoping value (e.g. the current user's email for a "my library" view)
+// isn't available yet, so it fails closed instead of briefly querying
+// unscoped.
+export function usePolicies(
+  params?: PoliciesListParams,
+  options?: { enabled?: boolean }
+) {
   return useQuery({
     queryKey: policyKeys.list(params),
     queryFn: () => policyActions.listPolicies(params),
+    enabled: options?.enabled,
   });
 }
 
