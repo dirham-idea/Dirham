@@ -1,7 +1,7 @@
 import { useHeader } from "@/stores/header";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { contractActions } from "@/actions/contracts";
+import { contractActions, ContractStatus } from "@/actions/contracts";
 import { useUpdateContract } from "@/actions/hooks/use-contracts";
 import { jobsActions } from "@/actions/jobs";
 import {
@@ -18,6 +18,7 @@ import {
   ListIcon,
   ScanSearchIcon,
   ShieldCheckIcon,
+  RotateCcw,
 } from "lucide-react";
 import { useState, useRef, useEffect, useMemo } from "react";
 import { Tabs, useTabs, TabContent } from "@/components/ui/tabs";
@@ -171,6 +172,20 @@ function RouteComponent() {
   // Mutation for updating contract
   const updateContractMutation = useUpdateContract();
 
+  // Retries whichever stage crashed for a PROCESSING_FAILED contract, then
+  // refetches so the newly-enqueued job's active_job is picked up and the
+  // live processing screen takes over.
+  const retryMutation = useMutation({
+    mutationFn: () => contractActions.retryProcessing(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["contract", id] });
+    },
+    onError: (error) => {
+      console.error("Failed to retry processing:", error);
+      toast.error("Failed to restart processing");
+    },
+  });
+
   // Create a debounced function to fetch suggestions
   const debouncedFetchSuggestions = useMemo(
     () =>
@@ -314,6 +329,40 @@ function RouteComponent() {
         checklist={isCompliance ? COMPLIANCE_CHECKLIST : SEGMENTATION_CHECKLIST}
         tips={isCompliance ? COMPLIANCE_TIPS : SEGMENTATION_TIPS}
       />
+    );
+  }
+
+  // The pipeline stopped on its own (bad OCR, empty content, agent error) —
+  // not a rejection. Offer a retry instead of showing a dead-end verdict.
+  if (contract.status === ContractStatus.PROCESSING_FAILED) {
+    return (
+      <div className="flex items-center justify-center min-h-[60vh]">
+        <div className="text-center max-w-md">
+          <AlertCircle className="size-12 mx-auto mb-4 text-orange-500" />
+          <h2 className="text-xl font-semibold mb-2">Processing Stopped</h2>
+          <p className="text-muted-foreground mb-6">
+            Something went wrong while reading or checking this contract, so
+            processing stopped automatically — nobody rejected it. You can
+            restart it.
+          </p>
+          <Button
+            onClick={() => retryMutation.mutate()}
+            disabled={retryMutation.isPending}
+          >
+            {retryMutation.isPending ? (
+              <>
+                <Loader2 className="size-4 animate-spin" />
+                Restarting...
+              </>
+            ) : (
+              <>
+                <RotateCcw className="size-4" />
+                Restart Processing
+              </>
+            )}
+          </Button>
+        </div>
+      </div>
     );
   }
 

@@ -11,6 +11,11 @@ class ContractStatus(str, Enum):
     APPROVED = "approved"
     REJECTED = "rejected"
     SIGNED = "signed"
+    # Extraction or compliance-check crashed (bad OCR, empty content, agent
+    # error, etc.) — this is the pipeline stopping on its own, not anyone
+    # rejecting the contract. Kept separate from REJECTED (a real business
+    # decision) so the UI can offer a retry instead of implying a verdict.
+    PROCESSING_FAILED = "processing_failed"
 
 
 class clause(BaseModel):

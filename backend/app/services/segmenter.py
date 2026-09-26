@@ -1,4 +1,5 @@
 
+from enum import Enum
 from typing import List, Optional
 from pydantic import BaseModel, Field
 from agno.agent import Agent
@@ -14,10 +15,25 @@ class ExtractedClause(BaseModel):
     level: int = Field(description="Hierarchy level: 0=root, 1=section, 2=subsection")
 
 
+# Must match the fixed category list in the frontend's category picker
+# (frontend/src/components/editor/metadata-form.tsx).
+class ContractCategory(str, Enum):
+    CREDIT_FACILITY = "Credit Facility"
+    SECURITY = "Security"
+    ISLAMIC_FINANCE = "Islamic Finance"
+    REAL_ESTATE = "Real Estate"
+    EMPLOYMENT = "Employment"
+    COMMERCIAL = "Commercial"
+    PROCUREMENT = "Procurement"
+
+
 class ClauseExtractionResult(BaseModel):
     """Complete extraction result"""
     clauses: List[ExtractedClause]
     total_clauses: int
+    category: ContractCategory = Field(
+        description="Best-fit category for the whole contract"
+    )
 
 
 def extract_clauses(contract_text: str) -> ClauseExtractionResult:
@@ -43,15 +59,66 @@ def extract_clauses(contract_text: str) -> ClauseExtractionResult:
             "Don't skip any clauses or sections.",
             "Each clause in a contract is a standalone statement or a group of statements that are related to a single topic or a single action.",
             "Trim whitespaces or extra punctuation, focus on the main content of the clause.",
+            "",
+            "Also classify the contract as a whole into exactly one category:",
+            "- Credit Facility: loans, credit lines, financing/facility agreements.",
+            "- Security: pledges, guarantees, collateral, mortgages securing an obligation.",
+            "- Islamic Finance: Sharia-compliant financing (Murabaha, Ijara, Sukuk, etc).",
+            "- Real Estate: property sale, lease, or construction agreements.",
+            "- Employment: employment, consulting, or labor agreements.",
+            "- Commercial: general commercial/sales/service agreements not covered above.",
+            "- Procurement: purchasing goods/services, vendor/supplier agreements.",
+            "Pick the single best fit even if the contract doesn't cleanly match one category.",
         ],
         stream=False,
         output_schema=ClauseExtractionResult,
     )
-    
+
     prompt = f"""
-    
+
     {contract_text}
     """
-    
+
     response = agent.run(prompt)
     return response.content
+
+
+class CategoryResult(BaseModel):
+    category: ContractCategory = Field(
+        description="Best-fit category for the whole contract"
+    )
+
+
+CATEGORY_INSTRUCTIONS = [
+    "Classify this contract as a whole into exactly one category:",
+    "- Credit Facility: loans, credit lines, financing/facility agreements.",
+    "- Security: pledges, guarantees, collateral, mortgages securing an obligation.",
+    "- Islamic Finance: Sharia-compliant financing (Murabaha, Ijara, Sukuk, etc).",
+    "- Real Estate: property sale, lease, or construction agreements.",
+    "- Employment: employment, consulting, or labor agreements.",
+    "- Commercial: general commercial/sales/service agreements not covered above.",
+    "- Procurement: purchasing goods/services, vendor/supplier agreements.",
+    "Pick the single best fit even if the contract doesn't cleanly match one category.",
+]
+
+
+def classify_category(contract_text: str) -> ContractCategory:
+    """
+    Standalone classify-only call for contracts that already have clauses
+    (e.g. a one-off backfill for older contracts) — reuses the fast
+    suggestions model since this is a single simple classification, not
+    worth paying for a full re-run of the heavier extraction agent.
+    """
+    agent = Agent(
+        name="ContractCategorizer",
+        model=Ollama(
+            id=settings.SUGGESTIONS_OLLAMA_MODEL,
+            host=settings.OLLAMA_BASE_URL,
+            request_params={"think": False},
+        ),
+        instructions=CATEGORY_INSTRUCTIONS,
+        stream=False,
+        output_schema=CategoryResult,
+    )
+    response = agent.run(contract_text[:4000])
+    return response.content.category

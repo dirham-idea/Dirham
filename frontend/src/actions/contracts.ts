@@ -1,4 +1,5 @@
 import { api, refreshSession } from "./api";
+import { jobsActions, type JobUpdate } from "./jobs";
 
 async function uploadFormData(formData: FormData): Promise<ContractDocument> {
   const doFetch = () =>
@@ -35,6 +36,9 @@ export enum ContractStatus {
   APPROVED = "approved",
   REJECTED = "rejected",
   SIGNED = "signed",
+  // Extraction or compliance-check crashed on its own (bad OCR, empty
+  // content, agent error) — the pipeline stopped, nobody rejected it.
+  PROCESSING_FAILED = "processing_failed",
 }
 
 export interface Clause {
@@ -269,17 +273,31 @@ export const contractActions = {
     return api.delete<{ message: string }>(`/contract/${id}`);
   },
 
-  // Extract clauses from a contract
-  async extractClauses(id: string): Promise<{
-    status: string;
-    clauses_count: number;
-    statistics: Record<string, unknown>;
-  }> {
-    return api.post(`/contract/${id}/extract-clauses`);
+  // Extract clauses from a contract — enqueues a background job and drives
+  // it to completion (see extract_clauses_endpoint in backend/app/api/contract.py).
+  async extractClauses(
+    id: string,
+    onUpdate?: (update: JobUpdate<{ clauses: Clause[] }>) => void
+  ): Promise<{ clauses: Clause[] }> {
+    return jobsActions.runJob(`/contract/${id}/extract-clauses`, onUpdate);
   },
 
-  // Run compliance check on a contract
-  async complianceCheck(id: string): Promise<{
+  // Run compliance check on a contract — same enqueue-and-drive-to-completion
+  // pattern as extractClauses (see compliance_check_endpoint).
+  async complianceCheck(
+    id: string,
+    onUpdate?: (
+      update: JobUpdate<{
+        status: string;
+        compliance_score: number;
+        findings: ComplianceFinding[];
+        metrics: ComplianceMetrics;
+        executive_summary: string;
+        recommendation: string;
+        required_actions: string[];
+      }>
+    ) => void
+  ): Promise<{
     status: string;
     compliance_score: number;
     findings: ComplianceFinding[];
@@ -288,7 +306,15 @@ export const contractActions = {
     recommendation: string;
     required_actions: string[];
   }> {
-    return api.post(`/contract/${id}/compliance-check`);
+    return jobsActions.runJob(`/contract/${id}/compliance-check`, onUpdate);
+  },
+
+  // Re-enqueues whichever stage crashed for a contract stuck in
+  // PROCESSING_FAILED (see retry_processing_endpoint). Just kicks off the
+  // job — the caller should refetch the contract afterwards so its
+  // active_job (and the live processing screen) picks it up.
+  async retryProcessing(id: string): Promise<{ job_id: string }> {
+    return api.post(`/contract/${id}/retry`);
   },
 
   // Get dashboard statistics

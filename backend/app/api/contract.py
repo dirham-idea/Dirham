@@ -216,7 +216,33 @@ async def compliance_check_endpoint(contract_id: PydanticObjectId):
     await publish_job(JobType.COMPLIANCE_CHECK.value, str(job.id), str(contract_id))
 
     return {"job_id": str(job.id)}
-        
+
+
+@router.post("/{contract_id}/retry", status_code=202)
+async def retry_processing_endpoint(contract_id: PydanticObjectId):
+    """
+    Re-enqueues whichever stage crashed for a contract stuck in
+    PROCESSING_FAILED (see run_extract_clauses_job/run_compliance_check_job's
+    except branches) — extraction if it never produced clauses, compliance
+    check otherwise. Lets the UI offer a plain "Retry" action instead of the
+    contract being stuck looking permanently rejected.
+    """
+    contract = await ContractRepository.get_contract_by_id(contract_id)
+    if not contract:
+        raise HTTPException(status_code=404, detail="Contract not found")
+
+    if not contract.clauses:
+        job = ProcessingJob(contract_id=str(contract_id), job_type=JobType.EXTRACT_CLAUSES)
+        await job.insert()
+        await publish_job(JobType.EXTRACT_CLAUSES.value, str(job.id), str(contract_id))
+    else:
+        job = ProcessingJob(contract_id=str(contract_id), job_type=JobType.COMPLIANCE_CHECK)
+        await job.insert()
+        await publish_job(JobType.COMPLIANCE_CHECK.value, str(job.id), str(contract_id))
+
+    return {"job_id": str(job.id)}
+
+
 @router.get("/{contract_id}")
 async def get_contract(contract_id: PydanticObjectId):
     """
@@ -232,7 +258,11 @@ async def get_contract(contract_id: PydanticObjectId):
 
     active_job = await get_active_job_for_contract(str(contract_id))
 
-    payload = contract.model_dump(mode="json")
+    # by_alias=True so this matches every other contract endpoint's shape
+    # (they go through response_model=ContractDocument, which serializes the
+    # id field as "_id" — a bare model_dump() here returned "id" instead,
+    # leaving contract._id undefined on the frontend detail page).
+    payload = contract.model_dump(mode="json", by_alias=True)
     payload["active_job"] = job_payload(active_job) if active_job else None
     return payload
 

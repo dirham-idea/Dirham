@@ -7,6 +7,7 @@ import {
   CheckCircle2Icon,
   ShieldCheckIcon,
   BrainIcon,
+  FileSearchIcon,
 } from "lucide-react";
 import UploadDropzone from "@/components/upload/upload-dropzone";
 import ScanDocumentPages from "@/components/upload/scan-document-pages";
@@ -16,7 +17,14 @@ import ContractProcessingComplete from "@/components/upload/contract-processing-
 import ClauseDisplay from "@/components/upload/clauses-display";
 import { Button } from "@/components/ui/button";
 import { contractActions } from "@/actions/contracts";
+import { extractErrorMessage } from "@/actions/api";
 import { toast } from "sonner";
+import {
+  SEGMENTATION_CHECKLIST,
+  COMPLIANCE_CHECKLIST,
+  SEGMENTATION_TIPS,
+  COMPLIANCE_TIPS,
+} from "@/lib/processing-steps";
 
 export const Route = createFileRoute("/(app)/contracts/create/upload")({
   validateSearch: (search: Record<string, unknown>): { mode?: "scan" } => ({
@@ -25,7 +33,12 @@ export const Route = createFileRoute("/(app)/contracts/create/upload")({
   component: RouteComponent,
 });
 
-type UploadStep = "upload" | "segmentation" | "compliance" | "complete";
+type UploadStep =
+  | "upload"
+  | "segmentation"
+  | "no-clauses"
+  | "compliance"
+  | "complete";
 
 const steps = [
   {
@@ -119,14 +132,27 @@ function RouteComponent() {
 
       setContractId(contractId);
       setContractData(uploadedContract);
-      setProgress(30);
+      setProgress(0);
 
-      // Step 2: Extract clauses
-      setProgress(50);
-      const clauses = await contractActions.extractClauses(contractId);
-      console.log("Clauses response:", clauses);
-      setClausesData(clauses);
+      // Step 2: Extract clauses — a real background job, so drive the
+      // progress bar off its actual reported progress instead of guessing.
+      const extraction = await contractActions.extractClauses(
+        contractId,
+        (update) => setProgress(update.progress)
+      );
+      console.log("Clauses response:", extraction);
+      setClausesData(extraction.clauses);
       setProgress(100);
+
+      // The AI read the document and found zero clauses — that's a real,
+      // expected outcome (blank/garbled scan, non-contract document), not a
+      // crash. Stop here and show it as its own status instead of racing
+      // ahead into a compliance check that has nothing to check.
+      if (!extraction.clauses || extraction.clauses.length === 0) {
+        setCurrentStep("no-clauses");
+        setProgress(100);
+        return;
+      }
 
       // Wait a bit before moving to compliance
       await new Promise((resolve) => setTimeout(resolve, 500));
@@ -134,10 +160,10 @@ function RouteComponent() {
       // Step 3: Compliance Check
       setCurrentStep("compliance");
       setProgress(0);
-      setProgress(30);
 
       const complianceResult = await contractActions.complianceCheck(
-        contractId
+        contractId,
+        (update) => setProgress(update.progress)
       );
       console.log("Compliance response:", complianceResult);
       setComplianceData(complianceResult);
@@ -151,10 +177,7 @@ function RouteComponent() {
       setProgress(100);
     } catch (err) {
       console.error("Upload error:", err);
-      const errorMessage =
-        err instanceof Error
-          ? err.message
-          : "An error occurred during upload. Please try again.";
+      const errorMessage = extractErrorMessage(err);
       toast.error(errorMessage);
       setError(errorMessage);
       setCurrentStep("upload");
@@ -228,10 +251,61 @@ function RouteComponent() {
             key="segmentation"
             icon={BrainIcon}
             title="Segmenting Contract and reading clauses"
-            description="AI is segmenting the contract and reading the clauses..."
+            checklist={SEGMENTATION_CHECKLIST}
+            tips={SEGMENTATION_TIPS}
             progress={progress}
-            animationType="rotate"
           />
+        )}
+
+        {currentStep === "no-clauses" && (
+          <div
+            key="no-clauses"
+            className="flex items-center justify-center min-h-[65vh]"
+          >
+            <div className="text-center max-w-lg p-6 w-full">
+              <div className="size-24 mx-auto mb-6 rounded-full bg-amber-500/10 flex items-center justify-center">
+                <FileSearchIcon className="size-12 text-amber-600" strokeWidth={1.75} />
+              </div>
+              <h2 className="text-2xl font-title font-bold mb-2">
+                No clauses found in this document
+              </h2>
+              <p className="text-muted-foreground mb-8">
+                The AI read through the full text of{" "}
+                {contractData?.file_name
+                  ? `"${contractData.file_name}"`
+                  : "your document"}{" "}
+                but couldn't find any contract clauses to extract. This
+                usually means the scan came out blank or unreadable, or the
+                document isn't actually a contract.
+              </p>
+              <div className="flex flex-col gap-3 max-w-md mx-auto">
+                <Button
+                  size="lg"
+                  className="w-full"
+                  onClick={() => {
+                    setCurrentStep("upload");
+                    setSelectedFiles([]);
+                    setProgress(0);
+                    setContractId(null);
+                    setContractData(null);
+                    setClausesData(null);
+                    setError(null);
+                  }}
+                >
+                  <UploadIcon className="size-4" />
+                  Try Another Document
+                </Button>
+                <Button
+                  size="lg"
+                  variant="ghost"
+                  className="w-full"
+                  onClick={() => navigate({ to: "/contracts" })}
+                >
+                  Go to Contracts
+                </Button>
+              </div>
+            </div>
+          </div>
         )}
 
         {currentStep === "compliance" && (
@@ -239,9 +313,9 @@ function RouteComponent() {
             key="compliance"
             icon={ShieldCheckIcon}
             title="Compliance Check"
-            description="Verifying legal and Policy compliance..."
+            checklist={COMPLIANCE_CHECKLIST}
+            tips={COMPLIANCE_TIPS}
             progress={progress}
-            animationType="scale"
           >
             {clausesData && Array.isArray(clausesData) && (
               <ClauseDisplay clauses={clausesData} />

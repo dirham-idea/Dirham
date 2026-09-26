@@ -19,22 +19,18 @@ export const jobsActions = {
    * used for streaming AI suggestions — so it goes through the shared
    * credentials:"include" cookie auth instead of EventSource's separate
    * (and more limited) withCredentials handling.
+   *
+   * The connection can die mid-job (dev server reload, network blip) well
+   * before the job itself finishes — it's a durable background job, not
+   * tied to this connection's lifetime. If that happens before a terminal
+   * (completed/failed) status was seen, reconnect and keep watching instead
+   * of leaving the caller awaiting a dead socket forever (the failure mode
+   * that left the upload screen frozen on a stale "Reading contract text"
+   * step while the job had actually already finished server-side).
    */
   async *streamJob<TResult = unknown>(
     jobId: string
   ): AsyncGenerator<JobUpdate<TResult>> {
-    const response = await fetch(`${api.baseUrl}/jobs/${jobId}/stream`, {
-      credentials: "include",
-    });
-
-    if (!response.ok || !response.body) {
-      throw new Error(`Streaming job ${jobId} failed (${response.status})`);
-    }
-
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = "";
-
     const parseEvent = (block: string): JobUpdate<TResult> | null => {
       const dataLines = block
         .split("\n")
@@ -48,23 +44,67 @@ export const jobsActions = {
       }
     };
 
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
+    let reachedTerminal = false;
+    let consecutiveFailures = 0;
+    const MAX_CONSECUTIVE_FAILURES = 8;
+    const RECONNECT_DELAY_MS = 1000;
 
-      buffer += decoder.decode(value, { stream: true });
-      // SSE events are separated by a blank line.
-      const events = buffer.split("\n\n");
-      buffer = events.pop() ?? "";
+    while (!reachedTerminal) {
+      try {
+        const response = await fetch(`${api.baseUrl}/jobs/${jobId}/stream`, {
+          credentials: "include",
+        });
 
-      for (const block of events) {
-        const update = parseEvent(block);
-        if (update) yield update;
+        if (!response.ok || !response.body) {
+          throw new Error(`Streaming job ${jobId} failed (${response.status})`);
+        }
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+
+          buffer += decoder.decode(value, { stream: true });
+          // SSE events are separated by a blank line.
+          const events = buffer.split("\n\n");
+          buffer = events.pop() ?? "";
+
+          for (const block of events) {
+            const update = parseEvent(block);
+            if (!update) continue;
+            consecutiveFailures = 0;
+            if (update.status === "completed" || update.status === "failed") {
+              reachedTerminal = true;
+            }
+            yield update;
+          }
+        }
+
+        const tail = parseEvent(buffer);
+        if (tail) {
+          consecutiveFailures = 0;
+          if (tail.status === "completed" || tail.status === "failed") {
+            reachedTerminal = true;
+          }
+          yield tail;
+        }
+      } catch (err) {
+        if (reachedTerminal) throw err;
+        consecutiveFailures++;
+        if (consecutiveFailures > MAX_CONSECUTIVE_FAILURES) {
+          throw err instanceof Error
+            ? err
+            : new Error(`Streaming job ${jobId} failed repeatedly`);
+        }
+      }
+
+      if (!reachedTerminal) {
+        await new Promise((resolve) => setTimeout(resolve, RECONNECT_DELAY_MS));
       }
     }
-
-    const tail = parseEvent(buffer);
-    if (tail) yield tail;
   },
 
   /**

@@ -88,12 +88,15 @@ async def run_extract_clauses_job(job_id: str, contract_id: str) -> None:
         clauses_data = [clause.model_dump() for clause in result.clauses]
 
         await _mark(job, progress=80, stage_message="Saving extracted clauses")
-        await contract.update({
-            "$set": {
-                "clauses": clauses_data,
-                "status": ContractStatus.UNDER_REVIEW,
-            }
-        })
+        update_fields = {
+            "clauses": clauses_data,
+            "status": ContractStatus.UNDER_REVIEW,
+        }
+        # Only fill in a category the extraction agent guessed if the user
+        # never set one themselves — never override an explicit choice.
+        if not contract.category:
+            update_fields["category"] = result.category.value
+        await contract.update({"$set": update_fields})
 
         await _mark(
             job,
@@ -103,7 +106,7 @@ async def run_extract_clauses_job(job_id: str, contract_id: str) -> None:
             result={"clauses": clauses_data},
         )
     except Exception as e:
-        await contract.update({"$set": {"status": ContractStatus.REJECTED}})
+        await contract.update({"$set": {"status": ContractStatus.PROCESSING_FAILED}})
         await _mark(job, status=JobStatus.FAILED, error=f"Clause extraction failed: {e}")
 
 
@@ -171,5 +174,5 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
             },
         )
     except Exception as e:
-        await contract.update({"$set": {"status": ContractStatus.REJECTED}})
+        await contract.update({"$set": {"status": ContractStatus.PROCESSING_FAILED}})
         await _mark(job, status=JobStatus.FAILED, error=f"Compliance check failed: {e}")
