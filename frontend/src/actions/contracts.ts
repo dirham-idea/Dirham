@@ -1,4 +1,33 @@
-import { api } from "./api";
+import { api, refreshSession } from "./api";
+
+async function uploadFormData(formData: FormData): Promise<ContractDocument> {
+  const doFetch = () =>
+    fetch(`${api.baseUrl}/contract/upload-contract`, {
+      method: "POST",
+      credentials: "include",
+      body: formData,
+    });
+
+  let response = await doFetch();
+
+  if (response.status === 401 && (await refreshSession())) {
+    response = await doFetch();
+  }
+
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({
+      error: {
+        message: "Unknown error occurred",
+        code: response.status,
+      },
+    }));
+    throw new Error(
+      error.error?.message || `HTTP error! status: ${response.status}`
+    );
+  }
+
+  return response.json();
+}
 
 export enum ContractStatus {
   DRAFT = "draft",
@@ -179,24 +208,7 @@ export const contractActions = {
       formData.append("category", category);
     }
 
-    const response = await fetch(`${api.baseUrl}/contract/upload-contract`, {
-      method: "POST",
-      body: formData,
-    });
-
-    if (!response.ok) {
-      const error = await response.json().catch(() => ({
-        error: {
-          message: "Unknown error occurred",
-          code: response.status,
-        },
-      }));
-      throw new Error(
-        error.error?.message || `HTTP error! status: ${response.status}`
-      );
-    }
-
-    return response.json();
+    return uploadFormData(formData);
   },
 
   // Upload contract content (text written by hand)
@@ -212,24 +224,7 @@ export const contractActions = {
       formData.append("category", category);
     }
 
-    const response = await fetch(`${api.baseUrl}/contract/upload-contract`, {
-      method: "POST",
-      body: formData,
-    });
-
-    if (!response.ok) {
-      const error = await response.json().catch(() => ({
-        error: {
-          message: "Unknown error occurred",
-          code: response.status,
-        },
-      }));
-      throw new Error(
-        error.error?.message || `HTTP error! status: ${response.status}`
-      );
-    }
-
-    return response.json();
+    return uploadFormData(formData);
   },
 
   // Update contract status

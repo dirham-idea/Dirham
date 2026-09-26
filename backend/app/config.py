@@ -173,6 +173,7 @@ class Settings(BaseSettings):
     # pause). Measured comparable output quality at ~2x the throughput.
     SUGGESTIONS_OLLAMA_MODEL: str = "qwen2.5:7b"
     OLLAMA_EMBED_MODEL: str = "nomic-embed-text"
+    NVIDIA_NIM_API_KEY: Optional[str] = None
     LLM_TEMPERATURE: float = 0.1
     LLM_MAX_TOKENS: int = 2000
     LLM_TIMEOUT: int = 60

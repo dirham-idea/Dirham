@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useRef } from "react";
 import { motion } from "motion/react";
-import { UploadIcon, FileTextIcon, XIcon, Folder, ScanLine } from "lucide-react";
+import { UploadIcon, FileTextIcon, XIcon, Folder } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -10,8 +10,6 @@ interface UploadDropzoneProps {
   onDragStateChange: (active: boolean) => void;
   selectedFiles?: File[];
   onRemoveFile?: (index: number) => void;
-  /** Immediately open the device camera/scan picker on mount (e.g. arrived via a "Scan Document" shortcut). */
-  autoOpenScan?: boolean;
 }
 
 const ACCEPTED_FILE_TYPES = {
@@ -34,18 +32,8 @@ export default function UploadDropzone({
   onDragStateChange,
   selectedFiles = [],
   onRemoveFile,
-  autoOpenScan = false,
 }: UploadDropzoneProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const scanInputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (autoOpenScan) {
-      scanInputRef.current?.click();
-    }
-    // Only ever auto-open once, right after arriving via the scan shortcut.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const validateFiles = (files: File[]): File[] => {
     return files.filter((file) => {
@@ -110,10 +98,6 @@ export default function UploadDropzone({
     fileInputRef.current?.click();
   };
 
-  const handleSelectScanClick = () => {
-    scanInputRef.current?.click();
-  };
-
   const formatFileSize = (bytes: number): string => {
     if (bytes === 0) return "0 Bytes";
     const k = 1024;
@@ -164,25 +148,9 @@ export default function UploadDropzone({
               accept=".pdf,.docx,.txt,.jpg,.jpeg,.png,.webp,.heic"
               onChange={handleFileInput}
             />
-            <input
-              ref={scanInputRef}
-              type="file"
-              id="scan-upload"
-              className="hidden"
-              accept="image/*"
-              capture="environment"
-              onChange={handleFileInput}
-            />
-
-            <div className="flex items-center justify-center gap-3">
-              <Button onClick={handleSelectClick} size="lg">
-                Select Files
-              </Button>
-              <Button onClick={handleSelectScanClick} size="lg" variant="outline">
-                <ScanLine className="size-4" />
-                Scan Document
-              </Button>
-            </div>
+            <Button onClick={handleSelectClick} size="lg">
+              Select Files
+            </Button>
 
             <div className="mt-6 flex items-center justify-center gap-4 text-sm text-muted-foreground">
               <div className="flex items-center gap-1.5">

@@ -9,6 +9,7 @@ import {
   BrainIcon,
 } from "lucide-react";
 import UploadDropzone from "@/components/upload/upload-dropzone";
+import ScanDocumentPages from "@/components/upload/scan-document-pages";
 import ContractProcessingStepper from "@/components/upload/contract-processing-stepper";
 import ContractProcessingStage from "@/components/upload/contract-processing-stage";
 import ContractProcessingComplete from "@/components/upload/contract-processing-complete";
@@ -183,7 +184,18 @@ function RouteComponent() {
 
       {/* Main Content */}
       <AnimatePresence mode="wait">
-        {currentStep === "upload" && (
+        {currentStep === "upload" && mode === "scan" && (
+          <ScanDocumentPages
+            key="scan"
+            autoOpenCamera
+            onReady={(pdfFile) => {
+              setSelectedFiles([pdfFile]);
+              startUploadProcess([pdfFile]);
+            }}
+          />
+        )}
+
+        {currentStep === "upload" && mode !== "scan" && (
           <div key="upload">
             <UploadDropzone
               onFilesSelected={handleFilesSelected}
@@ -191,7 +203,6 @@ function RouteComponent() {
               onDragStateChange={setDragActive}
               selectedFiles={selectedFiles}
               onRemoveFile={handleRemoveFile}
-              autoOpenScan={mode === "scan"}
             />
             {selectedFiles.length > 0 && (
               <div className="flex items-center justify-end gap-3 mt-6">
