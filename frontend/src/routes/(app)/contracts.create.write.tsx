@@ -93,6 +93,27 @@ function RouteComponent() {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [showSuggestions, setShowSuggestions] = useState(true);
 
+  // Suggestions stream in progressively rather than arriving as one batch —
+  // see suggestionsActions.streamSuggestions. isSuggesting stays true for
+  // the whole stream so ClauseSuggestions keeps its "Generating..." row
+  // visible above whatever has already arrived. Restored from the saved
+  // draft (if any) so an HMR/browser reload doesn't throw away an
+  // already-generated batch and force a fresh (slow) regeneration.
+  const [suggestions, setSuggestions] = useState<ClauseSuggestion[]>(
+    () => loadDraft()?.suggestions ?? []
+  );
+  const [suggestionsParagraph, setSuggestionsParagraph] = useState<string | undefined>(
+    () => loadDraft()?.suggestionsParagraph
+  );
+  const [isSuggesting, setIsSuggesting] = useState(false);
+  const [insertedSuggestionIds, setInsertedSuggestionIds] = useState<Set<string>>(
+    () => new Set(loadDraft()?.insertedSuggestionIds ?? [])
+  );
+  // Skips the very first run of the auto-fetch effect below — content
+  // restored from a saved draft hasn't actually changed, so it shouldn't
+  // trigger a brand new suggestions generation on mount.
+  const skipNextAutoFetch = useRef(true);
+
   // Notify once on mount if a previous draft was restored from localStorage.
   useEffect(() => {
     const draft = loadDraft();
@@ -102,22 +123,40 @@ function RouteComponent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Autosave the draft to localStorage, debounced.
+  // Autosave the draft to localStorage, debounced. Suggestions are
+  // persisted alongside content/metadata so an HMR/browser reload doesn't
+  // throw away an already-generated batch and force a fresh (slow)
+  // regeneration for content that hasn't actually changed.
   const debouncedSaveDraft = useMemo(
     () =>
-      debounce((c: string, m: DraftMetadata) => {
-        if (c.trim() || m.title.trim()) {
-          saveDraft({ content: c, metadata: m });
-        }
-      }, 1000),
+      debounce(
+        (
+          c: string,
+          m: DraftMetadata,
+          s: ClauseSuggestion[],
+          p: string | undefined,
+          inserted: Set<string>
+        ) => {
+          if (c.trim() || m.title.trim()) {
+            saveDraft({
+              content: c,
+              metadata: m,
+              suggestions: s,
+              suggestionsParagraph: p,
+              insertedSuggestionIds: Array.from(inserted),
+            });
+          }
+        },
+        1000
+      ),
     []
   );
 
   useEffect(() => {
     if (currentStep === "draft") {
-      debouncedSaveDraft(content, metadata);
+      debouncedSaveDraft(content, metadata, suggestions, suggestionsParagraph, insertedSuggestionIds);
     }
-  }, [content, metadata, currentStep, debouncedSaveDraft]);
+  }, [content, metadata, suggestions, suggestionsParagraph, insertedSuggestionIds, currentStep, debouncedSaveDraft]);
 
   const currentStepLabel = processingSteps.find(
     (s) => s.id === currentStep
@@ -132,17 +171,6 @@ function RouteComponent() {
       "This will replace your current draft. Are you sure you want to continue?",
     destructive: false,
   });
-
-  // Suggestions stream in progressively rather than arriving as one batch —
-  // see suggestionsActions.streamSuggestions. isSuggesting stays true for
-  // the whole stream so ClauseSuggestions keeps its "Generating..." row
-  // visible above whatever has already arrived.
-  const [suggestions, setSuggestions] = useState<ClauseSuggestion[]>([]);
-  const [suggestionsParagraph, setSuggestionsParagraph] = useState<string>();
-  const [isSuggesting, setIsSuggesting] = useState(false);
-  const [insertedSuggestionIds, setInsertedSuggestionIds] = useState<Set<string>>(
-    () => new Set()
-  );
 
   const runSuggestionsStream = async (content: string, query?: string) => {
     setIsSuggesting(true);
@@ -182,6 +210,10 @@ function RouteComponent() {
 
   // Trigger debounced suggestions when content changes
   useEffect(() => {
+    if (skipNextAutoFetch.current) {
+      skipNextAutoFetch.current = false;
+      return;
+    }
     debouncedFetchSuggestions(content);
   }, [content, debouncedFetchSuggestions]);
 
