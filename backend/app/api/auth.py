@@ -14,6 +14,7 @@ from app.services.auth_service import (
     hash_password,
     verify_password,
 )
+from app.services.organizations import accept_pending_invites_for_email
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
 
@@ -22,12 +23,13 @@ REFRESH_COOKIE_MAX_AGE = int(timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS).
 _COOKIE_SECURE = settings.ENV == "production"
 
 
-def _to_user_response(user: User) -> UserResponse:
+def _to_user_response(user: User, joined_org: bool = False) -> UserResponse:
     return UserResponse(
         id=str(user.id),
         email=user.email,
         full_name=user.full_name,
         created_at=user.created_at,
+        joined_org=joined_org,
     )
 
 
@@ -73,8 +75,10 @@ async def register(payload: RegisterRequest, response: Response):
     )
     await user.insert()
 
+    joined_memberships = await accept_pending_invites_for_email(str(user.id), payload.email)
+
     _set_auth_cookies(response, str(user.id))
-    return _to_user_response(user)
+    return _to_user_response(user, joined_org=bool(joined_memberships))
 
 
 @router.post("/login", response_model=UserResponse)

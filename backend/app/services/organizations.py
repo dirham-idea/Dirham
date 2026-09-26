@@ -2,7 +2,8 @@ from typing import Optional
 
 from beanie import PydanticObjectId
 
-from app.models.organization import Membership, Organization, Role
+from app.models.organization import Invite, InviteStatus, Membership, Organization, Role
+from app.models.user import User
 
 
 async def get_or_create_personal_org(user_id: str, user_full_name: str) -> Organization:
@@ -36,3 +37,86 @@ async def get_user_role_in_org(user_id: str, org_id: str) -> Optional[Role]:
 
 async def list_org_members(org_id: str) -> list[Membership]:
     return await Membership.find(Membership.org_id == org_id).to_list()
+
+
+async def create_or_rename_org(user_id: str, name: str) -> Organization:
+    """
+    The explicit "create your organization" onboarding step. A brand-new
+    user (who hasn't auto-joined an org via an accepted invite — see
+    auth.py's register()) has no membership yet, so this is a plain create
+    in the common case. Re-running it (e.g. a page refresh mid-onboarding)
+    renames the org they're already admin of instead of creating a
+    duplicate.
+    """
+    membership = await Membership.find_one(Membership.user_id == user_id)
+    if membership and membership.role == Role.ADMIN:
+        org = await Organization.get(PydanticObjectId(membership.org_id))
+        if org:
+            org.name = name
+            await org.save()
+            return org
+
+    org = Organization(name=name, created_by=user_id)
+    await org.insert()
+    await Membership(user_id=user_id, org_id=str(org.id), role=Role.ADMIN).insert()
+    return org
+
+
+async def bulk_invite(org_id: str, invited_by: str, emails: list[str], role: Role) -> list[dict]:
+    """
+    For each email: if that person already has an account, add them as a
+    real Membership immediately (no invite/accept step needed — they can
+    already log in). Otherwise create a pending Invite, converted into a
+    Membership automatically the moment they register (see
+    accept_pending_invites_for_email).
+    """
+    results = []
+    for raw_email in emails:
+        email = raw_email.strip().lower()
+        if not email:
+            continue
+
+        existing_user = await User.find_one(User.email == email)
+        if existing_user:
+            already = await Membership.find_one(
+                Membership.user_id == str(existing_user.id), Membership.org_id == org_id
+            )
+            if already:
+                results.append({"email": email, "status": "already_member"})
+                continue
+            await Membership(user_id=str(existing_user.id), org_id=org_id, role=role).insert()
+            results.append({"email": email, "status": "added"})
+            continue
+
+        already_invited = await Invite.find_one(
+            Invite.email == email,
+            Invite.org_id == org_id,
+            Invite.status == InviteStatus.PENDING,
+        )
+        if already_invited:
+            results.append({"email": email, "status": "already_invited"})
+            continue
+
+        await Invite(email=email, org_id=org_id, role=role, invited_by=invited_by).insert()
+        results.append({"email": email, "status": "invited"})
+
+    return results
+
+
+async def accept_pending_invites_for_email(user_id: str, email: str) -> list[Membership]:
+    """Called right after registration — converts any pending invites for
+    this email into real memberships, so the new user lands directly in
+    the org(s) they were invited to instead of getting a personal one."""
+    invites = await Invite.find(
+        Invite.email == email.lower(), Invite.status == InviteStatus.PENDING
+    ).to_list()
+
+    memberships = []
+    for invite in invites:
+        membership = Membership(user_id=user_id, org_id=invite.org_id, role=invite.role)
+        await membership.insert()
+        invite.status = InviteStatus.ACCEPTED
+        await invite.save()
+        memberships.append(membership)
+
+    return memberships

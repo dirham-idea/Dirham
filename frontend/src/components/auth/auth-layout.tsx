@@ -48,7 +48,7 @@ interface AuthLayoutProps {
   title: string;
   subtitle: string;
   children: ReactNode;
-  footer: ReactNode;
+  footer?: ReactNode;
 }
 
 export function AuthLayout({ title, subtitle, children, footer }: AuthLayoutProps) {

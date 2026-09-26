@@ -38,3 +38,26 @@ class Membership(Document):
 
     class Settings:
         name = "memberships"
+
+
+class InviteStatus(str, Enum):
+    PENDING = "pending"
+    ACCEPTED = "accepted"
+
+
+class Invite(Document):
+    """
+    A bulk-invited email that doesn't have an account yet becomes a pending
+    Invite rather than a Membership (Membership.user_id requires a real
+    user). It's converted into a real Membership automatically the moment
+    someone registers with a matching email — see auth.py's register().
+    """
+    email: str
+    org_id: str
+    role: Role
+    invited_by: str
+    status: InviteStatus = InviteStatus.PENDING
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+    class Settings:
+        name = "invites"
