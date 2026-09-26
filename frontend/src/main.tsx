@@ -1,8 +1,9 @@
-import { StrictMode } from "react";
+import { StrictMode, useEffect, useState } from "react";
 import ReactDOM from "react-dom/client";
 import { RouterProvider, createRouter } from "@tanstack/react-router";
 
 import * as TanStackQueryProvider from "./integrations/tanstack-query/root-provider.tsx";
+import { SplashScreen } from "./components/splash-screen.tsx";
 
 // Import the generated route tree
 import { routeTree } from "./routeTree.gen";
@@ -30,6 +31,38 @@ declare module "@tanstack/react-router" {
   }
 }
 
+const MIN_SPLASH_MS = 900;
+
+function AppShell() {
+  const [showSplash, setShowSplash] = useState(true);
+  const [appReady, setAppReady] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    const minDisplay = new Promise((resolve) => setTimeout(resolve, MIN_SPLASH_MS));
+
+    Promise.all([router.load(), minDisplay]).then(() => {
+      if (!cancelled) setAppReady(true);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return (
+    <>
+      <RouterProvider router={router} />
+      {showSplash && (
+        <SplashScreen
+          ready={appReady}
+          onExitComplete={() => setShowSplash(false)}
+        />
+      )}
+    </>
+  );
+}
+
 // Render the app
 const rootElement = document.getElementById("app");
 if (rootElement && !rootElement.innerHTML) {
@@ -37,7 +70,7 @@ if (rootElement && !rootElement.innerHTML) {
   root.render(
     <StrictMode>
       <TanStackQueryProvider.Provider {...TanStackQueryProviderContext}>
-        <RouterProvider router={router} />
+        <AppShell />
       </TanStackQueryProvider.Provider>
     </StrictMode>
   );
