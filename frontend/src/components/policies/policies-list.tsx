@@ -1,12 +1,26 @@
 import { Accordion } from "@/components/ui/accordion";
 import { Loader2 } from "lucide-react";
-import { usePolicies, useUpdatePolicy } from "@/actions/hooks/use-policies";
+import {
+  usePolicies,
+  useUpdatePolicy,
+  usePolicyFacets,
+} from "@/actions/hooks/use-policies";
 import { PolicyStatus } from "@/actions/policies";
 import { useState } from "react";
 import { toast } from "sonner";
 import { PolicyStatusDialog } from "./policy-status-dialog";
 import { PolicyItem } from "./policy-item";
 import { motion } from "motion/react";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
+const ANY_VALUE = "__any__";
 
 export function PoliciesList({
   setActiveTab,
@@ -16,7 +30,17 @@ export function PoliciesList({
     additionalSearch?: Record<string, string>
   ) => void;
 }) {
-  const { data: policies, isLoading, error } = usePolicies();
+  const [country, setCountry] = useState("");
+  const [policyType, setPolicyType] = useState("");
+  const { data: facets } = usePolicyFacets();
+  const {
+    data: policies,
+    isLoading,
+    error,
+  } = usePolicies({
+    country: country || undefined,
+    policy_type: policyType || undefined,
+  });
   const updatePolicy = useUpdatePolicy();
   const [selectedPolicy, setSelectedPolicy] = useState<{
     id: string;
@@ -62,6 +86,46 @@ export function PoliciesList({
       />
 
       <div className="px-6 py-4 border rounded-xl shadow-island bg-card min-h-[calc(90vh-5rem)] mb-2 flex flex-col">
+        <div className="flex flex-wrap items-end gap-4 pb-4 border-b mb-2">
+          <div className="w-48">
+            <Label className="mb-2 block text-xs">Field / Domain</Label>
+            <Select
+              value={policyType || ANY_VALUE}
+              onValueChange={(v) => setPolicyType(v === ANY_VALUE ? "" : v)}
+            >
+              <SelectTrigger className="w-full bg-muted!">
+                <SelectValue placeholder="Any field" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ANY_VALUE}>Any field</SelectItem>
+                {(facets?.policy_types || []).map((type) => (
+                  <SelectItem key={type} value={type}>
+                    {type}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="w-48">
+            <Label className="mb-2 block text-xs">Country</Label>
+            <Select
+              value={country || ANY_VALUE}
+              onValueChange={(v) => setCountry(v === ANY_VALUE ? "" : v)}
+            >
+              <SelectTrigger className="w-full bg-muted!">
+                <SelectValue placeholder="Any country" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ANY_VALUE}>Any country</SelectItem>
+                {(facets?.countries || []).map((c) => (
+                  <SelectItem key={c} value={c}>
+                    {c}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
         <div className="flex-1 overflow-y-auto overflow-x-hidden">
           {isLoading && (
             <div className="flex items-center justify-center py-12">
