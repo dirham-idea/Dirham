@@ -215,6 +215,7 @@ async def extract_clauses_endpoint(contract_id: PydanticObjectId):
 async def compliance_check_endpoint(
     contract_id: PydanticObjectId,
     policy_ids: Optional[List[str]] = Body(default=None, embed=True),
+    user: User = Depends(get_current_user),
 ):
     """
     Enqueues the compliance check as a durable background job. See
@@ -232,14 +233,21 @@ async def compliance_check_endpoint(
         )
 
     if policy_ids:
-        # Reject malformed/nonexistent ids here rather than letting a bad
-        # id reach PydanticObjectId(...) deep in the worker (crashes the job)
-        # or get silently used to inject arbitrary clause content.
+        # Reject malformed ids here rather than letting a bad one reach
+        # PydanticObjectId(...) deep in the worker (crashes the job), and
+        # require ownership so a caller can't point the check at another
+        # user's library entry to inject arbitrary clause content.
         if not all(PydanticObjectId.is_valid(pid) for pid in policy_ids):
             raise HTTPException(status_code=400, detail="One or more policy_ids are malformed.")
-        found = await Template.find({"_id": {"$in": [PydanticObjectId(pid) for pid in policy_ids]}}).to_list()
-        if len(found) != len(set(policy_ids)):
-            raise HTTPException(status_code=400, detail="One or more policy_ids do not exist.")
+        owned = await Template.find({
+            "_id": {"$in": [PydanticObjectId(pid) for pid in policy_ids]},
+            "created_by": user.email,
+        }).to_list()
+        if len(owned) != len(set(policy_ids)):
+            raise HTTPException(
+                status_code=400,
+                detail="One or more policy_ids do not exist in your library.",
+            )
 
     job = ProcessingJob(
         contract_id=str(contract_id),

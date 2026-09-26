@@ -394,7 +394,11 @@ async def _fetch_policy_context(policy_ids: List[str], query_text: str, top_k: i
 
     # Resolve template_id -> the user-facing policy name (their saved/custom name),
     # so findings can cite the actual library entry instead of a generic label.
-    templates = await Template.find({"_id": {"$in": [PydanticObjectId(tid) for tid in policy_ids]}}).to_list()
+    # policy_ids is already validated (format + ownership) by the caller
+    # (compliance_check_endpoint) before a job is even created, but this
+    # filters defensively rather than assuming that always holds.
+    valid_ids = [tid for tid in policy_ids if PydanticObjectId.is_valid(tid)]
+    templates = await Template.find({"_id": {"$in": [PydanticObjectId(tid) for tid in valid_ids]}}).to_list()
     name_by_id = {str(t.id): t.name for t in templates}
 
     return "\n".join(
@@ -405,7 +409,14 @@ async def _fetch_policy_context(policy_ids: List[str], query_text: str, top_k: i
 
 
 def _resolve_policy_context(policy_ids: List[str], clauses: List[ClauseWithCompliance], top_k: int = 20) -> str:
-    """Fetch clauses from the selected policy templates (Qdrant, filtered by template_id) and format as agent context."""
+    """
+    Fetch clauses from the selected policy templates (Qdrant, filtered by template_id) and format as agent context.
+
+    Sync on purpose: check_compliance (the only caller) is itself always invoked
+    via asyncio.to_thread from a worker job (see app/services/jobs.py), never
+    directly from a request coroutine — so this runs on a plain thread with no
+    event loop of its own, and asyncio.run() here is safe rather than nested.
+    """
     query_text = "\n".join(c.text for c in clauses)[:4000]
     return asyncio.run(_fetch_policy_context(policy_ids, query_text, top_k))
 

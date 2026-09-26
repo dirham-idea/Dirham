@@ -38,6 +38,7 @@ class TemplateRepository:
         policy_type: Optional[str] = None,
         q: Optional[str] = None,
         status: Optional[PoStatus] = None,
+        created_by: Optional[str] = None,
     ) -> List[Template]:
         query = Template.find({})
         if country:
@@ -48,6 +49,10 @@ class TemplateRepository:
             query = query.find(Template.status == status)
         else:
             query = query.find(Template.status != PoStatus.DELETED)
+        if created_by:
+            # Scopes to "my library" (the caller's own created/imported
+            # policies) — omitted entirely for the global discovery browse.
+            query = query.find(Template.created_by == created_by)
         if q:
             # Escape so a literal substring search can't be broken (e.g. an
             # unmatched "[") or turned into an expensive regex pattern.

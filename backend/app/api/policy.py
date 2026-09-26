@@ -15,8 +15,14 @@ from app.repositories.policy import TemplateRepository
 router = APIRouter(prefix="/templates", tags=["Templates"])
 
 @router.post("/", response_model=TemplateReadSchema)
-async def create_template(template_create: TemplateCreateSchema):
-    template = Template(**template_create.dict())
+async def create_template(
+    template_create: TemplateCreateSchema,
+    user: User = Depends(get_current_user),
+):
+    # created_by is derived from the session for the same reason as
+    # /import — it's the value the compliance-check ownership check and
+    # "my library" filters trust.
+    template = Template(**template_create.dict(), created_by=user.email)
     created = await TemplateRepository.create(template)
     return TemplateReadSchema(**created.dict())
 
@@ -37,8 +43,15 @@ async def list_templates(
     policy_type: Optional[str] = None,
     q: Optional[str] = None,
     status: Optional[PoStatus] = None,
+    created_by: Optional[str] = None,
 ):
-    templates = await TemplateRepository.list_templates(country, policy_type, q, status)
+    """
+    created_by is an optional filter, not an auth boundary — with it unset
+    this stays the global/public discovery browse; callers that want "my
+    library" (the policies list, and the compliance policy selector) pass
+    their own session email explicitly.
+    """
+    templates = await TemplateRepository.list_templates(country, policy_type, q, status, created_by)
     return [TemplateReadSchema(**t.dict()) for t in templates]
 
 @router.post("/import", response_model=TemplateReadSchema)
@@ -59,15 +72,30 @@ async def import_template(
     return TemplateReadSchema(**imported.dict())
 
 @router.patch("/{template_id}", response_model=TemplateReadSchema)
-async def update_template(template_id: str, update_data: TemplateUpdateSchema):
-    updated = await TemplateRepository.update(template_id, update_data)
-    if not updated:
+async def update_template(
+    template_id: str,
+    update_data: TemplateUpdateSchema,
+    user: User = Depends(get_current_user),
+):
+    existing = await TemplateRepository.get_by_id(template_id)
+    if not existing:
         raise HTTPException(status_code=404, detail="Template not found")
+    if existing.created_by != user.email:
+        raise HTTPException(status_code=403, detail="You don't own this policy")
+
+    updated = await TemplateRepository.update(template_id, update_data)
     return TemplateReadSchema(**updated.dict())
 
 @router.delete("/{template_id}")
-async def delete_template(template_id: str):
-    deleted = await TemplateRepository.soft_delete(template_id)
-    if not deleted:
+async def delete_template(
+    template_id: str,
+    user: User = Depends(get_current_user),
+):
+    existing = await TemplateRepository.get_by_id(template_id)
+    if not existing:
         raise HTTPException(status_code=404, detail="Template not found")
+    if existing.created_by != user.email:
+        raise HTTPException(status_code=403, detail="You don't own this policy")
+
+    await TemplateRepository.soft_delete(template_id)
     return {"detail": "Template deleted successfully"}

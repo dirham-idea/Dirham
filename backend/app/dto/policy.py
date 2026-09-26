@@ -24,7 +24,6 @@ class TemplateCreateSchema(BaseModel):
     policy_type: str
     description: Optional[str] = None
     clauses: List[ClauseSchema] = []
-    created_by: str
     status: Optional[PoStatus] = PoStatus.DRAFT
 
 
