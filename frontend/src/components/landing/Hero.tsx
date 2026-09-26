@@ -9,7 +9,7 @@ function Hero() {
       initial="hidden"
       animate="visible"
       variants={stagger}
-      className="space-y-10 flex justify-center pt-30 pb-14 px-4"
+      className="space-y-10 flex justify-center pt-24 pb-10 px-4"
     >
       <div className="max-w-3xl space-y-8 flex flex-col items-center">
         <motion.div variants={fadeUp} className="space-y-4">

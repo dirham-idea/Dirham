@@ -1,7 +1,7 @@
 import { motion } from "motion/react";
 
 const RIM_LAYERS = 14;
-const DEPTH = 26;
+const DEPTH_RATIO = 0.104;
 
 const faceGradient =
   "radial-gradient(circle at 32% 26%, #ffd48a 0%, #ff9500 62%, #dd7e05 100%)";
@@ -12,6 +12,7 @@ const rimGradient =
 // layers offset along the z-axis give the disc real thickness when it
 // rotates, instead of a single flat image squashing into a line.
 function Coin3D({ size = 250 }: { size?: number }) {
+  const DEPTH = size * DEPTH_RATIO;
   return (
     <div
       className="relative"

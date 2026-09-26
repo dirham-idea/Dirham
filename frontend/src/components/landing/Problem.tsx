@@ -1,11 +1,25 @@
-import { HourglassMedium, WarningDiamond, SealWarning, type Icon } from "@phosphor-icons/react";
+import { TimerReset, ScanEye, Siren, Lock, ShieldCheck, KeyRound, FileLock2, Fingerprint, type LucideIcon } from "lucide-react";
 import { motion } from "motion/react";
+import BackgroundMotifs, { type Motif } from "./BackgroundMotifs";
 import { fadeUp, stagger, viewport } from "./motion-variants";
+
+const MOTIFS: Motif[] = [
+  { icon: Lock, size: 44, top: "6%", left: "5%", rotate: -12, opacity: 0.22 },
+  { logo: true, size: 32, top: "4%", right: "9%", rotate: 12, opacity: 0.24 },
+  { icon: KeyRound, size: 56, top: "20%", right: "3%", rotate: -24, opacity: 0.2 },
+  { icon: Fingerprint, size: 30, top: "34%", left: "16%", rotate: 8, opacity: 0.2 },
+  { icon: ShieldCheck, size: 80, bottom: "30%", left: "4%", rotate: 6, opacity: 0.16 },
+  { icon: FileLock2, size: 42, top: "48%", right: "18%", rotate: 14, opacity: 0.22 },
+  { logo: true, size: 96, bottom: "2%", right: "10%", rotate: -15, opacity: 0.14 },
+  { icon: Lock, size: 26, bottom: "16%", right: "34%", rotate: 18, opacity: 0.2 },
+  { icon: KeyRound, size: 24, bottom: "6%", left: "24%", rotate: -10, opacity: 0.22 },
+  { logo: true, size: 22, top: "58%", left: "3%", rotate: 20, opacity: 0.22 },
+];
 
 type Pain = {
   title: string;
   description: string;
-  icon: Icon;
+  icon: LucideIcon;
 };
 
 function Problem() {
@@ -14,19 +28,19 @@ function Problem() {
       title: "Hours lost to manual review",
       description:
         "Legal and ops teams spend days combing through PDFs just to find a single clause.",
-      icon: HourglassMedium,
+      icon: TimerReset,
     },
     {
       title: "Risky terms hide in plain sight",
       description:
         "Unfavorable clauses and missing protections go unnoticed until they become a problem.",
-      icon: WarningDiamond,
+      icon: ScanEye,
     },
     {
       title: "Compliance gaps surface too late",
       description:
         "Without a paper trail, policy violations aren't caught until an audit — or a dispute.",
-      icon: SealWarning,
+      icon: Siren,
     },
   ];
 
@@ -36,9 +50,12 @@ function Problem() {
       whileInView="visible"
       viewport={viewport}
       variants={stagger}
-      className="w-full py-20 px-4"
+      className="relative w-full py-14 px-4 overflow-hidden"
     >
-      <div className="max-w-5xl mx-auto flex flex-col items-center gap-12">
+      {/* scattered background texture: brand mark + security motifs, faint */}
+      <BackgroundMotifs items={MOTIFS} />
+
+      <div className="relative max-w-5xl mx-auto flex flex-col items-center gap-12">
         <motion.div
           variants={fadeUp}
           className="text-center space-y-4 max-w-2xl"
@@ -60,7 +77,7 @@ function Problem() {
               className="flex flex-col items-center text-center gap-3 px-4"
             >
               <div className="size-14 rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
-                <pain.icon size={28} weight="duotone" />
+                <pain.icon size={26} strokeWidth={1.75} />
               </div>
               <h3 className="text-lg font-extrabold">{pain.title}</h3>
               <p className="text-sm text-[#6B7280]">{pain.description}</p>

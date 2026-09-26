@@ -1,5 +1,7 @@
 import { Brain, LockKey, MagnifyingGlass, GlobeHemisphereWest, type Icon } from "@phosphor-icons/react";
+import { ShieldCheck, KeyRound, Lock, Fingerprint } from "lucide-react";
 import { motion } from "motion/react";
+import BackgroundMotifs, { type Motif } from "./BackgroundMotifs";
 import Coin3D from "./Coin3D";
 import { fadeUp, stagger, viewport } from "./motion-variants";
 
@@ -8,6 +10,24 @@ type Feature = {
   description: string;
   icon: Icon;
 };
+
+const MOTIFS: Motif[] = [
+  // left side
+  { icon: ShieldCheck, size: 60, top: "2%", left: "14%", rotate: -8, opacity: 0.16 },
+  { logo: true, size: 24, top: "20%", left: "6%", rotate: 12, opacity: 0.22 },
+  { icon: Lock, size: 26, top: "12%", left: "26%", rotate: 10, opacity: 0.18 },
+  { icon: Fingerprint, size: 28, top: "40%", left: "20%", rotate: 6, opacity: 0.18 },
+  { icon: ShieldCheck, size: 34, top: "51%", left: "10%", rotate: -10, opacity: 0.16 },
+  { logo: true, size: 20, top: "59%", left: "23%", rotate: 15, opacity: 0.2 },
+
+  // right side
+  { logo: true, size: 56, top: "5%", right: "3%", rotate: -20, opacity: 0.14 },
+  { icon: KeyRound, size: 30, top: "8%", right: "16%", rotate: 18, opacity: 0.2 },
+  { icon: Lock, size: 38, top: "30%", right: "6%", rotate: -16, opacity: 0.18 },
+  { icon: Fingerprint, size: 22, top: "47%", right: "28%", rotate: -6, opacity: 0.2 },
+  { icon: KeyRound, size: 26, top: "46%", right: "18%", rotate: -14, opacity: 0.18 },
+  { icon: ShieldCheck, size: 44, top: "56%", right: "8%", rotate: 12, opacity: 0.16 },
+];
 
 function Features() {
   const features: Feature[] = [
@@ -41,9 +61,10 @@ function Features() {
     <div className="w-full flex flex-col items-center justify-center gap-16 relative pb-20 px-4">
       <img src="hero-right-icon.svg" className="absolute right-0 top-0" />
       <img src="hero-left-icon.svg" className="absolute left-0 top-0" />
+      <BackgroundMotifs items={MOTIFS} />
 
-      <div className="relative border border-solid border-gray-300 size-[360px] rounded-full flex items-center justify-center">
-        <Coin3D size={250} />
+      <div className="relative border border-solid border-gray-300 size-[480px] rounded-full flex items-center justify-center">
+        <Coin3D size={340} />
       </div>
 
       <motion.div
@@ -51,7 +72,7 @@ function Features() {
         whileInView="visible"
         viewport={viewport}
         variants={fadeUp}
-        className="text-center space-y-4 max-w-2xl"
+        className="relative text-center space-y-4 max-w-2xl"
       >
         <h2 className="text-5xl font-extrabold">
           One platform, the whole lifecycle
@@ -67,7 +88,7 @@ function Features() {
         whileInView="visible"
         viewport={viewport}
         variants={stagger}
-        className="w-full max-w-4xl divide-y divide-gray-200"
+        className="relative w-full max-w-4xl divide-y divide-gray-200"
       >
         {features.map((feature, i) => (
           <motion.div
