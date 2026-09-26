@@ -1,6 +1,6 @@
 
 import tempfile
-from typing import Generator, Optional
+from typing import Generator, List, Optional
 import uuid
 from pathlib import Path 
 from beanie import PydanticObjectId
@@ -197,35 +197,39 @@ async def extract_clauses_endpoint(contract_id: PydanticObjectId):
     
     
 @router.post("/{contract_id}/compliance-check")
-async def compliance_check_endpoint(contract_id: PydanticObjectId):
+async def compliance_check_endpoint(
+    contract_id: PydanticObjectId,
+    policy_ids: Optional[List[str]] = Body(default=None, embed=True),
+):
     contract = await ContractRepository.get_contract_by_id(contract_id)
     if not contract:
         raise HTTPException(status_code=404, detail="Contract not found")
-    
+
     if not contract.clauses or len(contract.clauses) == 0:
         raise HTTPException(
             status_code=400,
             detail="No clauses found. Run extraction first."
         )
-    
+
     try:
         print("x\n"*10)
-        print(f"Checking compliance for contract {contract_id}, clauses: {len(contract.clauses)}")
+        print(f"Checking compliance for contract {contract_id}, clauses: {len(contract.clauses)}, policy_ids: {policy_ids}")
 
         clauses = convert_clauses_for_compliance(contract.clauses)
 
         print(f"Converted clauses: {len(clauses)}")
-        
+
         result = check_compliance(
             clauses=clauses,
             contract_id=str(contract_id),
-            collection_name="company_policies"
+            collection_name="company_policies",
+            policy_ids=policy_ids,
         )
-        
+
         # Serialize findings to dict format
         findings = [finding.model_dump() for finding in result.findings]
         compliance_score = result.metrics.overall_score
-        
+
         # Determine status based on score and recommendation
         if result.recommendation == "APPROVE" and compliance_score >= 0.9:
             new_status = ContractStatus.APPROVED
@@ -233,13 +237,14 @@ async def compliance_check_endpoint(contract_id: PydanticObjectId):
             new_status = ContractStatus.UNDER_REVIEW
         else:
             new_status = ContractStatus.UNDER_REVIEW
-        
+
         # Update contract with new schema
         await contract.update({
             "$set": {
                 "risks": findings,  # Store as findings now
                 "compliance_score": compliance_score,
                 "status": new_status,
+                "policy_ids": policy_ids or [],
             }
         })
         

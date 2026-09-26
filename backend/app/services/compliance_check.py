@@ -7,10 +7,12 @@ from agno.knowledge.knowledge import Knowledge
 from agno.knowledge.embedder.ollama import OllamaEmbedder
 from agno.vectordb.qdrant import Qdrant
 from app.config import settings
+from app.services.embedding import TextDocumentProcessor
 from duckduckgo_search import DDGS
 from datetime import datetime
 from enum import Enum
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeoutError
+import asyncio
 
 
 # ============= ENUMS =============
@@ -139,8 +141,8 @@ def create_base_knowledge(collection_name: str = "company_policies"):
     return knowledge_base
 
 
-def create_compliance_agent(collection_name: str = "company_policies") -> Agent:
-    knowledge_base = create_base_knowledge(collection_name)
+def create_compliance_agent(collection_name: str = "company_policies", with_knowledge: bool = True) -> Agent:
+    knowledge_base = create_base_knowledge(collection_name) if with_knowledge else None
     return Agent(
         name="ComplianceChecker",
         model=Ollama(
@@ -149,7 +151,7 @@ def create_compliance_agent(collection_name: str = "company_policies") -> Agent:
         ),
         instructions=[
             "You are a contract compliance expert checking against company policies.",
-            "Review each clause against retrieved company policies from the knowledge base.",
+            "Review each clause against the company policies provided to you (either retrieved from the knowledge base or supplied directly in the prompt).",
             "For each issue found, create a detailed finding with:",
             "- finding_id: unique ID like 'COMP-001'",
             "- finding_type: one of: policy_violation, missing_clause, weak_provision, legal_risk, financial_risk, red_flag",
@@ -171,13 +173,13 @@ def create_compliance_agent(collection_name: str = "company_policies") -> Agent:
             "Your output MUST be a JSON object: {'findings': [...], 'compliance_score': 0.85}"
         ],
         knowledge=knowledge_base,
-        search_knowledge=True,
+        search_knowledge=with_knowledge,
         stream=False,
     )
 
 
-def create_tariff_agent(collection_name: str = "company_policies") -> Agent:
-    knowledge_base = create_base_knowledge(collection_name)
+def create_tariff_agent(collection_name: str = "company_policies", with_knowledge: bool = True) -> Agent:
+    knowledge_base = create_base_knowledge(collection_name) if with_knowledge else None
     return Agent(
         name="TariffManagementAgent",
         model=Ollama(
@@ -208,7 +210,7 @@ def create_tariff_agent(collection_name: str = "company_policies") -> Agent:
             "Your output MUST be a JSON object: {'findings': [...], 'compliance_score': 0.85}"
         ],
         knowledge=knowledge_base,
-        search_knowledge=True,
+        search_knowledge=with_knowledge,
         stream=False,
     )
 
@@ -303,18 +305,30 @@ def _sanitize_finding_data(finding_data: Dict) -> Dict:
     return sanitized
 
 
-def _run_specialist_agent(agent: Agent, clauses: List[ClauseWithCompliance], contract_id: str, source: AnalysisSource) -> Dict:
+def _run_specialist_agent(
+    agent: Agent,
+    clauses: List[ClauseWithCompliance],
+    contract_id: str,
+    source: AnalysisSource,
+    policy_context: Optional[str] = None,
+) -> Dict:
     """Run a specialist agent and return partial findings"""
     clauses_text = "\n\n".join([
         f"Clause {c.clause_id} - {c.heading or 'Untitled'}:\n{c.text}"
         for c in clauses
     ])
+    policy_block = ""
+    if policy_context:
+        policy_block = f"""
+Company Policies (use these as the source of truth instead of your knowledge base):
+{policy_context}
+"""
     prompt = f"""
 Check these contract clauses for compliance/risks.
 
 Contract ID: {contract_id}
 Total Clauses: {len(clauses)}
-
+{policy_block}
 Contract Clauses:
 {clauses_text}
 
@@ -340,16 +354,20 @@ Return JSON strictly in the format defined by your instructions.
         return {"findings": [], "compliance_score": 1.0}
 
 
-def check_compliance_risks(clauses: List[ClauseWithCompliance], contract_id: str) -> Dict:
+def check_compliance_risks(
+    clauses: List[ClauseWithCompliance], contract_id: str, policy_context: Optional[str] = None
+) -> Dict:
     print(f"Checking compliance risks for contract {contract_id}, clauses: {len(clauses)}")
-    risk_agent = create_compliance_agent()
-    return _run_specialist_agent(risk_agent, clauses, contract_id, AnalysisSource.COMPLIANCE_AGENT)
+    risk_agent = create_compliance_agent(with_knowledge=policy_context is None)
+    return _run_specialist_agent(risk_agent, clauses, contract_id, AnalysisSource.COMPLIANCE_AGENT, policy_context)
 
 
-def check_tariff_risks(clauses: List[ClauseWithCompliance], contract_id: str) -> Dict:
+def check_tariff_risks(
+    clauses: List[ClauseWithCompliance], contract_id: str, policy_context: Optional[str] = None
+) -> Dict:
     print(f"Checking tariff risks for contract {contract_id}, clauses: {len(clauses)}")
-    tariff_agent = create_tariff_agent()
-    return _run_specialist_agent(tariff_agent, clauses, contract_id, AnalysisSource.TARIFF_AGENT)
+    tariff_agent = create_tariff_agent(with_knowledge=policy_context is None)
+    return _run_specialist_agent(tariff_agent, clauses, contract_id, AnalysisSource.TARIFF_AGENT, policy_context)
 
 
 def check_external_context_risks(clauses: List[ClauseWithCompliance], contract_id: str) -> Dict:
@@ -358,19 +376,44 @@ def check_external_context_risks(clauses: List[ClauseWithCompliance], contract_i
     return _run_specialist_agent(risk_review_agent, clauses, contract_id, AnalysisSource.EXTERNAL_REVIEW_AGENT)
 
 
-def check_compliance(clauses: List[ClauseWithCompliance], contract_id: str, collection_name: str = "company_policies") -> ComplianceCheckResult:
+def _resolve_policy_context(policy_ids: List[str], clauses: List[ClauseWithCompliance], top_k: int = 20) -> str:
+    """Fetch clauses from the selected policy templates (Qdrant, filtered by template_id) and format as agent context."""
+    query_text = "\n".join(c.text for c in clauses)[:4000]
+    result = asyncio.run(
+        TextDocumentProcessor.retrieve_clauses_by_template_ids(policy_ids, query_text, top_k=top_k)
+    )
+    if not result.success or not result.data:
+        return ""
+    return "\n".join(
+        f"[{clause.policy_type} - {clause.country}] {clause.title}: {clause.text}"
+        for clause in result.data
+    )
+
+
+def check_compliance(
+    clauses: List[ClauseWithCompliance],
+    contract_id: str,
+    collection_name: str = "company_policies",
+    policy_ids: Optional[List[str]] = None,
+) -> ComplianceCheckResult:
     """
-    Main compliance checking function that orchestrates multiple specialist agents in parallel
+    Main compliance checking function that orchestrates multiple specialist agents in parallel.
+
+    When policy_ids is provided, the selected policy templates' clauses (embedded in Qdrant,
+    filtered by template_id) are fetched and injected directly into the agent prompts, scoping
+    the check to that specific policy set instead of the global knowledge base.
     """
     agents_used = []
     all_findings = []
     scores = []
-    
+
+    policy_context = _resolve_policy_context(policy_ids, clauses) if policy_ids else None
+
     # Run all three agents in parallel using ThreadPoolExecutor
     with ThreadPoolExecutor(max_workers=3) as executor:
         # Submit all agents at once
-        compliance_future = executor.submit(check_compliance_risks, clauses, contract_id)
-        tariff_future = executor.submit(check_tariff_risks, clauses, contract_id)
+        compliance_future = executor.submit(check_compliance_risks, clauses, contract_id, policy_context)
+        tariff_future = executor.submit(check_tariff_risks, clauses, contract_id, policy_context)
         external_future = executor.submit(check_external_context_risks, clauses, contract_id)
         
         # Collect results with timeout (30 seconds per agent)
