@@ -1,6 +1,6 @@
 from app.dto.policy import ClauseResponse
 from app.dto.risk import ClassifiedClause
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from contextlib import asynccontextmanager
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -20,7 +20,10 @@ from app.models.policy import Template
 from app.services.embedding import TextDocumentProcessor
 from app.api.contract import router as contract_router
 from app.api.suggestions import router as suggestions_router
+from app.api.auth import router as auth_router
+from app.deps.deps import get_current_user
 from app.models.documentUploaded import ContractDocument
+from app.models.user import User
 from app.services.extractor import DocumentExtractor
 from app.services.rule_engine import RuleEngineService
 from agno.os import AgentOS
@@ -34,7 +37,7 @@ mongo_db = mongo_client[settings.MONGO_DB]
 
 
 async def init_mongo():
-    await init_beanie(database=mongo_db, document_models=[ notification,Template,ContractDocument])
+    await init_beanie(database=mongo_db, document_models=[ notification,Template,ContractDocument,User])
 
 async def init_qdrant():
     client =AsyncQdrantClient(url=settings.QDRANT_URL, port=6333)
@@ -129,11 +132,12 @@ async def general_exception_handler(request: Request, exc: Exception):
 
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 
-app.include_router(contract_router)
+app.include_router(auth_router)
+app.include_router(contract_router, dependencies=[Depends(get_current_user)])
 # app.include_router(coupons_router)
 # app.include_router(brands_router)
 # app.include_router(categorie_router)
-app.include_router(analytics_router)
-app.include_router(policy_router)
-app.include_router(suggestions_router)
+app.include_router(analytics_router, dependencies=[Depends(get_current_user)])
+app.include_router(policy_router, dependencies=[Depends(get_current_user)])
+app.include_router(suggestions_router, dependencies=[Depends(get_current_user)])
 

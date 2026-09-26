@@ -9,7 +9,9 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as RegisterRouteImport } from './routes/register'
 import { Route as NotFoundRouteImport } from './routes/not-found'
+import { Route as LoginRouteImport } from './routes/login'
 import { Route as appRouteRouteImport } from './routes/(app)/route'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as appSettingsRouteImport } from './routes/(app)/settings'
@@ -23,9 +25,19 @@ import { Route as appContractsCreateIndexRouteImport } from './routes/(app)/cont
 import { Route as appContractsCreateWriteRouteImport } from './routes/(app)/contracts.create.write'
 import { Route as appContractsCreateUploadRouteImport } from './routes/(app)/contracts.create.upload'
 
+const RegisterRoute = RegisterRouteImport.update({
+  id: '/register',
+  path: '/register',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const NotFoundRoute = NotFoundRouteImport.update({
   id: '/not-found',
   path: '/not-found',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
 const appRouteRoute = appRouteRouteImport.update({
@@ -91,7 +103,9 @@ const appContractsCreateUploadRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/login': typeof LoginRoute
   '/not-found': typeof NotFoundRoute
+  '/register': typeof RegisterRoute
   '/ai-chat': typeof appAiChatRoute
   '/dashboard': typeof appDashboardRoute
   '/policies': typeof appPoliciesRoute
@@ -105,7 +119,9 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/login': typeof LoginRoute
   '/not-found': typeof NotFoundRoute
+  '/register': typeof RegisterRoute
   '/ai-chat': typeof appAiChatRoute
   '/dashboard': typeof appDashboardRoute
   '/policies': typeof appPoliciesRoute
@@ -121,7 +137,9 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/(app)': typeof appRouteRouteWithChildren
+  '/login': typeof LoginRoute
   '/not-found': typeof NotFoundRoute
+  '/register': typeof RegisterRoute
   '/(app)/ai-chat': typeof appAiChatRoute
   '/(app)/dashboard': typeof appDashboardRoute
   '/(app)/policies': typeof appPoliciesRoute
@@ -137,7 +155,9 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/login'
     | '/not-found'
+    | '/register'
     | '/ai-chat'
     | '/dashboard'
     | '/policies'
@@ -151,7 +171,9 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/login'
     | '/not-found'
+    | '/register'
     | '/ai-chat'
     | '/dashboard'
     | '/policies'
@@ -166,7 +188,9 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/(app)'
+    | '/login'
     | '/not-found'
+    | '/register'
     | '/(app)/ai-chat'
     | '/(app)/dashboard'
     | '/(app)/policies'
@@ -182,16 +206,32 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   appRouteRoute: typeof appRouteRouteWithChildren
+  LoginRoute: typeof LoginRoute
   NotFoundRoute: typeof NotFoundRoute
+  RegisterRoute: typeof RegisterRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/register': {
+      id: '/register'
+      path: '/register'
+      fullPath: '/register'
+      preLoaderRoute: typeof RegisterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/not-found': {
       id: '/not-found'
       path: '/not-found'
       fullPath: '/not-found'
       preLoaderRoute: typeof NotFoundRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/(app)': {
@@ -314,7 +354,9 @@ const appRouteRouteWithChildren = appRouteRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   appRouteRoute: appRouteRouteWithChildren,
+  LoginRoute: LoginRoute,
   NotFoundRoute: NotFoundRoute,
+  RegisterRoute: RegisterRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

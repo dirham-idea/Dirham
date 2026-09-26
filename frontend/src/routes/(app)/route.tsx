@@ -1,8 +1,27 @@
-import { createFileRoute, Outlet } from "@tanstack/react-router";
+import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
+import { queryOptions } from "@tanstack/react-query";
 import { Navigation } from "@/components/layout/navigation";
 import { Header } from "@/components/layout/Header";
+import { me } from "@/actions/auth";
+
+export const currentUserQueryOptions = queryOptions({
+  queryKey: ["auth", "me"],
+  queryFn: me,
+  staleTime: 60_000,
+  retry: false,
+});
 
 export const Route = createFileRoute("/(app)")({
+  beforeLoad: async ({ context, location }) => {
+    try {
+      await context.queryClient.ensureQueryData(currentUserQueryOptions);
+    } catch {
+      throw redirect({
+        to: "/login",
+        search: { redirect: location.href },
+      });
+    }
+  },
   component: RouteComponent,
 });
 
