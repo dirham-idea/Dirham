@@ -1,9 +1,24 @@
 import { useHeader } from "@/stores/header";
 import { createFileRoute } from "@tanstack/react-router";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { contractActions } from "@/actions/contracts";
 import { useUpdateContract } from "@/actions/hooks/use-contracts";
-import { FileText, AlertCircle, Loader2, ListIcon } from "lucide-react";
+import { jobsActions } from "@/actions/jobs";
+import {
+  SEGMENTATION_CHECKLIST,
+  SEGMENTATION_TIPS,
+  COMPLIANCE_CHECKLIST,
+  COMPLIANCE_TIPS,
+} from "@/lib/processing-steps";
+import ContractProcessingStage from "@/components/upload/contract-processing-stage";
+import {
+  FileText,
+  AlertCircle,
+  Loader2,
+  ListIcon,
+  ScanSearchIcon,
+  ShieldCheckIcon,
+} from "lucide-react";
 import { useState, useRef, useEffect, useMemo } from "react";
 import { Tabs, useTabs, TabContent } from "@/components/ui/tabs";
 import { TextEditor } from "@/components/editor/text-editor";
@@ -81,6 +96,7 @@ interface DraftMetadata {
 
 function RouteComponent() {
   const { id } = Route.useParams();
+  const queryClient = useQueryClient();
 
   const {
     data: contract,
@@ -90,6 +106,34 @@ function RouteComponent() {
     queryKey: ["contract", id],
     queryFn: () => contractActions.getContract(id),
   });
+
+  // Live progress for the contract's in-flight pipeline job (if any) — the
+  // contract query's own active_job.progress is just a snapshot from when
+  // the page loaded, so it's re-streamed here for real-time updates.
+  const [liveProgress, setLiveProgress] = useState(0);
+  const watchedJobId = useRef<string | null>(null);
+
+  useEffect(() => {
+    const job = contract?.active_job;
+    if (!job || watchedJobId.current === job.job_id) return;
+
+    watchedJobId.current = job.job_id;
+    setLiveProgress(job.progress);
+
+    (async () => {
+      try {
+        await jobsActions.resumeJob(job.job_id, (update) =>
+          setLiveProgress(update.progress)
+        );
+      } catch {
+        // Job failed — surfaced via the refetched contract's own status
+        // (rejected) rather than a separate error path here.
+      } finally {
+        watchedJobId.current = null;
+        queryClient.invalidateQueries({ queryKey: ["contract", id] });
+      }
+    })();
+  }, [contract?.active_job, id, queryClient]);
 
   const [metadata, setMetadata] = useState<DraftMetadata>({
     title: "",
@@ -254,6 +298,22 @@ function RouteComponent() {
           <p className="text-muted-foreground">Contract not found</p>
         </div>
       </div>
+    );
+  }
+
+  // Clause extraction or the compliance check is still running for this
+  // contract — show the same live processing screen used during the write
+  // flow instead of details (clauses/risks) that don't fully exist yet.
+  if (contract.active_job) {
+    const isCompliance = contract.active_job.job_type === "compliance_check";
+    return (
+      <ContractProcessingStage
+        icon={isCompliance ? ShieldCheckIcon : ScanSearchIcon}
+        title={isCompliance ? "Checking Compliance" : "Segmenting Contract and reading clauses"}
+        progress={liveProgress}
+        checklist={isCompliance ? COMPLIANCE_CHECKLIST : SEGMENTATION_CHECKLIST}
+        tips={isCompliance ? COMPLIANCE_TIPS : SEGMENTATION_TIPS}
+      />
     );
   }
 

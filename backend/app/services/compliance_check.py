@@ -146,6 +146,10 @@ def create_compliance_agent(collection_name: str = "company_policies") -> Agent:
         model=Ollama(
             id=settings.OLLAMA_MODEL,
             host=settings.OLLAMA_BASE_URL,
+            # Qwen3 defaults to an extended "thinking" pass before answering,
+            # which was consistently pushing this agent past the 30s timeout
+            # below (same root cause fixed for the suggestions agent).
+            request_params={"think": False},
         ),
         instructions=[
             "You are a contract compliance expert checking against company policies.",
@@ -183,6 +187,7 @@ def create_tariff_agent(collection_name: str = "company_policies") -> Agent:
         model=Ollama(
             id=settings.OLLAMA_MODEL,
             host=settings.OLLAMA_BASE_URL,
+            request_params={"think": False},
         ),
         instructions=[
             "You are a Tariff and Financial Risk expert checking against company policies.",
@@ -360,36 +365,69 @@ def check_external_context_risks(clauses: List[ClauseWithCompliance], contract_i
 
 def check_compliance(clauses: List[ClauseWithCompliance], contract_id: str, collection_name: str = "company_policies") -> ComplianceCheckResult:
     """
-    Main compliance checking function that orchestrates multiple specialist agents in parallel
+    Main compliance checking function that orchestrates multiple specialist agents,
+    one at a time.
     """
     agents_used = []
     all_findings = []
     scores = []
-    
-    # Run all three agents in parallel using ThreadPoolExecutor
-    with ThreadPoolExecutor(max_workers=3) as executor:
-        # Submit all agents at once
+
+    # External review agent (live DuckDuckGo web search) is temporarily
+    # disabled — it's the slowest and least reliable of the three (network
+    # search + LLM reasoning stacked on top of each other), and heat/latency
+    # from it was the more pressing problem to eliminate. Re-enable by adding
+    # its future back in below once that agent gets its own attention.
+    #
+    # max_workers=1 (not 2) deliberately serializes the compliance and tariff
+    # agents rather than running them in parallel — both hit the same single
+    # local Ollama instance, and running them concurrently was directly
+    # observed causing CPU/heat spikes and pushing agents past their own
+    # timeout under contention. This takes longer wall-clock per job but
+    # keeps peak load to one LLM call at a time.
+    with ThreadPoolExecutor(max_workers=1) as executor:
         compliance_future = executor.submit(check_compliance_risks, clauses, contract_id)
         tariff_future = executor.submit(check_tariff_risks, clauses, contract_id)
-        external_future = executor.submit(check_external_context_risks, clauses, contract_id)
-        
-        # Collect results with timeout (30 seconds per agent)
+
+        # Collect results with timeout (150 seconds per agent — was 30s,
+        # then 90s. A real measured run took ~131s under normal load, so 90s
+        # was still too tight even without contention; this leaves headroom
+        # above that measured figure.
         for future, source, name in [
             (compliance_future, AnalysisSource.COMPLIANCE_AGENT, "Compliance"),
             (tariff_future, AnalysisSource.TARIFF_AGENT, "Tariff"),
-            (external_future, AnalysisSource.EXTERNAL_REVIEW_AGENT, "External Review")
         ]:
             try:
-                result = future.result(timeout=30)
+                result = future.result(timeout=150)
                 if result.get("findings"):
+                    # The LLM is instructed to include a "source" field on
+                    # each finding, but small models frequently omit it —
+                    # which used to fail ComplianceFinding validation
+                    # (source is required) and silently drop otherwise-valid
+                    # findings. We already know which agent produced these,
+                    # so set it here rather than trusting the model's output.
+                    for finding_data in result["findings"]:
+                        finding_data.setdefault("source", source.value)
                     all_findings.extend(result["findings"])
                 scores.append(result.get("compliance_score", 1.0))
                 agents_used.append(source)
             except FutureTimeoutError:
-                print(f"{name} agent timed out after 30 seconds")
+                print(f"{name} agent timed out after 150 seconds")
             except Exception as e:
                 print(f"{name} agent error: {e}")
-    
+
+    if not agents_used:
+        # Every agent timed out or errored — no analysis actually happened.
+        # Previously this fell through to overall_score = 1.0 ("fully
+        # compliant") purely because `scores` was empty, which meant a
+        # contract could get silently marked APPROVED without a single
+        # clause ever being checked. Failing loudly here means the job (and
+        # contract) is marked failed/rejected instead of falsely approved —
+        # the caller can retry rather than trust a score that was never
+        # actually computed.
+        raise RuntimeError(
+            "All compliance analysis agents timed out or failed — no results available."
+        )
+
     # Convert raw findings to ComplianceFinding objects
     findings_objects = []
     for finding_data in all_findings:
