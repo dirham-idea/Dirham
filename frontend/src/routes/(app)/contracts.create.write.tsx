@@ -140,6 +140,9 @@ function RouteComponent() {
   const [suggestions, setSuggestions] = useState<ClauseSuggestion[]>([]);
   const [suggestionsParagraph, setSuggestionsParagraph] = useState<string>();
   const [isSuggesting, setIsSuggesting] = useState(false);
+  const [insertedSuggestionIds, setInsertedSuggestionIds] = useState<Set<string>>(
+    () => new Set()
+  );
 
   const runSuggestionsStream = async (content: string, query?: string) => {
     setIsSuggesting(true);
@@ -199,12 +202,16 @@ function RouteComponent() {
   };
 
   const handleInsertClause = (clause: ClauseSuggestion) => {
+    if (insertedSuggestionIds.has(clause.id)) return;
+
     const el = textareaRef.current;
-    const isFocused = !!el && document.activeElement === el;
-    // Only trust the live cursor position when the editor is actually
-    // focused; otherwise fall back to the end, matching prior behavior.
-    const start = isFocused ? el!.selectionStart : content.length;
-    const end = isFocused ? el!.selectionEnd : content.length;
+    // Browsers preserve a textarea's selection even after it loses focus
+    // (e.g. clicking the "Add Clause" button in the suggestions panel
+    // steals focus, but el.selectionStart/End still reflect where the
+    // cursor was left in the text). Fall back to the end only if there's
+    // no textarea yet at all.
+    const start = el ? el.selectionStart : content.length;
+    const end = el ? el.selectionEnd : content.length;
 
     const clauseText = `${clause.type}:\n${clause.content}`;
     const insertText =
@@ -214,6 +221,7 @@ function RouteComponent() {
 
     const newContent = content.slice(0, start) + insertText + content.slice(end);
     setContent(newContent);
+    setInsertedSuggestionIds((prev) => new Set(prev).add(clause.id));
 
     const cursorPos = start + insertText.length;
     requestAnimationFrame(() => {
@@ -474,6 +482,7 @@ function RouteComponent() {
           >
             <ClauseSuggestions
               suggestions={suggestions}
+              insertedIds={insertedSuggestionIds}
               paragraph={suggestionsParagraph}
               onInsertClause={handleInsertClause}
               onAskAI={handleAskAI}
