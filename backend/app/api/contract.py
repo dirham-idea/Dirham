@@ -11,8 +11,9 @@ from app.models.documentUploaded import ContractDocument, ContractStatus
 from app.services.extractor import DocumentExtractor, document_extraction_worker
 from app.repositories.contract import ContractRepository
 from app.services.agent import agent
-from app.services.segmenter import  extract_clauses
-from app.services.compliance_check import check_compliance, convert_clauses_for_compliance
+from app.models.job import JobType, ProcessingJob
+from app.services.jetstream import publish_job
+from app.services.jobs import get_active_job_for_contract, job_payload
 
 
 router = APIRouter(prefix="/contract", tags=["Contract"])
@@ -165,113 +166,66 @@ async def upload_contract(
     return contract_doc
 
 
-@router.post("/{contract_id}/extract-clauses")
+@router.post("/{contract_id}/extract-clauses", status_code=202)
 async def extract_clauses_endpoint(contract_id: PydanticObjectId):
+    """
+    Enqueues clause extraction as a durable background job instead of
+    blocking the request for the full LLM call. Returns immediately with a
+    job_id — poll/stream GET /jobs/{job_id}(/stream) for progress and the
+    final result.
+    """
     contract = await ContractRepository.get_contract_by_id(contract_id)
     if not contract:
         raise HTTPException(status_code=404, detail="Contract not found")
 
-    raw_text = contract.content
-    print(raw_text)
-    extraction_performed = False
-    if not raw_text:
-        if not contract.file_name:
-            raise HTTPException(status_code=400, detail="No file name")
+    job = ProcessingJob(contract_id=str(contract_id), job_type=JobType.EXTRACT_CLAUSES)
+    await job.insert()
+    await publish_job(JobType.EXTRACT_CLAUSES.value, str(job.id), str(contract_id))
 
-    try:
-        result = extract_clauses(raw_text)
-        clauses_data = [clause.model_dump() for clause in result.clauses]
+    return {"job_id": str(job.id)}
 
-        await contract.update({
-            "$set": {
-                "clauses": clauses_data,
-                "status": ContractStatus.UNDER_REVIEW
-            }
-        })
 
-        return clauses_data
-
-    except Exception as e:
-        await contract.update({"$set": {"status": ContractStatus.REJECTED}})
-        raise HTTPException(status_code=500, detail=f"Clause extraction failed: {e}")
-    
-    
-@router.post("/{contract_id}/compliance-check")
+@router.post("/{contract_id}/compliance-check", status_code=202)
 async def compliance_check_endpoint(contract_id: PydanticObjectId):
+    """
+    Enqueues the compliance check as a durable background job. See
+    extract_clauses_endpoint's docstring — same enqueue-and-return-job_id
+    pattern.
+    """
     contract = await ContractRepository.get_contract_by_id(contract_id)
     if not contract:
         raise HTTPException(status_code=404, detail="Contract not found")
-    
+
     if not contract.clauses or len(contract.clauses) == 0:
         raise HTTPException(
             status_code=400,
             detail="No clauses found. Run extraction first."
         )
-    
-    try:
-        print("x\n"*10)
-        print(f"Checking compliance for contract {contract_id}, clauses: {len(contract.clauses)}")
 
-        clauses = convert_clauses_for_compliance(contract.clauses)
+    job = ProcessingJob(contract_id=str(contract_id), job_type=JobType.COMPLIANCE_CHECK)
+    await job.insert()
+    await publish_job(JobType.COMPLIANCE_CHECK.value, str(job.id), str(contract_id))
 
-        print(f"Converted clauses: {len(clauses)}")
+    return {"job_id": str(job.id)}
         
-        result = check_compliance(
-            clauses=clauses,
-            contract_id=str(contract_id),
-            collection_name="company_policies"
-        )
-        
-        # Serialize findings to dict format
-        findings = [finding.model_dump() for finding in result.findings]
-        compliance_score = result.metrics.overall_score
-        
-        # Determine status based on score and recommendation
-        if result.recommendation == "APPROVE" and compliance_score >= 0.9:
-            new_status = ContractStatus.APPROVED
-        elif compliance_score >= 0.7:
-            new_status = ContractStatus.UNDER_REVIEW
-        else:
-            new_status = ContractStatus.UNDER_REVIEW
-        
-        # Update contract with new schema
-        await contract.update({
-            "$set": {
-                "risks": findings,  # Store as findings now
-                "compliance_score": compliance_score,
-                "status": new_status,
-            }
-        })
-        
-        # Return comprehensive result
-        return {
-            "status": "completed",
-            "findings": findings,
-            "metrics": result.metrics.model_dump(),
-            "compliance_score": compliance_score,
-            "executive_summary": result.executive_summary,
-            "recommendation": result.recommendation,
-            "required_actions": result.required_actions
-        }
-        
-    except Exception as e:
-        await contract.update({
-            "$set": {"status": ContractStatus.REJECTED}
-        })
-        raise HTTPException(
-            status_code=500,
-            detail=f"Compliance check failed: {str(e)}"
-        )
-        
-@router.get("/{contract_id}", response_model=ContractDocument)
+@router.get("/{contract_id}")
 async def get_contract(contract_id: PydanticObjectId):
     """
-    Retrieve a contract by its ID.
+    Retrieve a contract by its ID. If clause extraction or the compliance
+    check is still running for this contract, `active_job` carries that
+    job's live status — the frontend uses it to render a processing/status
+    screen instead of details that don't fully exist yet, without a
+    separate request to figure out whether anything is in flight.
     """
     contract = await ContractRepository.get_contract_by_id(contract_id)
     if not contract:
         raise HTTPException(status_code=404, detail="Contract not found")
-    return contract
+
+    active_job = await get_active_job_for_contract(str(contract_id))
+
+    payload = contract.model_dump(mode="json")
+    payload["active_job"] = job_payload(active_job) if active_job else None
+    return payload
 
 
 

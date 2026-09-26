@@ -1,77 +1,83 @@
-import { motion } from "motion/react";
+import { motion, AnimatePresence } from "motion/react";
 import { type LucideIcon } from "lucide-react";
-import { type ReactNode } from "react";
+import { type ReactNode, useEffect, useState } from "react";
+import { ScanningDocument } from "./scanning-document";
+import { ProcessingChecklist, type ChecklistStep } from "./processing-checklist";
 
 interface UploadProcessingStageProps {
   icon: LucideIcon;
   title: string;
-  description: string;
   progress: number;
-  animationType: "rotate" | "scale" | "float";
+  checklist: ChecklistStep[];
+  tips: string[];
   children?: ReactNode;
 }
 
 export default function UploadProcessingStage({
-  icon: Icon,
+  icon,
   title,
-  description,
   progress,
-  animationType,
+  checklist,
+  tips,
   children,
 }: UploadProcessingStageProps) {
-  const getAnimation = () => {
-    switch (animationType) {
-      case "rotate":
-        return { rotate: 360 };
-      case "scale":
-        return { opacity: [1, 0.7, 1] };
-      case "float":
-        return { y: [0, -10, 0] };
-    }
-  };
+  const [tipIndex, setTipIndex] = useState(0);
 
-  const getTransition = () => {
-    switch (animationType) {
-      case "rotate":
-        return { duration: 2, repeat: Infinity, ease: "linear" as const };
-      case "scale":
-        return { duration: 1.5, repeat: Infinity };
-      case "float":
-        return { duration: 1.5, repeat: Infinity };
-    }
-  };
+  useEffect(() => {
+    if (tips.length < 2) return;
+    const id = setInterval(() => setTipIndex((i) => (i + 1) % tips.length), 4000);
+    return () => clearInterval(id);
+  }, [tips.length]);
 
   return (
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="flex items-center justify-center min-h-[60vh]"
+      className="flex items-start justify-center pt-6"
     >
-      <div className="text-center bg-card px-12 pt-8 pb-16 rounded-xl shadow-island min-w-lg">
-        <motion.div
-          animate={getAnimation()}
-          transition={getTransition()}
-          className="size-24 mx-auto mb-6"
-        >
-          <div className="size-24 rounded-full bg-linear-to-br from-primary to-secondary flex items-center justify-center shadow-island">
-            <Icon className="size-12 text-white" />
+      <div className="relative w-full max-w-2xl overflow-hidden rounded-2xl border bg-card px-10 py-10 shadow-island">
+        <div
+          aria-hidden
+          className="absolute inset-x-0 top-0 h-48 bg-[radial-gradient(ellipse_60%_100%_at_50%_0%,color-mix(in_oklch,var(--primary)_10%,transparent),transparent)]"
+        />
+
+        <div className="relative grid gap-8 sm:grid-cols-[auto_1fr] sm:items-center">
+          <ScanningDocument badgeIcon={icon} />
+
+          <div className="text-center sm:text-left">
+            <h2 className="font-title text-2xl font-bold">{title}</h2>
+            <div className="mt-1 h-5">
+              <AnimatePresence mode="wait">
+                <motion.p
+                  key={tipIndex}
+                  initial={{ opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.3 }}
+                  className="text-sm text-muted-foreground"
+                >
+                  {tips[tipIndex]}
+                </motion.p>
+              </AnimatePresence>
+            </div>
           </div>
-        </motion.div>
-        <h2 className="text-2xl font-title font-bold mb-2">{title}</h2>
-        <p className="text-muted-foreground mb-4">{description}</p>
+        </div>
 
-        {/* Optional children above progress bar */}
-        {children}
+        <div className="relative mt-8 flex justify-center sm:justify-start">
+          <ProcessingChecklist steps={checklist} progress={progress} />
+        </div>
 
-        <div className="w-full bg-muted rounded-full h-2 mt-8">
+        <div className="relative mt-8 h-1.5 w-full overflow-hidden rounded-full bg-muted">
           <motion.div
-            className="h-2 bg-primary rounded-full"
+            className="h-full rounded-full bg-linear-to-r from-primary to-secondary"
             initial={{ width: 0 }}
             animate={{ width: `${progress}%` }}
             transition={{ duration: 0.3 }}
           />
         </div>
+
+        {children && <div className="relative mt-6">{children}</div>}
       </div>
     </motion.div>
   );

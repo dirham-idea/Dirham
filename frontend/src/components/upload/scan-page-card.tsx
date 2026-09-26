@@ -47,6 +47,8 @@ export function ScanPageCard({
 
   const first = group.images[0];
   const isMulti = group.images.length > 1;
+  const allLandscape =
+    isMulti && group.images.every((img) => (img.width ?? 0) >= (img.height ?? 0));
 
   const style = {
     transform: CSS.Transform.toString(transform),
@@ -71,13 +73,18 @@ export function ScanPageCard({
       )}
     >
       {isMulti ? (
-        <div className="grid grid-cols-2 gap-0.5 w-full h-full bg-border">
+        <div
+          className={cn(
+            "flex w-full h-full gap-0.5 bg-border",
+            allLandscape ? "flex-col" : "flex-row"
+          )}
+        >
           {group.images.map((img) => (
-            <div key={img.id} className="relative bg-card">
+            <div key={img.id} className="relative bg-card flex-1 min-h-0 min-w-0">
               <img
                 src={img.previewUrl}
                 alt="Page fragment"
-                className="w-full h-full object-cover pointer-events-none"
+                className="w-full h-full object-contain pointer-events-none"
                 draggable={false}
               />
               <button

@@ -154,6 +154,18 @@ export interface ContractDocument {
   metrics?: ComplianceMetrics;
   executive_summary?: string;
   recommendation?: string;
+  // Present only while clause extraction or the compliance check is still
+  // running for this contract — the detail page renders a live processing
+  // screen off this instead of details that don't fully exist yet.
+  active_job?: {
+    job_id: string;
+    job_type: "extract_clauses" | "compliance_check";
+    status: "pending" | "running" | "completed" | "failed";
+    progress: number;
+    stage_message: string | null;
+    result: unknown;
+    error: string | null;
+  } | null;
 }
 
 export interface ContractsListParams {
