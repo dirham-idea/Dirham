@@ -1,6 +1,7 @@
 import Features from "@/components/landing/Features";
 import Hero from "@/components/landing/Hero";
 import Navbar from "@/components/landing/Navbar";
+import Problem from "@/components/landing/Problem";
 import HowItWorks from "@/components/landing/HowItWorks";
 import UseCases from "@/components/landing/UseCases";
 import TechStack from "@/components/landing/TechStack";
@@ -17,6 +18,7 @@ function App() {
     <div className="min-h-screen flex flex-col">
       <Navbar />
       <Hero />
+      <Problem />
       <Features />
       <HowItWorks />
       <UseCases />

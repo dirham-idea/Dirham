@@ -1,31 +1,41 @@
 import { Link } from "@tanstack/react-router";
+import { motion } from "motion/react";
 import { Button } from "../ui/button";
+import { fadeUp, stagger } from "./motion-variants";
 
 function Hero() {
   return (
-    <div className="space-y-10 flex justify-center pt-30 pb-14">
-      <div className="max-w-3xl space-y-12 flex flex-col items-center">
-        <div className="space-y-4">
-          <h1 className="text-6xl font-extrabold mb-4 text-center">
-            AI-Powered <span className="text-primary">Contract Intelligence</span>{" "}
-            Platform
+    <motion.div
+      initial="hidden"
+      animate="visible"
+      variants={stagger}
+      className="space-y-10 flex justify-center pt-24 pb-10 px-4"
+    >
+      <div className="max-w-3xl space-y-8 flex flex-col items-center">
+        <motion.div variants={fadeUp} className="space-y-4">
+          <h1 className="text-6xl font-extrabold mb-4 text-center leading-tight">
+            Stop reading contracts.{" "}
+            <span className="text-primary">Start understanding them.</span>
           </h1>
           <p className="text-center text-xl text-[#6B7280]">
-            Automate contract lifecycle management with intelligent AI analysis, 
-            advanced security, and multilingual support — making contracts secure, 
-            auditable, and analyzed in seconds.
+            AI extracts key terms, flags risky clauses, and answers your
+            questions in English or Arabic — turning hours of manual review
+            into seconds.
           </p>
-        </div>
-        <div className="flex gap-4">
+        </motion.div>
+        <motion.div variants={fadeUp} className="flex gap-4">
           <Button asChild size={"lg"} className="text-black font-bold">
-            <Link to="/dashboard">Get Started</Link>
+            <Link to="/dashboard">Get Started Free</Link>
           </Button>
           <Button variant="outline" asChild size={"lg"} className="font-bold">
-            <Link to="/contracts">Learn More</Link>
+            <a href="#how-it-works">See How It Works</a>
           </Button>
-        </div>
+        </motion.div>
+        <motion.p variants={fadeUp} className="text-sm text-[#6B7280] text-center">
+          Built for finance, legal, procurement &amp; government teams
+        </motion.p>
       </div>
-    </div>
+    </motion.div>
   );
 }
 
