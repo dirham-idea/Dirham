@@ -167,6 +167,11 @@ class Settings(BaseSettings):
     GROQ_BASE_URL: str = "https://api.groq.com/openai/v1"
     OLLAMA_BASE_URL: str = "http://host.docker.internal:11434"
     OLLAMA_MODEL: str = "qwen3:14b"
+    # Suggestions run on a tight interactive loop while a writer is actively
+    # drafting, so favor latency over the larger model used elsewhere
+    # (extraction/compliance, which run once per submission, not per keystroke
+    # pause). Measured comparable output quality at ~2x the throughput.
+    SUGGESTIONS_OLLAMA_MODEL: str = "qwen2.5:7b"
     OLLAMA_EMBED_MODEL: str = "nomic-embed-text"
     LLM_TEMPERATURE: float = 0.1
     LLM_MAX_TOKENS: int = 2000

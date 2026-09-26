@@ -9,12 +9,9 @@ import {
   ShieldCheckIcon,
   CheckCircle2Icon,
 } from "lucide-react";
-import {
-  mockClauseSuggestions,
-  mockTemplates,
-  getTemplateContent,
-} from "@/lib/mocks";
+import { mockTemplates, getTemplateContent } from "@/lib/mocks";
 import type { ClauseSuggestion } from "@/lib/mocks";
+import { suggestionsActions } from "@/actions/suggestions";
 import { MetadataForm } from "@/components/editor/metadata-form";
 import { TextEditor } from "@/components/editor/text-editor";
 import { ClauseSuggestions } from "@/components/editor/clause-suggestions";
@@ -25,9 +22,9 @@ import ContractProcessingStepper from "@/components/upload/contract-processing-s
 import ContractProcessingStage from "@/components/upload/contract-processing-stage";
 import ContractProcessingComplete from "@/components/upload/contract-processing-complete";
 import ClauseDisplay from "@/components/upload/clauses-display";
-import { useMutation } from "@tanstack/react-query";
 import { debounce } from "@/lib/utils";
 import { toast } from "sonner";
+import { loadDraft, saveDraft, clearDraft } from "@/lib/draft-storage";
 
 export const Route = createFileRoute("/(app)/contracts/create/write")({
   component: RouteComponent,
@@ -67,19 +64,16 @@ const processingSteps = [
   },
 ];
 
-// Mock function to fetch suggestions - replace with actual API call later
-const fetchSuggestions = async (
-  content: string,
-  query?: string
-): Promise<ClauseSuggestion[]> => {
-  console.log(`Analyzing ${content.length} characters for suggestions...`);
-  console.log(`Query: ${query}`);
-
-  // Simulate API delay
-  await new Promise((resolve) => setTimeout(resolve, 1000));
-
-  return [...mockClauseSuggestions].sort(() => Math.random() - 0.5).slice(0, 4);
-};
+const toUiSuggestion = (
+  s: { title: string; action: string; tags: { name: string }[]; body: string },
+  key: string
+): ClauseSuggestion => ({
+  id: key,
+  title: s.title,
+  type: s.action,
+  content: s.body,
+  tags: s.tags.map((t) => t.name),
+});
 
 function RouteComponent() {
   const navigate = useNavigate();
@@ -91,14 +85,39 @@ function RouteComponent() {
   const [clausesData, setClausesData] = useState<any>(null);
   const [complianceData, setComplianceData] = useState<any>(null);
 
-  const [metadata, setMetadata] = useState<DraftMetadata>({
-    title: "",
-    category: "",
-  });
-  const [content, setContent] = useState("");
+  const [metadata, setMetadata] = useState<DraftMetadata>(
+    () => loadDraft()?.metadata ?? { title: "", category: "" }
+  );
+  const [content, setContent] = useState(() => loadDraft()?.content ?? "");
   const [isTemplateDialogOpen, setIsTemplateDialogOpen] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [showSuggestions, setShowSuggestions] = useState(true);
+
+  // Notify once on mount if a previous draft was restored from localStorage.
+  useEffect(() => {
+    const draft = loadDraft();
+    if (draft && (draft.content.trim() || draft.metadata.title.trim())) {
+      toast.info("Restored your unsaved draft");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Autosave the draft to localStorage, debounced.
+  const debouncedSaveDraft = useMemo(
+    () =>
+      debounce((c: string, m: DraftMetadata) => {
+        if (c.trim() || m.title.trim()) {
+          saveDraft({ content: c, metadata: m });
+        }
+      }, 1000),
+    []
+  );
+
+  useEffect(() => {
+    if (currentStep === "draft") {
+      debouncedSaveDraft(content, metadata);
+    }
+  }, [content, metadata, currentStep, debouncedSaveDraft]);
 
   const currentStepLabel = processingSteps.find(
     (s) => s.id === currentStep
@@ -114,30 +133,48 @@ function RouteComponent() {
     destructive: false,
   });
 
-  // Mutation for fetching suggestions
-  const suggestionsMutation = useMutation({
-    mutationFn: ({ content, query }: { content: string; query?: string }) =>
-      fetchSuggestions(content, query),
-    onError: (error) => {
+  // Suggestions stream in progressively rather than arriving as one batch —
+  // see suggestionsActions.streamSuggestions. isSuggesting stays true for
+  // the whole stream so ClauseSuggestions keeps its "Generating..." row
+  // visible above whatever has already arrived.
+  const [suggestions, setSuggestions] = useState<ClauseSuggestion[]>([]);
+  const [suggestionsParagraph, setSuggestionsParagraph] = useState<string>();
+  const [isSuggesting, setIsSuggesting] = useState(false);
+
+  const runSuggestionsStream = async (content: string, query?: string) => {
+    setIsSuggesting(true);
+    setSuggestions([]);
+    setSuggestionsParagraph(undefined);
+    try {
+      let index = 0;
+      for await (const item of suggestionsActions.streamSuggestions(content, query)) {
+        if (item.type === "paragraph") {
+          setSuggestionsParagraph(item.text);
+        } else {
+          const suggestion = toUiSuggestion(item.suggestion, `${index++}-${item.suggestion.title}`);
+          setSuggestions((prev) => [...prev, suggestion]);
+        }
+      }
+    } catch (error) {
       console.error("Failed to fetch suggestions:", error);
       toast.error("Failed to fetch AI suggestions");
-    },
-  });
+    } finally {
+      setIsSuggesting(false);
+    }
+  };
 
   // Create a debounced function to fetch suggestions
   const debouncedFetchSuggestions = useMemo(
     () =>
       debounce((content: string) => {
-        if (
-          content.trim() &&
-          currentStep === "draft" &&
-          content.length < 1200
-        ) {
-          console.log("Fetching suggestions for content...");
-          suggestionsMutation.mutate({ content });
+        // Cap at 8000 chars (comfortably covers a full single-sitting
+        // contract draft) rather than 1200, which silently prevented
+        // auto-suggestions from ever firing on any realistic contract.
+        if (content.trim() && currentStep === "draft" && content.length < 8000) {
+          runSuggestionsStream(content);
         }
       }, 15000),
-    [suggestionsMutation, currentStep]
+    [currentStep]
   );
 
   // Trigger debounced suggestions when content changes
@@ -277,6 +314,7 @@ function RouteComponent() {
       // Step 4: Complete
       setCurrentStep("complete");
       setProgress(100);
+      clearDraft();
     } catch (err) {
       console.error("Processing error:", err);
       const errorMessage =
@@ -291,7 +329,7 @@ function RouteComponent() {
   };
 
   const handleAskAI = (query: string) => {
-    suggestionsMutation.mutate({ content, query });
+    runSuggestionsStream(content, query);
     setCurrentStep("draft");
     setProgress(0);
   };
@@ -354,6 +392,7 @@ function RouteComponent() {
                 contractId && navigate({ to: `/contracts/${contractId}` })
               }
               onUploadAnother={() => {
+                clearDraft();
                 setCurrentStep("draft");
                 setContent("");
                 setMetadata({ title: "", category: "" });
@@ -434,10 +473,11 @@ function RouteComponent() {
             className="max-h-[calc(95vh-4rem)]"
           >
             <ClauseSuggestions
-              suggestions={suggestionsMutation.data || []}
+              suggestions={suggestions}
+              paragraph={suggestionsParagraph}
               onInsertClause={handleInsertClause}
               onAskAI={handleAskAI}
-              isLoading={suggestionsMutation.isPending}
+              isLoading={isSuggesting}
             />
           </motion.div>
         )}
