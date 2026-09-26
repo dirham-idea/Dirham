@@ -145,16 +145,45 @@ function RouteComponent() {
     debouncedFetchSuggestions(content);
   }, [content, debouncedFetchSuggestions]);
 
+  const ensureBlankLineBefore = (text: string, pos: number) => {
+    if (pos === 0) return "";
+    const before = text.slice(0, pos);
+    if (before.endsWith("\n\n")) return "";
+    if (before.endsWith("\n")) return "\n";
+    return "\n\n";
+  };
+
+  const ensureBlankLineAfter = (text: string, pos: number) => {
+    if (pos === text.length) return "";
+    const after = text.slice(pos);
+    if (after.startsWith("\n\n")) return "";
+    if (after.startsWith("\n")) return "\n";
+    return "\n\n";
+  };
+
   const handleInsertClause = (clause: ClauseSuggestion) => {
-    const newContent =
-      content + (content ? "\n\n" : "") + `${clause.type}:\n${clause.content}`;
+    const el = textareaRef.current;
+    const isFocused = !!el && document.activeElement === el;
+    // Only trust the live cursor position when the editor is actually
+    // focused; otherwise fall back to the end, matching prior behavior.
+    const start = isFocused ? el!.selectionStart : content.length;
+    const end = isFocused ? el!.selectionEnd : content.length;
+
+    const clauseText = `${clause.type}:\n${clause.content}`;
+    const insertText =
+      ensureBlankLineBefore(content, start) +
+      clauseText +
+      ensureBlankLineAfter(content, end);
+
+    const newContent = content.slice(0, start) + insertText + content.slice(end);
     setContent(newContent);
-    // Scroll to bottom
-    setTimeout(() => {
-      if (textareaRef.current) {
-        textareaRef.current.scrollTop = textareaRef.current.scrollHeight;
-      }
-    }, 100);
+
+    const cursorPos = start + insertText.length;
+    requestAnimationFrame(() => {
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(cursorPos, cursorPos);
+    });
   };
 
   const handleLoadTemplate = async (templateId: string) => {
