@@ -1,4 +1,4 @@
-import { UploadSimple, Sparkle, ShieldCheck, CheckCircle, type Icon } from "@phosphor-icons/react";
+import { UploadSimple, Sparkle, ShieldCheck, CheckCircle, CaretRight, type Icon } from "@phosphor-icons/react";
 import { motion, useScroll, useTransform } from "motion/react";
 import { useRef } from "react";
 import { fadeUp, stagger, viewport } from "./motion-variants";
@@ -47,13 +47,13 @@ function HowItWorks() {
     target: sectionRef,
     offset: ["start 0.8", "end 0.5"],
   });
-  const lineScale = useTransform(scrollYProgress, [0, 1], [0, 1]);
+  const progressScale = useTransform(scrollYProgress, [0, 1], [0, 1]);
 
   return (
     <div
       id="how-it-works"
       ref={sectionRef}
-      className="w-full flex flex-col items-center justify-center gap-16 py-20 px-4 scroll-mt-24"
+      className="w-full flex flex-col items-center justify-center gap-12 py-20 px-4 scroll-mt-24"
     >
       <motion.div
         initial="hidden"
@@ -68,72 +68,52 @@ function HowItWorks() {
         </p>
       </motion.div>
 
-      {/* Desktop: horizontal stepper */}
+      <motion.div
+        initial="hidden"
+        whileInView="visible"
+        viewport={viewport}
+        variants={fadeUp}
+        className="relative h-1 w-full max-w-xs rounded-full bg-gray-200 overflow-hidden"
+      >
+        <motion.div
+          style={{ scaleX: progressScale }}
+          className="absolute inset-0 bg-primary origin-left"
+        />
+      </motion.div>
+
       <motion.div
         initial="hidden"
         whileInView="visible"
         viewport={viewport}
         variants={stagger}
-        className="hidden md:flex relative w-full max-w-7xl items-start justify-between"
+        className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6 w-full max-w-7xl"
       >
-        {/* connector track + scroll-driven progress line */}
-        <div className="absolute left-0 right-0 top-8 h-[3px] bg-gray-200" />
-        <motion.div
-          style={{ scaleX: lineScale }}
-          className="absolute left-0 right-0 top-8 h-[3px] bg-primary origin-left"
-        />
-
-        {steps.map((step) => (
+        {steps.map((step, i) => (
           <motion.div
             key={step.stepNumber}
             variants={fadeUp}
-            className="flex-1 flex flex-col items-center text-center px-2"
+            className="relative flex flex-col gap-4 rounded-2xl border border-gray-200 bg-white p-6"
           >
-            <div className="relative">
-              <div className="size-16 rounded-full bg-primary text-white flex items-center justify-center shadow-lg ring-8 ring-primary/10">
-                <step.icon size={26} weight="duotone" />
+            <div className="flex items-center justify-between">
+              <div className="size-11 rounded-lg bg-primary text-white flex items-center justify-center">
+                <step.icon size={22} weight="duotone" />
               </div>
-              <div className="absolute -top-1 -right-1 size-6 rounded-full bg-white text-primary text-xs font-bold flex items-center justify-center shadow-md ring-2 ring-primary/20">
-                {step.stepNumber}
-              </div>
+              <span className="text-3xl font-black text-gray-100 tabular-nums">
+                {String(step.stepNumber).padStart(2, "0")}
+              </span>
             </div>
-            <div className="mt-6 max-w-xs space-y-2">
+            <div>
               <h3 className="text-lg font-extrabold">{step.title}</h3>
-              <p className="text-sm text-[#6B7280]">{step.description}</p>
+              <p className="text-sm text-[#6B7280] mt-1">{step.description}</p>
             </div>
+
+            {i < steps.length - 1 && (
+              <div className="hidden md:flex absolute top-1/2 -right-4 z-10 -translate-y-1/2 size-8 rounded-full bg-gray-50 border border-gray-200 items-center justify-center text-gray-300">
+                <CaretRight size={16} weight="bold" />
+              </div>
+            )}
           </motion.div>
         ))}
-      </motion.div>
-
-      {/* Mobile: vertical timeline */}
-      <motion.div
-        initial="hidden"
-        whileInView="visible"
-        viewport={viewport}
-        variants={stagger}
-        className="md:hidden w-full max-w-2xl"
-      >
-        <div className="relative">
-          <div className="absolute left-4 top-0 bottom-0 w-0.5 bg-gray-200" />
-          <div className="space-y-10">
-            {steps.map((step) => (
-              <motion.div
-                key={step.stepNumber}
-                variants={fadeUp}
-                className="relative pl-14"
-              >
-                <div className="absolute left-0 top-1.5 size-8 rounded-full bg-primary text-white flex items-center justify-center shadow-md">
-                  <step.icon size={16} weight="duotone" />
-                </div>
-                <div className="space-y-1">
-                  <div className="text-xs font-bold text-primary">Step {step.stepNumber}</div>
-                  <h3 className="text-lg font-extrabold">{step.title}</h3>
-                  <p className="text-sm text-[#6B7280]">{step.description}</p>
-                </div>
-              </motion.div>
-            ))}
-          </div>
-        </div>
       </motion.div>
     </div>
   );
