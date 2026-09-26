@@ -266,8 +266,11 @@ export const contractActions = {
     return api.post(`/contract/${id}/extract-clauses`);
   },
 
-  // Run compliance check on a contract
-  async complianceCheck(id: string): Promise<{
+  // Run compliance check on a contract, optionally scoped to a set of saved policies
+  async complianceCheck(
+    id: string,
+    policyIds?: string[]
+  ): Promise<{
     status: string;
     compliance_score: number;
     findings: ComplianceFinding[];
@@ -276,7 +279,9 @@ export const contractActions = {
     recommendation: string;
     required_actions: string[];
   }> {
-    return api.post(`/contract/${id}/compliance-check`);
+    return api.post(`/contract/${id}/compliance-check`, {
+      policy_ids: policyIds && policyIds.length > 0 ? policyIds : null,
+    });
   },
 
   // Get dashboard statistics

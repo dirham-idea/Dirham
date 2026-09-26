@@ -1,0 +1,116 @@
+import { useEffect, useState } from "react";
+import { Loader2, ShieldCheck } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Button } from "@/components/ui/button";
+import { usePolicies } from "@/actions/hooks/use-policies";
+import { PolicyStatus } from "@/actions/policies";
+
+interface PolicySelectorProps {
+  onContinue: (policyIds: string[]) => void;
+}
+
+export default function PolicySelector({ onContinue }: PolicySelectorProps) {
+  const { data: policies, isLoading } = usePolicies({
+    status: PolicyStatus.ACTIVE,
+  });
+  const [selected, setSelected] = useState<Record<string, boolean>>({});
+
+  // Default to checking against every active policy in the library
+  useEffect(() => {
+    if (policies) {
+      setSelected(
+        Object.fromEntries(policies.map((p) => [p.id, true] as const))
+      );
+    }
+  }, [policies]);
+
+  const selectedIds = Object.keys(selected).filter((id) => selected[id]);
+
+  const toggle = (id: string) =>
+    setSelected((prev) => ({ ...prev, [id]: !prev[id] }));
+
+  const setAll = (value: boolean) =>
+    setSelected(
+      Object.fromEntries((policies || []).map((p) => [p.id, value] as const))
+    );
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center py-12">
+        <Loader2 className="size-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-6 border rounded-xl shadow-island bg-card flex flex-col gap-4">
+      <div className="flex items-center gap-2">
+        <ShieldCheck className="size-5 text-primary" />
+        <h3 className="font-medium">Policies to check against</h3>
+      </div>
+
+      {(!policies || policies.length === 0) && (
+        <div className="p-6 border border-dashed rounded-lg text-center">
+          <p className="text-muted-foreground text-sm">
+            No active policies in your library yet. You can discover and save
+            policies from the Policies page, or continue without a specific
+            set.
+          </p>
+        </div>
+      )}
+
+      {policies && policies.length > 0 && (
+        <>
+          <div className="flex justify-end gap-2 text-xs">
+            <button
+              type="button"
+              className="text-primary hover:underline"
+              onClick={() => setAll(true)}
+            >
+              Select all
+            </button>
+            <span className="text-muted-foreground">/</span>
+            <button
+              type="button"
+              className="text-primary hover:underline"
+              onClick={() => setAll(false)}
+            >
+              Clear
+            </button>
+          </div>
+          <div className="max-h-72 overflow-y-auto space-y-2">
+            {policies.map((policy) => (
+              <label
+                key={policy.id}
+                className="flex items-start gap-3 p-3 border rounded-lg cursor-pointer hover:bg-accent/50"
+              >
+                <Checkbox
+                  checked={!!selected[policy.id]}
+                  onCheckedChange={() => toggle(policy.id)}
+                  className="mt-0.5"
+                />
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-medium text-sm">{policy.name}</span>
+                    <span className="text-xs px-2 py-0.5 rounded bg-muted text-muted-foreground">
+                      {policy.policy_type}
+                    </span>
+                    <span className="text-xs px-2 py-0.5 rounded bg-muted text-muted-foreground">
+                      {policy.country}
+                    </span>
+                  </div>
+                </div>
+              </label>
+            ))}
+          </div>
+        </>
+      )}
+
+      <div className="flex justify-end">
+        <Button onClick={() => onContinue(selectedIds)} size="lg">
+          Run Compliance Check
+        </Button>
+      </div>
+    </div>
+  );
+}

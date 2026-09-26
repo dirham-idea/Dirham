@@ -7,6 +7,7 @@ import {
   ChevronRightIcon,
   BrainIcon,
   ShieldCheckIcon,
+  ListChecksIcon,
   CheckCircle2Icon,
 } from "lucide-react";
 import { mockTemplates, getTemplateContent } from "@/lib/mocks";
@@ -22,6 +23,7 @@ import ContractProcessingStepper from "@/components/upload/contract-processing-s
 import ContractProcessingStage from "@/components/upload/contract-processing-stage";
 import ContractProcessingComplete from "@/components/upload/contract-processing-complete";
 import ClauseDisplay from "@/components/upload/clauses-display";
+import PolicySelector from "@/components/upload/policy-selector";
 import { debounce } from "@/lib/utils";
 import { toast } from "sonner";
 import { loadDraft, saveDraft, clearDraft } from "@/lib/draft-storage";
@@ -35,7 +37,12 @@ interface DraftMetadata {
   category: string;
 }
 
-type ProcessingStep = "draft" | "segmentation" | "compliance" | "complete";
+type ProcessingStep =
+  | "draft"
+  | "segmentation"
+  | "select-policies"
+  | "compliance"
+  | "complete";
 
 const processingSteps = [
   {
@@ -49,6 +56,12 @@ const processingSteps = [
     label: "AI Segmentation",
     title: "Segmenting Contract and reading clauses",
     icon: BrainIcon,
+  },
+  {
+    id: "select-policies",
+    label: "Policies",
+    title: "Choose which policies to check against",
+    icon: ListChecksIcon,
   },
   {
     id: "compliance",
@@ -364,28 +377,12 @@ function RouteComponent() {
       setClausesData(clauses);
       setProgress(100);
 
-      // Wait a bit before moving to departures
+      // Wait a bit before letting the user pick policies
       await new Promise((resolve) => setTimeout(resolve, 500));
 
-      // Step 3: Compliance Check
-      setCurrentStep("compliance");
+      // Step 3: Let the user choose which saved policies to check against
+      setCurrentStep("select-policies");
       setProgress(0);
-      setProgress(30);
-
-      const complianceResult = await contractActions.complianceCheck(
-        contractId
-      );
-      console.log("Compliance response:", complianceResult);
-      setComplianceData(complianceResult);
-      setProgress(100);
-
-      // Wait a bit before showing complete
-      await new Promise((resolve) => setTimeout(resolve, 500));
-
-      // Step 4: Complete
-      setCurrentStep("complete");
-      setProgress(100);
-      clearDraft();
     } catch (err) {
       console.error("Processing error:", err);
       const errorMessage =
@@ -395,6 +392,40 @@ function RouteComponent() {
       toast.error(errorMessage);
       setError(errorMessage);
       setCurrentStep("draft");
+      setProgress(0);
+    }
+  };
+
+  const handleRunComplianceCheck = async (policyIds: string[]) => {
+    if (!contractId) return;
+
+    try {
+      setCurrentStep("compliance");
+      setProgress(30);
+
+      const complianceResult = await contractActions.complianceCheck(
+        contractId,
+        policyIds
+      );
+      console.log("Compliance response:", complianceResult);
+      setComplianceData(complianceResult);
+      setProgress(100);
+
+      // Wait a bit before showing complete
+      await new Promise((resolve) => setTimeout(resolve, 500));
+
+      setCurrentStep("complete");
+      setProgress(100);
+      clearDraft();
+    } catch (err) {
+      console.error("Compliance check error:", err);
+      const errorMessage =
+        err instanceof Error
+          ? err.message
+          : "An error occurred during the compliance check. Please try again.";
+      toast.error(errorMessage);
+      setError(errorMessage);
+      setCurrentStep("select-policies");
       setProgress(0);
     }
   };
@@ -435,6 +466,15 @@ function RouteComponent() {
               progress={progress}
               animationType="rotate"
             />
+          )}
+
+          {currentStep === "select-policies" && (
+            <div key="select-policies" className="space-y-4">
+              {clausesData && Array.isArray(clausesData) && (
+                <ClauseDisplay clauses={clausesData} />
+              )}
+              <PolicySelector onContinue={handleRunComplianceCheck} />
+            </div>
           )}
 
           {currentStep === "compliance" && (
