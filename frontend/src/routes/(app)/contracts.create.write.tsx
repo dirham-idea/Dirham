@@ -22,7 +22,6 @@ import ContractProcessingStepper from "@/components/upload/contract-processing-s
 import ContractProcessingStage from "@/components/upload/contract-processing-stage";
 import ContractProcessingComplete from "@/components/upload/contract-processing-complete";
 import ClauseDisplay from "@/components/upload/clauses-display";
-import { useMutation } from "@tanstack/react-query";
 import { debounce } from "@/lib/utils";
 import { toast } from "sonner";
 import { loadDraft, saveDraft, clearDraft } from "@/lib/draft-storage";
@@ -65,28 +64,16 @@ const processingSteps = [
   },
 ];
 
-interface SuggestionsResult {
-  suggestions: ClauseSuggestion[];
-  paragraph?: string;
-}
-
-const fetchSuggestions = async (
-  content: string,
-  query?: string
-): Promise<SuggestionsResult> => {
-  const response = await suggestionsActions.generateSuggestions(content, query);
-
-  return {
-    paragraph: response.paragraph,
-    suggestions: response.suggestions.map((s, index) => ({
-      id: `${index}-${s.title}`,
-      title: s.title,
-      type: s.action,
-      content: s.body,
-      tags: s.tags.map((t) => t.name),
-    })),
-  };
-};
+const toUiSuggestion = (
+  s: { title: string; action: string; tags: { name: string }[]; body: string },
+  key: string
+): ClauseSuggestion => ({
+  id: key,
+  title: s.title,
+  type: s.action,
+  content: s.body,
+  tags: s.tags.map((t) => t.name),
+});
 
 function RouteComponent() {
   const navigate = useNavigate();
@@ -146,30 +133,48 @@ function RouteComponent() {
     destructive: false,
   });
 
-  // Mutation for fetching suggestions
-  const suggestionsMutation = useMutation({
-    mutationFn: ({ content, query }: { content: string; query?: string }) =>
-      fetchSuggestions(content, query),
-    onError: (error) => {
+  // Suggestions stream in progressively rather than arriving as one batch —
+  // see suggestionsActions.streamSuggestions. isSuggesting stays true for
+  // the whole stream so ClauseSuggestions keeps its "Generating..." row
+  // visible above whatever has already arrived.
+  const [suggestions, setSuggestions] = useState<ClauseSuggestion[]>([]);
+  const [suggestionsParagraph, setSuggestionsParagraph] = useState<string>();
+  const [isSuggesting, setIsSuggesting] = useState(false);
+
+  const runSuggestionsStream = async (content: string, query?: string) => {
+    setIsSuggesting(true);
+    setSuggestions([]);
+    setSuggestionsParagraph(undefined);
+    try {
+      let index = 0;
+      for await (const item of suggestionsActions.streamSuggestions(content, query)) {
+        if (item.type === "paragraph") {
+          setSuggestionsParagraph(item.text);
+        } else {
+          const suggestion = toUiSuggestion(item.suggestion, `${index++}-${item.suggestion.title}`);
+          setSuggestions((prev) => [...prev, suggestion]);
+        }
+      }
+    } catch (error) {
       console.error("Failed to fetch suggestions:", error);
       toast.error("Failed to fetch AI suggestions");
-    },
-  });
+    } finally {
+      setIsSuggesting(false);
+    }
+  };
 
   // Create a debounced function to fetch suggestions
   const debouncedFetchSuggestions = useMemo(
     () =>
       debounce((content: string) => {
-        if (
-          content.trim() &&
-          currentStep === "draft" &&
-          content.length < 1200
-        ) {
-          console.log("Fetching suggestions for content...");
-          suggestionsMutation.mutate({ content });
+        // Cap at 8000 chars (comfortably covers a full single-sitting
+        // contract draft) rather than 1200, which silently prevented
+        // auto-suggestions from ever firing on any realistic contract.
+        if (content.trim() && currentStep === "draft" && content.length < 8000) {
+          runSuggestionsStream(content);
         }
       }, 15000),
-    [suggestionsMutation, currentStep]
+    [currentStep]
   );
 
   // Trigger debounced suggestions when content changes
@@ -324,7 +329,7 @@ function RouteComponent() {
   };
 
   const handleAskAI = (query: string) => {
-    suggestionsMutation.mutate({ content, query });
+    runSuggestionsStream(content, query);
     setCurrentStep("draft");
     setProgress(0);
   };
@@ -468,11 +473,11 @@ function RouteComponent() {
             className="max-h-[calc(95vh-4rem)]"
           >
             <ClauseSuggestions
-              suggestions={suggestionsMutation.data?.suggestions || []}
-              paragraph={suggestionsMutation.data?.paragraph}
+              suggestions={suggestions}
+              paragraph={suggestionsParagraph}
               onInsertClause={handleInsertClause}
               onAskAI={handleAskAI}
-              isLoading={suggestionsMutation.isPending}
+              isLoading={isSuggesting}
             />
           </motion.div>
         )}

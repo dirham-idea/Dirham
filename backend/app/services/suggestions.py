@@ -1,7 +1,11 @@
-from typing import List, Optional
-from pydantic import BaseModel, Field
+import json
+from typing import AsyncIterator, List, Literal, Optional, Union
+
+import ollama
 from agno.agent import Agent
 from agno.models.ollama import Ollama
+from pydantic import BaseModel, Field, ValidationError
+
 from app.config import settings
 
 
@@ -13,7 +17,9 @@ class SuggestionTag(BaseModel):
 class ClauseSuggestion(BaseModel):
     """AI-generated clause suggestion"""
     title: str = Field(description="Short, descriptive title for the suggestion")
-    action: str = Field(description="Action type: 'add', 'modify', 'clarify', 'strengthen', or 'remove'")
+    action: Literal["add", "modify", "clarify", "strengthen", "remove"] = Field(
+        description="Action type"
+    )
     tags: List[SuggestionTag] = Field(default_factory=list, description="Categorization tags")
     body: str = Field(description="Full text of the suggested clause or modification. keep within 400 characters")
     relevance_score: float = Field(ge=0.0, le=1.0, description="How relevant this suggestion is (0-1)")
@@ -25,90 +31,86 @@ class SuggestionsResponse(BaseModel):
     suggestions: List[ClauseSuggestion]
 
 
+class StreamedParagraph(BaseModel):
+    type: Literal["paragraph"] = "paragraph"
+    text: str
+
+
+class StreamedSuggestion(BaseModel):
+    type: Literal["suggestion"] = "suggestion"
+    suggestion: ClauseSuggestion
+
+
+StreamItem = Union[StreamedParagraph, StreamedSuggestion]
+
+
+SUGGESTION_GUIDELINES: List[str] = [
+    "You are an expert legal contract advisor and clause writer.",
+    "Your role is to analyze contract text and provide intelligent, actionable suggestions.",
+    "",
+    "CRITICAL: Provide a VARIETY of suggestion types. The `action` field must be exactly one of:",
+    "'add' (missing clause, e.g. 'Add Data Privacy Clause', 'Add Indemnification Clause'),",
+    "'modify' (change existing wording, e.g. 'Strengthen Liability Limits', 'Enhance Termination Rights'),",
+    "'clarify' (vague language needs specifics, e.g. 'Clarify Payment Terms', 'Specify Force Majeure Exclusions'),",
+    "'strengthen' (weak protection needs reinforcing), or 'remove' (redundant/conflicting clause).",
+    "Never use any value other than these five for `action` — not 'improve', not 'consolidate', not 'split'.",
+    "",
+    "When analyzing contract text:",
+    "- First, identify what clauses EXIST and what's MISSING",
+    "- For existing clauses: suggest improvements, clarifications, or strengthen weak language",
+    "- For missing clauses: suggest critical additions needed for legal protection",
+    "- Consider both parties' interests and standard legal protections",
+    "- Focus on commercially reasonable and commonly accepted terms",
+    "",
+    "Title Guidelines:",
+    "- For NEW clauses: 'Add [Clause Name]' or 'Include [Clause Name]'",
+    "- For MODIFICATIONS: 'Strengthen [Existing Clause]', 'Clarify [Issue]', 'Enhance [Aspect]', 'Specify [Detail]', 'Define [Term]'",
+    "- For IMPROVEMENTS: 'Improve [Clause]', 'Refine [Language]', 'Expand [Section]'",
+    "- Make titles specific and actionable (e.g., 'Strengthen Termination Rights', 'Clarify Payment Penalties', 'Add GDPR Compliance Clause')",
+    "",
+    "When a user query is provided:",
+    "- Use it to guide your suggestions and answer specific questions",
+    "- If the query asks for a specific type of clause, prioritize that",
+    "- Provide context and reasoning for why the suggestion is valuable",
+    "- Include a 'paragraph' field with a conversational 2-4 sentence response addressing their query",
+    "",
+    "For each suggestion:",
+    "- title: A concise, action-oriented title showing the SUGGESTION TYPE (Add/Modify/Clarify/Strengthen/Improve/etc.)",
+    "- tags: 1-3 relevant tags from: 'payment-terms', 'data-privacy', 'liability', 'termination', 'dispute-resolution', 'compliance', 'intellectual-property', 'confidentiality', 'indemnification', 'force-majeure', 'insurance', 'default', 'amendment'",
+    "- body: The complete suggested clause text, improvement, or modification. keep within 400 characters",
+    "- relevance_score: A score 0.0-1.0 indicating how relevant the suggestion is to the contract content",
+    "",
+    "Guidelines:",
+    "- Return 3-5 high-quality suggestions with VARIETY in suggestion types",
+    "- Mix additions, modifications, and improvements - don't just suggest additions",
+    "- Prioritize suggestions with higher relevance scores",
+    "- Be specific and actionable, not generic",
+    "- Ensure suggested clauses are legally sound and practically implementable",
+    "- Consider the industry context when applicable",
+]
+
+
 def create_suggestions_agent() -> Agent:
     """Create an AI agent for generating contract clause suggestions"""
     return Agent(
         name="ClauseSuggestionsAgent",
         model=Ollama(
-            id=settings.OLLAMA_MODEL,
+            id=settings.SUGGESTIONS_OLLAMA_MODEL,
             host=settings.OLLAMA_BASE_URL,
+            # Qwen3 defaults to an extended "thinking" pass before answering,
+            # which alone accounted for ~60s of a ~78s suggestion request in
+            # testing (measured: 588 hidden reasoning tokens to answer a
+            # one-word prompt). Suggestions don't need chain-of-thought
+            # reasoning surfaced, only the structured output.
+            request_params={"think": False},
         ),
-        instructions=[
-            "You are an expert legal contract advisor and clause writer.",
-            "Your role is to analyze contract text and provide intelligent, actionable suggestions.",
-            "",
-            "CRITICAL: Provide a VARIETY of suggestion types:",
-            "1. ADD missing clauses (e.g., 'Add Data Privacy Clause', 'Add Indemnification Clause')",
-            "2. MODIFY existing clauses (e.g., 'Strengthen Liability Limits', 'Clarify Payment Terms', 'Enhance Termination Rights')",
-            "3. IMPROVE clause language (e.g., 'Specify Force Majeure Exclusions', 'Add Arbitration Details', 'Define Confidentiality Scope')",
-            "4. CONSOLIDATE redundant clauses",
-            "5. SPLIT overly complex clauses into clear sections",
-            "",
-            "When analyzing contract text:",
-            "- First, identify what clauses EXIST and what's MISSING",
-            "- For existing clauses: suggest improvements, clarifications, or strengthen weak language",
-            "- For missing clauses: suggest critical additions needed for legal protection",
-            "- Consider both parties' interests and standard legal protections",
-            "- Focus on commercially reasonable and commonly accepted terms",
-            "",
-            "Title Guidelines:",
-            "- For NEW clauses: 'Add [Clause Name]' or 'Include [Clause Name]'",
-            "- For MODIFICATIONS: 'Strengthen [Existing Clause]', 'Clarify [Issue]', 'Enhance [Aspect]', 'Specify [Detail]', 'Define [Term]'",
-            "- For IMPROVEMENTS: 'Improve [Clause]', 'Refine [Language]', 'Expand [Section]'",
-            "- Make titles specific and actionable (e.g., 'Strengthen Termination Rights', 'Clarify Payment Penalties', 'Add GDPR Compliance Clause')",
-            "",
-            "When a user query is provided:",
-            "- Use it to guide your suggestions and answer specific questions",
-            "- If the query asks for a specific type of clause, prioritize that",
-            "- Provide context and reasoning for why the suggestion is valuable",
-            "- Include a 'paragraph' field with a conversational 2-4 sentence response addressing their query",
-            "",
-            "For each suggestion:",
-            "- title: A concise, action-oriented title showing the SUGGESTION TYPE (Add/Modify/Clarify/Strengthen/Improve/etc.)",
-            "- tags: 1-3 relevant tags from: 'payment-terms', 'data-privacy', 'liability', 'termination', 'dispute-resolution', 'compliance', 'intellectual-property', 'confidentiality', 'indemnification', 'force-majeure', 'insurance', 'default', 'amendment'",
-            "- body: The complete suggested clause text, improvement, or modification. keep within 400 characters",
-            "- relevance_score: A score 0.0-1.0 indicating how relevant the suggestion is to the contract content",
-            "",
-            "Guidelines:",
-            "- Return 3-5 high-quality suggestions with VARIETY in suggestion types",
-            "- Mix additions, modifications, and improvements - don't just suggest additions",
-            "- Prioritize suggestions with higher relevance scores",
-            "- Be specific and actionable, not generic",
-            "- Ensure suggested clauses are legally sound and practically implementable",
-            "- Consider the industry context when applicable",
-            "",
-            "Your output MUST be a JSON object with this exact structure:",
-            "{",
-            '  "suggestions": [',
-            "    {",
-            '      "title": "Suggestion title",',
-            '      "action": "add",',
-            '      "tags": [{"name": "tag-name"}],',
-            '      "body": "Full suggested clause text",',
-            '      "relevance_score": 0.85',
-            "    }",
-            "  ],",
-            '  "paragraph": "Conversational response paragraph (only if user query provided)"',
-            "}"
-        ],
+        instructions=SUGGESTION_GUIDELINES,
         stream=False,
+        output_schema=SuggestionsResponse,
     )
 
 
-def generate_suggestions(content: str, query: Optional[str] = None) -> SuggestionsResponse:
-    """
-    Generate AI-powered contract clause suggestions.
-    
-    Args:
-        content: The contract text to analyze
-        query: Optional user query to guide suggestions
-        
-    Returns:
-        SuggestionsResponse containing a list of suggestions and optional paragraph response
-    """
-    agent = create_suggestions_agent()
-    
-    # Build the prompt
+def _build_prompt(content: str, query: Optional[str] = None) -> str:
     prompt = f"""Analyze the following contract text and provide intelligent clause suggestions.
 
 Contracts in this application must be compliant with company policies and include basic required clauses such as liability, indemnification, confidentiality, and termination.
@@ -126,11 +128,11 @@ Your Task:
 Contract Content:
 {content}
 """
-    
+
     if query:
-        prompt += f"\n\nUser Query: \[{query}\]\n"
+        prompt += f"\n\nUser Query: [{query}]\n"
         prompt += "Provide a conversational paragraph response (2-4 sentences) that directly addresses the user's query above. Be helpful, professional, and specific to their contract."
-    
+
     prompt += """
 IMPORTANT: Provide variety in your suggestions. Don't just suggest additions. Consider:
 - Modifying existing clauses for clarity
@@ -139,26 +141,116 @@ IMPORTANT: Provide variety in your suggestions. Don't just suggest additions. Co
 - Specifying vague terms
 - Enhancing incomplete provisions
 - Removing redundant clauses
+"""
+    return prompt
 
-Provide your suggestions as a JSON object matching the specified format with variety in suggestion types."""
-    
+
+def generate_suggestions(content: str, query: Optional[str] = None) -> SuggestionsResponse:
+    """
+    Generate AI-powered contract clause suggestions (single blocking call).
+
+    Args:
+        content: The contract text to analyze
+        query: Optional user query to guide suggestions
+
+    Returns:
+        SuggestionsResponse containing a list of suggestions and optional paragraph response
+    """
+    agent = create_suggestions_agent()
+    prompt = _build_prompt(content, query)
+    prompt += '\nProvide your suggestions as a JSON object matching the specified format with variety in suggestion types.'
+
     try:
         response = agent.run(prompt)
-        raw_output = (response.content or "").strip()
-        
-        # Clean up markdown code blocks if present
-        if raw_output.startswith("```"):
-            raw_output = raw_output.split("\n", 1)[1]
-            raw_output = raw_output.rsplit("```", 1)[0]
-            raw_output = raw_output.strip()
-        
-        # Parse JSON response
-        import json
-        data = json.loads(raw_output)
-        return SuggestionsResponse(**data)
-        
+        # output_schema=SuggestionsResponse means agno already validated and
+        # parsed this via schema-constrained generation — no manual
+        # json.loads/markdown-stripping needed.
+        return response.content
     except Exception as e:
-        # Return empty suggestions on error
         print(f"Error generating suggestions: {e}")
         return SuggestionsResponse(suggestions=[])
 
+
+async def stream_suggestions(
+    content: str, query: Optional[str] = None
+) -> AsyncIterator[StreamItem]:
+    """
+    Generate AI-powered contract clause suggestions, yielding each one as soon
+    as it's ready instead of waiting for the entire batch.
+
+    Rather than parsing a single large JSON object mid-stream (fragile —
+    it's invalid JSON until the final closing brace arrives), the model is
+    asked to emit newline-delimited JSON: one complete, independently
+    parseable object per line. Each line is validated against the same
+    schema as the non-streaming path (StreamedParagraph | StreamedSuggestion,
+    wrapping the same Literal-constrained ClauseSuggestion), so one malformed
+    line only drops that one suggestion rather than the whole response.
+    """
+    prompt = _build_prompt(content, query)
+    prompt += """
+Output ONE JSON object per line (newline-delimited JSON / NDJSON) — nothing
+else, no markdown code fences, no surrounding array or wrapper object.
+
+If a user query was provided, the FIRST line must be:
+{"type": "paragraph", "text": "..."}
+
+Every other line is exactly:
+{"type": "suggestion", "suggestion": {"title": "...", "action": "add", "tags": [{"name": "tag"}], "body": "...", "relevance_score": 0.85}}
+
+Emit 3-5 suggestion lines with variety in `action` values.
+"""
+
+    client = ollama.AsyncClient(host=settings.OLLAMA_BASE_URL)
+    buffer = ""
+
+    try:
+        stream = await client.chat(
+            model=settings.SUGGESTIONS_OLLAMA_MODEL,
+            messages=[
+                {"role": "system", "content": "\n".join(SUGGESTION_GUIDELINES)},
+                {"role": "user", "content": prompt},
+            ],
+            think=False,
+            stream=True,
+        )
+
+        async for chunk in stream:
+            buffer += chunk["message"]["content"]
+
+            while "\n" in buffer:
+                line, buffer = buffer.split("\n", 1)
+                line = line.strip()
+                if not line:
+                    continue
+
+                item = _parse_stream_line(line)
+                if item:
+                    yield item
+
+        # Flush a trailing line with no final newline.
+        tail = buffer.strip()
+        if tail:
+            item = _parse_stream_line(tail)
+            if item:
+                yield item
+
+    except Exception as e:
+        print(f"Error streaming suggestions: {e}")
+
+
+def _parse_stream_line(line: str) -> Optional[StreamItem]:
+    try:
+        data = json.loads(line)
+    except json.JSONDecodeError:
+        return None
+
+    try:
+        if data.get("type") == "paragraph":
+            return StreamedParagraph(**data)
+        if data.get("type") == "suggestion":
+            return StreamedSuggestion(**data)
+    except ValidationError as e:
+        print(f"Dropping malformed suggestion line: {e}")
+        return None
+
+    return None

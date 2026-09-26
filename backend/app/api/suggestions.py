@@ -1,5 +1,8 @@
+import json
+
 from fastapi import APIRouter, HTTPException
-from app.services.suggestions import generate_suggestions
+from fastapi.responses import StreamingResponse
+from app.services.suggestions import generate_suggestions, stream_suggestions
 from pydantic import BaseModel, Field
 from typing import Optional
 
@@ -46,4 +49,22 @@ async def generate_clause_suggestions(request: SuggestionsRequest):
             status_code=500,
             detail=f"Failed to generate suggestions: {str(e)}"
         )
+
+
+@router.post("/generate/stream")
+async def generate_clause_suggestions_stream(request: SuggestionsRequest):
+    """
+    Same as /generate, but streams each suggestion as newline-delimited JSON
+    (one `{...}\\n` per suggestion) as soon as it's ready, instead of waiting
+    for the entire batch. Lets the UI populate suggestions progressively
+    rather than sitting frozen for the full generation time.
+    """
+    if not request.content or not request.content.strip():
+        raise HTTPException(status_code=400, detail="Contract content is required")
+
+    async def event_stream():
+        async for item in stream_suggestions(request.content, request.query):
+            yield json.dumps(item.model_dump()) + "\n"
+
+    return StreamingResponse(event_stream(), media_type="application/x-ndjson")
 
