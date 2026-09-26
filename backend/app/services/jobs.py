@@ -155,6 +155,7 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
             clauses=clauses,
             contract_id=contract_id,
             collection_name="company_policies",
+            policy_ids=job.policy_ids,
         )
 
         findings = [finding.model_dump() for finding in result.findings]
@@ -171,6 +172,7 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
                 "risks": findings,
                 "compliance_score": compliance_score,
                 "status": new_status,
+                "policy_ids": job.policy_ids or [],
             }
         })
 

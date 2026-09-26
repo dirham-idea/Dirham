@@ -1,6 +1,6 @@
 
 import tempfile
-from typing import Generator, Optional
+from typing import Generator, List, Optional
 import uuid
 from pathlib import Path 
 from beanie import PydanticObjectId
@@ -9,6 +9,7 @@ from fastapi.responses import HTMLResponse, StreamingResponse
 from app import exceptions
 from app.minio import DocumentBucket
 from app.models.documentUploaded import ContractDocument, ContractStatus
+from app.models.policy import Template
 from app.services.extractor import DocumentExtractor, document_extraction_worker
 from app.repositories.contract import ContractRepository
 from app.services.agent import agent
@@ -213,7 +214,11 @@ async def extract_clauses_endpoint(contract_id: PydanticObjectId):
 
 
 @router.post("/{contract_id}/compliance-check", status_code=202)
-async def compliance_check_endpoint(contract_id: PydanticObjectId):
+async def compliance_check_endpoint(
+    contract_id: PydanticObjectId,
+    policy_ids: Optional[List[str]] = Body(default=None, embed=True),
+    user: User = Depends(get_current_user),
+):
     """
     Enqueues the compliance check as a durable background job. See
     extract_clauses_endpoint's docstring — same enqueue-and-return-job_id
@@ -229,7 +234,28 @@ async def compliance_check_endpoint(contract_id: PydanticObjectId):
             detail="No clauses found. Run extraction first."
         )
 
-    job = ProcessingJob(contract_id=str(contract_id), job_type=JobType.COMPLIANCE_CHECK)
+    if policy_ids:
+        # Reject malformed ids here rather than letting a bad one reach
+        # PydanticObjectId(...) deep in the worker (crashes the job), and
+        # require ownership so a caller can't point the check at another
+        # user's library entry to inject arbitrary clause content.
+        if not all(PydanticObjectId.is_valid(pid) for pid in policy_ids):
+            raise HTTPException(status_code=400, detail="One or more policy_ids are malformed.")
+        owned = await Template.find({
+            "_id": {"$in": [PydanticObjectId(pid) for pid in policy_ids]},
+            "created_by": user.email,
+        }).to_list()
+        if len(owned) != len(set(policy_ids)):
+            raise HTTPException(
+                status_code=400,
+                detail="One or more policy_ids do not exist in your library.",
+            )
+
+    job = ProcessingJob(
+        contract_id=str(contract_id),
+        job_type=JobType.COMPLIANCE_CHECK,
+        policy_ids=policy_ids,
+    )
     await job.insert()
     await publish_job(JobType.COMPLIANCE_CHECK.value, str(job.id), str(contract_id))
 

@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 from enum import Enum
-from typing import Any, Optional
+from typing import Any, List, Optional
 
 from beanie import Document
 from pydantic import Field
@@ -26,6 +26,9 @@ class ProcessingJob(Document):
     stage_message: Optional[str] = None
     result: Optional[dict[str, Any]] = None
     error: Optional[str] = None
+    # Only set for COMPLIANCE_CHECK jobs when the caller scoped the check to
+    # specific saved policies instead of the (unscoped) global knowledge base.
+    policy_ids: Optional[List[str]] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 

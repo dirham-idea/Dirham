@@ -6,6 +6,7 @@ import {
   UploadIcon,
   CheckCircle2Icon,
   ShieldCheckIcon,
+  ListChecksIcon,
   BrainIcon,
   FileSearchIcon,
 } from "lucide-react";
@@ -15,6 +16,7 @@ import ContractProcessingStepper from "@/components/upload/contract-processing-s
 import ContractProcessingStage from "@/components/upload/contract-processing-stage";
 import ContractProcessingComplete from "@/components/upload/contract-processing-complete";
 import ClauseDisplay from "@/components/upload/clauses-display";
+import PolicySelector from "@/components/upload/policy-selector";
 import { Button } from "@/components/ui/button";
 import { contractActions } from "@/actions/contracts";
 import { extractErrorMessage } from "@/actions/api";
@@ -37,6 +39,7 @@ type UploadStep =
   | "upload"
   | "segmentation"
   | "no-clauses"
+  | "select-policies"
   | "compliance"
   | "complete";
 
@@ -52,6 +55,12 @@ const steps = [
     label: "AI Segmentation",
     title: "Segmenting Contract and reading clauses",
     icon: BrainIcon,
+  },
+  {
+    id: "select-policies",
+    label: "Policies",
+    title: "Choose which policies to check against",
+    icon: ListChecksIcon,
   },
   {
     id: "compliance",
@@ -154,16 +163,33 @@ function RouteComponent() {
         return;
       }
 
-      // Wait a bit before moving to compliance
+      // Wait a bit before letting the user pick policies
       await new Promise((resolve) => setTimeout(resolve, 500));
 
-      // Step 3: Compliance Check
+      // Step 3: Let the user choose which saved policies to check against
+      setCurrentStep("select-policies");
+      setProgress(0);
+    } catch (err) {
+      console.error("Upload error:", err);
+      const errorMessage = extractErrorMessage(err);
+      toast.error(errorMessage);
+      setError(errorMessage);
+      setCurrentStep("upload");
+      setProgress(0);
+    }
+  };
+
+  const handleRunComplianceCheck = async (policyIds: string[]) => {
+    if (!contractId) return;
+
+    try {
       setCurrentStep("compliance");
       setProgress(0);
 
       const complianceResult = await contractActions.complianceCheck(
         contractId,
-        (update) => setProgress(update.progress)
+        (update) => setProgress(update.progress),
+        policyIds
       );
       console.log("Compliance response:", complianceResult);
       setComplianceData(complianceResult);
@@ -172,15 +198,14 @@ function RouteComponent() {
       // Wait a bit before showing complete
       await new Promise((resolve) => setTimeout(resolve, 500));
 
-      // Step 4: Complete
       setCurrentStep("complete");
       setProgress(100);
     } catch (err) {
-      console.error("Upload error:", err);
+      console.error("Compliance check error:", err);
       const errorMessage = extractErrorMessage(err);
       toast.error(errorMessage);
       setError(errorMessage);
-      setCurrentStep("upload");
+      setCurrentStep("select-policies");
       setProgress(0);
     }
   };
@@ -255,6 +280,15 @@ function RouteComponent() {
             tips={SEGMENTATION_TIPS}
             progress={progress}
           />
+        )}
+
+        {currentStep === "select-policies" && (
+          <div key="select-policies" className="space-y-4">
+            {clausesData && Array.isArray(clausesData) && (
+              <ClauseDisplay clauses={clausesData} />
+            )}
+            <PolicySelector onContinue={handleRunComplianceCheck} />
+          </div>
         )}
 
         {currentStep === "no-clauses" && (

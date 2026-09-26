@@ -118,9 +118,10 @@ export const jobsActions = {
   async runJob<TResult = unknown>(
     endpoint: string,
     onUpdate?: (update: JobUpdate<TResult>) => void,
-    onJobId?: (jobId: string) => void
+    onJobId?: (jobId: string) => void,
+    body?: unknown
   ): Promise<TResult> {
-    const { job_id } = await api.post<{ job_id: string }>(endpoint);
+    const { job_id } = await api.post<{ job_id: string }>(endpoint, body);
     onJobId?.(job_id);
 
     let final: JobUpdate<TResult> | null = null;

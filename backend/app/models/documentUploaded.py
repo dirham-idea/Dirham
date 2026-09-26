@@ -47,6 +47,7 @@ class ContractDocument(Document):
     last_updated: datetime = Field(default_factory=datetime.utcnow)
     risks: Optional[list[dict]] = None
     compliance_score: Optional[float] = None
+    policy_ids: Optional[list[str]] = None
     # Optional (not required) so contracts created before the org/roles model
     # existed keep loading unchanged — see app/deps/roles.py, which treats a
     # missing org_id as "no permission model applies yet" rather than denying

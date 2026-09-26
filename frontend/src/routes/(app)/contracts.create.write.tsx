@@ -8,6 +8,7 @@ import {
   PenLineIcon,
   ScanSearchIcon,
   ShieldCheckIcon,
+  ListChecksIcon,
   CheckCircle2Icon,
   FileSearchIcon,
 } from "lucide-react";
@@ -25,6 +26,7 @@ import ContractProcessingStepper from "@/components/upload/contract-processing-s
 import ContractProcessingStage from "@/components/upload/contract-processing-stage";
 import ContractProcessingComplete from "@/components/upload/contract-processing-complete";
 import ClauseDisplay from "@/components/upload/clauses-display";
+import PolicySelector from "@/components/upload/policy-selector";
 import { debounce } from "@/lib/utils";
 import { toast } from "sonner";
 import { loadDraft, saveDraft, updateDraft, clearDraft } from "@/lib/draft-storage";
@@ -49,6 +51,7 @@ type ProcessingStep =
   | "draft"
   | "segmentation"
   | "no-clauses"
+  | "select-policies"
   | "compliance"
   | "complete";
 
@@ -64,6 +67,12 @@ const processingSteps = [
     label: "AI Segmentation",
     title: "Segmenting Contract and reading clauses",
     icon: ScanSearchIcon,
+  },
+  {
+    id: "select-policies",
+    label: "Policies",
+    title: "Choose which policies to check against",
+    icon: ListChecksIcon,
   },
   {
     id: "compliance",
@@ -370,8 +379,14 @@ function RouteComponent() {
     return extraction;
   };
 
-  // Same resumable pattern for the Compliance Check step.
-  const runCompliance = async (contractId: string, resumeJobId?: string) => {
+  // Same resumable pattern for the Compliance Check step. policyIds only
+  // matters when starting a fresh job — a resumed job already has whatever
+  // scope it was created with.
+  const runCompliance = async (
+    contractId: string,
+    resumeJobId?: string,
+    policyIds?: string[]
+  ) => {
     setCurrentStep("compliance");
     setProgress(0);
     updateDraft({ activeStep: "compliance", activeJobId: resumeJobId });
@@ -383,7 +398,8 @@ function RouteComponent() {
       : await jobsActions.runJob(
           `/contract/${contractId}/compliance-check`,
           onUpdate,
-          (jobId) => updateDraft({ activeJobId: jobId })
+          (jobId) => updateDraft({ activeJobId: jobId }),
+          { policy_ids: policyIds && policyIds.length > 0 ? policyIds : null }
         );
 
     setComplianceData(complianceResult);
@@ -419,7 +435,12 @@ function RouteComponent() {
             updateDraft({ activeStep: undefined, activeJobId: undefined });
             return;
           }
-          await runCompliance(draft.contractId!);
+          // Same pause as handleContinue — let the user pick policies
+          // rather than auto-continuing into an unscoped compliance check.
+          setCurrentStep("select-policies");
+          setProgress(0);
+          updateDraft({ activeStep: undefined, activeJobId: undefined });
+          return;
         } else if (draft.activeStep === "compliance") {
           await runCompliance(draft.contractId!, draft.activeJobId);
         }
@@ -491,12 +512,15 @@ function RouteComponent() {
         return;
       }
 
-      await runCompliance(contractId);
+      // Wait a bit before letting the user pick policies
+      await new Promise((resolve) => setTimeout(resolve, 500));
 
-      // Step 4: Complete
-      setCurrentStep("complete");
-      setProgress(100);
-      clearDraft();
+      // Step 3: Let the user choose which saved policies to check against.
+      // Clear activeStep so a reload while sitting on this step doesn't
+      // make the resume effect below re-run extraction from scratch.
+      setCurrentStep("select-policies");
+      setProgress(0);
+      updateDraft({ activeStep: undefined, activeJobId: undefined });
     } catch (err) {
       console.error("Processing error:", err);
       const errorMessage =
@@ -508,6 +532,28 @@ function RouteComponent() {
       setCurrentStep("draft");
       setProgress(0);
       updateDraft({ activeStep: undefined, activeJobId: undefined });
+    }
+  };
+
+  const handleRunComplianceCheck = async (policyIds: string[]) => {
+    if (!contractId) return;
+
+    try {
+      await runCompliance(contractId, undefined, policyIds);
+
+      setCurrentStep("complete");
+      setProgress(100);
+      clearDraft();
+    } catch (err) {
+      console.error("Compliance check error:", err);
+      const errorMessage =
+        err instanceof Error
+          ? err.message
+          : "An error occurred during the compliance check. Please try again.";
+      toast.error(errorMessage);
+      setError(errorMessage);
+      setCurrentStep("select-policies");
+      setProgress(0);
     }
   };
 
@@ -547,6 +593,15 @@ function RouteComponent() {
               checklist={SEGMENTATION_CHECKLIST}
               tips={SEGMENTATION_TIPS}
             />
+          )}
+
+          {currentStep === "select-policies" && (
+            <div key="select-policies" className="space-y-4">
+              {clausesData && Array.isArray(clausesData) && (
+                <ClauseDisplay clauses={clausesData} />
+              )}
+              <PolicySelector onContinue={handleRunComplianceCheck} />
+            </div>
           )}
 
           {currentStep === "compliance" && (

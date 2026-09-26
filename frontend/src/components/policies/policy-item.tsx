@@ -59,6 +59,9 @@ export function PolicyItem({
                 {format(new Date(policy.updated_at), "MMM d, yyyy HH:mm")}
               </span>
               <span>By: {policy.created_by}</span>
+              {policy.source_policy_id && (
+                <span className="italic">Imported from discovery</span>
+              )}
             </div>
           </div>
           <div

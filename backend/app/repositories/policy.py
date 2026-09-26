@@ -1,8 +1,10 @@
+import re
 from typing import List, Optional
 from beanie import PydanticObjectId
+from beanie.operators import Or, RegEx
 from datetime import datetime
 from app.models.policy import Template,  PoStatus  ,Clause
-from app.dto.policy import TemplateCreateSchema, TemplateUpdateSchema
+from app.dto.policy import TemplateCreateSchema, TemplateUpdateSchema, TemplateFacetsSchema
 from app.services.embedding import ResponseSchema, TextDocumentProcessor
 
 
@@ -31,13 +33,67 @@ class TemplateRepository:
         )
 
     @staticmethod
-    async def list_templates(country: Optional[str] = None, policy_type: Optional[str] = None) -> List[Template]:
+    async def list_templates(
+        country: Optional[str] = None,
+        policy_type: Optional[str] = None,
+        q: Optional[str] = None,
+        status: Optional[PoStatus] = None,
+        created_by: Optional[str] = None,
+    ) -> List[Template]:
         query = Template.find({})
         if country:
             query = query.find(Template.country == country)
         if policy_type:
             query = query.find(Template.policy_type == policy_type)
+        if status:
+            query = query.find(Template.status == status)
+        else:
+            query = query.find(Template.status != PoStatus.DELETED)
+        if created_by:
+            # Scopes to "my library" (the caller's own created/imported
+            # policies) — omitted entirely for the global discovery browse.
+            query = query.find(Template.created_by == created_by)
+        if q:
+            # Escape so a literal substring search can't be broken (e.g. an
+            # unmatched "[") or turned into an expensive regex pattern.
+            escaped_q = re.escape(q)
+            query = query.find(
+                Or(RegEx(Template.name, escaped_q, "i"), RegEx(Template.description, escaped_q, "i"))
+            )
         return await query.to_list()
+
+    @staticmethod
+    async def get_facets() -> TemplateFacetsSchema:
+        templates = await Template.find(Template.status != PoStatus.DELETED).to_list()
+        countries = sorted({t.country for t in templates if t.country})
+        policy_types = sorted({t.policy_type for t in templates if t.policy_type})
+        return TemplateFacetsSchema(countries=countries, policy_types=policy_types)
+
+    @staticmethod
+    async def import_template(source_policy_id: str, custom_name: str, created_by: str) -> Optional[Template]:
+        source = await Template.get(source_policy_id)
+        if not source:
+            return None
+        cloned_clauses = [
+            Clause(
+                title=c.title,
+                text=c.text,
+                numeric_limits=c.numeric_limits,
+                mandatory=c.mandatory,
+            )
+            for c in source.clauses
+        ]
+        clone = Template(
+            name=custom_name,
+            country=source.country,
+            policy_type=source.policy_type,
+            description=source.description,
+            clauses=cloned_clauses,
+            created_by=created_by,
+            status=PoStatus.ACTIVE,
+            source_policy_id=str(source.id),
+        )
+        return await TemplateRepository.create(clone)
 
     @staticmethod
     async def update(template_id: str, update_data: TemplateUpdateSchema) -> Optional[Template]:

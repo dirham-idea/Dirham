@@ -291,7 +291,8 @@ export const contractActions = {
   },
 
   // Run compliance check on a contract — same enqueue-and-drive-to-completion
-  // pattern as extractClauses (see compliance_check_endpoint).
+  // pattern as extractClauses (see compliance_check_endpoint), optionally
+  // scoped to a set of saved policies.
   async complianceCheck(
     id: string,
     onUpdate?: (
@@ -304,7 +305,8 @@ export const contractActions = {
         recommendation: string;
         required_actions: string[];
       }>
-    ) => void
+    ) => void,
+    policyIds?: string[]
   ): Promise<{
     status: string;
     compliance_score: number;
@@ -314,7 +316,12 @@ export const contractActions = {
     recommendation: string;
     required_actions: string[];
   }> {
-    return jobsActions.runJob(`/contract/${id}/compliance-check`, onUpdate);
+    return jobsActions.runJob(
+      `/contract/${id}/compliance-check`,
+      onUpdate,
+      undefined,
+      { policy_ids: policyIds && policyIds.length > 0 ? policyIds : null }
+    );
   },
 
   // Re-enqueues whichever stage crashed for a contract stuck in

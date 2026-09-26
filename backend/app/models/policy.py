@@ -23,7 +23,7 @@ class Clause(BaseModel):
 
 
 class Template(Document):
-    # template_id: Optional[str] = None 
+    # template_id: Optional[str] = None
     name: str
     country: str
     policy_type: str
@@ -34,6 +34,7 @@ class Template(Document):
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
     status: PoStatus = PoStatus.DRAFT
+    source_policy_id: Optional[str] = None
 
     class Settings:
-        name = "templates"                                                                                           
+        name = "templates"

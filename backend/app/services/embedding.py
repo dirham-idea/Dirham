@@ -7,7 +7,7 @@ from qdrant_client.models import PointStruct
 from pydantic import BaseModel
 from app.dto.policy import ClauseResponse
 from app.models.policy import Template
-from qdrant_client.models import VectorParams,Distance
+from qdrant_client.models import VectorParams, Distance, Filter, FieldCondition, MatchAny
 
 
 EMBEDDING_VECTOR_SIZE = 768
@@ -137,3 +137,45 @@ class TextDocumentProcessor:
 
         except Exception as e:
             return ResponseSchema(success=False, message=f"Failed to retrieve policies: {str(e)}", data=None)
+
+    @staticmethod
+    async def retrieve_clauses_by_template_ids(
+        template_ids: List[str], document_text: str, top_k: int = 20
+    ) -> ResponseSchema:
+        """Search Qdrant for clauses similar to the input text, scoped to a specific set of templates."""
+        if TextDocumentProcessor.qdrant is None or TextDocumentProcessor.embed_client is None:
+            return ResponseSchema(success=False, message="Clients not initialized", data=None)
+
+        if not template_ids:
+            return ResponseSchema(success=True, message="No templates selected", data=[])
+
+        try:
+            query_vector: List[float] = _embed(document_text)
+
+            results = await TextDocumentProcessor.qdrant.search(
+                collection_name=TextDocumentProcessor.collection_name,
+                query_vector=query_vector,
+                query_filter=Filter(
+                    must=[FieldCondition(key="template_id", match=MatchAny(any=template_ids))]
+                ),
+                limit=top_k,
+            )
+
+            formatted: List[ClauseResponse] = [
+                ClauseResponse(
+                    clause_id=str(r.payload.get("clause_id", r.id)),
+                    template_id=str(r.payload.get("template_id", "")),
+                    title=str(r.payload.get("title", "")),
+                    text=str(r.payload.get("text", "")),
+                    score=str(r.score),
+                    country=str(r.payload.get("country", "")),
+                    policy_type=str(r.payload.get("policy_type", "")),
+                    version=str(r.payload.get("version", "")),
+                )
+                for r in results
+            ]
+
+            return ResponseSchema(success=True, message="Policies retrieved successfully", data=formatted)
+
+        except Exception as e:
+            return ResponseSchema(success=False, message=f"Failed to retrieve clauses: {str(e)}", data=None)
