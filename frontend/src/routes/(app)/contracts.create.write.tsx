@@ -9,12 +9,9 @@ import {
   ShieldCheckIcon,
   CheckCircle2Icon,
 } from "lucide-react";
-import {
-  mockClauseSuggestions,
-  mockTemplates,
-  getTemplateContent,
-} from "@/lib/mocks";
+import { mockTemplates, getTemplateContent } from "@/lib/mocks";
 import type { ClauseSuggestion } from "@/lib/mocks";
+import { suggestionsActions } from "@/actions/suggestions";
 import { MetadataForm } from "@/components/editor/metadata-form";
 import { TextEditor } from "@/components/editor/text-editor";
 import { ClauseSuggestions } from "@/components/editor/clause-suggestions";
@@ -68,18 +65,27 @@ const processingSteps = [
   },
 ];
 
-// Mock function to fetch suggestions - replace with actual API call later
+interface SuggestionsResult {
+  suggestions: ClauseSuggestion[];
+  paragraph?: string;
+}
+
 const fetchSuggestions = async (
   content: string,
   query?: string
-): Promise<ClauseSuggestion[]> => {
-  console.log(`Analyzing ${content.length} characters for suggestions...`);
-  console.log(`Query: ${query}`);
+): Promise<SuggestionsResult> => {
+  const response = await suggestionsActions.generateSuggestions(content, query);
 
-  // Simulate API delay
-  await new Promise((resolve) => setTimeout(resolve, 1000));
-
-  return [...mockClauseSuggestions].sort(() => Math.random() - 0.5).slice(0, 4);
+  return {
+    paragraph: response.paragraph,
+    suggestions: response.suggestions.map((s, index) => ({
+      id: `${index}-${s.title}`,
+      title: s.title,
+      type: s.action,
+      content: s.body,
+      tags: s.tags.map((t) => t.name),
+    })),
+  };
 };
 
 function RouteComponent() {
@@ -462,7 +468,8 @@ function RouteComponent() {
             className="max-h-[calc(95vh-4rem)]"
           >
             <ClauseSuggestions
-              suggestions={suggestionsMutation.data || []}
+              suggestions={suggestionsMutation.data?.suggestions || []}
+              paragraph={suggestionsMutation.data?.paragraph}
               onInsertClause={handleInsertClause}
               onAskAI={handleAskAI}
               isLoading={suggestionsMutation.isPending}
