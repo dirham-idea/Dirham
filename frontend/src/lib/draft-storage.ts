@@ -1,9 +1,17 @@
+import type { ClauseSuggestion } from "@/lib/mocks";
+
 const DRAFT_KEY = "cip:contract-draft";
 
 export interface StoredDraft {
   content: string;
   metadata: { title: string; category: string };
   savedAt: string;
+  // Persisted so a page reload (HMR during dev, or a real browser refresh)
+  // doesn't throw away already-generated suggestions and trigger a fresh,
+  // slow regeneration for content that hasn't actually changed.
+  suggestions?: ClauseSuggestion[];
+  suggestionsParagraph?: string;
+  insertedSuggestionIds?: string[];
 }
 
 export function loadDraft(): StoredDraft | null {
