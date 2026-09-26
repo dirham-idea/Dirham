@@ -1,16 +1,16 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { Loader2, Mail, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { AuthLayout, AuthField } from "@/components/auth/auth-layout";
 import { login } from "@/actions/auth";
 import { extractErrorMessage } from "@/actions/api";
 import { currentUserQueryOptions } from "@/routes/(app)/route";
 
 export const Route = createFileRoute("/login")({
-  validateSearch: (search: Record<string, unknown>) => ({
-    redirect: (search.redirect as string) || "/dashboard",
+  validateSearch: (search: Record<string, unknown>): { redirect?: string } => ({
+    redirect: typeof search.redirect === "string" ? search.redirect : undefined,
   }),
   component: LoginPage,
 });
@@ -19,6 +19,7 @@ function LoginPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { redirect } = Route.useSearch();
+  const redirectTo = redirect || "/dashboard";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -27,65 +28,73 @@ function LoginPage() {
     mutationFn: login,
     onSuccess: (user) => {
       queryClient.setQueryData(currentUserQueryOptions.queryKey, user);
-      navigate({ to: redirect });
+      navigate({ to: redirectTo });
     },
     onError: (err) => setError(extractErrorMessage(err)),
   });
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-6">
+    <AuthLayout
+      title="Welcome back"
+      subtitle="Sign in to your account to continue"
+      footer={
+        <>
+          Don't have an account?{" "}
+          <Link to="/register" className="text-primary font-semibold hover:underline">
+            Create one
+          </Link>
+        </>
+      }
+    >
       <form
         onSubmit={(e) => {
           e.preventDefault();
           setError(null);
           loginMutation.mutate({ email, password });
         }}
-        className="w-full max-w-sm space-y-6 border rounded-2xl p-8 shadow-island bg-card"
+        className="space-y-3"
       >
-        <div className="space-y-1 text-center">
-          <h1 className="text-2xl font-bold font-title">Sign in</h1>
-          <p className="text-sm text-muted-foreground">
-            Welcome back to Contract Intelligence Platform
+        <AuthField
+          id="email"
+          label="Email"
+          icon={Mail}
+          type="email"
+          placeholder="you@company.com"
+          required
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          autoComplete="email"
+          autoFocus
+        />
+
+        <AuthField
+          id="password"
+          label="Password"
+          icon={Lock}
+          type="password"
+          placeholder="••••••••"
+          required
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          autoComplete="current-password"
+        />
+
+        {error && (
+          <p className="text-sm text-destructive bg-destructive/10 rounded-lg px-3 py-2">
+            {error}
           </p>
-        </div>
+        )}
 
-        <div className="space-y-2">
-          <Label htmlFor="email">Email</Label>
-          <Input
-            id="email"
-            type="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            autoComplete="email"
-          />
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="password">Password</Label>
-          <Input
-            id="password"
-            type="password"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete="current-password"
-          />
-        </div>
-
-        {error && <p className="text-sm text-destructive">{error}</p>}
-
-        <Button type="submit" className="w-full font-bold" disabled={loginMutation.isPending}>
-          {loginMutation.isPending ? "Signing in..." : "Sign in"}
+        <Button
+          type="submit"
+          size="lg"
+          className="w-full h-11 rounded-xl font-bold text-black mt-2"
+          disabled={loginMutation.isPending}
+        >
+          {loginMutation.isPending && <Loader2 className="animate-spin" />}
+          Sign in
         </Button>
-
-        <p className="text-sm text-center text-muted-foreground">
-          Don't have an account?{" "}
-          <Link to="/register" className="text-primary font-medium">
-            Register
-          </Link>
-        </p>
       </form>
-    </div>
+    </AuthLayout>
   );
 }
