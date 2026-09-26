@@ -1,4 +1,4 @@
-COMPOSE_FILE = docker-compose.dev.yml
+COMPOSE_FILE = docker-compose.yml
 
 .PHONY: up down logs build restart shell
 
