@@ -1,12 +1,16 @@
+from beanie import PydanticObjectId
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.deps.deps import get_current_user
+from app.deps.roles import require_contract_role
+from app.models.documentUploaded import ContractDocument
 from app.models.organization import Role
 from app.models.user import User
-from app.services.activity import get_activity_feed, verify_org_chain
+from app.services.activity import get_activity_feed, get_contract_activity_feed, verify_org_chain
 from app.services.organizations import get_or_create_personal_org, get_user_role_in_org
 
 router = APIRouter(prefix="/activity", tags=["Activity"])
+contract_activity_router = APIRouter(tags=["Activity"])
 
 
 def _entry_response(entry) -> dict:
@@ -43,3 +47,14 @@ async def verify_activity(user: User = Depends(get_current_user)):
         raise HTTPException(status_code=403, detail="Requires admin role")
 
     return await verify_org_chain(str(org.id))
+
+
+@contract_activity_router.get("/contract/{contract_id}/activity")
+async def list_contract_activity(
+    contract_id: PydanticObjectId,
+    skip: int = Query(0),
+    limit: int = Query(50),
+    _contract: ContractDocument = Depends(require_contract_role(Role.VIEWER)),
+):
+    entries = await get_contract_activity_feed(str(contract_id), skip=skip, limit=limit)
+    return [_entry_response(e) for e in entries]

@@ -24,4 +24,10 @@ export const activityActions = {
   verifyChain(): Promise<VerifyResult> {
     return api.get<VerifyResult>("/activity/verify");
   },
+
+  getContractFeed(contractId: string, skip = 0, limit = 50): Promise<ActivityEntry[]> {
+    return api.get<ActivityEntry[]>(
+      `/contract/${contractId}/activity?skip=${skip}&limit=${limit}`
+    );
+  },
 };

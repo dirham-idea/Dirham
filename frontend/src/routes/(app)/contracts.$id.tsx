@@ -36,6 +36,7 @@ import { OverviewContent } from "@/components/contracts/overview-content";
 import { CopilotAssistant } from "@/components/contracts/copilot-assistant";
 import { VersionHistory } from "@/components/contracts/version-history";
 import { CommentsPanel } from "@/components/contracts/comments-panel";
+import { ContractActivity } from "@/components/contracts/contract-activity";
 import { generateVersionHistory } from "@/lib/demo-versioning";
 import type { Clause } from "@/actions/contracts";
 import {
@@ -156,6 +157,7 @@ function RouteComponent() {
       { id: "clauses", label: "Clauses" },
       { id: "versions", label: "Versions" },
       { id: "comments", label: "Comments" },
+      { id: "activity", label: "Activity" },
       { id: "edit", label: "Edit" },
     ],
     defaultTab: "overview",
@@ -377,6 +379,7 @@ function RouteComponent() {
           { id: "clauses", label: "Clauses" },
           { id: "versions", label: "Versions" },
           { id: "comments", label: "Comments" },
+          { id: "activity", label: "Activity" },
           { id: "edit", label: "Edit" },
         ]}
         activeTab={activeTab}
@@ -415,6 +418,11 @@ function RouteComponent() {
         {/* Comments Tab */}
         <TabContent value="comments" activeTab={activeTab}>
           <CommentsPanel contractId={id} />
+        </TabContent>
+
+        {/* Activity Tab */}
+        <TabContent value="activity" activeTab={activeTab}>
+          <ContractActivity contractId={id} />
         </TabContent>
 
         {/* Edit Tab */}

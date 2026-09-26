@@ -60,6 +60,20 @@ async def get_activity_feed(org_id: str, skip: int = 0, limit: int = 50) -> list
     ).skip(skip).limit(limit).to_list()
 
 
+async def get_contract_activity_feed(
+    contract_id: str, skip: int = 0, limit: int = 50
+) -> list[ActivityLog]:
+    """
+    Per-contract timeline: every entry whose target is this contract —
+    both direct contract.* events (target_type="contract") and events on
+    things that belong to it, like comment.created, which also targets
+    the contract itself rather than the comment.
+    """
+    return await ActivityLog.find(
+        ActivityLog.target_type == "contract", ActivityLog.target_id == contract_id
+    ).sort("-created_at").skip(skip).limit(limit).to_list()
+
+
 async def verify_org_chain(org_id: str) -> dict:
     """
     Walks the org's chain in insertion order, recomputing each entry's
