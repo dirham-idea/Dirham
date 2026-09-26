@@ -18,6 +18,9 @@ import { contractActions } from "@/actions/contracts";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/(app)/contracts/create/upload")({
+  validateSearch: (search: Record<string, unknown>): { mode?: "scan" } => ({
+    mode: search.mode === "scan" ? "scan" : undefined,
+  }),
   component: RouteComponent,
 });
 
@@ -52,6 +55,7 @@ const steps = [
 
 function RouteComponent() {
   const navigate = useNavigate();
+  const { mode } = Route.useSearch();
   const [dragActive, setDragActive] = useState(false);
   const [currentStep, setCurrentStep] = useState<UploadStep>("upload");
   const [progress, setProgress] = useState(0);
@@ -187,6 +191,7 @@ function RouteComponent() {
               onDragStateChange={setDragActive}
               selectedFiles={selectedFiles}
               onRemoveFile={handleRemoveFile}
+              autoOpenScan={mode === "scan"}
             />
             {selectedFiles.length > 0 && (
               <div className="flex items-center justify-end gap-3 mt-6">

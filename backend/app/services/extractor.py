@@ -9,14 +9,18 @@ import pypdfium2 as pdfium
 from app.config import get_config, Config 
 
 
+SCANNED_IMAGE_EXTENSIONS = {'.jpg', '.jpeg', '.png', '.webp', '.heic', '.bmp', '.tiff'}
+
+
 class DocumentExtractor:
     """
     A worker class responsible for extracting text from documents.
-    It supports DOCX and PDF (with digital text preference and OCR fallback).
+    It supports DOCX, PDF (with digital text preference and OCR fallback),
+    and scanned images (photographed/scanned documents, via OCR).
     """
     def __init__(self, config: Config):
         self.config = config
-        
+
         # 1. Configure Tesseract Path
         if self.config.ocr.tesseract_path:
             pytesseract.pytesseract.tesseract_cmd = self.config.ocr.tesseract_path
@@ -24,7 +28,7 @@ class DocumentExtractor:
     def extract(self, file_path: Path) -> str:
         """
         Main method to extract text based on file extension.
-        
+
         Args:
             file_path: The Path object pointing to the document.
 
@@ -32,11 +36,14 @@ class DocumentExtractor:
             The extracted text content or an error message.
         """
         file_path = Path(file_path)
-        
-        if file_path.suffix.lower() == '.pdf':
+        suffix = file_path.suffix.lower()
+
+        if suffix == '.pdf':
             return self._extract_pdf(file_path)
-        elif file_path.suffix.lower() == '.docx':
+        elif suffix == '.docx':
             return self._extract_docx(file_path)
+        elif suffix in SCANNED_IMAGE_EXTENSIONS:
+            return self._ocr_image(file_path)
         else:
             return f"Error: Unsupported file format {file_path.suffix}."
 
@@ -117,6 +124,24 @@ class DocumentExtractor:
             return f"Error: Tesseract not found. Check TESSERACT_PATH in config and ensure Tesseract is installed."
         except Exception as e:
             return f"Error during PDF OCR extraction: {e}"
+
+    def _ocr_image(self, file_path: Path) -> str:
+        """Performs Tesseract OCR directly on a scanned/photographed document image."""
+
+        ocr_config = self.config.ocr
+        tesseract_args = (
+            f'--oem 3 --psm {ocr_config.psm_mode} -l {ocr_config.language}'
+        )
+
+        try:
+            print(f"Processing scanned image with OCR: {file_path.name}")
+            with Image.open(file_path) as pil_image:
+                pil_image = pil_image.convert("RGB")
+                return pytesseract.image_to_string(pil_image, config=tesseract_args)
+        except pytesseract.TesseractNotFoundError:
+            return f"Error: Tesseract not found. Check TESSERACT_PATH in config and ensure Tesseract is installed."
+        except Exception as e:
+            return f"Error during image OCR extraction: {e}"
 
 
 # --- Worker Function ---

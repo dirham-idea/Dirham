@@ -1,6 +1,6 @@
-import { useCallback, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { motion } from "motion/react";
-import { UploadIcon, FileTextIcon, XIcon, Folder } from "lucide-react";
+import { UploadIcon, FileTextIcon, XIcon, Folder, ScanLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -10,6 +10,8 @@ interface UploadDropzoneProps {
   onDragStateChange: (active: boolean) => void;
   selectedFiles?: File[];
   onRemoveFile?: (index: number) => void;
+  /** Immediately open the device camera/scan picker on mount (e.g. arrived via a "Scan Document" shortcut). */
+  autoOpenScan?: boolean;
 }
 
 const ACCEPTED_FILE_TYPES = {
@@ -18,6 +20,10 @@ const ACCEPTED_FILE_TYPES = {
     ".docx",
   ],
   "text/plain": [".txt"],
+  "image/jpeg": [".jpg", ".jpeg"],
+  "image/png": [".png"],
+  "image/webp": [".webp"],
+  "image/heic": [".heic"],
 };
 
 const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
@@ -28,8 +34,18 @@ export default function UploadDropzone({
   onDragStateChange,
   selectedFiles = [],
   onRemoveFile,
+  autoOpenScan = false,
 }: UploadDropzoneProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const scanInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (autoOpenScan) {
+      scanInputRef.current?.click();
+    }
+    // Only ever auto-open once, right after arriving via the scan shortcut.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const validateFiles = (files: File[]): File[] => {
     return files.filter((file) => {
@@ -94,6 +110,10 @@ export default function UploadDropzone({
     fileInputRef.current?.click();
   };
 
+  const handleSelectScanClick = () => {
+    scanInputRef.current?.click();
+  };
+
   const formatFileSize = (bytes: number): string => {
     if (bytes === 0) return "0 Bytes";
     const k = 1024;
@@ -141,18 +161,33 @@ export default function UploadDropzone({
               id="file-upload"
               className="hidden"
               multiple
-              accept=".pdf,.docx,.txt"
+              accept=".pdf,.docx,.txt,.jpg,.jpeg,.png,.webp,.heic"
+              onChange={handleFileInput}
+            />
+            <input
+              ref={scanInputRef}
+              type="file"
+              id="scan-upload"
+              className="hidden"
+              accept="image/*"
+              capture="environment"
               onChange={handleFileInput}
             />
 
-            <Button onClick={handleSelectClick} size="lg">
-              Select Files
-            </Button>
+            <div className="flex items-center justify-center gap-3">
+              <Button onClick={handleSelectClick} size="lg">
+                Select Files
+              </Button>
+              <Button onClick={handleSelectScanClick} size="lg" variant="outline">
+                <ScanLine className="size-4" />
+                Scan Document
+              </Button>
+            </div>
 
             <div className="mt-6 flex items-center justify-center gap-4 text-sm text-muted-foreground">
               <div className="flex items-center gap-1.5">
                 <FileTextIcon className="size-4" />
-                <span>PDF, DOCX, TXT</span>
+                <span>PDF, DOCX, TXT, Images</span>
               </div>
               <span>•</span>
               <span>Max 50MB</span>

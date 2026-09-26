@@ -151,7 +151,7 @@ class Settings(BaseSettings):
     OCR_LANGUAGE: str = "eng+ara" 
     OCR_DPI: int = 300 
     MAX_UPLOAD_SIZE: int = 50 * 1024 * 1024  # 50MB
-    ALLOWED_EXTENSIONS: list = [".pdf", ".docx", ".doc"]
+    ALLOWED_EXTENSIONS: list = [".pdf", ".docx", ".doc", ".jpg", ".jpeg", ".png", ".webp", ".heic", ".bmp", ".tiff"]
     UPLOAD_TEMP_DIR: str = "/tmp/contract_uploads"
     CHROMA_PERSIST_DIR: str = "./data/chroma"
     CHROMA_COLLECTION_NAME: str = "contract_templates"
