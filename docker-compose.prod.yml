@@ -1,0 +1,33 @@
+# Production overrides: `make prod` (docker compose -f docker-compose.yml -f docker-compose.prod.yml)
+# - no source bind mounts, no --reload, frontend served as a static nginx build
+services:
+  backend:
+    volumes: !reset []
+    command: ["uv", "run", "--no-sync", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2"]
+    environment:
+      ENV: production
+    restart: unless-stopped
+
+  worker:
+    volumes: !reset []
+    command: ["uv", "run", "--no-sync", "python", "-m", "app.worker"]
+    environment:
+      ENV: production
+
+  frontend:
+    image: derham-frontend:prod
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8000}
+    # The static build only needs VITE_* at build time — don't ship backend secrets into it.
+    env_file: !reset []
+    volumes: !reset []
+    command: !reset []
+    working_dir: /
+    environment:
+      NODE_ENV: production
+    ports: !override
+      - "3001:3000"
+    restart: unless-stopped
