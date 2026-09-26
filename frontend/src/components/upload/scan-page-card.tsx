@@ -139,6 +139,14 @@ export function ScanPageCard({
           <span className="text-[11px] font-medium">Combine</span>
         </button>
       </div>
+
+      {isOver && (
+        <div className="absolute inset-0 flex items-center justify-center bg-primary/20 pointer-events-none">
+          <span className="px-3 py-1.5 rounded-full bg-primary text-primary-foreground text-xs font-medium shadow-island">
+            Combine here
+          </span>
+        </div>
+      )}
     </div>
   );
 }
