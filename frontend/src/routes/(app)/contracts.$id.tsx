@@ -225,8 +225,7 @@ function RouteComponent() {
   }, [content, debouncedFetchSuggestions, suggestionsMutation.mutate]);
 
   const handleInsertClause = (clause: ClauseSuggestion) => {
-    const newContent =
-      content + (content ? "\n\n" : "") + `${clause.type}:\n${clause.content}`;
+    const newContent = content + (content ? "\n\n" : "") + clause.content;
     setContent(newContent);
     setTimeout(() => {
       if (textareaRef.current) {
