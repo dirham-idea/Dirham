@@ -1,9 +1,11 @@
-import { Cpu, Database, Link2, Languages } from "lucide-react";
+import { Cpu, Database, Translate, Key, type Icon } from "@phosphor-icons/react";
+import { motion } from "motion/react";
+import { fadeUp, slideIn, viewport } from "./motion-variants";
 
 type Technology = {
   title: string;
   description: string;
-  icon: React.ComponentType<{ size?: number; className?: string }>;
+  icon: Icon;
   tags: string[];
 };
 
@@ -27,14 +29,14 @@ function TechStack() {
       title: "Multilingual NLP",
       description:
         "Native support for English and Arabic with specialized models for accurate translation and analysis.",
-      icon: Languages,
+      icon: Translate,
       tags: ["Arabic", "English", "i18n"],
     },
     {
       title: "Secure Infrastructure",
       description:
         "Enterprise-grade security with immutable hash storage, version control, and transparent audit trails.",
-      icon: Link2,
+      icon: Key,
       tags: ["Encryption", "Audit Trail", "Compliance"],
     },
   ];
@@ -42,23 +44,36 @@ function TechStack() {
   return (
     <div className="w-full py-20 px-4">
       <div className="max-w-7xl mx-auto flex flex-col items-center gap-16">
-        <div className="text-center space-y-4 max-w-3xl">
+        <motion.div
+          initial="hidden"
+          whileInView="visible"
+          viewport={viewport}
+          variants={fadeUp}
+          className="text-center space-y-4 max-w-3xl"
+        >
           <h2 className="text-5xl font-extrabold">
             Enterprise-Grade <span className="text-primary">Technology</span>
           </h2>
           <p className="text-xl text-[#6B7280]">
             Built on cutting-edge AI technology for security, accuracy, and scale
           </p>
-        </div>
+        </motion.div>
 
         <div className="w-full max-w-5xl mx-auto">
           <ul className="divide-y divide-gray-200 rounded-2xl border border-gray-200 overflow-hidden bg-white/60 backdrop-blur-sm">
             {technologies.map((tech, index) => (
-              <li key={index} className="p-6 md:p-8">
+              <motion.li
+                key={index}
+                initial="hidden"
+                whileInView="visible"
+                viewport={viewport}
+                variants={slideIn(index % 2 === 0)}
+                className="p-6 md:p-8"
+              >
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
                   <div className="md:col-span-2 flex items-center gap-4">
                     <div className="size-12 rounded-xl bg-primary text-white flex items-center justify-center shadow-md">
-                      <tech.icon size={22} />
+                      <tech.icon size={22} weight="duotone" />
                     </div>
                     <h3 className="text-xl font-extrabold md:hidden">{tech.title}</h3>
                   </div>
@@ -77,7 +92,7 @@ function TechStack() {
                     ))}
                   </div>
                 </div>
-              </li>
+              </motion.li>
             ))}
           </ul>
         </div>
