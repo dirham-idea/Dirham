@@ -1,6 +1,7 @@
 from typing import Optional
 
 from beanie import PydanticObjectId
+from beanie.operators import In
 
 from app.models.organization import Invite, InviteStatus, Membership, Organization, Role
 from app.models.user import User
@@ -37,6 +38,84 @@ async def get_user_role_in_org(user_id: str, org_id: str) -> Optional[Role]:
 
 async def list_org_members(org_id: str) -> list[Membership]:
     return await Membership.find(Membership.org_id == org_id).to_list()
+
+
+async def list_org_members_detailed(org_id: str) -> list[dict]:
+    """Members joined with their user info — the raw Membership rows only
+    carry user_id, which isn't useful for a UI to render on its own."""
+    memberships = await list_org_members(org_id)
+    if not memberships:
+        return []
+
+    users = await User.find(
+        In(User.id, [PydanticObjectId(m.user_id) for m in memberships])
+    ).to_list()
+    users_by_id = {str(u.id): u for u in users}
+
+    return [
+        {
+            "user_id": m.user_id,
+            "role": m.role.value,
+            "email": users_by_id[m.user_id].email if m.user_id in users_by_id else None,
+            "full_name": users_by_id[m.user_id].full_name if m.user_id in users_by_id else None,
+        }
+        for m in memberships
+    ]
+
+
+async def list_pending_invites(org_id: str) -> list[Invite]:
+    return await Invite.find(
+        Invite.org_id == org_id, Invite.status == InviteStatus.PENDING
+    ).to_list()
+
+
+async def remove_member(org_id: str, user_id: str) -> bool:
+    """Removes a member. Refuses to remove the org's last remaining admin —
+    an org with zero admins can never manage itself again."""
+    membership = await Membership.find_one(
+        Membership.user_id == user_id, Membership.org_id == org_id
+    )
+    if not membership:
+        return False
+
+    if membership.role == Role.ADMIN:
+        admin_count = await Membership.find(
+            Membership.org_id == org_id, Membership.role == Role.ADMIN
+        ).count()
+        if admin_count <= 1:
+            raise ValueError("Cannot remove the last admin of an organization")
+
+    await membership.delete()
+    return True
+
+
+async def change_member_role(org_id: str, user_id: str, new_role: Role) -> Optional[Membership]:
+    """Refuses to demote the org's last remaining admin, same reasoning as
+    remove_member."""
+    membership = await Membership.find_one(
+        Membership.user_id == user_id, Membership.org_id == org_id
+    )
+    if not membership:
+        return None
+
+    if membership.role == Role.ADMIN and new_role != Role.ADMIN:
+        admin_count = await Membership.find(
+            Membership.org_id == org_id, Membership.role == Role.ADMIN
+        ).count()
+        if admin_count <= 1:
+            raise ValueError("Cannot demote the last admin of an organization")
+
+    membership.role = new_role
+    await membership.save()
+    return membership
+
+
+async def cancel_invite(org_id: str, invite_id: str) -> bool:
+    invite = await Invite.get(PydanticObjectId(invite_id))
+    if not invite or invite.org_id != org_id or invite.status != InviteStatus.PENDING:
+        return False
+    await invite.delete()
+    return True
 
 
 async def create_or_rename_org(user_id: str, name: str) -> Organization:
