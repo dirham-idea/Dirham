@@ -3,9 +3,14 @@ import { PDFDocument, type PDFImage } from "pdf-lib";
 /**
  * Combines groups of page images into a single multi-page PDF — one PDF page
  * per group. A group with more than one image (the user dragged photos
- * together to combine them) gets all of its images stacked vertically onto
- * that one page, scaled to a common width; a single-image group is just that
- * image at its own size.
+ * together to combine them) gets all of its images composited onto that one
+ * page; a single-image group is just that image at its own size.
+ *
+ * The composite direction follows how the photos were actually shot: when
+ * every image in the group is landscape, they're placed side by side (a
+ * landscape photo is usually one half of a wide spread); otherwise they're
+ * stacked vertically (the common case — one portrait photo per section of a
+ * tall page).
  *
  * We do this client-side so scanned pages ride the existing single-file
  * upload + OCR pipeline unchanged: the backend already OCRs multi-page PDFs
@@ -30,29 +35,66 @@ export async function buildPdfFromImageGroups(
       );
     }
 
-    const pageWidth = Math.max(...embedded.map((img) => img.width));
-    const scaledHeights = embedded.map(
-      (img) => img.height * (pageWidth / img.width)
-    );
-    const pageHeight = scaledHeights.reduce((sum, h) => sum + h, 0);
-
-    const page = pdfDoc.addPage([pageWidth, pageHeight]);
-
-    let yFromTop = 0;
-    embedded.forEach((img, i) => {
-      const height = scaledHeights[i];
-      page.drawImage(img, {
-        x: 0,
-        y: pageHeight - yFromTop - height,
-        width: pageWidth,
-        height,
-      });
-      yFromTop += height;
-    });
+    const allLandscape = embedded.every((img) => img.width >= img.height);
+    if (allLandscape) {
+      composeSideBySide(pdfDoc, embedded);
+    } else {
+      composeStacked(pdfDoc, embedded);
+    }
   }
 
   const pdfBytes = await pdfDoc.save();
   return new File([pdfBytes as BlobPart], fileName, { type: "application/pdf" });
+}
+
+/** Stacks images vertically, each scaled to a common width. */
+function composeStacked(pdfDoc: PDFDocument, embedded: PDFImage[]) {
+  const pageWidth = Math.max(...embedded.map((img) => img.width));
+  const scaledHeights = embedded.map(
+    (img) => img.height * (pageWidth / img.width)
+  );
+  const pageHeight = scaledHeights.reduce((sum, h) => sum + h, 0);
+
+  const page = pdfDoc.addPage([pageWidth, pageHeight]);
+
+  let yFromTop = 0;
+  embedded.forEach((img, i) => {
+    const height = scaledHeights[i];
+    page.drawImage(img, {
+      x: 0,
+      y: pageHeight - yFromTop - height,
+      width: pageWidth,
+      height,
+    });
+    yFromTop += height;
+  });
+
+  return page;
+}
+
+/** Places images side by side, each scaled to a common height. */
+function composeSideBySide(pdfDoc: PDFDocument, embedded: PDFImage[]) {
+  const pageHeight = Math.max(...embedded.map((img) => img.height));
+  const scaledWidths = embedded.map(
+    (img) => img.width * (pageHeight / img.height)
+  );
+  const pageWidth = scaledWidths.reduce((sum, w) => sum + w, 0);
+
+  const page = pdfDoc.addPage([pageWidth, pageHeight]);
+
+  let xFromLeft = 0;
+  embedded.forEach((img, i) => {
+    const width = scaledWidths[i];
+    page.drawImage(img, {
+      x: xFromLeft,
+      y: 0,
+      width,
+      height: pageHeight,
+    });
+    xFromLeft += width;
+  });
+
+  return page;
 }
 
 /**
