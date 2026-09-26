@@ -1,4 +1,4 @@
-import { ListIcon } from "lucide-react";
+import { ListIcon, FileSearchIcon } from "lucide-react";
 import { ClauseItem } from "./clause-item";
 
 interface Clause {
@@ -14,16 +14,39 @@ interface Clause {
 interface ClauseListProps {
   clauses: Clause[];
   onRegenerateClick?: (clause: Clause) => void;
+  // Whether clause extraction has actually run for this contract — lets us
+  // tell "hasn't been processed yet" apart from "was processed and
+  // genuinely found nothing" (e.g. a blank/unreadable scan), which used to
+  // show the same generic message either way.
+  hasBeenProcessed?: boolean;
 }
 
-export function ClauseList({ clauses, onRegenerateClick }: ClauseListProps) {
+export function ClauseList({
+  clauses,
+  onRegenerateClick,
+  hasBeenProcessed = true,
+}: ClauseListProps) {
   if (!clauses || clauses.length === 0) {
+    if (!hasBeenProcessed) {
+      return (
+        <div className="text-center py-12 text-muted-foreground">
+          <ListIcon className="size-12 mx-auto mb-4 opacity-50" />
+          <p>No clauses extracted yet</p>
+          <p className="text-xs mt-2">
+            Clauses will appear here after processing
+          </p>
+        </div>
+      );
+    }
+
     return (
       <div className="text-center py-12 text-muted-foreground">
-        <ListIcon className="size-12 mx-auto mb-4 opacity-50" />
-        <p>No clauses extracted yet</p>
-        <p className="text-xs mt-2">
-          Clauses will appear here after processing
+        <FileSearchIcon className="size-12 mx-auto mb-4 opacity-50" />
+        <p>No clauses were found in this document</p>
+        <p className="text-xs mt-2 max-w-sm mx-auto">
+          The AI read through the whole document but couldn't find any
+          contract clauses — this usually means the scan came out blank or
+          unreadable, or the document isn't actually a contract.
         </p>
       </div>
     );

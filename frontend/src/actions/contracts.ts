@@ -210,6 +210,13 @@ export const contractActions = {
     return api.get<ContractDocument>(`/contract/${id}`);
   },
 
+  // URL of the original uploaded/scanned file (see GET /contract/{id}/file)
+  // — not every contract has one (hand-written drafts never had a real
+  // file), so callers should be ready for it to 404.
+  getFileUrl(id: string): string {
+    return `${api.baseUrl}/contract/${id}/file`;
+  },
+
   // Upload a new contract
   async uploadContract(
     formData: FormData,

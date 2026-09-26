@@ -15,6 +15,7 @@ from app.services.organizations import (
     list_pending_invites,
     remove_member,
 )
+from app.services.activity import log_activity
 
 router = APIRouter(prefix="/organizations", tags=["Organizations"])
 
@@ -72,6 +73,14 @@ async def invite_team(payload: BulkInviteRequest, user: User = Depends(get_curre
     Team settings page."""
     org = await get_or_create_personal_org(str(user.id), user.full_name)
     results = await bulk_invite(str(org.id), str(user.id), payload.emails, payload.role)
+    await log_activity(
+        org_id=str(org.id),
+        actor_id=str(user.id),
+        action_type="member.invited",
+        target_type="organization",
+        target_id=str(org.id),
+        metadata={"emails": payload.emails, "role": payload.role.value},
+    )
     return {"org_id": str(org.id), "results": results}
 
 
@@ -111,6 +120,15 @@ async def update_member_role(
         raise HTTPException(status_code=400, detail=str(e))
     if not membership:
         raise HTTPException(status_code=404, detail="Member not found")
+
+    await log_activity(
+        org_id=org_id,
+        actor_id=str(user.id),
+        action_type="member.role_changed",
+        target_type="user",
+        target_id=user_id,
+        metadata={"new_role": membership.role.value},
+    )
     return {"user_id": membership.user_id, "role": membership.role.value}
 
 
@@ -123,4 +141,13 @@ async def delete_member(user_id: str, user: User = Depends(get_current_user)):
         raise HTTPException(status_code=400, detail=str(e))
     if not ok:
         raise HTTPException(status_code=404, detail="Member not found")
+
+    await log_activity(
+        org_id=org_id,
+        actor_id=str(user.id),
+        action_type="member.removed",
+        target_type="user",
+        target_id=user_id,
+        metadata={},
+    )
     return {"status": "ok"}

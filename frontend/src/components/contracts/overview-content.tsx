@@ -11,11 +11,21 @@ import {
   Info,
   ListIcon,
   Circle,
+  FileImage,
+  ExternalLink,
 } from "lucide-react";
 import { getContractVersion } from "@/lib/demo-versioning";
+import { contractActions } from "@/actions/contracts";
 import { formatDate } from "date-fns";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion } from "motion/react";
+
+const IMAGE_EXTENSIONS = ["jpg", "jpeg", "png", "webp", "heic", "bmp", "tiff"];
+
+function getFileExtension(fileName?: string): string | null {
+  if (!fileName || !fileName.includes(".")) return null;
+  return fileName.split(".").pop()?.toLowerCase() || null;
+}
 
 interface Clause {
   clause_id: string;
@@ -315,6 +325,13 @@ export function OverviewContent({
               </div>
             </div>
           </motion.div>
+
+          {contract._id && (
+            <OriginalDocumentCard
+              contractId={contract._id}
+              fileName={contract.file_name}
+            />
+          )}
         </div>
 
         {/* Right Column - Clauses & Risks */}
@@ -582,5 +599,71 @@ export function OverviewContent({
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * Shows the real uploaded/scanned file (image or PDF), not just the OCR'd
+ * text — hand-written drafts never had a real file put into storage, so a
+ * 404 from GET /contract/{id}/file just means there's nothing to show here.
+ */
+function OriginalDocumentCard({
+  contractId,
+  fileName,
+}: {
+  contractId: string;
+  fileName?: string;
+}) {
+  const [status, setStatus] = useState<"loading" | "available" | "missing">(
+    "loading"
+  );
+  const fileUrl = contractActions.getFileUrl(contractId);
+  const extension = getFileExtension(fileName);
+  const isImage = extension ? IMAGE_EXTENSIONS.includes(extension) : false;
+  const isPdf = extension === "pdf";
+
+  useEffect(() => {
+    fetch(fileUrl, { method: "HEAD", credentials: "include" })
+      .then((res) => setStatus(res.ok ? "available" : "missing"))
+      .catch(() => setStatus("missing"));
+  }, [fileUrl]);
+
+  if (status !== "available" || (!isImage && !isPdf)) return null;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.2, delay: 0.17 }}
+      className="p-5 border rounded-xl shadow-island bg-card"
+    >
+      <div className="flex items-center justify-between mb-3">
+        <h3 className="text-sm font-semibold flex items-center gap-2 text-muted-foreground uppercase tracking-wide">
+          <FileImage className="size-4" />
+          Original Document
+        </h3>
+        <a
+          href={fileUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="text-xs text-primary hover:text-primary/80 hover:underline flex items-center gap-1"
+        >
+          Open <ExternalLink className="size-3" />
+        </a>
+      </div>
+      {isImage ? (
+        <img
+          src={fileUrl}
+          alt={fileName || "Original scanned document"}
+          className="w-full rounded-lg border object-contain max-h-96"
+        />
+      ) : (
+        <iframe
+          src={fileUrl}
+          title={fileName || "Original document"}
+          className="w-full h-96 rounded-lg border"
+        />
+      )}
+    </motion.div>
   );
 }

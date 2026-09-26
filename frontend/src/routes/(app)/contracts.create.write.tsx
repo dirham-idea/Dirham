@@ -9,6 +9,7 @@ import {
   ScanSearchIcon,
   ShieldCheckIcon,
   CheckCircle2Icon,
+  FileSearchIcon,
 } from "lucide-react";
 import { mockTemplates, getTemplateContent } from "@/lib/mocks";
 import type { ClauseSuggestion } from "@/lib/mocks";
@@ -44,7 +45,12 @@ interface DraftMetadata {
   category: string;
 }
 
-type ProcessingStep = "draft" | "segmentation" | "compliance" | "complete";
+type ProcessingStep =
+  | "draft"
+  | "segmentation"
+  | "no-clauses"
+  | "compliance"
+  | "complete";
 
 const processingSteps = [
   {
@@ -401,7 +407,18 @@ function RouteComponent() {
     (async () => {
       try {
         if (draft.activeStep === "segmentation") {
-          await runExtraction(draft.contractId!, draft.activeJobId);
+          const extraction = await runExtraction(
+            draft.contractId!,
+            draft.activeJobId
+          );
+          // Same zero-clause stop as handleContinue — don't resume into a
+          // compliance check that has nothing to check.
+          if (!extraction.clauses || extraction.clauses.length === 0) {
+            setCurrentStep("no-clauses");
+            setProgress(100);
+            updateDraft({ activeStep: undefined, activeJobId: undefined });
+            return;
+          }
           await runCompliance(draft.contractId!);
         } else if (draft.activeStep === "compliance") {
           await runCompliance(draft.contractId!, draft.activeJobId);
@@ -460,7 +477,20 @@ function RouteComponent() {
       // Steps 2 & 3: AI Segmentation, then Compliance Check — both durable
       // background jobs. The progress bar reflects the worker's actual
       // reported progress (SSE), not a guessed timer.
-      await runExtraction(contractId);
+      const extraction = await runExtraction(contractId);
+
+      // The AI read the text and found zero clauses — a real, expected
+      // outcome (e.g. free-form notes rather than a contract), not a crash.
+      // Stop here on its own status instead of racing ahead into a
+      // compliance check that has nothing to check (which would just fail
+      // the job and show a scary "Processing Stopped" error screen).
+      if (!extraction.clauses || extraction.clauses.length === 0) {
+        setCurrentStep("no-clauses");
+        setProgress(100);
+        updateDraft({ activeStep: undefined, activeJobId: undefined });
+        return;
+      }
+
       await runCompliance(contractId);
 
       // Step 4: Complete
@@ -532,6 +562,66 @@ function RouteComponent() {
                 <ClauseDisplay clauses={clausesData} />
               )}
             </ContractProcessingStage>
+          )}
+
+          {currentStep === "no-clauses" && (
+            <div
+              key="no-clauses"
+              className="flex items-center justify-center min-h-[65vh]"
+            >
+              <div className="text-center max-w-lg p-6 w-full">
+                <div className="size-24 mx-auto mb-6 rounded-full bg-amber-500/10 flex items-center justify-center">
+                  <FileSearchIcon
+                    className="size-12 text-amber-600"
+                    strokeWidth={1.75}
+                  />
+                </div>
+                <h2 className="text-2xl font-title font-bold mb-2">
+                  This contract doesn't have any clauses
+                </h2>
+                <p className="text-muted-foreground mb-8">
+                  The AI read through your full text
+                  {contractData?.file_name
+                    ? ` ("${contractData.file_name}")`
+                    : ""}
+                  {" "}but couldn't find any contract clauses in it. This
+                  usually means the text isn't structured as a contract —
+                  you can go back, edit it, and run the check again.
+                </p>
+                <div className="flex flex-col gap-3 max-w-md mx-auto">
+                  <Button
+                    size="lg"
+                    className="w-full"
+                    onClick={() => {
+                      setCurrentStep("draft");
+                      setProgress(0);
+                      setContractId(null);
+                      setContractData(null);
+                      setClausesData(null);
+                      setError(null);
+                      updateDraft({
+                        activeStep: undefined,
+                        activeJobId: undefined,
+                      });
+                    }}
+                  >
+                    <PenLineIcon className="size-4" />
+                    Back to Editor
+                  </Button>
+                  <Button
+                    size="lg"
+                    variant="ghost"
+                    className="w-full"
+                    onClick={() => {
+                      clearDraft();
+                      navigate({ to: "/contracts" });
+                    }}
+                  >
+                    Go to Contracts
+                  </Button>
+                </div>
+              </div>
+            </div>
           )}
 
           {currentStep === "complete" && (

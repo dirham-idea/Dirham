@@ -390,8 +390,15 @@ function RouteComponent() {
               <ListIcon className="size-5 text-primary inline me-2 mb-1" />{" "}
               Extracted Clauses
             </h3>
-            <ClauseList 
-              clauses={contract.clauses || []} 
+            <ClauseList
+              clauses={contract.clauses || []}
+              // DRAFT = extraction never ran (fresh upload, job not started
+              // yet) — show "not processed yet". Anything past DRAFT ran
+              // extraction, so an empty list genuinely means the AI read the
+              // document and found no clauses ("this contract doesn't have
+              // any clauses"), not a crash. PROCESSING_FAILED and live jobs
+              // never reach this tab (they early-return above).
+              hasBeenProcessed={contract.status !== ContractStatus.DRAFT}
               onRegenerateClick={handleRegenerateClause}
             />
           </div>

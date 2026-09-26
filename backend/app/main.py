@@ -27,6 +27,8 @@ from app.models.documentUploaded import ContractDocument
 from app.models.job import ProcessingJob
 from app.models.organization import Invite, Membership, Organization
 from app.api.organizations import router as organizations_router
+from app.models.activity import ActivityLog
+from app.api.activity import router as activity_router
 from app.models.user import User
 from app.services.jetstream import close_jetstream, get_jetstream
 from app.services.extractor import DocumentExtractor
@@ -42,7 +44,7 @@ mongo_db = mongo_client[settings.MONGO_DB]
 
 
 async def init_mongo():
-    await init_beanie(database=mongo_db, document_models=[ notification,Template,ContractDocument,User,ProcessingJob,Organization,Membership,Invite])
+    await init_beanie(database=mongo_db, document_models=[ notification,Template,ContractDocument,User,ProcessingJob,Organization,Membership,Invite,ActivityLog])
 
 async def init_qdrant():
     client =AsyncQdrantClient(url=settings.QDRANT_URL, port=6333)
@@ -145,6 +147,7 @@ app.mount("/static", StaticFiles(directory="app/static"), name="static")
 
 app.include_router(auth_router)
 app.include_router(organizations_router, dependencies=[Depends(get_current_user)])
+app.include_router(activity_router, dependencies=[Depends(get_current_user)])
 app.include_router(contract_router, dependencies=[Depends(get_current_user)])
 app.include_router(jobs_router, dependencies=[Depends(get_current_user)])
 # app.include_router(coupons_router)

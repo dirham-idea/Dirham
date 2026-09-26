@@ -4,8 +4,9 @@ from typing import Generator, Optional
 import uuid
 from pathlib import Path 
 from beanie import PydanticObjectId
-from fastapi import APIRouter, Body, Depends, File, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, Body, Depends, File, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import HTMLResponse, StreamingResponse
+from app import exceptions
 from app.minio import DocumentBucket
 from app.models.documentUploaded import ContractDocument, ContractStatus
 from app.services.extractor import DocumentExtractor, document_extraction_worker
@@ -19,6 +20,7 @@ from app.deps.roles import require_contract_role
 from app.models.organization import Role
 from app.models.user import User
 from app.services.organizations import get_or_create_personal_org
+from app.services.activity import log_activity
 
 
 router = APIRouter(prefix="/contract", tags=["Contract"])
@@ -149,7 +151,12 @@ async def upload_contract(
             tmp_file.write(await file.read())
             tmp_file_path = tmp_file.name
         path_obj = Path(tmp_file_path)
-        file_id = await doc_bucket.put(file=file, object_name=file.filename)
+        # Key the stored object by the generated uuid, NOT the raw upload
+        # filename — two uploads named "contract.pdf" would otherwise
+        # overwrite each other in MinIO and the older contract's "Original
+        # Document" view would silently show the newer file. The human
+        # filename is preserved in file_name + the object's metadata.
+        file_id = await doc_bucket.put(file=file, object_name=file_id)
         extracted_data = document_extract.extract(path_obj)
         path_obj.unlink()
         final_file_name = name if name else file.filename
@@ -170,7 +177,16 @@ async def upload_contract(
     )
     print(f"Creating contract: name={contract_doc.file_name}, category={category}")
     await contract_doc.insert()
-    
+
+    await log_activity(
+        org_id=str(org.id),
+        actor_id=str(user.id),
+        action_type="contract.created",
+        target_type="contract",
+        target_id=str(contract_doc.id),
+        metadata={"file_name": contract_doc.file_name},
+    )
+
     # Return the document - FastAPI will serialize it properly with response_model
     return contract_doc
 
@@ -243,6 +259,35 @@ async def retry_processing_endpoint(contract_id: PydanticObjectId):
     return {"job_id": str(job.id)}
 
 
+@router.get("/{contract_id}/file")
+async def get_contract_file(contract_id: PydanticObjectId):
+    """
+    Streams back the original uploaded/scanned file (not the OCR'd text) so
+    the UI can show the real document instead of just the extracted
+    content. Hand-written contracts never had a real file put into MinIO
+    (upload_contract only stores one for the file-upload branch), so this
+    404s for those — the frontend should treat that as "no source file",
+    not an error.
+    """
+    contract = await ContractRepository.get_contract_by_id(contract_id)
+    if not contract:
+        raise HTTPException(status_code=404, detail="Contract not found")
+    if not contract.file_id:
+        raise HTTPException(status_code=404, detail="No file attached to this contract")
+
+    doc_bucket = DocumentBucket(file_prefix="contracts")
+    try:
+        data, filename, content_type = await doc_bucket.get(contract.file_id)
+    except exceptions.NotFound:
+        raise HTTPException(status_code=404, detail="File not found in storage")
+
+    return Response(
+        content=data,
+        media_type=content_type,
+        headers={"Content-Disposition": f'inline; filename="{filename}"'},
+    )
+
+
 @router.get("/{contract_id}")
 async def get_contract(contract_id: PydanticObjectId):
     """
@@ -282,11 +327,23 @@ async def list_contracts(
 @router.put("/{contract_id}/status", response_model=ContractDocument)
 async def update_contract_status(
     contract_id: PydanticObjectId,
-    new_status: ContractStatus = Body(...)
+    new_status: ContractStatus = Body(...),
+    user: User = Depends(get_current_user),
 ):
     updated = await ContractRepository.update_contract_status(contract_id, new_status)
     if not updated:
         raise HTTPException(status_code=404, detail="Contract not found")
+
+    org_id = getattr(updated, "org_id", None)
+    if org_id:
+        await log_activity(
+            org_id=org_id,
+            actor_id=str(user.id),
+            action_type="contract.status_changed",
+            target_type="contract",
+            target_id=str(contract_id),
+            metadata={"new_status": new_status.value},
+        )
     return updated
 
 @router.put("/{contract_id}", response_model=ContractDocument)
@@ -295,20 +352,44 @@ async def update_contract(
     content: Optional[str] = Body(None),
     name: Optional[str] = Body(None),
     category: Optional[str] = Body(None),
+    user: User = Depends(get_current_user),
     _contract: ContractDocument = Depends(require_contract_role(Role.EDITOR)),
 ):
     """Update contract content, name, and/or category"""
     updated = await ContractRepository.update_contract(contract_id, content, name, category)
     if not updated:
         raise HTTPException(status_code=404, detail="Contract not found")
+
+    org_id = getattr(updated, "org_id", None)
+    if org_id:
+        await log_activity(
+            org_id=org_id,
+            actor_id=str(user.id),
+            action_type="contract.updated",
+            target_type="contract",
+            target_id=str(contract_id),
+            metadata={"fields": [k for k, v in {"content": content, "name": name, "category": category}.items() if v is not None]},
+        )
     return updated
 
 @router.delete("/{contract_id}", response_model=dict)
 async def delete_contract(
     contract_id: PydanticObjectId,
+    user: User = Depends(get_current_user),
     _contract: ContractDocument = Depends(require_contract_role(Role.ADMIN)),
 ):
+    org_id = getattr(_contract, "org_id", None)
     deleted = await ContractRepository.delete_contract(contract_id)
     if not deleted:
         raise HTTPException(status_code=404, detail="Contract not found")
+
+    if org_id:
+        await log_activity(
+            org_id=org_id,
+            actor_id=str(user.id),
+            action_type="contract.deleted",
+            target_type="contract",
+            target_id=str(contract_id),
+            metadata={},
+        )
     return {"message": "Contract deleted successfully"}
