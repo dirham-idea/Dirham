@@ -36,7 +36,7 @@ class TemplateUpdateSchema(BaseModel):
     updated_at: datetime = Field(default_factory=datetime.utcnow)
 
 class TemplateReadSchema(BaseModel):
-    id: Optional[PydanticObjectId]  
+    id: Optional[PydanticObjectId]
     name: str
     country: str
     policy_type: str
@@ -47,6 +47,18 @@ class TemplateReadSchema(BaseModel):
     created_at: datetime
     updated_at: datetime
     status: PoStatus
+    source_policy_id: Optional[str] = None
+
+
+class TemplateImportSchema(BaseModel):
+    source_policy_id: str
+    custom_name: str
+    created_by: str
+
+
+class TemplateFacetsSchema(BaseModel):
+    countries: List[str]
+    policy_types: List[str]
 
 
   # Example of numeric_limits:

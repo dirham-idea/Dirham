@@ -1,7 +1,13 @@
 from fastapi import APIRouter, HTTPException
-from typing import List
-from app.models.policy import Template
-from app.dto.policy import TemplateCreateSchema, TemplateUpdateSchema,  TemplateReadSchema
+from typing import List, Optional
+from app.models.policy import Template, PoStatus
+from app.dto.policy import (
+    TemplateCreateSchema,
+    TemplateUpdateSchema,
+    TemplateReadSchema,
+    TemplateImportSchema,
+    TemplateFacetsSchema,
+)
 from app.repositories.policy import TemplateRepository
 
 router = APIRouter(prefix="/templates", tags=["Templates"])
@@ -12,6 +18,10 @@ async def create_template(template_create: TemplateCreateSchema):
     created = await TemplateRepository.create(template)
     return TemplateReadSchema(**created.dict())
 
+@router.get("/facets", response_model=TemplateFacetsSchema)
+async def get_template_facets():
+    return await TemplateRepository.get_facets()
+
 @router.get("/{template_id}", response_model=TemplateReadSchema)
 async def get_template(template_id: str):
     template = await TemplateRepository.get_by_id(template_id)
@@ -20,9 +30,25 @@ async def get_template(template_id: str):
     return TemplateReadSchema(**template.dict())
 
 @router.get("/", response_model=List[TemplateReadSchema])
-async def list_templates(country: str = None, policy_type: str = None):
-    templates = await TemplateRepository.list_templates(country, policy_type)
+async def list_templates(
+    country: Optional[str] = None,
+    policy_type: Optional[str] = None,
+    q: Optional[str] = None,
+    status: Optional[PoStatus] = None,
+):
+    templates = await TemplateRepository.list_templates(country, policy_type, q, status)
     return [TemplateReadSchema(**t.dict()) for t in templates]
+
+@router.post("/import", response_model=TemplateReadSchema)
+async def import_template(payload: TemplateImportSchema):
+    imported = await TemplateRepository.import_template(
+        source_policy_id=payload.source_policy_id,
+        custom_name=payload.custom_name,
+        created_by=payload.created_by,
+    )
+    if not imported:
+        raise HTTPException(status_code=404, detail="Source policy not found")
+    return TemplateReadSchema(**imported.dict())
 
 @router.patch("/{template_id}", response_model=TemplateReadSchema)
 async def update_template(template_id: str, update_data: TemplateUpdateSchema):
