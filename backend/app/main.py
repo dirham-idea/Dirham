@@ -25,6 +25,7 @@ from app.api.jobs import router as jobs_router
 from app.deps.deps import get_current_user
 from app.models.documentUploaded import ContractDocument
 from app.models.job import ProcessingJob
+from app.models.organization import Membership, Organization
 from app.models.user import User
 from app.services.jetstream import close_jetstream, get_jetstream
 from app.services.extractor import DocumentExtractor
@@ -40,7 +41,7 @@ mongo_db = mongo_client[settings.MONGO_DB]
 
 
 async def init_mongo():
-    await init_beanie(database=mongo_db, document_models=[ notification,Template,ContractDocument,User,ProcessingJob])
+    await init_beanie(database=mongo_db, document_models=[ notification,Template,ContractDocument,User,ProcessingJob,Organization,Membership])
 
 async def init_qdrant():
     client =AsyncQdrantClient(url=settings.QDRANT_URL, port=6333)

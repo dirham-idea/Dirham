@@ -4,7 +4,7 @@ from typing import Generator, Optional
 import uuid
 from pathlib import Path 
 from beanie import PydanticObjectId
-from fastapi import APIRouter, Body, File, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, Body, Depends, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import HTMLResponse, StreamingResponse
 from app.minio import DocumentBucket
 from app.models.documentUploaded import ContractDocument, ContractStatus
@@ -14,6 +14,11 @@ from app.services.agent import agent
 from app.models.job import JobType, ProcessingJob
 from app.services.jetstream import publish_job
 from app.services.jobs import get_active_job_for_contract, job_payload
+from app.deps.deps import get_current_user
+from app.deps.roles import require_contract_role
+from app.models.organization import Role
+from app.models.user import User
+from app.services.organizations import get_or_create_personal_org
 
 
 router = APIRouter(prefix="/contract", tags=["Contract"])
@@ -116,12 +121,14 @@ async def get_signed_url():
 @router.post("/upload-contract", description="Upload contract image, PDF, text, or handwriting", response_model=ContractDocument)
 async def upload_contract(
     request: Request,
+    user: User = Depends(get_current_user),
 ):
     """
     Upload a contract either as a file or as text content.
     - For file uploads: send as multipart/form-data with 'file', 'name', and 'category' fields
     - For text content: send as multipart/form-data with 'content', 'name', and 'category' fields
     """
+    org = await get_or_create_personal_org(str(user.id), user.full_name)
     document_extract: DocumentExtractor = request.app.state.document_extract
     doc_bucket = DocumentBucket(file_prefix="contracts")
 
@@ -158,6 +165,8 @@ async def upload_contract(
         file_id=file_id,
         category=category,
         content=extracted_data,
+        org_id=str(org.id),
+        created_by=str(user.id),
     )
     print(f"Creating contract: name={contract_doc.file_name}, category={category}")
     await contract_doc.insert()
@@ -255,7 +264,8 @@ async def update_contract(
     contract_id: PydanticObjectId,
     content: Optional[str] = Body(None),
     name: Optional[str] = Body(None),
-    category: Optional[str] = Body(None)
+    category: Optional[str] = Body(None),
+    _contract: ContractDocument = Depends(require_contract_role(Role.EDITOR)),
 ):
     """Update contract content, name, and/or category"""
     updated = await ContractRepository.update_contract(contract_id, content, name, category)
@@ -264,7 +274,10 @@ async def update_contract(
     return updated
 
 @router.delete("/{contract_id}", response_model=dict)
-async def delete_contract(contract_id: PydanticObjectId):
+async def delete_contract(
+    contract_id: PydanticObjectId,
+    _contract: ContractDocument = Depends(require_contract_role(Role.ADMIN)),
+):
     deleted = await ContractRepository.delete_contract(contract_id)
     if not deleted:
         raise HTTPException(status_code=404, detail="Contract not found")
