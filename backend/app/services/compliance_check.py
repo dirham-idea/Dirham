@@ -1,5 +1,6 @@
 import json
 from typing import List, Optional, Dict
+from beanie import PydanticObjectId
 from pydantic import BaseModel, Field
 from agno.agent import Agent
 from agno.models.ollama import Ollama
@@ -8,6 +9,7 @@ from agno.knowledge.embedder.ollama import OllamaEmbedder
 from agno.vectordb.qdrant import Qdrant
 from app.config import settings
 from app.services.embedding import TextDocumentProcessor
+from app.models.policy import Template
 from duckduckgo_search import DDGS
 from datetime import datetime
 from enum import Enum
@@ -167,6 +169,8 @@ def create_compliance_agent(collection_name: str = "company_policies", with_know
             "- business_consequence: what could happen if not fixed",
             "- source: 'compliance_agent'",
             "",
+            "If the prompt includes a 'Company Policies' block, each entry is prefixed like '[Policy: <name> | ...]' —",
+            "use that exact <name> as policy_name in policy_violations so findings trace back to the right saved policy.",
             "CRITICAL: clause_id MUST be a STRING (e.g., '1', '2.1'), priority MUST be an INTEGER 1-5",
             "Calculate compliance score: 1.0 = fully compliant, 0.0 = completely non-compliant.",
             "Search the knowledge base for relevant company policies before assessing each clause.",
@@ -204,6 +208,8 @@ def create_tariff_agent(collection_name: str = "company_policies", with_knowledg
             "- business_consequence: financial impact if not fixed",
             "- source: 'tariff_agent'",
             "",
+            "If the prompt includes a 'Company Policies' block, each entry is prefixed like '[Policy: <name> | ...]' —",
+            "use that exact <name> as policy_name in policy_violations so findings trace back to the right saved policy.",
             "CRITICAL: clause_id MUST be a STRING (e.g., '1', '2.1'), priority MUST be an INTEGER 1-5",
             "Calculate compliance score: 1.0 = fully compliant, 0.0 = completely non-compliant.",
             "Search the knowledge base for relevant financial policies before assessing.",
@@ -376,18 +382,27 @@ def check_external_context_risks(clauses: List[ClauseWithCompliance], contract_i
     return _run_specialist_agent(risk_review_agent, clauses, contract_id, AnalysisSource.EXTERNAL_REVIEW_AGENT)
 
 
+async def _fetch_policy_context(policy_ids: List[str], query_text: str, top_k: int) -> str:
+    result = await TextDocumentProcessor.retrieve_clauses_by_template_ids(policy_ids, query_text, top_k=top_k)
+    if not result.success or not result.data:
+        return ""
+
+    # Resolve template_id -> the user-facing policy name (their saved/custom name),
+    # so findings can cite the actual library entry instead of a generic label.
+    templates = await Template.find({"_id": {"$in": [PydanticObjectId(tid) for tid in policy_ids]}}).to_list()
+    name_by_id = {str(t.id): t.name for t in templates}
+
+    return "\n".join(
+        f"[Policy: {name_by_id.get(clause.template_id, 'Unknown Policy')} | {clause.policy_type} - {clause.country}] "
+        f"{clause.title}: {clause.text}"
+        for clause in result.data
+    )
+
+
 def _resolve_policy_context(policy_ids: List[str], clauses: List[ClauseWithCompliance], top_k: int = 20) -> str:
     """Fetch clauses from the selected policy templates (Qdrant, filtered by template_id) and format as agent context."""
     query_text = "\n".join(c.text for c in clauses)[:4000]
-    result = asyncio.run(
-        TextDocumentProcessor.retrieve_clauses_by_template_ids(policy_ids, query_text, top_k=top_k)
-    )
-    if not result.success or not result.data:
-        return ""
-    return "\n".join(
-        f"[{clause.policy_type} - {clause.country}] {clause.title}: {clause.text}"
-        for clause in result.data
-    )
+    return asyncio.run(_fetch_policy_context(policy_ids, query_text, top_k))
 
 
 def check_compliance(
