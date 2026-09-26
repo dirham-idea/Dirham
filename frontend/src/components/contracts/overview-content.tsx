@@ -3,22 +3,64 @@ import {
   Tag,
   AlertCircle,
   Clock,
-  ClipboardList,
   Shield,
   ShieldAlert,
+  ShieldCheck,
   CheckCircle2,
   AlertTriangle,
   Info,
   ListIcon,
   Circle,
   FileImage,
+  FileSearch,
   ExternalLink,
 } from "lucide-react";
-import { getContractVersion } from "@/lib/demo-versioning";
 import { contractActions } from "@/actions/contracts";
 import { formatDate } from "date-fns";
 import { useState, useEffect } from "react";
 import { motion } from "motion/react";
+
+const STATUS_STYLES: Record<
+  string,
+  { label: string; dot: string; text: string; bg: string }
+> = {
+  draft: {
+    label: "Draft",
+    dot: "bg-slate-400",
+    text: "text-slate-600 dark:text-slate-300",
+    bg: "bg-slate-500/10",
+  },
+  under_review: {
+    label: "Under review",
+    dot: "bg-amber-500",
+    text: "text-amber-700 dark:text-amber-400",
+    bg: "bg-amber-500/10",
+  },
+  approved: {
+    label: "Approved",
+    dot: "bg-emerald-500",
+    text: "text-emerald-700 dark:text-emerald-400",
+    bg: "bg-emerald-500/10",
+  },
+  rejected: {
+    label: "Rejected",
+    dot: "bg-red-500",
+    text: "text-red-700 dark:text-red-400",
+    bg: "bg-red-500/10",
+  },
+  signed: {
+    label: "Signed",
+    dot: "bg-primary",
+    text: "text-primary",
+    bg: "bg-primary/10",
+  },
+  processing_failed: {
+    label: "Processing failed",
+    dot: "bg-orange-500",
+    text: "text-orange-700 dark:text-orange-400",
+    bg: "bg-orange-500/10",
+  },
+};
 
 const IMAGE_EXTENSIONS = ["jpg", "jpeg", "png", "webp", "heic", "bmp", "tiff"];
 
@@ -149,211 +191,161 @@ export function OverviewContent({
     low: groupedRisks?.low?.length || 0,
   };
 
+  const statusInfo =
+    (contract.status && STATUS_STYLES[contract.status]) ||
+    STATUS_STYLES.draft;
+  const hasRisks = !!contract.risks && contract.risks.length > 0;
+  const hasClauses = !!contract.clauses && contract.clauses.length > 0;
+
   return (
     <div className="space-y-6">
-      {/* Top Banner - Key Metrics */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        {/* Compliance Score Card */}
-        {contract.compliance_score !== undefined && (
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.2, delay: 0.05 }}
-            className="relative p-6 border rounded-xl shadow-island bg-card"
-          >
-            <div className="flex items-center justify-between mb-3">
-              <Shield className="size-8 text-primary" />
-              <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                Compliance
+      {/* Document Header */}
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.2 }}
+        className="p-6 border rounded-xl shadow-island bg-card"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 mb-2">
+              <span
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${statusInfo.bg} ${statusInfo.text}`}
+              >
+                <span className={`size-1.5 rounded-full ${statusInfo.dot}`} />
+                {statusInfo.label}
+              </span>
+              <span className="text-xs text-muted-foreground">
+                Version {contract.version || 1}
               </span>
             </div>
-            <div className="text-5xl font-title mb-2 text-primary">
-              {(contract.compliance_score * 100).toFixed(0)}%
-            </div>
-            <div className="w-full bg-muted rounded-full h-2 mb-2">
-              <div
-                className="h-2 rounded-full transition-all bg-primary"
-                style={{ width: `${contract.compliance_score * 100}%` }}
-              />
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {contract.compliance_score >= 0.9
-                ? "Excellent"
-                : contract.compliance_score >= 0.7
-                ? "Good"
-                : "Needs attention"}
-            </p>
-          </motion.div>
-        )}
-
-        {/* Status Card */}
-        {contract.status && (
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.2, delay: 0.07 }}
-            className="relative p-6 border rounded-xl shadow-island bg-card"
-          >
-            <div className="flex items-center justify-between mb-3">
-              <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
-                <ClipboardList className="size-5 text-primary" />
-              </div>
-              <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                Status
+            <h2 className="text-xl font-title font-semibold wrap-anywhere">
+              {contract.file_name || "Untitled contract"}
+            </h2>
+            <div className="flex items-center gap-4 mt-2 text-sm text-muted-foreground">
+              <span className="flex items-center gap-1.5">
+                <Tag className="size-3.5" />
+                {contract.category || "Uncategorized"}
+              </span>
+              <span className="flex items-center gap-1.5">
+                <Calendar className="size-3.5" />
+                {formatDate(
+                  new Date(contract.created_at || ""),
+                  "MMM d, yyyy"
+                )}
+              </span>
+              <span className="flex items-center gap-1.5">
+                <Clock className="size-3.5" />
+                Updated {formatDate(new Date(contract.last_updated || ""), "MMM d")}
               </span>
             </div>
-            <div className="text-2xl font-title mb-2 capitalize text-primary">
-              {contract.status.replace(/_/g, " ")}
-            </div>
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Clock className="size-3" />
-              <span>Version {contract.version || 1}</span>
-            </div>
-          </motion.div>
-        )}
+          </div>
 
-        {/* Risk Summary Card */}
-        {contract.risks && contract.risks.length > 0 && (
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.2, delay: 0.09 }}
-            className="relative p-6 border rounded-xl shadow-island bg-card"
-          >
-            <div className="flex items-center justify-between mb-3">
-              <ShieldAlert className="size-8 text-primary" />
-              <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                Risk Level
-              </span>
-            </div>
-            <div className="text-2xl font-title mb-2 text-primary">
-              {contract.risks.length} Findings
-            </div>
-            <div className="flex items-center gap-2 flex-wrap">
-              {riskStats.critical > 0 && (
-                <span className="text-xs px-2 py-0.5 rounded bg-primary/10 text-primary font-medium">
-                  {riskStats.critical} Critical
-                </span>
-              )}
-              {riskStats.high > 0 && (
-                <span className="text-xs px-2 py-0.5 rounded bg-primary/10 text-primary font-medium">
-                  {riskStats.high} High
-                </span>
-              )}
-            </div>
-          </motion.div>
-        )}
-
-        {/* Clauses Summary Card */}
-        {contract.clauses && contract.clauses.length > 0 && (
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.2, delay: 0.11 }}
-            className="relative p-6 border rounded-xl shadow-island bg-card"
-          >
-            <div className="flex items-center justify-between mb-3">
-              <ListIcon className="size-8 text-primary" />
-              <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                Clauses
-              </span>
-            </div>
-            <div className="text-2xl font-title mb-2 text-primary">
-              {contract.clauses.length} Clauses
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Key clauses identified
-            </p>
-          </motion.div>
-        )}
-      </div>
-
-      {/* Contract Details Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left Column - Contract Info */}
-        <div className="lg:col-span-1 space-y-4">
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.2, delay: 0.13 }}
-            className="p-5 border rounded-xl shadow-island h-full bg-card"
-          >
-            <h3 className="text-sm font-semibold mb-4 flex items-center gap-2 text-muted-foreground uppercase tracking-wide">
-              <ClipboardList className="size-4" />
-              Contract Details
-            </h3>
-            <div className="space-y-4">
-              <div>
-                <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                  File Name
-                </label>
-                <p className="text-sm font-medium mt-1 wrap-anywhere">
-                  {contract.file_name || "N/A"}
-                </p>
-              </div>
-              <div>
-                <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide flex items-center gap-2">
-                  <Tag className="size-3" />
-                  Category
-                </label>
-                <p className="text-sm font-medium mt-1">
-                  {contract.category || "Uncategorized"}
-                </p>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide flex items-center gap-2">
-                    <Calendar className="size-3" />
-                    Created
-                  </label>
-                  <p className="text-sm font-medium mt-1">
-                    {formatDate(
-                      new Date(contract.created_at || ""),
-                      "MMM d, yyyy"
-                    )}
-                  </p>
+          {contract.compliance_score !== undefined && (
+            <div className="flex items-center gap-3 shrink-0">
+              <div className="text-right">
+                <div className="text-3xl font-title font-semibold leading-none">
+                  {(contract.compliance_score * 100).toFixed(0)}
+                  <span className="text-base text-muted-foreground">%</span>
                 </div>
-                <div>
-                  <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide flex items-center gap-2">
-                    <Clock className="size-3" />
-                    Updated
-                  </label>
-                  <p className="text-sm font-medium mt-1">
-                    {formatDate(new Date(contract.last_updated || ""), "MMM d")}
-                  </p>
+                <div className="text-xs text-muted-foreground mt-1">
+                  {contract.compliance_score >= 0.9
+                    ? "Excellent compliance"
+                    : contract.compliance_score >= 0.7
+                    ? "Good compliance"
+                    : "Needs attention"}
                 </div>
               </div>
+              <div className="w-16 h-16 relative shrink-0">
+                <svg viewBox="0 0 36 36" className="w-16 h-16 -rotate-90">
+                  <circle
+                    cx="18"
+                    cy="18"
+                    r="15.5"
+                    fill="none"
+                    strokeWidth="3"
+                    className="stroke-muted"
+                  />
+                  <circle
+                    cx="18"
+                    cy="18"
+                    r="15.5"
+                    fill="none"
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                    className="stroke-primary transition-all"
+                    strokeDasharray={`${
+                      contract.compliance_score * 97.4
+                    } 97.4`}
+                  />
+                </svg>
+                <Shield className="size-5 text-primary absolute inset-0 m-auto" />
+              </div>
             </div>
-          </motion.div>
-
-          {contract._id && (
-            <OriginalDocumentCard
-              contractId={contract._id}
-              fileName={contract.file_name}
-            />
           )}
         </div>
 
-        {/* Right Column - Clauses & Risks */}
-        <div className="lg:col-span-2 space-y-6">
-          {/* Risk Analysis Section */}
-          {contract.risks && contract.risks.length > 0 && (
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.2, delay: 0.15 }}
-              className="p-5 border rounded-xl shadow-island bg-card"
-            >
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-sm font-semibold flex items-center gap-2 text-muted-foreground uppercase tracking-wide">
-                  <ShieldAlert className="size-4" />
-                  Risk Analysis
-                </h3>
-                <span className="text-xs font-medium px-2 py-1 rounded-full bg-primary/10 text-primary">
-                  {contract.risks.length} findings
-                </span>
-              </div>
+        {/* Quick stat chips — wraps cleanly instead of leaving grid gaps
+            when a contract has no risks or clauses yet. */}
+        <div className="flex items-center gap-2 flex-wrap mt-4 pt-4 border-t border-border/60">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-muted text-foreground/80">
+            <ListIcon className="size-3.5 text-muted-foreground" />
+            {hasClauses ? `${contract.clauses!.length} clauses` : "No clauses yet"}
+          </span>
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-muted text-foreground/80">
+            <ShieldAlert className="size-3.5 text-muted-foreground" />
+            {hasRisks ? `${contract.risks!.length} risk findings` : "No risks found"}
+          </span>
+          {hasRisks && riskStats.critical > 0 && (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-red-500/10 text-red-700 dark:text-red-400">
+              {riskStats.critical} critical
+            </span>
+          )}
+          {hasRisks && riskStats.high > 0 && (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-orange-500/10 text-orange-700 dark:text-orange-400">
+              {riskStats.high} high
+            </span>
+          )}
+        </div>
+      </motion.div>
 
+      {contract._id && (
+        <OriginalDocumentCard
+          contractId={contract._id}
+          fileName={contract.file_name}
+        />
+      )}
+
+      {/* Risk Analysis Section */}
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.2, delay: 0.15 }}
+        className="p-5 border rounded-xl shadow-island bg-card"
+      >
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-sm font-semibold flex items-center gap-2 text-foreground/80">
+            <ShieldAlert className="size-4 text-muted-foreground" />
+            Risk Analysis
+          </h3>
+          {hasRisks && (
+            <span className="text-xs font-medium px-2 py-1 rounded-full bg-muted text-foreground/70">
+              {contract.risks!.length} findings
+            </span>
+          )}
+        </div>
+
+        {!hasRisks ? (
+          <div className="flex items-center gap-3 py-6 text-muted-foreground">
+            <div className="size-9 rounded-full bg-emerald-500/10 flex items-center justify-center shrink-0">
+              <ShieldCheck className="size-4 text-emerald-600 dark:text-emerald-400" />
+            </div>
+            <p className="text-sm">
+              No compliance risks found in this contract yet.
+            </p>
+          </div>
+        ) : (
+          <>
               {/* Risk Breakdown Cards */}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-4">
                 {Object.entries(groupedRisks || {}).map(([severity, risks]) => (
@@ -377,8 +369,8 @@ export function OverviewContent({
               {/* Top Risk Findings */}
               <div className="space-y-2">
                 {(showAllRisks
-                  ? contract.risks
-                  : contract.risks.slice(0, 3)
+                  ? contract.risks!
+                  : contract.risks!.slice(0, 3)
                 ).map((risk) => {
                   const isExpanded = expandedRisks.has(risk.finding_id);
                   return (
@@ -528,7 +520,7 @@ export function OverviewContent({
                   );
                 })}
               </div>
-              {contract.risks.length > 3 && (
+              {contract.risks!.length > 3 && (
                 <div className="text-center pt-2">
                   <button
                     onClick={() => setShowAllRisks(!showAllRisks)}
@@ -536,32 +528,48 @@ export function OverviewContent({
                   >
                     {showAllRisks
                       ? "Show less"
-                      : `+${contract.risks.length - 3} more risk findings`}
+                      : `+${contract.risks!.length - 3} more risk findings`}
                   </button>
                 </div>
               )}
-            </motion.div>
-          )}
+          </>
+        )}
+      </motion.div>
 
-          {/* Clauses Preview */}
-          {contract.clauses && contract.clauses.length > 0 && (
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4, delay: 0.4 }}
-              className="p-5 border rounded-xl shadow-island bg-card"
-            >
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-sm font-semibold flex items-center gap-2 text-muted-foreground uppercase tracking-wide">
-                  <ListIcon className="size-4" />
-                  Contract Clauses
-                </h3>
-                <span className="text-xs font-medium px-2 py-1 rounded-full bg-primary/10 text-primary">
-                  {contract.clauses.length} total
-                </span>
-              </div>
+      {/* Clauses Preview */}
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.2, delay: 0.2 }}
+        className="p-5 border rounded-xl shadow-island bg-card"
+      >
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-sm font-semibold flex items-center gap-2 text-foreground/80">
+            <ListIcon className="size-4 text-muted-foreground" />
+            Contract Clauses
+          </h3>
+          {hasClauses && (
+            <span className="text-xs font-medium px-2 py-1 rounded-full bg-muted text-foreground/70">
+              {contract.clauses!.length} total
+            </span>
+          )}
+        </div>
+
+        {!hasClauses ? (
+          <div className="flex items-center gap-3 py-6 text-muted-foreground">
+            <div className="size-9 rounded-full bg-muted flex items-center justify-center shrink-0">
+              <FileSearch className="size-4 text-muted-foreground" />
+            </div>
+            <p className="text-sm">
+              {contract.status === "draft"
+                ? "Clauses haven't been extracted yet."
+                : "No clauses were identified in this contract."}
+            </p>
+          </div>
+        ) : (
+          <>
               <div className="grid grid-cols-1 gap-3">
-                {contract.clauses.slice(0, 4).map((clause) => (
+                {contract.clauses!.slice(0, 4).map((clause) => (
                   <div key={clause.clause_id}>
                     <div className="flex items-start gap-2">
                       <div className="flex-1 min-w-0">
@@ -578,26 +586,25 @@ export function OverviewContent({
                   </div>
                 ))}
               </div>
-              {contract.clauses.length > 6 && (
+              {contract.clauses!.length > 6 && (
                 <div className="mt-3 text-center">
                   {setActiveTab ? (
                     <button
                       onClick={() => setActiveTab("clauses")}
                       className="text-xs text-primary hover:text-primary/80 hover:underline transition-colors font-medium"
                     >
-                      +{contract.clauses.length - 6} more clauses →
+                      +{contract.clauses!.length - 6} more clauses →
                     </button>
                   ) : (
                     <span className="text-xs text-muted-foreground">
-                      +{contract.clauses.length - 6} more clauses
+                      +{contract.clauses!.length - 6} more clauses
                     </span>
                   )}
                 </div>
               )}
-            </motion.div>
-          )}
-        </div>
-      </div>
+          </>
+        )}
+      </motion.div>
     </div>
   );
 }
@@ -638,8 +645,8 @@ function OriginalDocumentCard({
       className="p-5 border rounded-xl shadow-island bg-card"
     >
       <div className="flex items-center justify-between mb-3">
-        <h3 className="text-sm font-semibold flex items-center gap-2 text-muted-foreground uppercase tracking-wide">
-          <FileImage className="size-4" />
+        <h3 className="text-sm font-semibold flex items-center gap-2 text-foreground/80">
+          <FileImage className="size-4 text-muted-foreground" />
           Original Document
         </h3>
         <a
