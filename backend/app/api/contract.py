@@ -21,6 +21,8 @@ from app.models.organization import Role
 from app.models.user import User
 from app.services.organizations import get_or_create_personal_org
 from app.services.activity import log_activity
+from app.services.notifications import create_notification
+from app.models.notification import NotificationType
 
 
 router = APIRouter(prefix="/contract", tags=["Contract"])
@@ -343,6 +345,15 @@ async def update_contract_status(
             target_type="contract",
             target_id=str(contract_id),
             metadata={"new_status": new_status.value},
+        )
+
+    creator_id = getattr(updated, "created_by", None)
+    if creator_id and creator_id != str(user.id):
+        await create_notification(
+            user_id=creator_id,
+            type=NotificationType.CONTRACT_STATUS_CHANGED,
+            body=f'"{updated.file_name}" status changed to {new_status.value}',
+            link=f"/contracts/{contract_id}",
         )
     return updated
 

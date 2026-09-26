@@ -1,0 +1,183 @@
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { CheckCircle2, UserCheck, XCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { approvalsActions } from "@/actions/approvals";
+import { organizationsActions } from "@/actions/organizations";
+import { extractErrorMessage } from "@/actions/api";
+import { currentUserQueryOptions } from "@/routes/(app)/route";
+
+const STATUS_STYLES: Record<string, string> = {
+  pending: "bg-amber-500/10 text-amber-700 dark:text-amber-400",
+  approved: "bg-green-500/10 text-green-700 dark:text-green-400",
+  changes_requested: "bg-red-500/10 text-red-700 dark:text-red-400",
+};
+
+const STATUS_LABELS: Record<string, string> = {
+  pending: "Pending review",
+  approved: "Approved",
+  changes_requested: "Changes requested",
+};
+
+function AssignReviewerDialog({ contractId }: { contractId: string }) {
+  const [open, setOpen] = useState(false);
+  const [reviewerId, setReviewerId] = useState<string>("");
+  const queryClient = useQueryClient();
+
+  const { data: members } = useQuery({
+    queryKey: ["org", "members"],
+    queryFn: organizationsActions.getMembers,
+    enabled: open,
+  });
+
+  const assignMutation = useMutation({
+    mutationFn: () => approvalsActions.assign(contractId, reviewerId),
+    onSuccess: () => {
+      toast.success("Reviewer assigned");
+      setOpen(false);
+      queryClient.invalidateQueries({ queryKey: ["approval", contractId] });
+    },
+    onError: (err) => toast.error(extractErrorMessage(err)),
+  });
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="outline" size="sm">
+          <UserCheck className="size-4 mr-1.5" />
+          Assign reviewer
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Assign a reviewer</DialogTitle>
+        </DialogHeader>
+        <Select value={reviewerId} onValueChange={setReviewerId}>
+          <SelectTrigger className="w-full">
+            <SelectValue placeholder="Select a team member" />
+          </SelectTrigger>
+          <SelectContent>
+            {members?.map((m) => (
+              <SelectItem key={m.user_id} value={m.user_id}>
+                {m.full_name || m.email}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <DialogFooter>
+          <Button
+            onClick={() => assignMutation.mutate()}
+            disabled={!reviewerId || assignMutation.isPending}
+          >
+            Assign
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+interface ApprovalPanelProps {
+  contractId: string;
+}
+
+export function ApprovalPanel({ contractId }: ApprovalPanelProps) {
+  const queryClient = useQueryClient();
+  const [comment, setComment] = useState("");
+
+  const { data: currentUser } = useQuery(currentUserQueryOptions);
+
+  const { data: approval, isLoading } = useQuery({
+    queryKey: ["approval", contractId],
+    queryFn: () => approvalsActions.get(contractId),
+  });
+
+  const decideMutation = useMutation({
+    mutationFn: (status: "approved" | "changes_requested") =>
+      approvalsActions.decide(contractId, status, comment.trim() || undefined),
+    onSuccess: () => {
+      toast.success("Decision recorded");
+      setComment("");
+      queryClient.invalidateQueries({ queryKey: ["approval", contractId] });
+    },
+    onError: (err) => toast.error(extractErrorMessage(err)),
+  });
+
+  if (isLoading) return null;
+
+  const isReviewer = approval && currentUser?.id === approval.reviewer_id;
+  const canDecide = isReviewer && approval.status === "pending";
+
+  return (
+    <div className="p-5 border rounded-xl shadow-island bg-card space-y-3">
+      <div className="flex items-center justify-between">
+        <h3 className="text-sm font-semibold flex items-center gap-2 text-muted-foreground uppercase tracking-wide">
+          Review Status
+        </h3>
+        <AssignReviewerDialog contractId={contractId} />
+      </div>
+
+      {approval ? (
+        <div className="space-y-3">
+          <span
+            className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${STATUS_STYLES[approval.status]}`}
+          >
+            {STATUS_LABELS[approval.status]}
+          </span>
+          {approval.comment && (
+            <p className="text-sm text-muted-foreground">"{approval.comment}"</p>
+          )}
+
+          {canDecide && (
+            <div className="space-y-2 pt-2 border-t">
+              <Textarea
+                value={comment}
+                onChange={(e) => setComment(e.target.value)}
+                placeholder="Optional note..."
+                className="min-h-[44px]"
+              />
+              <div className="flex gap-2">
+                <Button
+                  size="sm"
+                  onClick={() => decideMutation.mutate("approved")}
+                  disabled={decideMutation.isPending}
+                >
+                  <CheckCircle2 className="size-4 mr-1.5" />
+                  Approve
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => decideMutation.mutate("changes_requested")}
+                  disabled={decideMutation.isPending}
+                >
+                  <XCircle className="size-4 mr-1.5" />
+                  Request changes
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      ) : (
+        <p className="text-sm text-muted-foreground">No reviewer assigned yet.</p>
+      )}
+    </div>
+  );
+}

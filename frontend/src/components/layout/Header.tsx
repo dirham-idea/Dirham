@@ -1,6 +1,7 @@
 import { useCurrentHeader } from "@/stores/header";
 import { Link } from "@tanstack/react-router";
 import { ChevronLeft } from "lucide-react";
+import { NotificationBell } from "@/components/layout/notification-bell";
 
 export function Header() {
   const title = useCurrentHeader();
@@ -22,6 +23,7 @@ export function Header() {
             {title.text}
           </h1>
         )}
+        <NotificationBell />
       </div>
       <hr className="border-muted-foreground/20" />
       <div className="absolute inset-0 -bottom-4 bg-linear-to-b from-background to-transparent from-60% -z-10" />

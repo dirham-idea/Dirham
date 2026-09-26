@@ -11,12 +11,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Bell, Palette, ClipboardList } from "lucide-react";
+import { Palette, ClipboardList } from "lucide-react";
 import { SecuritySettings } from "@/components/settings/account/security-settings";
 import { TwoFactorAuth } from "@/components/settings/account/two-factor-auth";
 import { ThemeSelector } from "@/components/settings/preferences/theme-selector";
 import { TeamTab } from "@/components/settings/team/team-tab";
 import { ActivityTab } from "@/components/settings/activity/activity-tab";
+import { NotificationPreferencesPanel } from "@/components/settings/notifications/notification-preferences-panel";
 
 export const Route = createFileRoute("/(app)/settings")({
   component: RouteComponent,
@@ -47,53 +48,7 @@ function RouteComponent() {
 
         <TabContent value="notifications" activeTab={activeTab}>
           <div className="space-y-6">
-            <div className="p-6 border rounded-xl shadow-island bg-card">
-              <div className="flex items-center gap-3 mb-6">
-                <Bell className="size-5" />
-                <h3 className="text-lg font-semibold">Email Notifications</h3>
-              </div>
-              <div className="space-y-4">
-                {[
-                  {
-                    title: "Contract Updates",
-                    description:
-                      "Receive notifications when contracts are updated or require action",
-                  },
-                  {
-                    title: "Policy Changes",
-                    description:
-                      "Get notified when policies are created or modified",
-                  },
-                  {
-                    title: "Approval Requests",
-                    description:
-                      "Receive alerts for pending approvals and reviews",
-                  },
-                  {
-                    title: "Weekly Summary",
-                    description:
-                      "Get a weekly digest of your contract activity",
-                  },
-                ].map((item, index) => (
-                  <div
-                    key={index}
-                    className="flex items-start justify-between p-4 border rounded-lg"
-                  >
-                    <div>
-                      <div className="font-medium">{item.title}</div>
-                      <p className="text-sm text-muted-foreground mt-1">
-                        {item.description}
-                      </p>
-                    </div>
-                    <input
-                      type="checkbox"
-                      defaultChecked
-                      className="mt-1 size-4 cursor-pointer"
-                    />
-                  </div>
-                ))}
-              </div>
-            </div>
+            <NotificationPreferencesPanel />
           </div>
         </TabContent>
 

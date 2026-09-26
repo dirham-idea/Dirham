@@ -36,6 +36,7 @@ import { OverviewContent } from "@/components/contracts/overview-content";
 import { CopilotAssistant } from "@/components/contracts/copilot-assistant";
 import { VersionHistory } from "@/components/contracts/version-history";
 import { CommentsPanel } from "@/components/contracts/comments-panel";
+import { ApprovalPanel } from "@/components/contracts/approval-panel";
 import { ContractActivity } from "@/components/contracts/contract-activity";
 import { generateVersionHistory } from "@/lib/demo-versioning";
 import type { Clause } from "@/actions/contracts";
@@ -386,7 +387,10 @@ function RouteComponent() {
         onTabChange={setActiveTab}
       >
         <TabContent value="overview" activeTab={activeTab}>
-          <OverviewContent contract={contract} setActiveTab={setActiveTab} />
+          <div className="space-y-4">
+            <ApprovalPanel contractId={id} />
+            <OverviewContent contract={contract} setActiveTab={setActiveTab} />
+          </div>
         </TabContent>
 
         {/* Clauses Tab */}

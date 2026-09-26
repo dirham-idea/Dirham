@@ -11,6 +11,7 @@ from app.models.organization import Role
 from app.models.user import User
 from app.services.activity import log_activity
 from app.services.comments import add_comment, delete_comment, list_comments, resolve_comment
+from app.services.notifications import notify_mentions
 
 router = APIRouter(tags=["Comments"])
 
@@ -49,6 +50,12 @@ async def create_comment(
             target_type="contract",
             target_id=str(contract_id),
             metadata={"comment_id": str(comment.id), "clause_id": clause_id},
+        )
+        await notify_mentions(
+            text=comment.text,
+            org_id=org_id,
+            contract_id=str(contract_id),
+            actor_id=str(user.id),
         )
     return _comment_response(comment)
 

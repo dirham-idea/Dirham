@@ -10,6 +10,21 @@ from app.models.job import JobStatus, ProcessingJob
 from app.repositories.contract import ContractRepository
 from app.services.compliance_check import check_compliance, convert_clauses_for_compliance
 from app.services.segmenter import extract_clauses
+from app.models.notification import NotificationType
+from app.services.notifications import create_notification
+
+
+async def _notify_creator(contract, body: str) -> None:
+    """Job outcomes are contract status changes, so they're gated by the
+    same contract_updates preference as a manual status edit."""
+    creator_id = getattr(contract, "created_by", None)
+    if creator_id:
+        await create_notification(
+            user_id=creator_id,
+            type=NotificationType.CONTRACT_STATUS_CHANGED,
+            body=body,
+            link=f"/contracts/{contract.id}",
+        )
 
 
 async def _mark(job: ProcessingJob, **fields) -> None:
@@ -108,6 +123,7 @@ async def run_extract_clauses_job(job_id: str, contract_id: str) -> None:
     except Exception as e:
         await contract.update({"$set": {"status": ContractStatus.PROCESSING_FAILED}})
         await _mark(job, status=JobStatus.FAILED, error=f"Clause extraction failed: {e}")
+        await _notify_creator(contract, f'Clause extraction failed for "{contract.file_name}"')
 
 
 async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
@@ -173,6 +189,10 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
                 "required_actions": result.required_actions,
             },
         )
+        await _notify_creator(
+            contract, f'Compliance check finished for "{contract.file_name}": {new_status.value}'
+        )
     except Exception as e:
         await contract.update({"$set": {"status": ContractStatus.PROCESSING_FAILED}})
         await _mark(job, status=JobStatus.FAILED, error=f"Compliance check failed: {e}")
+        await _notify_creator(contract, f'Compliance check failed for "{contract.file_name}"')

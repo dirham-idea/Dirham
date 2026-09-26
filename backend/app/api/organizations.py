@@ -16,6 +16,8 @@ from app.services.organizations import (
     remove_member,
 )
 from app.services.activity import log_activity
+from app.services.notifications import create_notification
+from app.models.notification import NotificationType
 
 router = APIRouter(prefix="/organizations", tags=["Organizations"])
 
@@ -81,6 +83,19 @@ async def invite_team(payload: BulkInviteRequest, user: User = Depends(get_curre
         target_id=str(org.id),
         metadata={"emails": payload.emails, "role": payload.role.value},
     )
+
+    # Only "added" results have a real account to notify immediately —
+    # "invited" ones don't exist yet (see bulk_invite's docstring).
+    for result in results:
+        if result["status"] == "added":
+            added_user = await User.find_one(User.email == result["email"])
+            if added_user:
+                await create_notification(
+                    user_id=str(added_user.id),
+                    type=NotificationType.MEMBER_INVITED,
+                    body=f'You were added to "{org.name}" as {payload.role.value}',
+                    link="/settings",
+                )
     return {"org_id": str(org.id), "results": results}
 
 
@@ -128,6 +143,12 @@ async def update_member_role(
         target_type="user",
         target_id=user_id,
         metadata={"new_role": membership.role.value},
+    )
+    await create_notification(
+        user_id=user_id,
+        type=NotificationType.MEMBER_ROLE_CHANGED,
+        body=f"Your role was changed to {membership.role.value}",
+        link="/settings",
     )
     return {"user_id": membership.user_id, "role": membership.role.value}
 

@@ -21,7 +21,7 @@ from pymongo import AsyncMongoClient
 from app.config import settings
 from app.models.documentUploaded import ContractDocument
 from app.models.job import ProcessingJob
-from app.models.notification import notification
+from app.models.notification import Notification, NotificationPreferences
 from app.models.policy import Template
 from app.models.user import User
 from app.services.jetstream import STREAM_NAME, SUBJECT_PREFIX, ensure_stream
@@ -59,7 +59,14 @@ async def init_db() -> None:
     mongo_db = mongo_client[settings.MONGO_DB]
     await init_beanie(
         database=mongo_db,
-        document_models=[notification, Template, ContractDocument, User, ProcessingJob],
+        document_models=[
+            Notification,
+            NotificationPreferences,
+            Template,
+            ContractDocument,
+            User,
+            ProcessingJob,
+        ],
     )
 
 
