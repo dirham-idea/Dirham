@@ -165,7 +165,14 @@ def generate_suggestions(content: str, query: Optional[str] = None) -> Suggestio
         # output_schema=SuggestionsResponse means agno already validated and
         # parsed this via schema-constrained generation — no manual
         # json.loads/markdown-stripping needed.
-        return response.content
+        result: SuggestionsResponse = response.content
+        if not query and result.paragraph:
+            # The model sometimes fills `paragraph` unprompted even when no
+            # query was asked — observed as outright hallucinated, off-topic
+            # text with nothing to do with the contract. Nothing should be
+            # shown unless the writer actually asked something.
+            result.paragraph = None
+        return result
     except Exception as e:
         print(f"Error generating suggestions: {e}")
         return SuggestionsResponse(suggestions=[])
@@ -190,15 +197,20 @@ async def stream_suggestions(
     prompt += """
 Output ONE JSON object per line (newline-delimited JSON / NDJSON) — nothing
 else, no markdown code fences, no surrounding array or wrapper object.
-
-If a user query was provided, the FIRST line must be:
+"""
+    if query:
+        prompt += """
+The FIRST line must be:
 {"type": "paragraph", "text": "..."}
-
+"""
+    prompt += """
 Every other line is exactly:
 {"type": "suggestion", "suggestion": {"title": "...", "action": "add", "tags": [{"name": "tag"}], "body": "...", "relevance_score": 0.85}}
 
 Emit 3-5 suggestion lines with variety in `action` values.
 """
+    if not query:
+        prompt += "\nDo not output a paragraph line — output ONLY suggestion lines.\n"
 
     client = ollama.AsyncClient(host=settings.OLLAMA_BASE_URL)
     buffer = ""
@@ -224,14 +236,14 @@ Emit 3-5 suggestion lines with variety in `action` values.
                     continue
 
                 item = _parse_stream_line(line)
-                if item:
+                if item and (query or item.type != "paragraph"):
                     yield item
 
         # Flush a trailing line with no final newline.
         tail = buffer.strip()
         if tail:
             item = _parse_stream_line(tail)
-            if item:
+            if item and (query or item.type != "paragraph"):
                 yield item
 
     except Exception as e:
