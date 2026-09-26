@@ -27,19 +27,48 @@ export function extractErrorMessage(error: unknown): string {
   return "An unexpected error occurred";
 }
 
+let refreshPromise: Promise<boolean> | null = null;
+
+async function refreshSession(): Promise<boolean> {
+  if (!refreshPromise) {
+    refreshPromise = fetch(`${API_BASE_URL}/auth/refresh`, {
+      method: "POST",
+      credentials: "include",
+    })
+      .then((res) => res.ok)
+      .catch(() => false)
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
+  return refreshPromise;
+}
+
 export const api = {
   baseUrl: API_BASE_URL,
 
   async request<T>(endpoint: string, options?: RequestInit): Promise<T> {
     const url = `${API_BASE_URL}${endpoint}`;
 
-    const response = await fetch(url, {
-      ...options,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-      },
-    });
+    const doFetch = () =>
+      fetch(url, {
+        ...options,
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          ...options?.headers,
+        },
+      });
+
+    let response = await doFetch();
+
+    if (
+      response.status === 401 &&
+      !endpoint.startsWith("/auth/") &&
+      (await refreshSession())
+    ) {
+      response = await doFetch();
+    }
 
     if (!response.ok) {
       const error: ApiError = await response.json().catch(() => ({

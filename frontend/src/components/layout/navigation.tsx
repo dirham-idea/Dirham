@@ -1,5 +1,6 @@
 import { Fragment } from "react";
-import { Link, useLocation } from "@tanstack/react-router";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   ClipboardListIcon,
   LayoutDashboardIcon,
@@ -13,6 +14,7 @@ import {
 import logo from "@/assets/logo-square.svg";
 import { NavItem } from "@/components/layout/nav-item";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
+import { logout } from "@/actions/auth";
 
 const topNavItems = [
   {
@@ -48,15 +50,20 @@ const bottomNavItems = [
     label: "Profile",
     to: "/profile",
   },
-  {
-    icon: LogOutIcon,
-    label: "Logout",
-    to: "/logout",
-  },
 ];
 
 export function Navigation() {
   const location = useLocation();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+
+  const logoutMutation = useMutation({
+    mutationFn: logout,
+    onSuccess: () => {
+      queryClient.removeQueries({ queryKey: ["auth", "me"] });
+      navigate({ to: "/login" });
+    },
+  });
 
   return (
     <aside className="flex flex-col gap-4 justify-between h-full">
@@ -95,7 +102,7 @@ export function Navigation() {
             <ThemeToggle />
           </li>
           <hr />
-          {bottomNavItems.map((item, index) => (
+          {bottomNavItems.map((item) => (
             <Fragment key={item.to}>
               <NavItem
                 icon={item.icon}
@@ -103,9 +110,21 @@ export function Navigation() {
                 to={item.to}
                 active={location.pathname === item.to}
               />
-              {index < bottomNavItems.length - 1 && <hr />}
+              <hr />
             </Fragment>
           ))}
+          <li className="flex justify-center">
+            <button
+              type="button"
+              title="Logout"
+              onClick={() => logoutMutation.mutate()}
+              disabled={logoutMutation.isPending}
+              className="text-muted-foreground hover:text-foreground transition-colors duration-300 disabled:opacity-50"
+            >
+              <LogOutIcon className="size-6" />
+              <span className="sr-only">Logout</span>
+            </button>
+          </li>
         </ul>
       </nav>
     </aside>

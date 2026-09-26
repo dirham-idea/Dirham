@@ -28,19 +28,6 @@ COPY ./app ./app
 # Sync dependencies using uv
 RUN uv sync
 
-# Install specific packages with pip that might have issues with uv
-RUN uv pip install --system \
-    python-docx \
-    google-generativeai \
-    qdrant-client \
-    pdfminer-six\
-    pytesseract\
-    pypdfium2\
-    agno\
-    openai\
-    ollama\
-    google-genai
-
 # Expose port
 EXPOSE 8000
 
