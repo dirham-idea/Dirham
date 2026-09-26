@@ -1,7 +1,7 @@
 from typing import List, Optional
 from pydantic import BaseModel, Field
 from agno.agent import Agent
-from agno.models.openai import OpenAIChat
+from agno.models.ollama import Ollama
 from app.config import settings
 
 
@@ -29,10 +29,9 @@ def create_suggestions_agent() -> Agent:
     """Create an AI agent for generating contract clause suggestions"""
     return Agent(
         name="ClauseSuggestionsAgent",
-        model=OpenAIChat(
-            id=settings.GROQ_MODEL,
-            api_key=settings.GROQ_API_KEY,
-            base_url=settings.GROQ_BASE_URL,
+        model=Ollama(
+            id=settings.OLLAMA_MODEL,
+            host=settings.OLLAMA_BASE_URL,
         ),
         instructions=[
             "You are an expert legal contract advisor and clause writer.",

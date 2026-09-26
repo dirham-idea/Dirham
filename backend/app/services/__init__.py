@@ -1,12 +1,11 @@
-from agno.models.openai import OpenAIChat
+from agno.models.ollama import Ollama
 from app.config import settings
 
 
-gpt = OpenAIChat(
-	id=settings.GROQ_MODEL,
-	api_key=settings.GROQ_API_KEY,
-	base_url=settings.GROQ_BASE_URL,
-	temperature=0.4,
+gpt = Ollama(
+	id=settings.OLLAMA_MODEL,
+	host=settings.OLLAMA_BASE_URL,
+	options={"temperature": 0.4},
 )
 
 AGENT_RESPONSE_KEYS = {

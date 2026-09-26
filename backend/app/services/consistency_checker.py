@@ -2,11 +2,12 @@ import json
 from typing import List, Optional
 from pydantic import BaseModel, Field
 from agno.agent import Agent
-from agno.models.openai import OpenAIChat
-from agno.knowledge.knowledge import Knowledge 
+from agno.models.ollama import Ollama
+from agno.knowledge.knowledge import Knowledge
+from agno.knowledge.embedder.ollama import OllamaEmbedder
 from agno.vectordb.qdrant import Qdrant
 from app.config import settings
-from duckduckgo_search import DDGS 
+from duckduckgo_search import DDGS
 
 
 class ComplianceRisk(BaseModel):
@@ -28,6 +29,11 @@ def create_base_knowledge(collection_name: str = "company_policies"):
     vector_db = Qdrant(
         collection=collection_name,
         url=settings.QDRANT_URL,
+        embedder=OllamaEmbedder(
+            id=settings.OLLAMA_EMBED_MODEL,
+            dimensions=768,
+            host=settings.OLLAMA_BASE_URL,
+        ),
     )
     knowledge_base = Knowledge(
         vector_db=vector_db,
@@ -40,10 +46,9 @@ def create_compliance_agent(collection_name: str = "company_policies") -> Agent:
     knowledge_base = create_base_knowledge(collection_name)
     return Agent(
         name="ComplianceChecker",
-        model=OpenAIChat(
-            id=settings.GROQ_MODEL,
-            api_key=settings.GROQ_API_KEY,
-            base_url=settings.GROQ_BASE_URL,
+        model=Ollama(
+            id=settings.OLLAMA_MODEL,
+            host=settings.OLLAMA_BASE_URL,
         ),
         instructions=[
             "You are a contract compliance expert checking against company policies (The General Risk Handler).",
@@ -65,10 +70,9 @@ def create_tariff_agent(collection_name: str = "company_policies") -> Agent:
     knowledge_base = create_base_knowledge(collection_name)
     return Agent(
         name="TariffManagementAgent",
-        model=OpenAIChat(
-            id=settings.GROQ_MODEL,
-            api_key=settings.GROQ_API_KEY,
-            base_url=settings.GROQ_BASE_URL,
+        model=Ollama(
+            id=settings.OLLAMA_MODEL,
+            host=settings.OLLAMA_BASE_URL,
         ),
         instructions=[
             "You are a Tariff and Financial Risk expert checking against company policies.",
@@ -89,10 +93,9 @@ def create_tariff_agent(collection_name: str = "company_policies") -> Agent:
 def create_risk_review_agent() -> Agent:
     return Agent(
         name="ExternalRiskReviewAgent",
-        model=OpenAIChat(
-            id=settings.GROQ_MODEL,
-            api_key=settings.GROQ_API_KEY,
-            base_url=settings.GROQ_BASE_URL,
+        model=Ollama(
+            id=settings.OLLAMA_MODEL,
+            host=settings.OLLAMA_BASE_URL,
         ),
         instructions=[
             "You are an independent risk auditor. Your job is to identify risks and missing provisions BEYOND company policies.",
@@ -177,10 +180,9 @@ def check_external_context_risks(clauses: List[ClauseWithCompliance], contract_i
 def check_compliance(clauses: List[ClauseWithCompliance], contract_id: str, collection_name: str = "company_policies") -> ComplianceCheckResult:
     orchestrator = Agent(
         name="ContractOrchestrator",
-        model=OpenAIChat(
-            id=settings.GROQ_MODEL,
-            api_key=settings.GROQ_API_KEY,
-            base_url=settings.GROQ_BASE_URL,
+        model=Ollama(
+            id=settings.OLLAMA_MODEL,
+            host=settings.OLLAMA_BASE_URL,
         ),
         instructions=[
             "You are a contract router and risk aggregator.",
