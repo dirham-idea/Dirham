@@ -61,11 +61,20 @@ class Bucket:
         if file.filename is None:
             file.filename = object_name
 
+        # Prefer a known length over -1: with an unknown length the client
+        # always goes through the multipart-upload path, and this MinIO
+        # server/client combination returns a malformed (None) upload id from
+        # CreateMultipartUpload, which blows up CompleteMultipartUpload later.
+        # A known length lets small/typical files use a plain single PUT.
+        file.file.seek(0, 2)
+        length = file.file.tell()
+        file.file.seek(0)
+
         await self.client.put_object(
             bucket_name=self.bucket_name,
             object_name=f"{self.file_prefix}/{object_name}",
             data=file.file,
-            length=-1,
+            length=length,
             part_size=10 * 1024 * 1024,
             content_type=file.content_type,
             metadata={
