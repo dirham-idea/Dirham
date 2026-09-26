@@ -13,6 +13,27 @@ SCANNED_IMAGE_EXTENSIONS = {'.jpg', '.jpeg', '.png', '.webp', '.heic', '.bmp', '
 
 NVIDIA_NIM_OCR_URL = "https://ai.api.nvidia.com/v1/cv/nvidia/nemoretriever-ocr"
 
+# Beyond this, nemoretriever-ocr's internal preprocessing downsamples the
+# image so much that small text becomes illegible and it silently returns
+# zero detections instead of an error. Applies to the longest side.
+MAX_OCR_DIMENSION_PX = 3000
+
+# Beyond this height:width ratio, the model's downsampling shrinks small text
+# past legibility well before MAX_OCR_DIMENSION_PX kicks in. Split into
+# tiles shaped like a normal document page instead.
+TALL_ASPECT_THRESHOLD = 1.8
+TILE_ASPECT = 1.4
+TILE_OVERLAP_RATIO = 0.15
+
+
+def _clamp_to_max_dimension(pil_image: Image.Image) -> Image.Image:
+    longest_side = max(pil_image.width, pil_image.height)
+    if longest_side <= MAX_OCR_DIMENSION_PX:
+        return pil_image
+    scale = MAX_OCR_DIMENSION_PX / longest_side
+    new_size = (round(pil_image.width * scale), round(pil_image.height * scale))
+    return pil_image.resize(new_size, Image.Resampling.LANCZOS)
+
 
 class DocumentExtractor:
     """
@@ -99,11 +120,21 @@ class DocumentExtractor:
             pdf_document = pdfium.PdfDocument(file_path)
 
             # Calculate scale factor for DPI (e.g., 300 dpi / 72 base dpi)
-            scale = ocr_config.dpi / 72.0
+            base_scale = ocr_config.dpi / 72.0
 
             for page_index in range(len(pdf_document)):
                 print(f"Processing Page {page_index + 1} with NVIDIA NIM OCR...")
                 page = pdf_document.get_page(page_index)
+
+                # A tall/combined page (e.g. several photos stacked onto one
+                # PDF page) at a fixed DPI can render far beyond the OCR
+                # model's effective resolution, which silently returns zero
+                # detections instead of an error. Cap the scale so the
+                # longest rendered side stays within a size the model
+                # actually reads text at.
+                page_width_pt, page_height_pt = page.get_size()
+                longest_side_pt = max(page_width_pt, page_height_pt)
+                scale = min(base_scale, MAX_OCR_DIMENSION_PX / longest_side_pt)
 
                 # Render page to a PIL Image object
                 bitmap = page.render(scale=scale)
@@ -123,13 +154,45 @@ class DocumentExtractor:
         try:
             print(f"Processing scanned image with NVIDIA NIM OCR: {file_path.name}")
             with Image.open(file_path) as pil_image:
+                pil_image = _clamp_to_max_dimension(pil_image)
                 pil_image = pil_image.convert("RGB")
                 return self._nim_ocr(pil_image)
         except Exception as e:
             return f"Error during image OCR extraction: {e}"
 
     def _nim_ocr(self, pil_image: Image.Image) -> str:
-        """Sends one page image to the NVIDIA nemoretriever-ocr NIM and returns its text in reading order."""
+        """
+        OCRs one page image via NVIDIA NIM, tiling it first if it's unusually
+        tall (e.g. several photos stacked onto one PDF page). The model
+        silently returns zero detections — not an error — once an image's
+        internal downsampling shrinks the text below legibility, which
+        happens well before MAX_OCR_DIMENSION_PX on a very tall/sparse image.
+        Splitting into normally-proportioned chunks keeps each chunk's text
+        at a size the model actually reads.
+        """
+        width, height = pil_image.size
+        if width == 0 or height / width <= TALL_ASPECT_THRESHOLD:
+            return self._nim_ocr_single(pil_image)
+
+        tile_height = round(width * TILE_ASPECT)
+        overlap = round(tile_height * TILE_OVERLAP_RATIO)
+        step = max(1, tile_height - overlap)
+
+        texts = []
+        y = 0
+        while True:
+            bottom = min(y + tile_height, height)
+            tile_text = self._nim_ocr_single(pil_image.crop((0, y, width, bottom)))
+            if tile_text:
+                texts.append(tile_text)
+            if bottom >= height:
+                break
+            y += step
+
+        return "\n".join(texts)
+
+    def _nim_ocr_single(self, pil_image: Image.Image) -> str:
+        """Sends one page image (or tile of one) to the NVIDIA nemoretriever-ocr NIM and returns its text in reading order."""
 
         if not settings.NVIDIA_NIM_API_KEY:
             return "Error: NVIDIA_NIM_API_KEY is not configured."

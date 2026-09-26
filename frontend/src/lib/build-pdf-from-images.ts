@@ -1,32 +1,53 @@
-import { PDFDocument } from "pdf-lib";
+import { PDFDocument, type PDFImage } from "pdf-lib";
 
 /**
- * Combines a set of page images (in order) into a single multi-page PDF.
+ * Combines groups of page images into a single multi-page PDF — one PDF page
+ * per group. A group with more than one image (the user dragged photos
+ * together to combine them) gets all of its images stacked vertically onto
+ * that one page, scaled to a common width; a single-image group is just that
+ * image at its own size.
  *
  * We do this client-side so scanned pages ride the existing single-file
  * upload + OCR pipeline unchanged: the backend already OCRs multi-page PDFs
  * page-by-page (see DocumentExtractor._ocr_pdf), so a "scanned document" is
  * just a PDF whose pages happen to come from photos instead of a printer.
  */
-export async function buildPdfFromImages(
-  images: File[],
+export async function buildPdfFromImageGroups(
+  groups: File[][],
   fileName = "scanned-document.pdf"
 ): Promise<File> {
   const pdfDoc = await PDFDocument.create();
 
-  for (const image of images) {
-    const bytes = await image.arrayBuffer();
-    const isPng = image.type === "image/png";
-    const embedded = isPng
-      ? await pdfDoc.embedPng(bytes)
-      : await pdfDoc.embedJpg(await toJpegBytes(image, bytes));
+  for (const group of groups) {
+    const embedded: PDFImage[] = [];
+    for (const image of group) {
+      const bytes = await image.arrayBuffer();
+      const isPng = image.type === "image/png";
+      embedded.push(
+        isPng
+          ? await pdfDoc.embedPng(bytes)
+          : await pdfDoc.embedJpg(await toJpegBytes(image, bytes))
+      );
+    }
 
-    const page = pdfDoc.addPage([embedded.width, embedded.height]);
-    page.drawImage(embedded, {
-      x: 0,
-      y: 0,
-      width: embedded.width,
-      height: embedded.height,
+    const pageWidth = Math.max(...embedded.map((img) => img.width));
+    const scaledHeights = embedded.map(
+      (img) => img.height * (pageWidth / img.width)
+    );
+    const pageHeight = scaledHeights.reduce((sum, h) => sum + h, 0);
+
+    const page = pdfDoc.addPage([pageWidth, pageHeight]);
+
+    let yFromTop = 0;
+    embedded.forEach((img, i) => {
+      const height = scaledHeights[i];
+      page.drawImage(img, {
+        x: 0,
+        y: pageHeight - yFromTop - height,
+        width: pageWidth,
+        height,
+      });
+      yFromTop += height;
     });
   }
 

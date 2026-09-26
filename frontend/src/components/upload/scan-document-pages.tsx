@@ -8,6 +8,7 @@ import {
   PointerSensor,
   useSensor,
   useSensors,
+  type CollisionDetection,
   type DragEndEvent,
 } from "@dnd-kit/core";
 import {
@@ -17,9 +18,9 @@ import {
   sortableKeyboardCoordinates,
 } from "@dnd-kit/sortable";
 import { Button } from "@/components/ui/button";
-import { buildPdfFromImages } from "@/lib/build-pdf-from-images";
+import { buildPdfFromImageGroups } from "@/lib/build-pdf-from-images";
 import { cn } from "@/lib/utils";
-import { ScanPageCard, type ScanPage } from "./scan-page-card";
+import { ScanPageCard, type PageGroup, type ScanPage } from "./scan-page-card";
 
 type Orientation = "landscape" | "portrait";
 
@@ -43,6 +44,22 @@ function readImageOrientation(
   });
 }
 
+/**
+ * "Reorder" drags (plain group ids) and "combine" drags (`combine:<id>`) share
+ * one DndContext but must never resolve to each other's drop targets, or
+ * dropping a reorder-grab could accidentally merge two pages. Each drag only
+ * ever considers droppables in its own namespace.
+ */
+const collisionDetection: CollisionDetection = (args) => {
+  const activeId = String(args.active.id);
+  const isCombineDrag = activeId.startsWith("combine:");
+  const filtered = args.droppableContainers.filter((container) => {
+    const isCombineTarget = String(container.id).startsWith("combine-target:");
+    return isCombineDrag ? isCombineTarget : !isCombineTarget;
+  });
+  return closestCenter({ ...args, droppableContainers: filtered });
+};
+
 interface ScanDocumentPagesProps {
   /** Called once the user confirms their pages; receives one combined multi-page PDF. */
   onReady: (pdfFile: File) => void;
@@ -54,7 +71,7 @@ export default function ScanDocumentPages({
   onReady,
   autoOpenCamera = false,
 }: ScanDocumentPagesProps) {
-  const [pages, setPages] = useState<ScanPage[]>([]);
+  const [groups, setGroups] = useState<PageGroup[]>([]);
   const [isBuilding, setIsBuilding] = useState(false);
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -75,27 +92,39 @@ export default function ScanDocumentPages({
   useEffect(() => {
     // Revoke object URLs on unmount to avoid leaking memory.
     return () => {
-      pages.forEach((page) => URL.revokeObjectURL(page.previewUrl));
+      groups.forEach((group) =>
+        group.images.forEach((image) => URL.revokeObjectURL(image.previewUrl))
+      );
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const addFiles = (files: FileList | null) => {
     if (!files || files.length === 0) return;
-    const newPages: ScanPage[] = Array.from(files).map((file) => ({
+
+    const newImages: ScanPage[] = Array.from(files).map((file) => ({
       id: `${file.name}-${file.size}-${Math.random().toString(36).slice(2)}`,
       file,
       previewUrl: URL.createObjectURL(file),
     }));
-    setPages((prev) => [...prev, ...newPages]);
+    const newGroups: PageGroup[] = newImages.map((image) => ({
+      id: `group-${image.id}`,
+      images: [image],
+    }));
+    setGroups((prev) => [...prev, ...newGroups]);
 
-    newPages.forEach((newPage) => {
-      readImageOrientation(newPage.file)
+    newImages.forEach((newImage) => {
+      readImageOrientation(newImage.file)
         .then(({ width, height, orientation }) => {
-          setPages((prev) =>
-            prev.map((p) =>
-              p.id === newPage.id ? { ...p, width, height, orientation } : p
-            )
+          setGroups((prev) =>
+            prev.map((group) => ({
+              ...group,
+              images: group.images.map((image) =>
+                image.id === newImage.id
+                  ? { ...image, width, height, orientation }
+                  : image
+              ),
+            }))
           );
         })
         .catch(() => {
@@ -104,21 +133,66 @@ export default function ScanDocumentPages({
     });
   };
 
-  const removePage = (id: string) => {
-    setPages((prev) => {
-      const target = prev.find((p) => p.id === id);
-      if (target) URL.revokeObjectURL(target.previewUrl);
-      return prev.filter((p) => p.id !== id);
+  const removeGroup = (groupId: string) => {
+    setGroups((prev) => {
+      const target = prev.find((g) => g.id === groupId);
+      target?.images.forEach((image) => URL.revokeObjectURL(image.previewUrl));
+      return prev.filter((g) => g.id !== groupId);
+    });
+  };
+
+  const splitOutImage = (groupId: string, imageId: string) => {
+    setGroups((prev) => {
+      const groupIndex = prev.findIndex((g) => g.id === groupId);
+      if (groupIndex === -1) return prev;
+
+      const group = prev[groupIndex];
+      const image = group.images.find((im) => im.id === imageId);
+      if (!image) return prev;
+
+      const remaining = group.images.filter((im) => im.id !== imageId);
+      const next = [...prev];
+      next[groupIndex] = { ...group, images: remaining };
+      next.splice(groupIndex + 1, 0, {
+        id: `group-${image.id}-split-${Math.random().toString(36).slice(2)}`,
+        images: [image],
+      });
+      return next;
     });
   };
 
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
-    if (!over || active.id === over.id) return;
+    if (!over) return;
 
-    setPages((prev) => {
-      const oldIndex = prev.findIndex((p) => p.id === active.id);
-      const newIndex = prev.findIndex((p) => p.id === over.id);
+    const activeId = String(active.id);
+    const overId = String(over.id);
+
+    if (activeId.startsWith("combine:")) {
+      const sourceGroupId = activeId.slice("combine:".length);
+      const targetGroupId = overId.startsWith("combine-target:")
+        ? overId.slice("combine-target:".length)
+        : null;
+      if (!targetGroupId || sourceGroupId === targetGroupId) return;
+
+      setGroups((prev) => {
+        const source = prev.find((g) => g.id === sourceGroupId);
+        if (!source) return prev;
+        return prev
+          .filter((g) => g.id !== sourceGroupId)
+          .map((g) =>
+            g.id === targetGroupId
+              ? { ...g, images: [...g.images, ...source.images] }
+              : g
+          );
+      });
+      return;
+    }
+
+    if (activeId === overId) return;
+    setGroups((prev) => {
+      const oldIndex = prev.findIndex((g) => g.id === activeId);
+      const newIndex = prev.findIndex((g) => g.id === overId);
       if (oldIndex === -1 || newIndex === -1) return prev;
       return arrayMove(prev, oldIndex, newIndex);
     });
@@ -129,7 +203,8 @@ export default function ScanDocumentPages({
   // pages side by side (like an open book spread) that wrap to a new row as
   // more pages come in, than squeezed into a portrait-shaped grid cell; a
   // portrait document reads naturally as a multi-column "book" grid.
-  const knownOrientations = pages
+  const allImages = groups.flatMap((g) => g.images);
+  const knownOrientations = allImages
     .map((p) => p.orientation)
     .filter((o): o is Orientation => o !== undefined);
   const isLandscapeDoc =
@@ -140,10 +215,12 @@ export default function ScanDocumentPages({
     : "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4";
 
   const handleProcess = async () => {
-    if (pages.length === 0) return;
+    if (groups.length === 0) return;
     setIsBuilding(true);
     try {
-      const pdfFile = await buildPdfFromImages(pages.map((p) => p.file));
+      const pdfFile = await buildPdfFromImageGroups(
+        groups.map((g) => g.images.map((im) => im.file))
+      );
       onReady(pdfFile);
     } finally {
       setIsBuilding(false);
@@ -163,8 +240,10 @@ export default function ScanDocumentPages({
           Scan your document
         </h2>
         <p className="text-muted-foreground">
-          Add each page by taking a photo or choosing an image. We'll combine
-          them into one document and read it with OCR.
+          Add each page by taking a photo or choosing an image. Drag a page's{" "}
+          <span className="font-medium text-foreground">Combine</span> handle
+          onto another page if two photos belong on the same page. We'll turn
+          the rest into one document and read it with OCR.
         </p>
       </div>
 
@@ -193,18 +272,19 @@ export default function ScanDocumentPages({
 
       <DndContext
         sensors={sensors}
-        collisionDetection={closestCenter}
+        collisionDetection={collisionDetection}
         onDragEnd={handleDragEnd}
       >
-        <SortableContext items={pages.map((p) => p.id)} strategy={rectSortingStrategy}>
+        <SortableContext items={groups.map((g) => g.id)} strategy={rectSortingStrategy}>
           <div className={gridClassName}>
-            {pages.map((page, index) => (
+            {groups.map((group, index) => (
               <ScanPageCard
-                key={page.id}
-                page={page}
+                key={group.id}
+                group={group}
                 index={index}
                 wide={isLandscapeDoc}
-                onRemove={removePage}
+                onRemoveGroup={removeGroup}
+                onSplitOutImage={splitOutImage}
               />
             ))}
 
@@ -244,13 +324,13 @@ export default function ScanDocumentPages({
 
       <div className="flex items-center justify-between pt-4 border-t">
         <p className="text-sm text-muted-foreground">
-          {pages.length === 0
+          {groups.length === 0
             ? "No pages yet"
-            : `${pages.length} page${pages.length > 1 ? "s" : ""} added`}
+            : `${groups.length} page${groups.length > 1 ? "s" : ""} added`}
         </p>
         <Button
           size="lg"
-          disabled={pages.length === 0 || isBuilding}
+          disabled={groups.length === 0 || isBuilding}
           onClick={handleProcess}
         >
           {isBuilding ? (
@@ -261,8 +341,8 @@ export default function ScanDocumentPages({
           ) : (
             <>
               <ScanText className="size-4" />
-              Process {pages.length > 0 ? `${pages.length} ` : ""}
-              Page{pages.length === 1 ? "" : "s"}
+              Process {groups.length > 0 ? `${groups.length} ` : ""}
+              Page{groups.length === 1 ? "" : "s"}
             </>
           )}
         </Button>
