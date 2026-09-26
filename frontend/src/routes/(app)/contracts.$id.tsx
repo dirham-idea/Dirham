@@ -35,12 +35,10 @@ import { debounce } from "@/lib/utils";
 import { ClauseList } from "@/components/contracts/clause-list";
 import { OverviewContent } from "@/components/contracts/overview-content";
 import { CopilotAssistant } from "@/components/contracts/copilot-assistant";
-import { VersionHistory } from "@/components/contracts/version-history";
 import { CommentsPanel } from "@/components/contracts/comments-panel";
 import { ApprovalPanel } from "@/components/contracts/approval-panel";
 import { ContractActivity } from "@/components/contracts/contract-activity";
 import { PresenceBanner } from "@/components/contracts/presence-banner";
-import { generateVersionHistory } from "@/lib/demo-versioning";
 import type { Clause } from "@/actions/contracts";
 import {
   suggestionsActions,
@@ -161,7 +159,6 @@ function RouteComponent() {
     tabs: [
       { id: "overview", label: "Overview" },
       { id: "clauses", label: "Clauses" },
-      { id: "versions", label: "Versions" },
       { id: "comments", label: "Comments" },
       { id: "activity", label: "Activity" },
       { id: "edit", label: "Edit" },
@@ -216,12 +213,6 @@ function RouteComponent() {
       });
       setContent(contract.content || "");
     }
-  }, [contract]);
-
-  // Generate version history based on contract data
-  const versionHistory = useMemo(() => {
-    if (!contract) return [];
-    return generateVersionHistory(contract._id, contract.created_at);
   }, [contract]);
 
   // Trigger debounced suggestions when content changes
@@ -397,8 +388,7 @@ function RouteComponent() {
         tabs={[
           { id: "overview", label: "Overview" },
           { id: "clauses", label: "Clauses" },
-          { id: "versions", label: "Versions" },
-          { id: "comments", label: "Comments" },
+              { id: "comments", label: "Comments" },
           { id: "activity", label: "Activity" },
           { id: "edit", label: "Edit" },
         ]}
@@ -431,11 +421,6 @@ function RouteComponent() {
               onRegenerateClick={handleRegenerateClause}
             />
           </div>
-        </TabContent>
-
-        {/* Versions Tab */}
-        <TabContent value="versions" activeTab={activeTab}>
-          <VersionHistory versions={versionHistory} />
         </TabContent>
 
         {/* Comments Tab */}
