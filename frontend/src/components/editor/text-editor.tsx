@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -17,6 +18,8 @@ import {
   Link,
   QuoteIcon,
 } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { MarkdownPreview } from "@/components/editor/markdown-preview";
 
 interface TextEditorProps {
   content: string;
@@ -29,6 +32,8 @@ export function TextEditor({
   onContentChange,
   textareaRef,
 }: TextEditorProps) {
+  const [mode, setMode] = useState<"write" | "preview">("write");
+
   const wordCount = content
     .split(/\s+/)
     .filter((word) => word.length > 0).length;
@@ -155,76 +160,115 @@ export function TextEditor({
   return (
     <div className="p-3 border rounded-xl shadow-island bg-card">
       <div className="flex items-center gap-2 flex-wrap mb-2">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          title="Bold"
-          onClick={() => wrapSelection("**", "**", "bold text")}
-        >
-          <BoldIcon className="size-4" />
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          title="Italic"
-          onClick={() => wrapSelection("*", "*", "italic text")}
-        >
-          <ItalicIcon className="size-4" />
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          title="Underline"
-          onClick={() => wrapSelection("<u>", "</u>", "underlined text")}
-        >
-          <UnderlineIcon className="size-4" />
-        </Button>
-        <div className="w-px h-6 bg-border" />
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          title="List"
-          onClick={() => prefixLines("- ")}
-        >
-          <ListIcon className="size-4" />
-        </Button>
-        <div className="w-px h-6 bg-border" />
-        <Select value="paragraph" onValueChange={handleBlockTypeChange}>
-          <SelectTrigger className="bg-muted/80!">
-            <SelectValue placeholder="Select a template" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="title">Title</SelectItem>
-            <SelectItem value="paragraph">
-              <Pilcrow /> Paragraph
-            </SelectItem>
-            <SelectItem value="blockquote">
-              <QuoteIcon /> Blockquote
-            </SelectItem>
-            <SelectItem value="code">
-              <Code2 /> Code
-            </SelectItem>
-            <SelectItem value="link">
-              <Link /> Link
-            </SelectItem>
-          </SelectContent>
-        </Select>
+        <div className="flex items-center rounded-lg border p-0.5 bg-muted/60">
+          <button
+            type="button"
+            onClick={() => setMode("write")}
+            className={cn(
+              "px-3 py-1 text-xs font-medium rounded-md transition-colors",
+              mode === "write"
+                ? "bg-card shadow-xs text-foreground"
+                : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            Write
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode("preview")}
+            className={cn(
+              "px-3 py-1 text-xs font-medium rounded-md transition-colors",
+              mode === "preview"
+                ? "bg-card shadow-xs text-foreground"
+                : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            Preview
+          </button>
+        </div>
+
+        {mode === "write" && (
+          <>
+            <div className="w-px h-6 bg-border" />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              title="Bold"
+              onClick={() => wrapSelection("**", "**", "bold text")}
+            >
+              <BoldIcon className="size-4" />
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              title="Italic"
+              onClick={() => wrapSelection("*", "*", "italic text")}
+            >
+              <ItalicIcon className="size-4" />
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              title="Underline"
+              onClick={() => wrapSelection("<u>", "</u>", "underlined text")}
+            >
+              <UnderlineIcon className="size-4" />
+            </Button>
+            <div className="w-px h-6 bg-border" />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              title="List"
+              onClick={() => prefixLines("- ")}
+            >
+              <ListIcon className="size-4" />
+            </Button>
+            <div className="w-px h-6 bg-border" />
+            <Select value="paragraph" onValueChange={handleBlockTypeChange}>
+              <SelectTrigger className="bg-muted/80!">
+                <SelectValue placeholder="Select a template" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="title">Title</SelectItem>
+                <SelectItem value="paragraph">
+                  <Pilcrow /> Paragraph
+                </SelectItem>
+                <SelectItem value="blockquote">
+                  <QuoteIcon /> Blockquote
+                </SelectItem>
+                <SelectItem value="code">
+                  <Code2 /> Code
+                </SelectItem>
+                <SelectItem value="link">
+                  <Link /> Link
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </>
+        )}
+
         <span className="text-xs text-muted-foreground ml-auto">
           {wordCount} words • {charCount} characters
         </span>
       </div>
 
-      <Textarea
-        ref={textareaRef}
-        placeholder="Start drafting your contract... type more to get Ai suggestions"
-        value={content}
-        onChange={(e) => onContentChange(e.target.value)}
-        className="min-h-[250px] h-[calc(95vh-30.5rem)] text-sm border-border focus-visible:ring-0 focus:border-border ring-0! bg-muted/80!"
-      />
+      {mode === "write" ? (
+        <Textarea
+          ref={textareaRef}
+          placeholder="Start drafting your contract... type more to get Ai suggestions"
+          value={content}
+          onChange={(e) => onContentChange(e.target.value)}
+          className="min-h-[250px] h-[calc(95vh-30.5rem)] text-sm border-border focus-visible:ring-0 focus:border-border ring-0! bg-muted/80!"
+        />
+      ) : (
+        <div className="min-h-[250px] h-[calc(95vh-30.5rem)] overflow-y-auto rounded-md border border-border bg-muted/80 p-4">
+          <MarkdownPreview content={content} />
+        </div>
+      )}
     </div>
   );
 }
