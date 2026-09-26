@@ -25,7 +25,6 @@ export const combineDropId = (groupId: string) => `combine-target:${groupId}`;
 interface ScanPageCardProps {
   group: PageGroup;
   index: number;
-  wide: boolean;
   onRemoveGroup: (id: string) => void;
   onSplitOutImage: (groupId: string, imageId: string) => void;
 }
@@ -33,7 +32,6 @@ interface ScanPageCardProps {
 export function ScanPageCard({
   group,
   index,
-  wide,
   onRemoveGroup,
   onSplitOutImage,
 }: ScanPageCardProps) {
@@ -67,8 +65,7 @@ export function ScanPageCard({
       }}
       style={style}
       className={cn(
-        "group relative rounded-xl border bg-card shadow-island overflow-hidden touch-none",
-        wide && "w-full max-w-2xl mx-auto",
+        "group relative shrink-0 h-72 rounded-xl border bg-card shadow-island overflow-hidden touch-none",
         isDragging && "opacity-50 z-10 ring-2 ring-primary",
         isOver && "ring-2 ring-primary ring-offset-2 ring-offset-background"
       )}

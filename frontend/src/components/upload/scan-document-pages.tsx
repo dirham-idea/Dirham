@@ -19,7 +19,6 @@ import {
 } from "@dnd-kit/sortable";
 import { Button } from "@/components/ui/button";
 import { buildPdfFromImageGroups } from "@/lib/build-pdf-from-images";
-import { cn } from "@/lib/utils";
 import { ScanPageCard, type PageGroup, type ScanPage } from "./scan-page-card";
 
 type Orientation = "landscape" | "portrait";
@@ -198,21 +197,10 @@ export default function ScanDocumentPages({
     });
   };
 
-  // Once we know every captured page's orientation, lay the whole set out the
-  // way it was actually shot: a landscape document reads better as two wide
-  // pages side by side (like an open book spread) that wrap to a new row as
-  // more pages come in, than squeezed into a portrait-shaped grid cell; a
-  // portrait document reads naturally as a multi-column "book" grid.
-  const allImages = groups.flatMap((g) => g.images);
-  const knownOrientations = allImages
-    .map((p) => p.orientation)
-    .filter((o): o is Orientation => o !== undefined);
-  const isLandscapeDoc =
-    knownOrientations.length > 0 && knownOrientations.every((o) => o === "landscape");
-
-  const gridClassName = isLandscapeDoc
-    ? "grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-4xl mx-auto"
-    : "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4";
+  // Pages read left-to-right in the order they'll appear in the final
+  // document, laid out as a single horizontally-scrolling row: fill one
+  // page, then the next one appears beside it — the strip grows wider as
+  // pages are added (scrolling, not wrapping to a new row underneath).
 
   const handleProcess = async () => {
     if (groups.length === 0) return;
@@ -275,27 +263,23 @@ export default function ScanDocumentPages({
         collisionDetection={collisionDetection}
         onDragEnd={handleDragEnd}
       >
-        <SortableContext items={groups.map((g) => g.id)} strategy={rectSortingStrategy}>
-          <div className={gridClassName}>
+        <SortableContext
+          items={groups.map((g) => g.id)}
+          strategy={rectSortingStrategy}
+        >
+          <div className="flex flex-row items-stretch gap-4 overflow-x-auto pb-2">
             {groups.map((group, index) => (
               <ScanPageCard
                 key={group.id}
                 group={group}
                 index={index}
-                wide={isLandscapeDoc}
                 onRemoveGroup={removeGroup}
                 onSplitOutImage={splitOutImage}
               />
             ))}
 
-            <div
-              className={cn(
-                "rounded-xl border-2 border-dashed border-border hover:border-primary/50 transition-colors flex flex-col items-center justify-center gap-4 p-4 text-center",
-                isLandscapeDoc
-                  ? "aspect-[16/10] w-full max-w-2xl mx-auto"
-                  : "aspect-[3/4]"
-              )}
-            >
+            <div className="shrink-0 h-72 aspect-[3/4] rounded-xl border-2 border-dashed border-border hover:border-primary/50 transition-colors flex flex-col items-center justify-center gap-4 p-4 text-center">
+
               <button
                 type="button"
                 onClick={() => cameraInputRef.current?.click()}
