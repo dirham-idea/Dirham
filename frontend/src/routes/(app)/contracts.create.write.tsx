@@ -201,34 +201,65 @@ function RouteComponent() {
     return "\n\n";
   };
 
-  const handleInsertClause = (clause: ClauseSuggestion) => {
-    if (insertedSuggestionIds.has(clause.id)) return;
-
-    const el = textareaRef.current;
-    // Browsers preserve a textarea's selection even after it loses focus
-    // (e.g. clicking the "Add Clause" button in the suggestions panel
-    // steals focus, but el.selectionStart/End still reflect where the
-    // cursor was left in the text). Fall back to the end only if there's
-    // no textarea yet at all.
-    const start = el ? el.selectionStart : content.length;
-    const end = el ? el.selectionEnd : content.length;
-
-    const clauseText = `${clause.type}:\n${clause.content}`;
-    const insertText =
-      ensureBlankLineBefore(content, start) +
-      clauseText +
-      ensureBlankLineAfter(content, end);
-
-    const newContent = content.slice(0, start) + insertText + content.slice(end);
+  const applyContentChange = (
+    newContent: string,
+    cursorPos: number,
+    el: HTMLTextAreaElement | null
+  ) => {
     setContent(newContent);
-    setInsertedSuggestionIds((prev) => new Set(prev).add(clause.id));
-
-    const cursorPos = start + insertText.length;
     requestAnimationFrame(() => {
       if (!el) return;
       el.focus();
       el.setSelectionRange(cursorPos, cursorPos);
     });
+  };
+
+  const handleInsertClause = (clause: ClauseSuggestion) => {
+    if (insertedSuggestionIds.has(clause.id)) return;
+
+    const el = textareaRef.current;
+    // Browsers preserve a textarea's selection even after it loses focus
+    // (e.g. clicking a suggestion button steals focus, but
+    // el.selectionStart/End still reflect where the cursor/selection was
+    // left in the text).
+    const start = el ? el.selectionStart : content.length;
+    const end = el ? el.selectionEnd : content.length;
+    const hasSelection = end > start;
+
+    if (clause.type === "remove") {
+      // Nothing to insert for a removal — it only makes sense applied to
+      // text the writer has actually selected.
+      if (!hasSelection) {
+        toast.info("Select the clause you want to remove, then click Remove Clause");
+        return;
+      }
+      const newContent = content.slice(0, start) + content.slice(end);
+      applyContentChange(newContent, start, el);
+      setInsertedSuggestionIds((prev) => new Set(prev).add(clause.id));
+      return;
+    }
+
+    if (
+      (clause.type === "modify" || clause.type === "clarify" || clause.type === "strengthen") &&
+      hasSelection
+    ) {
+      // Replace the writer's selected (existing) text with the improved
+      // version, rather than inserting alongside it.
+      const newContent = content.slice(0, start) + clause.content + content.slice(end);
+      applyContentChange(newContent, start + clause.content.length, el);
+      setInsertedSuggestionIds((prev) => new Set(prev).add(clause.id));
+      return;
+    }
+
+    // "add", or a modify/clarify/strengthen suggestion with nothing
+    // selected to replace — insert cleanly at the cursor.
+    const insertText =
+      ensureBlankLineBefore(content, start) +
+      clause.content +
+      ensureBlankLineAfter(content, end);
+    const newContent = content.slice(0, start) + insertText + content.slice(end);
+    applyContentChange(newContent, start + insertText.length, el);
+    setInsertedSuggestionIds((prev) => new Set(prev).add(clause.id));
   };
 
   const handleLoadTemplate = async (templateId: string) => {

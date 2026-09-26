@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { PlusIcon, Loader2, CheckIcon } from "lucide-react";
+import { PlusIcon, Loader2, CheckIcon, PencilIcon, TrashIcon } from "lucide-react";
 import { type ClauseSuggestion } from "@/lib/mocks";
 import { Input } from "../ui/input";
 import { useState } from "react";
@@ -76,9 +76,17 @@ export function ClauseSuggestions({
                   ))}
                 </div>
 
-                <p className="text-xs text-muted-foreground mb-3 line-clamp-3">
+                <p className="text-xs text-muted-foreground mb-1 line-clamp-3">
                   {suggestion.content}
                 </p>
+
+                {!alreadyInserted && suggestion.type !== "add" && (
+                  <p className="text-[11px] text-muted-foreground/80 italic mb-2">
+                    {suggestion.type === "remove"
+                      ? "Select the existing clause in your draft, then click Remove"
+                      : "Select the existing text to replace it — or it'll insert as new"}
+                  </p>
+                )}
 
                 <Button
                   onClick={() => onInsertClause(suggestion)}
@@ -92,19 +100,25 @@ export function ClauseSuggestions({
                       <CheckIcon className="size-3 mr-1" />
                       Added
                     </>
-                  ) : (
+                  ) : suggestion.type === "remove" ? (
+                    <>
+                      <TrashIcon className="size-3 mr-1" />
+                      Remove Clause
+                    </>
+                  ) : suggestion.type === "add" ? (
                     <>
                       <PlusIcon className="size-3 mr-1" />
-                      {suggestion.type === "add"
-                        ? "Add Clause"
-                        : suggestion.type === "modify"
+                      Add Clause
+                    </>
+                  ) : (
+                    <>
+                      <PencilIcon className="size-3 mr-1" />
+                      {suggestion.type === "modify"
                         ? "Modify Clause"
                         : suggestion.type === "clarify"
                         ? "Clarify Clause"
                         : suggestion.type === "strengthen"
                         ? "Strengthen Clause"
-                        : suggestion.type === "remove"
-                        ? "Remove Clause"
                         : "Apply Suggestion"}
                     </>
                   )}
