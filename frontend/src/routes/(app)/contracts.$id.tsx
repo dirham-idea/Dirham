@@ -2,6 +2,7 @@ import { useHeader } from "@/stores/header";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { contractActions, ContractStatus } from "@/actions/contracts";
+import { getVersionConflict } from "@/actions/api";
 import { useUpdateContract } from "@/actions/hooks/use-contracts";
 import { jobsActions } from "@/actions/jobs";
 import {
@@ -38,6 +39,7 @@ import { VersionHistory } from "@/components/contracts/version-history";
 import { CommentsPanel } from "@/components/contracts/comments-panel";
 import { ApprovalPanel } from "@/components/contracts/approval-panel";
 import { ContractActivity } from "@/components/contracts/contract-activity";
+import { PresenceBanner } from "@/components/contracts/presence-banner";
 import { generateVersionHistory } from "@/lib/demo-versioning";
 import type { Clause } from "@/actions/contracts";
 import {
@@ -151,6 +153,9 @@ function RouteComponent() {
   // Copilot Assistant State
   const [isCopilotOpen, setIsCopilotOpen] = useState(false);
   const [selectedClause, setSelectedClause] = useState<Clause | null>(null);
+  const [versionConflict, setVersionConflict] = useState<{ currentVersion: number } | null>(
+    null
+  );
 
   const { activeTab, setActiveTab } = useTabs({
     tabs: [
@@ -249,6 +254,7 @@ function RouteComponent() {
           content,
           name: metadata.title,
           category: metadata.category,
+          expected_version: contract?.version,
         },
       });
 
@@ -256,9 +262,23 @@ function RouteComponent() {
       // Switch to overview tab after successful save
       setActiveTab("overview");
     } catch (error) {
+      const conflict = getVersionConflict(error);
+      if (conflict) {
+        setVersionConflict(conflict);
+        return;
+      }
       console.error("Failed to save changes:", error);
       // Error toast is already handled by the mutation's onError
     }
+  };
+
+  const handleReloadLatestVersion = () => {
+    setVersionConflict(null);
+    // The contract-refresh effect (see the useEffect syncing metadata/
+    // content from `contract`) re-syncs the editor's local state once
+    // this refetch lands — discarding this tab's unsaved edits, which is
+    // the point: they were made against a version that's no longer current.
+    queryClient.invalidateQueries({ queryKey: ["contract", id] });
   };
 
   const handleRegenerateClause = (clause: Clause) => {
@@ -440,6 +460,21 @@ function RouteComponent() {
             layout
           >
             <motion.div className="space-y-4" layout>
+              <PresenceBanner contractId={id} />
+
+              {versionConflict && (
+                <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-lg bg-destructive/10 text-destructive text-sm">
+                  <span>
+                    Someone else saved changes to this contract while you were editing (it's
+                    now at version {versionConflict.currentVersion}). Reload to see the latest
+                    version before continuing — your current edits will be discarded.
+                  </span>
+                  <Button size="sm" variant="outline" onClick={handleReloadLatestVersion}>
+                    Reload
+                  </Button>
+                </div>
+              )}
+
               <MetadataForm
                 metadata={metadata}
                 onMetadataChange={setMetadata}
@@ -465,7 +500,9 @@ function RouteComponent() {
                 <Button
                   variant="default"
                   onClick={handleSaveChanges}
-                  disabled={updateContractMutation.isPending || !content.trim()}
+                  disabled={
+                    updateContractMutation.isPending || !content.trim() || !!versionConflict
+                  }
                 >
                   {updateContractMutation.isPending ? (
                     <>

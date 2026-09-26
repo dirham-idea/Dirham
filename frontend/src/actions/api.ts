@@ -27,6 +27,22 @@ export function extractErrorMessage(error: unknown): string {
   return "An unexpected error occurred";
 }
 
+// A stale-version save (see backend's ContractVersionConflict) needs its
+// own UI — a reload prompt, not a generic error toast — so callers need
+// to tell it apart from every other kind of failure.
+export function getVersionConflict(error: unknown): { currentVersion: number } | null {
+  if (!(error instanceof Error)) return null;
+  try {
+    const parsed: ApiError = JSON.parse(error.message);
+    if (parsed.error?.code === 409 && "current_version" in (parsed.error.extra_details || {})) {
+      return { currentVersion: parsed.error.extra_details!.current_version as number };
+    }
+  } catch {
+    // Not a structured API error — can't be a version conflict.
+  }
+  return null;
+}
+
 let refreshPromise: Promise<boolean> | null = null;
 
 export async function refreshSession(): Promise<boolean> {

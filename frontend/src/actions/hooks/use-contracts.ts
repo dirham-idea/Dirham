@@ -5,7 +5,7 @@ import {
   useInfiniteQuery,
 } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { extractErrorMessage } from "../api";
+import { extractErrorMessage, getVersionConflict } from "../api";
 import {
   contractActions,
   type ContractStatus,
@@ -184,6 +184,7 @@ export function useUpdateContract() {
         content?: string;
         name?: string;
         category?: string;
+        expected_version?: number;
       };
     }) => contractActions.updateContract(id, data),
     onSuccess: (_, { id }) => {
@@ -209,6 +210,10 @@ export function useUpdateContract() {
       });
     },
     onError: (error) => {
+      // A stale-version conflict gets its own banner with a reload action
+      // in the Edit tab (see contracts.$id.tsx) — a generic toast here
+      // would be redundant and less actionable.
+      if (getVersionConflict(error)) return;
       toast.error(extractErrorMessage(error) || "Failed to update contract");
     },
   });

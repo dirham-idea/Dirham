@@ -98,6 +98,10 @@ class CouponCodeAlreadyExists(HTTPBaseException):
     code = status.HTTP_409_CONFLICT
     message = "Coupon code already exists"
 
+class ContractVersionConflict(HTTPBaseException):
+    code = status.HTTP_409_CONFLICT
+    message = "This contract was changed by someone else since you loaded it"
+
 # ==================== COUPON SPECIFIC ERRORS ====================
 class CouponExpired(HTTPBaseException):
     code = status.HTTP_400_BAD_REQUEST

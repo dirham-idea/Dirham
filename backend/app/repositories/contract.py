@@ -2,6 +2,7 @@ from typing import List, Optional
 from datetime import datetime
 from beanie import PydanticObjectId
 from app.models.documentUploaded import ContractDocument, ContractStatus
+from app.exceptions import ContractVersionConflict
 
 
 class ContractRepository:
@@ -49,10 +50,18 @@ class ContractRepository:
         return await find_query.skip(skip).limit(limit).to_list()
 
     @staticmethod
-    async def update_contract_status(contract_id: PydanticObjectId, new_status: ContractStatus) -> Optional[ContractDocument]:
+    async def update_contract_status(
+        contract_id: PydanticObjectId,
+        new_status: ContractStatus,
+        expected_version: Optional[int] = None,
+    ) -> Optional[ContractDocument]:
         contract = await ContractDocument.get(contract_id)
         if not contract:
             return None
+        if expected_version is not None and contract.version != expected_version:
+            raise ContractVersionConflict(
+                extra_details={"current_version": contract.version}
+            )
         contract.status = new_status
         contract.version += 1  # Auto-increment version on every update
         contract.last_updated = datetime.utcnow()
@@ -64,12 +73,24 @@ class ContractRepository:
         contract_id: PydanticObjectId,
         content: Optional[str] = None,
         name: Optional[str] = None,
-        category: Optional[str] = None
+        category: Optional[str] = None,
+        expected_version: Optional[int] = None,
     ) -> Optional[ContractDocument]:
         contract = await ContractDocument.get(contract_id)
         if not contract:
             return None
-        
+
+        # Optimistic concurrency: the caller loaded the contract at a
+        # specific version and must prove it's still current before its
+        # write is accepted — otherwise it would silently clobber whatever
+        # someone else saved in between. Skipped when the caller doesn't
+        # send a version (e.g. older/other callers of this method), rather
+        # than treating "no version" as itself a conflict.
+        if expected_version is not None and contract.version != expected_version:
+            raise ContractVersionConflict(
+                extra_details={"current_version": contract.version}
+            )
+
         # Update fields if provided
         if content is not None:
             contract.content = content
@@ -77,7 +98,7 @@ class ContractRepository:
             contract.file_name = name
         if category is not None:
             contract.category = category
-        
+
         contract.version += 1
         contract.last_updated = datetime.utcnow()
         await contract.save()

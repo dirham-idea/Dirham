@@ -267,6 +267,7 @@ export const contractActions = {
       content?: string;
       name?: string;
       category?: string;
+      expected_version?: number;
     }
   ): Promise<ContractDocument> {
     await api.put<ContractDocument>(`/contract/${id}`, data);

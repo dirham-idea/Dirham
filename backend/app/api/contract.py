@@ -330,9 +330,12 @@ async def list_contracts(
 async def update_contract_status(
     contract_id: PydanticObjectId,
     new_status: ContractStatus = Body(...),
+    expected_version: Optional[int] = Body(None),
     user: User = Depends(get_current_user),
 ):
-    updated = await ContractRepository.update_contract_status(contract_id, new_status)
+    updated = await ContractRepository.update_contract_status(
+        contract_id, new_status, expected_version
+    )
     if not updated:
         raise HTTPException(status_code=404, detail="Contract not found")
 
@@ -363,11 +366,14 @@ async def update_contract(
     content: Optional[str] = Body(None),
     name: Optional[str] = Body(None),
     category: Optional[str] = Body(None),
+    expected_version: Optional[int] = Body(None),
     user: User = Depends(get_current_user),
     _contract: ContractDocument = Depends(require_contract_role(Role.EDITOR)),
 ):
     """Update contract content, name, and/or category"""
-    updated = await ContractRepository.update_contract(contract_id, content, name, category)
+    updated = await ContractRepository.update_contract(
+        contract_id, content, name, category, expected_version
+    )
     if not updated:
         raise HTTPException(status_code=404, detail="Contract not found")
 
