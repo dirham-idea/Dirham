@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# The critical "did we break the project?" checks. CI runs exactly this.
+# Usage: scripts/check.sh [backend|frontend|compose|all]
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+
+backend() {
+  echo "▶ backend: lockfile, critical lint, import smoke test"
+  cd "$ROOT/backend"
+  uv sync --locked --quiet
+  # Syntax errors, undefined names, broken comparisons — never style.
+  uvx ruff check app scripts --select E9,F63,F7,F82 --output-format "${RUFF_FORMAT:-concise}"
+  # Import every entrypoint with template env: catches bad imports / settings.
+  ( set -a; . "$ROOT/.env.example"; set +a
+    uv run --no-sync python -c "import app.main, app.worker; print('  import OK')" )
+}
+
+frontend() {
+  echo "▶ frontend: frozen install, typecheck, build"
+  cd "$ROOT/frontend"
+  pnpm install --frozen-lockfile --silent
+  pnpm exec tsc --noEmit -p .
+  pnpm exec vite build --logLevel warn
+}
+
+compose() {
+  echo "▶ compose: dev + prod config valid"
+  cd "$ROOT"
+  [ -f .env ] || { cp .env.example .env; trap 'rm -f "$ROOT/.env"' EXIT; }
+  docker compose -f docker-compose.yml config -q
+  docker compose -f docker-compose.yml -f docker-compose.prod.yml config -q
+  echo "  compose OK"
+}
+
+case "${1:-all}" in
+  backend) backend ;;
+  frontend) frontend ;;
+  compose) compose ;;
+  all) backend; frontend; compose ;;
+  *) echo "usage: $0 [backend|frontend|compose|all]" >&2; exit 2 ;;
+esac

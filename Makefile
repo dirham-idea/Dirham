@@ -1,0 +1,115 @@
+# Derham — monorepo commands. Run `make` (or `make help`) to list everything.
+SHELL := /bin/bash
+.DEFAULT_GOAL := help
+
+DC      := docker compose -f docker-compose.yml
+DC_PROD := docker compose -f docker-compose.yml -f docker-compose.prod.yml
+# `s` = optional service filter, e.g. `make logs s=worker`
+s ?=
+
+.PHONY: help setup install doctor llm-setup llm-check \
+        dev up up-ollama stop down restart build logs ps shell seed \
+        prod prod-down prod-logs \
+        check check-backend check-frontend lint format test \
+        clean nuke setup-llm check-llm
+
+help: ## Show this help
+	@awk 'BEGIN{FS=":.*## "} /^##@/{printf "\n\033[1m%s\033[0m\n",substr($$0,5)} /^[a-zA-Z_-]+:.*## /{printf "  \033[36m%-15s\033[0m %s\n",$$1,$$2}' $(MAKEFILE_LIST)
+
+##@ Setup
+setup: ## First-time setup: create .env, install deps, pull local models, run doctor
+	@test -f .env || { cp .env.example .env && echo "Created .env from .env.example — fill in secrets (NVIDIA_NIM_API_KEY, JWT_SECRET)"; }
+	@$(MAKE) --no-print-directory install
+	@$(MAKE) --no-print-directory llm-setup
+	@$(MAKE) --no-print-directory doctor
+
+install: ## Install backend (uv) + frontend (pnpm) deps on the host (editor/CI parity)
+	cd backend && uv sync --extra dev
+	cd frontend && pnpm install --frozen-lockfile
+
+doctor: ## Check tools, .env keys and local LLM readiness
+	@./scripts/doctor.sh
+
+llm-setup: ## Install Ollama on the host and pull the models from .env
+	@./scripts/llm.sh setup
+
+llm-check: ## Verify host Ollama is running and required models are pulled
+	@./scripts/llm.sh check
+
+##@ Development (hot reload)
+dev: up ## Start the full dev stack and follow backend/worker logs
+	$(DC) logs -f backend worker
+
+up: ## Start the dev stack in the background (web :3001, api :8000)
+	$(DC) up -d --build
+	@echo "→ web http://localhost:3001  api http://localhost:8000/docs  minio http://localhost:9003  qdrant http://localhost:6333/dashboard"
+
+up-ollama: ## Dev stack + Ollama as a container (Linux/GPU hosts; set OLLAMA_BASE_URL=http://ollama:11434)
+	$(DC) --profile ollama up -d --build
+
+stop: ## Stop containers, keep them (fast resume with `make up`)
+	$(DC) --profile ollama stop
+
+down: ## Stop and remove containers (volumes/data kept)
+	$(DC) --profile ollama down --remove-orphans
+
+restart: ## Restart services (s=backend to restart one)
+	$(DC) restart $(s)
+
+build: ## Rebuild images
+	$(DC) build $(s)
+
+logs: ## Follow logs (s=worker for one service)
+	$(DC) logs -f --tail=200 $(s)
+
+ps: ## Show service status
+	$(DC) ps
+
+shell: ## Shell into a service (default backend; s=worker)
+	$(DC) exec $(or $(strip $(s)),backend) sh
+
+seed: ## Seed starter policies (stack must be up)
+	$(DC) exec backend uv run python scripts/seed_policies.py
+
+##@ Production
+prod: ## Build and start the production stack (no bind mounts, nginx frontend on :3001)
+	$(DC_PROD) up -d --build
+
+prod-down: ## Stop the production stack
+	$(DC_PROD) down --remove-orphans
+
+prod-logs: ## Follow production logs
+	$(DC_PROD) logs -f --tail=200 $(s)
+
+##@ Quality
+check: ## Run the exact checks CI runs (backend + frontend + compose)
+	@./scripts/check.sh all
+
+check-backend: ## CI checks for the backend only
+	@./scripts/check.sh backend
+
+check-frontend: ## CI checks for the frontend only
+	@./scripts/check.sh frontend
+
+lint: ## Full ruff lint on the backend (informational, broader than CI)
+	cd backend && uvx ruff check app scripts
+
+format: ## Format backend with ruff
+	cd backend && uvx ruff format app scripts
+
+test: ## Run backend (pytest) and frontend (vitest) tests
+	@if [ -d backend/tests ]; then cd backend && uv run pytest -q; else echo "backend: no tests yet (backend/tests/)"; fi
+	cd frontend && pnpm exec vitest run --passWithNoTests
+
+##@ Cleanup
+clean: ## Remove build artifacts and caches (keeps containers and data)
+	rm -rf frontend/dist frontend/node_modules/.vite backend/.pytest_cache backend/.ruff_cache
+	find backend -name __pycache__ -type d -prune -exec rm -rf {} +
+
+nuke: ## DESTRUCTIVE: remove containers, volumes (all data) and local images
+	@read -p "Delete ALL containers, volumes and data? [y/N] " a && [ "$$a" = y ]
+	$(DC) --profile ollama down -v --rmi local --remove-orphans
+
+# Backwards-compatible aliases
+setup-llm: llm-setup
+check-llm: llm-check
