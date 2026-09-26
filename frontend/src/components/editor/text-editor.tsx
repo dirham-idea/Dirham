@@ -34,24 +34,166 @@ export function TextEditor({
     .filter((word) => word.length > 0).length;
   const charCount = content.length;
 
+  const applySelectionUpdate = (
+    newContent: string,
+    selStart: number,
+    selEnd: number
+  ) => {
+    onContentChange(newContent);
+    requestAnimationFrame(() => {
+      const el = textareaRef.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(selStart, selEnd);
+    });
+  };
+
+  const wrapSelection = (before: string, after: string, placeholder: string) => {
+    const el = textareaRef.current;
+    if (!el) return;
+    const start = el.selectionStart;
+    const end = el.selectionEnd;
+    const hasSelection = end > start;
+    const selected = hasSelection ? content.slice(start, end) : placeholder;
+
+    const newContent =
+      content.slice(0, start) + before + selected + after + content.slice(end);
+    const selStart = start + before.length;
+    applySelectionUpdate(newContent, selStart, selStart + selected.length);
+  };
+
+  const getLineRange = (start: number, end: number) => {
+    const lineStart = content.lastIndexOf("\n", start - 1) + 1;
+    const nextBreak = content.indexOf("\n", end);
+    const lineEnd = nextBreak === -1 ? content.length : nextBreak;
+    return { lineStart, lineEnd };
+  };
+
+  const prefixLines = (prefix: string) => {
+    const el = textareaRef.current;
+    if (!el) return;
+    const start = el.selectionStart;
+    const end = el.selectionEnd;
+    const { lineStart, lineEnd } = getLineRange(start, end);
+    const block = content.slice(lineStart, lineEnd);
+    const prefixed = block
+      .split("\n")
+      .map((line) => (line.startsWith(prefix) ? line : prefix + line))
+      .join("\n");
+
+    const newContent = content.slice(0, lineStart) + prefixed + content.slice(lineEnd);
+    const delta = prefixed.length - block.length;
+    applySelectionUpdate(newContent, lineStart, lineEnd + delta);
+  };
+
+  const clearLinePrefix = () => {
+    const el = textareaRef.current;
+    if (!el) return;
+    const start = el.selectionStart;
+    const end = el.selectionEnd;
+    const { lineStart, lineEnd } = getLineRange(start, end);
+    const block = content.slice(lineStart, lineEnd);
+    const cleared = block
+      .split("\n")
+      .map((line) => line.replace(/^(#{1,6}\s+|>\s+|-\s+)/, ""))
+      .join("\n");
+
+    const newContent = content.slice(0, lineStart) + cleared + content.slice(lineEnd);
+    applySelectionUpdate(newContent, lineStart, lineStart + cleared.length);
+  };
+
+  const insertCodeBlock = () => {
+    const el = textareaRef.current;
+    if (!el) return;
+    const start = el.selectionStart;
+    const end = el.selectionEnd;
+    const hasSelection = end > start;
+    const selected = hasSelection ? content.slice(start, end) : "code";
+    const before = "```\n";
+    const after = "\n```";
+
+    const newContent =
+      content.slice(0, start) + before + selected + after + content.slice(end);
+    const selStart = start + before.length;
+    applySelectionUpdate(newContent, selStart, selStart + selected.length);
+  };
+
+  const insertLink = () => {
+    const el = textareaRef.current;
+    if (!el) return;
+    const start = el.selectionStart;
+    const end = el.selectionEnd;
+    const hasSelection = end > start;
+    const label = hasSelection ? content.slice(start, end) : "link text";
+    const prefix = `[${label}](`;
+    const url = "https://";
+
+    const newContent = content.slice(0, start) + prefix + url + ")" + content.slice(end);
+    const urlStart = start + prefix.length;
+    applySelectionUpdate(newContent, urlStart, urlStart + url.length);
+  };
+
+  const handleBlockTypeChange = (value: string) => {
+    switch (value) {
+      case "title":
+        prefixLines("# ");
+        break;
+      case "blockquote":
+        prefixLines("> ");
+        break;
+      case "code":
+        insertCodeBlock();
+        break;
+      case "link":
+        insertLink();
+        break;
+      default:
+        clearLinePrefix();
+    }
+  };
+
   return (
     <div className="p-3 border rounded-xl shadow-island bg-card">
       <div className="flex items-center gap-2 flex-wrap mb-2">
-        <Button variant="outline" size="sm" title="Bold">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          title="Bold"
+          onClick={() => wrapSelection("**", "**", "bold text")}
+        >
           <BoldIcon className="size-4" />
         </Button>
-        <Button variant="outline" size="sm" title="Italic">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          title="Italic"
+          onClick={() => wrapSelection("*", "*", "italic text")}
+        >
           <ItalicIcon className="size-4" />
         </Button>
-        <Button variant="outline" size="sm" title="Underline">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          title="Underline"
+          onClick={() => wrapSelection("<u>", "</u>", "underlined text")}
+        >
           <UnderlineIcon className="size-4" />
         </Button>
         <div className="w-px h-6 bg-border" />
-        <Button variant="outline" size="sm" title="List">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          title="List"
+          onClick={() => prefixLines("- ")}
+        >
           <ListIcon className="size-4" />
         </Button>
         <div className="w-px h-6 bg-border" />
-        <Select value="paragraph">
+        <Select value="paragraph" onValueChange={handleBlockTypeChange}>
           <SelectTrigger className="bg-muted/80!">
             <SelectValue placeholder="Select a template" />
           </SelectTrigger>
