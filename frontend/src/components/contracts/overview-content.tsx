@@ -70,8 +70,8 @@ function getFileExtension(fileName?: string): string | null {
 }
 
 interface Clause {
-  clause_id: string;
-  text: string;
+  clause_id?: string;
+  text?: string;
   content?: string;
   heading?: string;
   level?: number;

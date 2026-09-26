@@ -1,7 +1,7 @@
 import { motion } from "motion/react";
 import { CheckCircle2Icon, ClipboardList, UploadIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { Clause, Risk } from "@/actions/contracts";
+import type { Clause, ComplianceFinding as Risk } from "@/actions/contracts";
 
 interface ContractData {
   _id: string;
