@@ -28,6 +28,7 @@ import ClauseDisplay from "@/components/upload/clauses-display";
 import { useMutation } from "@tanstack/react-query";
 import { debounce } from "@/lib/utils";
 import { toast } from "sonner";
+import { loadDraft, saveDraft, clearDraft } from "@/lib/draft-storage";
 
 export const Route = createFileRoute("/(app)/contracts/create/write")({
   component: RouteComponent,
@@ -91,14 +92,39 @@ function RouteComponent() {
   const [clausesData, setClausesData] = useState<any>(null);
   const [complianceData, setComplianceData] = useState<any>(null);
 
-  const [metadata, setMetadata] = useState<DraftMetadata>({
-    title: "",
-    category: "",
-  });
-  const [content, setContent] = useState("");
+  const [metadata, setMetadata] = useState<DraftMetadata>(
+    () => loadDraft()?.metadata ?? { title: "", category: "" }
+  );
+  const [content, setContent] = useState(() => loadDraft()?.content ?? "");
   const [isTemplateDialogOpen, setIsTemplateDialogOpen] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [showSuggestions, setShowSuggestions] = useState(true);
+
+  // Notify once on mount if a previous draft was restored from localStorage.
+  useEffect(() => {
+    const draft = loadDraft();
+    if (draft && (draft.content.trim() || draft.metadata.title.trim())) {
+      toast.info("Restored your unsaved draft");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Autosave the draft to localStorage, debounced.
+  const debouncedSaveDraft = useMemo(
+    () =>
+      debounce((c: string, m: DraftMetadata) => {
+        if (c.trim() || m.title.trim()) {
+          saveDraft({ content: c, metadata: m });
+        }
+      }, 1000),
+    []
+  );
+
+  useEffect(() => {
+    if (currentStep === "draft") {
+      debouncedSaveDraft(content, metadata);
+    }
+  }, [content, metadata, currentStep, debouncedSaveDraft]);
 
   const currentStepLabel = processingSteps.find(
     (s) => s.id === currentStep
@@ -277,6 +303,7 @@ function RouteComponent() {
       // Step 4: Complete
       setCurrentStep("complete");
       setProgress(100);
+      clearDraft();
     } catch (err) {
       console.error("Processing error:", err);
       const errorMessage =
@@ -354,6 +381,7 @@ function RouteComponent() {
                 contractId && navigate({ to: `/contracts/${contractId}` })
               }
               onUploadAnother={() => {
+                clearDraft();
                 setCurrentStep("draft");
                 setContent("");
                 setMetadata({ title: "", category: "" });
