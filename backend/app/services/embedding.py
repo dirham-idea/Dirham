@@ -1,7 +1,7 @@
 from typing import Any, List, Optional
 import uuid
 from qdrant_client import AsyncQdrantClient
-import google.generativeai as genai
+from ollama import Client as OllamaClient
 from app.config import settings
 from qdrant_client.models import PointStruct
 from pydantic import BaseModel
@@ -10,7 +10,14 @@ from app.models.policy import Template
 from qdrant_client.models import VectorParams,Distance
 
 
-genai.configure(api_key=settings.GOOGLE_EMBEDDING_API_KEY)
+EMBEDDING_VECTOR_SIZE = 768
+
+ollama_client = OllamaClient(host=settings.OLLAMA_BASE_URL)
+
+
+def _embed(text: str) -> List[float]:
+    response = ollama_client.embeddings(model=settings.OLLAMA_EMBED_MODEL, prompt=text)
+    return response["embedding"]
 
 
 class ResponseSchema(BaseModel):
@@ -21,13 +28,13 @@ class ResponseSchema(BaseModel):
 
 class TextDocumentProcessor:
     qdrant: Optional[AsyncQdrantClient] = None
-    gemini_client: Optional[Any] = None
+    embed_client: Optional[Any] = None
     collection_name: Optional[str] = None
 
     @staticmethod
-    async def init(client: AsyncQdrantClient, collection_name: str = "template_clauses_1", vector_size: int = 1536) -> None:
+    async def init(client: AsyncQdrantClient, collection_name: str = "template_clauses_1", vector_size: int = EMBEDDING_VECTOR_SIZE) -> None:
         TextDocumentProcessor.qdrant = client
-        TextDocumentProcessor.gemini_client = genai
+        TextDocumentProcessor.embed_client = ollama_client
         TextDocumentProcessor.collection_name = collection_name
         print("[DEBUG] TextDocumentProcessor initialized")
 
@@ -37,7 +44,7 @@ class TextDocumentProcessor:
             await TextDocumentProcessor.qdrant.create_collection(
                 collection_name=collection_name,
                 vectors_config=VectorParams(
-                    size=3072,       
+                    size=vector_size,
                     distance=Distance.COSINE
                 )
             )
@@ -46,7 +53,7 @@ class TextDocumentProcessor:
             print(f"[DEBUG] Collection '{collection_name}' already exists")
     @staticmethod
     async def embed_template(template: Template) -> ResponseSchema:
-        if TextDocumentProcessor.qdrant is None or TextDocumentProcessor.gemini_client is None:
+        if TextDocumentProcessor.qdrant is None or TextDocumentProcessor.embed_client is None:
             print("[DEBUG] Clients not initialized")
             return ResponseSchema(success=False, message="Clients not initialized", data=None)
 
@@ -71,14 +78,7 @@ class TextDocumentProcessor:
             print(f"[DEBUG] texts prepared: {texts}")
             print(f"[DEBUG] metadata prepared: {metadata}")
 
-            vectors: List[List[float]] = []
-            for t in texts:
-                response = TextDocumentProcessor.gemini_client.embed_content(
-                    model=settings.EMBEDDING_MODEL,
-                    content=t
-                )
-                print(f"[DEBUG] embedding response: {response}")
-                vectors.append(response["embedding"])
+            vectors: List[List[float]] = [_embed(t) for t in texts]
 
             print(f"[DEBUG] vectors computed: {vectors}")
 
@@ -107,14 +107,11 @@ class TextDocumentProcessor:
     @staticmethod
     async def retrieve_policies(document_text: str, top_k: int = 5) -> ResponseSchema:
         """Search Qdrant for clauses similar to the input text."""
-        if TextDocumentProcessor.qdrant is None or TextDocumentProcessor.gemini_client is None:
+        if TextDocumentProcessor.qdrant is None or TextDocumentProcessor.embed_client is None:
             return ResponseSchema(success=False, message="Clients not initialized", data=None)
 
         try:
-            query_vector: List[float] = TextDocumentProcessor.gemini_client.embed_content(
-                model=settings.EMBEDDING_MODEL,
-                content=document_text
-            )["embedding"]
+            query_vector: List[float] = _embed(document_text)
 
             results = await TextDocumentProcessor.qdrant.search(
                 collection_name=TextDocumentProcessor.collection_name,

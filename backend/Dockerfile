@@ -38,6 +38,7 @@ RUN uv pip install --system \
     pypdfium2\
     agno\
     openai\
+    ollama\
     google-genai
 
 # Expose port

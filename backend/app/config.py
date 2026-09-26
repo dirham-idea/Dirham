@@ -155,7 +155,7 @@ class Settings(BaseSettings):
     UPLOAD_TEMP_DIR: str = "/tmp/contract_uploads"
     CHROMA_PERSIST_DIR: str = "./data/chroma"
     CHROMA_COLLECTION_NAME: str = "contract_templates"
-    LLM_PROVIDER: str = "groq"  
+    LLM_PROVIDER: str = "ollama"
     OPENAI_API_KEY: Optional[str] = None
     ANTHROPIC_API_KEY: Optional[str] = None
     GOOGLE_API_KEY: Optional[str] = None
@@ -165,7 +165,10 @@ class Settings(BaseSettings):
     GOOGLE_MODEL: str = "gemini-pro"
     GROQ_MODEL: str = "openai/gpt-oss-120b"
     GROQ_BASE_URL: str = "https://api.groq.com/openai/v1"
-    LLM_TEMPERATURE: float = 0.1  
+    OLLAMA_BASE_URL: str = "http://host.docker.internal:11434"
+    OLLAMA_MODEL: str = "qwen3:14b"
+    OLLAMA_EMBED_MODEL: str = "nomic-embed-text"
+    LLM_TEMPERATURE: float = 0.1
     LLM_MAX_TOKENS: int = 2000
     LLM_TIMEOUT: int = 60
     EMBEDDING_DIMENSION: int = 384

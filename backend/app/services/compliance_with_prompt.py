@@ -3,8 +3,9 @@ from typing import List, Optional
 from app.models.documentUploaded import clause
 from pydantic import BaseModel
 from agno.agent import Agent
-from agno.models.openai import OpenAIChat
+from agno.models.ollama import Ollama
 from agno.knowledge.knowledge import Knowledge
+from agno.knowledge.embedder.ollama import OllamaEmbedder
 from agno.vectordb.qdrant import Qdrant
 from app.config import settings
 
@@ -20,6 +21,11 @@ def create_compliance_agent(collection_name: str = "company_policies") -> Agent:
     vector_db = Qdrant(
         collection=collection_name,
         url=settings.QDRANT_URL,
+        embedder=OllamaEmbedder(
+            id=settings.OLLAMA_EMBED_MODEL,
+            dimensions=768,
+            host=settings.OLLAMA_BASE_URL,
+        ),
     )
     
     knowledge_base = Knowledge(
@@ -29,10 +35,9 @@ def create_compliance_agent(collection_name: str = "company_policies") -> Agent:
     
     return Agent(
         name="ContractDraftingExpert",
-        model=OpenAIChat(
-            id=settings.GROQ_MODEL,
-            api_key=settings.GROQ_API_KEY,
-            base_url=settings.GROQ_BASE_URL,
+        model=Ollama(
+            id=settings.OLLAMA_MODEL,
+            host=settings.OLLAMA_BASE_URL,
         ),
         instructions=[
             "You are a contract drafting expert who revises contracts based on user instructions while ensuring compliance with company policies.",
