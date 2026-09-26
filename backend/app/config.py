@@ -166,6 +166,7 @@ class Settings(BaseSettings):
     GROQ_MODEL: str = "openai/gpt-oss-120b"
     GROQ_BASE_URL: str = "https://api.groq.com/openai/v1"
     OLLAMA_BASE_URL: str = "http://host.docker.internal:11434"
+    NATS_URL: str = "nats://nats:4222"
     OLLAMA_MODEL: str = "qwen3:14b"
     # Suggestions run on a tight interactive loop while a writer is actively
     # drafting, so favor latency over the larger model used elsewhere

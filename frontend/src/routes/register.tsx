@@ -24,7 +24,9 @@ function RegisterPage() {
     mutationFn: register,
     onSuccess: (user) => {
       queryClient.setQueryData(currentUserQueryOptions.queryKey, user);
-      navigate({ to: "/dashboard" });
+      // Invited teammates auto-join an existing org on registration — skip
+      // straight to the dashboard instead of asking them to create one.
+      navigate({ to: user.joined_org ? "/dashboard" : "/onboarding" });
     },
     onError: (err) => setError(extractErrorMessage(err)),
   });

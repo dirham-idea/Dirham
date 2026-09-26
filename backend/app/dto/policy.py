@@ -53,7 +53,6 @@ class TemplateReadSchema(BaseModel):
 class TemplateImportSchema(BaseModel):
     source_policy_id: str
     custom_name: str
-    created_by: str
 
 
 class TemplateFacetsSchema(BaseModel):

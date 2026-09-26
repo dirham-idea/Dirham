@@ -43,9 +43,44 @@ services:
       - mongo
       - minio
       - qdrant
+      - nats
     networks:
       - coupon_lexion_internal_net
     restart: "no"
+
+  nats:
+    image: nats:2.10-alpine
+    container_name: coupon-nats
+    command: ["-js", "-sd", "/data"]
+    ports:
+      - "4222:4222"
+      - "8222:8222"
+    volumes:
+      - nats_data:/data
+    networks:
+      - coupon_lexion_internal_net
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: coupon-worker
+    env_file:
+      - .env
+    environment:
+      PYTHONUNBUFFERED: "1"
+    command: >
+      sh -c "uv sync &&
+             uv run python -m app.worker"
+    volumes:
+      - ./backend:/app
+    depends_on:
+      - mongo
+      - nats
+    networks:
+      - coupon_lexion_internal_net
+    restart: unless-stopped
 
   mongo:
     image: mongo:7
@@ -124,6 +159,7 @@ volumes:
   mongo_data:
   qdrant_data:
   frontend_node_modules:
+  nats_data:
 
 networks:
   coupon_lexion_internal_net:

@@ -1,4 +1,5 @@
 import { api, refreshSession } from "./api";
+import { jobsActions, type JobUpdate } from "./jobs";
 
 async function uploadFormData(formData: FormData): Promise<ContractDocument> {
   const doFetch = () =>
@@ -35,6 +36,9 @@ export enum ContractStatus {
   APPROVED = "approved",
   REJECTED = "rejected",
   SIGNED = "signed",
+  // Extraction or compliance-check crashed on its own (bad OCR, empty
+  // content, agent error) — the pipeline stopped, nobody rejected it.
+  PROCESSING_FAILED = "processing_failed",
 }
 
 export interface Clause {
@@ -154,6 +158,18 @@ export interface ContractDocument {
   metrics?: ComplianceMetrics;
   executive_summary?: string;
   recommendation?: string;
+  // Present only while clause extraction or the compliance check is still
+  // running for this contract — the detail page renders a live processing
+  // screen off this instead of details that don't fully exist yet.
+  active_job?: {
+    job_id: string;
+    job_type: "extract_clauses" | "compliance_check";
+    status: "pending" | "running" | "completed" | "failed";
+    progress: number;
+    stage_message: string | null;
+    result: unknown;
+    error: string | null;
+  } | null;
 }
 
 export interface ContractsListParams {
@@ -192,6 +208,13 @@ export const contractActions = {
   // Get a single contract by ID
   async getContract(id: string): Promise<ContractDocument> {
     return api.get<ContractDocument>(`/contract/${id}`);
+  },
+
+  // URL of the original uploaded/scanned file (see GET /contract/{id}/file)
+  // — not every contract has one (hand-written drafts never had a real
+  // file), so callers should be ready for it to 404.
+  getFileUrl(id: string): string {
+    return `${api.baseUrl}/contract/${id}/file`;
   },
 
   // Upload a new contract
@@ -257,18 +280,31 @@ export const contractActions = {
     return api.delete<{ message: string }>(`/contract/${id}`);
   },
 
-  // Extract clauses from a contract
-  async extractClauses(id: string): Promise<{
-    status: string;
-    clauses_count: number;
-    statistics: Record<string, unknown>;
-  }> {
-    return api.post(`/contract/${id}/extract-clauses`);
+  // Extract clauses from a contract — enqueues a background job and drives
+  // it to completion (see extract_clauses_endpoint in backend/app/api/contract.py).
+  async extractClauses(
+    id: string,
+    onUpdate?: (update: JobUpdate<{ clauses: Clause[] }>) => void
+  ): Promise<{ clauses: Clause[] }> {
+    return jobsActions.runJob(`/contract/${id}/extract-clauses`, onUpdate);
   },
 
-  // Run compliance check on a contract, optionally scoped to a set of saved policies
+  // Run compliance check on a contract — same enqueue-and-drive-to-completion
+  // pattern as extractClauses (see compliance_check_endpoint), optionally
+  // scoped to a set of saved policies.
   async complianceCheck(
     id: string,
+    onUpdate?: (
+      update: JobUpdate<{
+        status: string;
+        compliance_score: number;
+        findings: ComplianceFinding[];
+        metrics: ComplianceMetrics;
+        executive_summary: string;
+        recommendation: string;
+        required_actions: string[];
+      }>
+    ) => void,
     policyIds?: string[]
   ): Promise<{
     status: string;
@@ -279,9 +315,20 @@ export const contractActions = {
     recommendation: string;
     required_actions: string[];
   }> {
-    return api.post(`/contract/${id}/compliance-check`, {
-      policy_ids: policyIds && policyIds.length > 0 ? policyIds : null,
-    });
+    return jobsActions.runJob(
+      `/contract/${id}/compliance-check`,
+      onUpdate,
+      undefined,
+      { policy_ids: policyIds && policyIds.length > 0 ? policyIds : null }
+    );
+  },
+
+  // Re-enqueues whichever stage crashed for a contract stuck in
+  // PROCESSING_FAILED (see retry_processing_endpoint). Just kicks off the
+  // job — the caller should refetch the contract afterwards so its
+  // active_job (and the live processing screen) picks it up.
+  async retryProcessing(id: string): Promise<{ job_id: string }> {
+    return api.post(`/contract/${id}/retry`);
   },
 
   // Get dashboard statistics

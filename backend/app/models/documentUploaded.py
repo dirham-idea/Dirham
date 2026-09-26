@@ -11,6 +11,11 @@ class ContractStatus(str, Enum):
     APPROVED = "approved"
     REJECTED = "rejected"
     SIGNED = "signed"
+    # Extraction or compliance-check crashed (bad OCR, empty content, agent
+    # error, etc.) — this is the pipeline stopping on its own, not anyone
+    # rejecting the contract. Kept separate from REJECTED (a real business
+    # decision) so the UI can offer a retry instead of implying a verdict.
+    PROCESSING_FAILED = "processing_failed"
 
 
 class clause(BaseModel):
@@ -43,6 +48,12 @@ class ContractDocument(Document):
     risks: Optional[list[dict]] = None
     compliance_score: Optional[float] = None
     policy_ids: Optional[list[str]] = None
+    # Optional (not required) so contracts created before the org/roles model
+    # existed keep loading unchanged — see app/deps/roles.py, which treats a
+    # missing org_id as "no permission model applies yet" rather than denying
+    # access.
+    org_id: Optional[str] = None
+    created_by: Optional[str] = None
 
     class Settings:
         name = "contracts"

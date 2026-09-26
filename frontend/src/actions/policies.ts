@@ -62,7 +62,6 @@ export interface PolicyFacets {
 export interface PolicyImport {
   source_policy_id: string;
   custom_name: string;
-  created_by: string;
 }
 
 export const policyActions = {

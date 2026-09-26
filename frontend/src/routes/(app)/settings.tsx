@@ -11,10 +11,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Bell, Palette, Users, ClipboardList } from "lucide-react";
+import { Bell, Palette, ClipboardList } from "lucide-react";
 import { SecuritySettings } from "@/components/settings/account/security-settings";
 import { TwoFactorAuth } from "@/components/settings/account/two-factor-auth";
 import { ThemeSelector } from "@/components/settings/preferences/theme-selector";
+import { TeamTab } from "@/components/settings/team/team-tab";
+import { ActivityTab } from "@/components/settings/activity/activity-tab";
 
 export const Route = createFileRoute("/(app)/settings")({
   component: RouteComponent,
@@ -26,6 +28,7 @@ const tabs = [
   { id: "preferences", label: "Preferences" },
   { id: "contracts", label: "Contract Defaults" },
   { id: "team", label: "Team" },
+  { id: "activity", label: "Activity" },
 ];
 
 function RouteComponent() {
@@ -195,61 +198,13 @@ function RouteComponent() {
         </TabContent>
 
         <TabContent value="team" activeTab={activeTab}>
-          <div className="space-y-6">
-            <div className="p-6 border rounded-xl shadow-island bg-card">
-              <div className="flex items-center justify-between mb-6">
-                <div className="flex items-center gap-3">
-                  <Users className="size-5" />
-                  <h3 className="text-lg font-semibold">Team Members</h3>
-                </div>
-                <Button>Invite Member</Button>
-              </div>
-              <div className="space-y-3">
-                {[
-                  {
-                    name: "Sarah Johnson",
-                    email: "sarah.johnson@company.com",
-                    role: "Admin",
-                  },
-                  {
-                    name: "Michael Chen",
-                    email: "michael.chen@company.com",
-                    role: "Editor",
-                  },
-                  {
-                    name: "Emily Davis",
-                    email: "emily.davis@company.com",
-                    role: "Viewer",
-                  },
-                ].map((member, index) => (
-                  <div
-                    key={index}
-                    className="flex items-center justify-between p-4 border rounded-lg"
-                  >
-                    <div>
-                      <div className="font-medium">{member.name}</div>
-                      <p className="text-sm text-muted-foreground">
-                        {member.email}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <span className="text-sm px-3 py-1 rounded-full bg-primary/10 text-primary">
-                        {member.role}
-                      </span>
-                      <Button variant="ghost" size="sm">
-                        Edit
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
+          <TeamTab />
+        </TabContent>
+
+        <TabContent value="activity" activeTab={activeTab}>
+          <ActivityTab />
         </TabContent>
       </Tabs>
-      <p className="text-sm text-muted-foreground mt-4 text-end">
-        This is only a demo page.
-      </p>
     </>
   );
 }

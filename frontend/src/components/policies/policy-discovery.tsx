@@ -33,7 +33,6 @@ export function PolicyDiscovery({ setActiveTab }: PolicyDiscoveryProps) {
   const [country, setCountry] = useState<string>("");
   const [policyType, setPolicyType] = useState<string>("");
   const [q, setQ] = useState("");
-  const [createdBy, setCreatedBy] = useState("");
   const [selected, setSelected] = useState<Record<string, boolean>>({});
   const [customNames, setCustomNames] = useState<Record<string, string>>({});
 
@@ -60,10 +59,6 @@ export function PolicyDiscovery({ setActiveTab }: PolicyDiscoveryProps) {
       toast.error("Select at least one policy to save");
       return;
     }
-    if (!createdBy.trim()) {
-      toast.error("Please enter your name or email");
-      return;
-    }
 
     let successCount = 0;
     for (const id of selectedIds) {
@@ -73,7 +68,6 @@ export function PolicyDiscovery({ setActiveTab }: PolicyDiscoveryProps) {
         await importPolicy.mutateAsync({
           source_policy_id: id,
           custom_name: customName,
-          created_by: createdBy,
         });
         successCount++;
       } catch {
@@ -230,15 +224,6 @@ export function PolicyDiscovery({ setActiveTab }: PolicyDiscoveryProps) {
 
       {selectedIds.length > 0 && (
         <div className="flex items-center gap-3 justify-end p-4 border rounded-xl shadow-island bg-card">
-          <div className="flex-1">
-            <Label className="mb-1 block text-xs">Your name or email *</Label>
-            <Input
-              value={createdBy}
-              onChange={(e) => setCreatedBy(e.target.value)}
-              placeholder="Your name or email"
-              className="bg-muted! max-w-xs"
-            />
-          </div>
           <Button
             size="lg"
             onClick={handleSaveSelected}

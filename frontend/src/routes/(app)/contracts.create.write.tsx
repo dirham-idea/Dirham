@@ -5,10 +5,12 @@ import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm";
 import {
   ChevronRightIcon,
-  BrainIcon,
+  PenLineIcon,
+  ScanSearchIcon,
   ShieldCheckIcon,
   ListChecksIcon,
   CheckCircle2Icon,
+  FileSearchIcon,
 } from "lucide-react";
 import { mockTemplates, getTemplateContent } from "@/lib/mocks";
 import type { ClauseSuggestion } from "@/lib/mocks";
@@ -19,6 +21,7 @@ import { ClauseSuggestions } from "@/components/editor/clause-suggestions";
 import { TemplateDialog } from "@/components/editor/template-dialog";
 import { AnimatePresence, motion } from "motion/react";
 import { contractActions } from "@/actions/contracts";
+import { jobsActions } from "@/actions/jobs";
 import ContractProcessingStepper from "@/components/upload/contract-processing-stepper";
 import ContractProcessingStage from "@/components/upload/contract-processing-stage";
 import ContractProcessingComplete from "@/components/upload/contract-processing-complete";
@@ -26,7 +29,14 @@ import ClauseDisplay from "@/components/upload/clauses-display";
 import PolicySelector from "@/components/upload/policy-selector";
 import { debounce } from "@/lib/utils";
 import { toast } from "sonner";
-import { loadDraft, saveDraft, clearDraft } from "@/lib/draft-storage";
+import { loadDraft, saveDraft, updateDraft, clearDraft } from "@/lib/draft-storage";
+import type { JobUpdate } from "@/actions/jobs";
+import {
+  SEGMENTATION_CHECKLIST,
+  SEGMENTATION_TIPS,
+  COMPLIANCE_CHECKLIST,
+  COMPLIANCE_TIPS,
+} from "@/lib/processing-steps";
 
 export const Route = createFileRoute("/(app)/contracts/create/write")({
   component: RouteComponent,
@@ -40,6 +50,7 @@ interface DraftMetadata {
 type ProcessingStep =
   | "draft"
   | "segmentation"
+  | "no-clauses"
   | "select-policies"
   | "compliance"
   | "complete";
@@ -49,13 +60,13 @@ const processingSteps = [
     id: "draft",
     label: "Draft",
     title: "Writing Contract",
-    icon: ChevronRightIcon,
+    icon: PenLineIcon,
   },
   {
     id: "segmentation",
     label: "AI Segmentation",
     title: "Segmenting Contract and reading clauses",
-    icon: BrainIcon,
+    icon: ScanSearchIcon,
   },
   {
     id: "select-policies",
@@ -76,6 +87,7 @@ const processingSteps = [
     icon: CheckCircle2Icon,
   },
 ];
+
 
 const toUiSuggestion = (
   s: { title: string; action: string; tags: { name: string }[]; body: string },
@@ -127,10 +139,17 @@ function RouteComponent() {
   // trigger a brand new suggestions generation on mount.
   const skipNextAutoFetch = useRef(true);
 
-  // Notify once on mount if a previous draft was restored from localStorage.
+  // Notify once on mount if a previous draft was restored from localStorage
+  // — skipped when there's an in-flight pipeline job to resume instead,
+  // since that gets its own (more specific) transition straight back into
+  // the segmentation/compliance screen rather than a generic draft toast.
   useEffect(() => {
     const draft = loadDraft();
-    if (draft && (draft.content.trim() || draft.metadata.title.trim())) {
+    if (
+      draft &&
+      !draft.activeStep &&
+      (draft.content.trim() || draft.metadata.title.trim())
+    ) {
       toast.info("Restored your unsaved draft");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -171,12 +190,15 @@ function RouteComponent() {
     }
   }, [content, metadata, suggestions, suggestionsParagraph, insertedSuggestionIds, currentStep, debouncedSaveDraft]);
 
+  // The processing card below already shows the full descriptive title
+  // (e.g. "Segmenting Contract and reading clauses") — the top bar only
+  // needs the short step label so the two don't repeat the same sentence.
   const currentStepLabel = processingSteps.find(
     (s) => s.id === currentStep
-  )?.title;
+  )?.label;
 
   useHeader("Drafting a new contract");
-  useHeader(currentStepLabel || null, 1);
+  useHeader(currentStep === "draft" ? null : currentStepLabel || null, 1);
 
   const { confirmDialog, confirm } = useConfirm({
     title: "Load Template?",
@@ -332,6 +354,113 @@ function RouteComponent() {
     setIsTemplateDialogOpen(false);
   };
 
+  // Runs (or resumes) the AI Segmentation step. Persists contractId +
+  // activeJobId to the draft as soon as the job is enqueued — not after it
+  // finishes — so if the user navigates away mid-job, the next mount can
+  // reconnect to the SAME job instead of losing track of it and starting a
+  // duplicate one.
+  const runExtraction = async (contractId: string, resumeJobId?: string) => {
+    setCurrentStep("segmentation");
+    setProgress(0);
+    updateDraft({ contractId, activeStep: "segmentation", activeJobId: resumeJobId });
+
+    const onUpdate = (update: JobUpdate) => setProgress(update.progress);
+
+    const extraction = resumeJobId
+      ? await jobsActions.resumeJob<{ clauses: unknown[] }>(resumeJobId, onUpdate)
+      : await jobsActions.runJob<{ clauses: unknown[] }>(
+          `/contract/${contractId}/extract-clauses`,
+          onUpdate,
+          (jobId) => updateDraft({ activeJobId: jobId })
+        );
+
+    setClausesData(extraction.clauses);
+    updateDraft({ clausesData: extraction.clauses });
+    return extraction;
+  };
+
+  // Same resumable pattern for the Compliance Check step. policyIds only
+  // matters when starting a fresh job — a resumed job already has whatever
+  // scope it was created with.
+  const runCompliance = async (
+    contractId: string,
+    resumeJobId?: string,
+    policyIds?: string[]
+  ) => {
+    setCurrentStep("compliance");
+    setProgress(0);
+    updateDraft({ activeStep: "compliance", activeJobId: resumeJobId });
+
+    const onUpdate = (update: JobUpdate) => setProgress(update.progress);
+
+    const complianceResult = resumeJobId
+      ? await jobsActions.resumeJob(resumeJobId, onUpdate)
+      : await jobsActions.runJob(
+          `/contract/${contractId}/compliance-check`,
+          onUpdate,
+          (jobId) => updateDraft({ activeJobId: jobId }),
+          { policy_ids: policyIds && policyIds.length > 0 ? policyIds : null }
+        );
+
+    setComplianceData(complianceResult);
+    updateDraft({ complianceData: complianceResult });
+    return complianceResult;
+  };
+
+  // On mount, reconnect to whatever pipeline job was in flight when the user
+  // last left this page — the job itself kept running server-side the whole
+  // time regardless, only the UI needs to catch back up.
+  useEffect(() => {
+    const draft = loadDraft();
+    if (!draft?.contractId || !draft.activeStep) return;
+
+    setContractId(draft.contractId);
+    setContractData(draft.contractData ?? null);
+    if (draft.clausesData) setClausesData(draft.clausesData);
+    if (draft.complianceData) setComplianceData(draft.complianceData);
+    toast.info("Resuming contract processing...");
+
+    (async () => {
+      try {
+        if (draft.activeStep === "segmentation") {
+          const extraction = await runExtraction(
+            draft.contractId!,
+            draft.activeJobId
+          );
+          // Same zero-clause stop as handleContinue — don't resume into a
+          // compliance check that has nothing to check.
+          if (!extraction.clauses || extraction.clauses.length === 0) {
+            setCurrentStep("no-clauses");
+            setProgress(100);
+            updateDraft({ activeStep: undefined, activeJobId: undefined });
+            return;
+          }
+          // Same pause as handleContinue — let the user pick policies
+          // rather than auto-continuing into an unscoped compliance check.
+          setCurrentStep("select-policies");
+          setProgress(0);
+          updateDraft({ activeStep: undefined, activeJobId: undefined });
+          return;
+        } else if (draft.activeStep === "compliance") {
+          await runCompliance(draft.contractId!, draft.activeJobId);
+        }
+        setCurrentStep("complete");
+        setProgress(100);
+        clearDraft();
+      } catch (err) {
+        console.error("Error resuming processing:", err);
+        const errorMessage =
+          err instanceof Error ? err.message : "Resuming failed. Please try again.";
+        toast.error(errorMessage);
+        setError(errorMessage);
+        setCurrentStep("draft");
+        setProgress(0);
+        updateDraft({ activeStep: undefined, activeJobId: undefined });
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const handleContinue = async () => {
     if (!content.trim()) {
       toast.error("Please write some contract content before continuing");
@@ -342,10 +471,7 @@ function RouteComponent() {
     setError(null);
 
     try {
-      // Step 1: Upload content
-      setCurrentStep("segmentation");
-      setProgress(20);
-
+      // Step 1: Upload content — still a plain fast request, no job needed.
       const fileName = metadata.title
         ? `${metadata.title.replace(/[^a-zA-Z0-9]/g, "_")}.txt`
         : "draft_contract.txt";
@@ -355,7 +481,6 @@ function RouteComponent() {
         fileName,
         metadata.category
       );
-      console.log("Upload response:", uploadedContract);
 
       const contractId = uploadedContract._id || null;
 
@@ -368,21 +493,34 @@ function RouteComponent() {
 
       setContractId(contractId);
       setContractData(uploadedContract);
-      setProgress(30);
+      updateDraft({ contractId, contractData: uploadedContract });
 
-      // Feature flag: Extract clauses
-      setProgress(50);
-      const clauses = await contractActions.extractClauses(contractId);
-      console.log("Clauses response:", clauses);
-      setClausesData(clauses);
-      setProgress(100);
+      // Steps 2 & 3: AI Segmentation, then Compliance Check — both durable
+      // background jobs. The progress bar reflects the worker's actual
+      // reported progress (SSE), not a guessed timer.
+      const extraction = await runExtraction(contractId);
+
+      // The AI read the text and found zero clauses — a real, expected
+      // outcome (e.g. free-form notes rather than a contract), not a crash.
+      // Stop here on its own status instead of racing ahead into a
+      // compliance check that has nothing to check (which would just fail
+      // the job and show a scary "Processing Stopped" error screen).
+      if (!extraction.clauses || extraction.clauses.length === 0) {
+        setCurrentStep("no-clauses");
+        setProgress(100);
+        updateDraft({ activeStep: undefined, activeJobId: undefined });
+        return;
+      }
 
       // Wait a bit before letting the user pick policies
       await new Promise((resolve) => setTimeout(resolve, 500));
 
-      // Step 3: Let the user choose which saved policies to check against
+      // Step 3: Let the user choose which saved policies to check against.
+      // Clear activeStep so a reload while sitting on this step doesn't
+      // make the resume effect below re-run extraction from scratch.
       setCurrentStep("select-policies");
       setProgress(0);
+      updateDraft({ activeStep: undefined, activeJobId: undefined });
     } catch (err) {
       console.error("Processing error:", err);
       const errorMessage =
@@ -393,6 +531,7 @@ function RouteComponent() {
       setError(errorMessage);
       setCurrentStep("draft");
       setProgress(0);
+      updateDraft({ activeStep: undefined, activeJobId: undefined });
     }
   };
 
@@ -400,19 +539,7 @@ function RouteComponent() {
     if (!contractId) return;
 
     try {
-      setCurrentStep("compliance");
-      setProgress(30);
-
-      const complianceResult = await contractActions.complianceCheck(
-        contractId,
-        policyIds
-      );
-      console.log("Compliance response:", complianceResult);
-      setComplianceData(complianceResult);
-      setProgress(100);
-
-      // Wait a bit before showing complete
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      await runCompliance(contractId, undefined, policyIds);
 
       setCurrentStep("complete");
       setProgress(100);
@@ -460,11 +587,11 @@ function RouteComponent() {
           {currentStep === "segmentation" && (
             <ContractProcessingStage
               key="segmentation"
-              icon={BrainIcon}
+              icon={ScanSearchIcon}
               title="Segmenting Contract and reading clauses"
-              description="AI is analyzing your written contract..."
               progress={progress}
-              animationType="rotate"
+              checklist={SEGMENTATION_CHECKLIST}
+              tips={SEGMENTATION_TIPS}
             />
           )}
 
@@ -481,15 +608,75 @@ function RouteComponent() {
             <ContractProcessingStage
               key="compliance"
               icon={ShieldCheckIcon}
-              title="Compliance Check"
-              description="Verifying legal and policies compliance..."
+              title="Checking Compliance"
               progress={progress}
-              animationType="scale"
+              checklist={COMPLIANCE_CHECKLIST}
+              tips={COMPLIANCE_TIPS}
             >
               {clausesData && Array.isArray(clausesData) && (
                 <ClauseDisplay clauses={clausesData} />
               )}
             </ContractProcessingStage>
+          )}
+
+          {currentStep === "no-clauses" && (
+            <div
+              key="no-clauses"
+              className="flex items-center justify-center min-h-[65vh]"
+            >
+              <div className="text-center max-w-lg p-6 w-full">
+                <div className="size-24 mx-auto mb-6 rounded-full bg-amber-500/10 flex items-center justify-center">
+                  <FileSearchIcon
+                    className="size-12 text-amber-600"
+                    strokeWidth={1.75}
+                  />
+                </div>
+                <h2 className="text-2xl font-title font-bold mb-2">
+                  This contract doesn't have any clauses
+                </h2>
+                <p className="text-muted-foreground mb-8">
+                  The AI read through your full text
+                  {contractData?.file_name
+                    ? ` ("${contractData.file_name}")`
+                    : ""}
+                  {" "}but couldn't find any contract clauses in it. This
+                  usually means the text isn't structured as a contract —
+                  you can go back, edit it, and run the check again.
+                </p>
+                <div className="flex flex-col gap-3 max-w-md mx-auto">
+                  <Button
+                    size="lg"
+                    className="w-full"
+                    onClick={() => {
+                      setCurrentStep("draft");
+                      setProgress(0);
+                      setContractId(null);
+                      setContractData(null);
+                      setClausesData(null);
+                      setError(null);
+                      updateDraft({
+                        activeStep: undefined,
+                        activeJobId: undefined,
+                      });
+                    }}
+                  >
+                    <PenLineIcon className="size-4" />
+                    Back to Editor
+                  </Button>
+                  <Button
+                    size="lg"
+                    variant="ghost"
+                    className="w-full"
+                    onClick={() => {
+                      clearDraft();
+                      navigate({ to: "/contracts" });
+                    }}
+                  >
+                    Go to Contracts
+                  </Button>
+                </div>
+              </div>
+            </div>
           )}
 
           {currentStep === "complete" && (

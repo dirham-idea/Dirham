@@ -1,9 +1,25 @@
 import { useHeader } from "@/stores/header";
 import { createFileRoute } from "@tanstack/react-router";
-import { useQuery, useMutation } from "@tanstack/react-query";
-import { contractActions } from "@/actions/contracts";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { contractActions, ContractStatus } from "@/actions/contracts";
 import { useUpdateContract } from "@/actions/hooks/use-contracts";
-import { FileText, AlertCircle, Loader2, ListIcon } from "lucide-react";
+import { jobsActions } from "@/actions/jobs";
+import {
+  SEGMENTATION_CHECKLIST,
+  SEGMENTATION_TIPS,
+  COMPLIANCE_CHECKLIST,
+  COMPLIANCE_TIPS,
+} from "@/lib/processing-steps";
+import ContractProcessingStage from "@/components/upload/contract-processing-stage";
+import {
+  FileText,
+  AlertCircle,
+  Loader2,
+  ListIcon,
+  ScanSearchIcon,
+  ShieldCheckIcon,
+  RotateCcw,
+} from "lucide-react";
 import { useState, useRef, useEffect, useMemo } from "react";
 import { Tabs, useTabs, TabContent } from "@/components/ui/tabs";
 import { TextEditor } from "@/components/editor/text-editor";
@@ -19,6 +35,8 @@ import { ClauseList } from "@/components/contracts/clause-list";
 import { OverviewContent } from "@/components/contracts/overview-content";
 import { CopilotAssistant } from "@/components/contracts/copilot-assistant";
 import { VersionHistory } from "@/components/contracts/version-history";
+import { CommentsPanel } from "@/components/contracts/comments-panel";
+import { ContractActivity } from "@/components/contracts/contract-activity";
 import { generateVersionHistory } from "@/lib/demo-versioning";
 import type { Clause } from "@/actions/contracts";
 import {
@@ -81,6 +99,7 @@ interface DraftMetadata {
 
 function RouteComponent() {
   const { id } = Route.useParams();
+  const queryClient = useQueryClient();
 
   const {
     data: contract,
@@ -90,6 +109,34 @@ function RouteComponent() {
     queryKey: ["contract", id],
     queryFn: () => contractActions.getContract(id),
   });
+
+  // Live progress for the contract's in-flight pipeline job (if any) — the
+  // contract query's own active_job.progress is just a snapshot from when
+  // the page loaded, so it's re-streamed here for real-time updates.
+  const [liveProgress, setLiveProgress] = useState(0);
+  const watchedJobId = useRef<string | null>(null);
+
+  useEffect(() => {
+    const job = contract?.active_job;
+    if (!job || watchedJobId.current === job.job_id) return;
+
+    watchedJobId.current = job.job_id;
+    setLiveProgress(job.progress);
+
+    (async () => {
+      try {
+        await jobsActions.resumeJob(job.job_id, (update) =>
+          setLiveProgress(update.progress)
+        );
+      } catch {
+        // Job failed — surfaced via the refetched contract's own status
+        // (rejected) rather than a separate error path here.
+      } finally {
+        watchedJobId.current = null;
+        queryClient.invalidateQueries({ queryKey: ["contract", id] });
+      }
+    })();
+  }, [contract?.active_job, id, queryClient]);
 
   const [metadata, setMetadata] = useState<DraftMetadata>({
     title: "",
@@ -109,6 +156,8 @@ function RouteComponent() {
       { id: "overview", label: "Overview" },
       { id: "clauses", label: "Clauses" },
       { id: "versions", label: "Versions" },
+      { id: "comments", label: "Comments" },
+      { id: "activity", label: "Activity" },
       { id: "edit", label: "Edit" },
     ],
     defaultTab: "overview",
@@ -126,6 +175,20 @@ function RouteComponent() {
 
   // Mutation for updating contract
   const updateContractMutation = useUpdateContract();
+
+  // Retries whichever stage crashed for a PROCESSING_FAILED contract, then
+  // refetches so the newly-enqueued job's active_job is picked up and the
+  // live processing screen takes over.
+  const retryMutation = useMutation({
+    mutationFn: () => contractActions.retryProcessing(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["contract", id] });
+    },
+    onError: (error) => {
+      console.error("Failed to retry processing:", error);
+      toast.error("Failed to restart processing");
+    },
+  });
 
   // Create a debounced function to fetch suggestions
   const debouncedFetchSuggestions = useMemo(
@@ -257,6 +320,56 @@ function RouteComponent() {
     );
   }
 
+  // Clause extraction or the compliance check is still running for this
+  // contract — show the same live processing screen used during the write
+  // flow instead of details (clauses/risks) that don't fully exist yet.
+  if (contract.active_job) {
+    const isCompliance = contract.active_job.job_type === "compliance_check";
+    return (
+      <ContractProcessingStage
+        icon={isCompliance ? ShieldCheckIcon : ScanSearchIcon}
+        title={isCompliance ? "Checking Compliance" : "Segmenting Contract and reading clauses"}
+        progress={liveProgress}
+        checklist={isCompliance ? COMPLIANCE_CHECKLIST : SEGMENTATION_CHECKLIST}
+        tips={isCompliance ? COMPLIANCE_TIPS : SEGMENTATION_TIPS}
+      />
+    );
+  }
+
+  // The pipeline stopped on its own (bad OCR, empty content, agent error) —
+  // not a rejection. Offer a retry instead of showing a dead-end verdict.
+  if (contract.status === ContractStatus.PROCESSING_FAILED) {
+    return (
+      <div className="flex items-center justify-center min-h-[60vh]">
+        <div className="text-center max-w-md">
+          <AlertCircle className="size-12 mx-auto mb-4 text-orange-500" />
+          <h2 className="text-xl font-semibold mb-2">Processing Stopped</h2>
+          <p className="text-muted-foreground mb-6">
+            Something went wrong while reading or checking this contract, so
+            processing stopped automatically — nobody rejected it. You can
+            restart it.
+          </p>
+          <Button
+            onClick={() => retryMutation.mutate()}
+            disabled={retryMutation.isPending}
+          >
+            {retryMutation.isPending ? (
+              <>
+                <Loader2 className="size-4 animate-spin" />
+                Restarting...
+              </>
+            ) : (
+              <>
+                <RotateCcw className="size-4" />
+                Restart Processing
+              </>
+            )}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
       {/* Tabs */}
@@ -265,6 +378,8 @@ function RouteComponent() {
           { id: "overview", label: "Overview" },
           { id: "clauses", label: "Clauses" },
           { id: "versions", label: "Versions" },
+          { id: "comments", label: "Comments" },
+          { id: "activity", label: "Activity" },
           { id: "edit", label: "Edit" },
         ]}
         activeTab={activeTab}
@@ -281,8 +396,15 @@ function RouteComponent() {
               <ListIcon className="size-5 text-primary inline me-2 mb-1" />{" "}
               Extracted Clauses
             </h3>
-            <ClauseList 
-              clauses={contract.clauses || []} 
+            <ClauseList
+              clauses={contract.clauses || []}
+              // DRAFT = extraction never ran (fresh upload, job not started
+              // yet) — show "not processed yet". Anything past DRAFT ran
+              // extraction, so an empty list genuinely means the AI read the
+              // document and found no clauses ("this contract doesn't have
+              // any clauses"), not a crash. PROCESSING_FAILED and live jobs
+              // never reach this tab (they early-return above).
+              hasBeenProcessed={contract.status !== ContractStatus.DRAFT}
               onRegenerateClick={handleRegenerateClause}
             />
           </div>
@@ -291,6 +413,16 @@ function RouteComponent() {
         {/* Versions Tab */}
         <TabContent value="versions" activeTab={activeTab}>
           <VersionHistory versions={versionHistory} />
+        </TabContent>
+
+        {/* Comments Tab */}
+        <TabContent value="comments" activeTab={activeTab}>
+          <CommentsPanel contractId={id} />
+        </TabContent>
+
+        {/* Activity Tab */}
+        <TabContent value="activity" activeTab={activeTab}>
+          <ContractActivity contractId={id} />
         </TabContent>
 
         {/* Edit Tab */}

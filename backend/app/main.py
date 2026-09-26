@@ -21,9 +21,18 @@ from app.services.embedding import TextDocumentProcessor
 from app.api.contract import router as contract_router
 from app.api.suggestions import router as suggestions_router
 from app.api.auth import router as auth_router
+from app.api.jobs import router as jobs_router
 from app.deps.deps import get_current_user
 from app.models.documentUploaded import ContractDocument
+from app.models.job import ProcessingJob
+from app.models.organization import Invite, Membership, Organization
+from app.api.organizations import router as organizations_router
+from app.models.activity import ActivityLog
+from app.api.activity import router as activity_router, contract_activity_router
+from app.models.comment import Comment
+from app.api.comments import router as comments_router
 from app.models.user import User
+from app.services.jetstream import close_jetstream, get_jetstream
 from app.services.extractor import DocumentExtractor
 from app.services.rule_engine import RuleEngineService
 from agno.os import AgentOS
@@ -37,7 +46,7 @@ mongo_db = mongo_client[settings.MONGO_DB]
 
 
 async def init_mongo():
-    await init_beanie(database=mongo_db, document_models=[ notification,Template,ContractDocument,User])
+    await init_beanie(database=mongo_db, document_models=[ notification,Template,ContractDocument,User,ProcessingJob,Organization,Membership,Invite,ActivityLog,Comment])
 
 async def init_qdrant():
     client =AsyncQdrantClient(url=settings.QDRANT_URL, port=6333)
@@ -62,8 +71,14 @@ async def lifespan(app: FastAPI):
     await TextDocumentProcessor.init(client)
     document_extract =await init_ocr()
     app.state.document_extract = document_extract
+    # Establishes the connection and ensures the JOBS stream exists so the
+    # very first extract-clauses/compliance-check request doesn't pay that
+    # setup cost (and so a misconfigured NATS_URL fails fast at startup
+    # instead of on the first job a user submits).
+    await get_jetstream()
     yield
-    
+    await close_jetstream()
+
 
 
 app = FastAPI(lifespan=lifespan)
@@ -133,7 +148,12 @@ async def general_exception_handler(request: Request, exc: Exception):
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 
 app.include_router(auth_router)
+app.include_router(organizations_router, dependencies=[Depends(get_current_user)])
+app.include_router(activity_router, dependencies=[Depends(get_current_user)])
+app.include_router(contract_activity_router, dependencies=[Depends(get_current_user)])
+app.include_router(comments_router, dependencies=[Depends(get_current_user)])
 app.include_router(contract_router, dependencies=[Depends(get_current_user)])
+app.include_router(jobs_router, dependencies=[Depends(get_current_user)])
 # app.include_router(coupons_router)
 # app.include_router(brands_router)
 # app.include_router(categorie_router)

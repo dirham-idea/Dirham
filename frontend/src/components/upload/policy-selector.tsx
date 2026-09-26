@@ -1,16 +1,23 @@
 import { useEffect, useState } from "react";
-import { Loader2, ShieldCheck } from "lucide-react";
+import { Loader2, ShieldCheck, AlertTriangle } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { usePolicies } from "@/actions/hooks/use-policies";
 import { PolicyStatus } from "@/actions/policies";
+import { extractErrorMessage } from "@/actions/api";
 
 interface PolicySelectorProps {
   onContinue: (policyIds: string[]) => void;
 }
 
 export default function PolicySelector({ onContinue }: PolicySelectorProps) {
-  const { data: policies, isLoading } = usePolicies({
+  const {
+    data: policies,
+    isLoading,
+    error,
+    refetch,
+    isFetching,
+  } = usePolicies({
     status: PolicyStatus.ACTIVE,
   });
   const [selected, setSelected] = useState<Record<string, boolean>>({});
@@ -38,6 +45,36 @@ export default function PolicySelector({ onContinue }: PolicySelectorProps) {
     return (
       <div className="flex items-center justify-center py-12">
         <Loader2 className="size-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  // A failed fetch must not look like "no policies exist" — that empty
+  // state lets the user continue with an empty selection, which silently
+  // runs the compliance check unscoped instead of against the policies
+  // they actually intended. Block continuing until this loads successfully.
+  if (error) {
+    return (
+      <div className="p-6 border rounded-xl shadow-island bg-card flex flex-col gap-4">
+        <div className="flex items-center gap-2">
+          <AlertTriangle className="size-5 text-destructive" />
+          <h3 className="font-medium">Couldn't load your policy library</h3>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          {extractErrorMessage(error) ||
+            "Something went wrong loading your saved policies."}
+        </p>
+        <div className="flex justify-end">
+          <Button
+            variant="outline"
+            onClick={() => refetch()}
+            disabled={isFetching}
+            className="gap-2"
+          >
+            {isFetching && <Loader2 className="size-4 animate-spin" />}
+            Retry
+          </Button>
+        </div>
       </div>
     );
   }

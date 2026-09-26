@@ -10,6 +10,8 @@ export const getStatusColor = (status: ContractStatus): string => {
       return "bg-green-500/10 text-green-600";
     case ContractStatus.REJECTED:
       return "bg-red-500/10 text-red-600";
+    case ContractStatus.PROCESSING_FAILED:
+      return "bg-orange-500/10 text-orange-600";
     default:
       return "bg-gray-500/10 text-gray-600";
   }
@@ -25,6 +27,8 @@ export const getStatusLabel = (status: ContractStatus): string => {
       return "Approved";
     case ContractStatus.REJECTED:
       return "Rejected";
+    case ContractStatus.PROCESSING_FAILED:
+      return "Processing Stopped";
     case ContractStatus.SIGNED:
       return "Signed";
     default:

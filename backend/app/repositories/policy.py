@@ -1,3 +1,4 @@
+import re
 from typing import List, Optional
 from beanie import PydanticObjectId
 from beanie.operators import Or, RegEx
@@ -48,8 +49,11 @@ class TemplateRepository:
         else:
             query = query.find(Template.status != PoStatus.DELETED)
         if q:
+            # Escape so a literal substring search can't be broken (e.g. an
+            # unmatched "[") or turned into an expensive regex pattern.
+            escaped_q = re.escape(q)
             query = query.find(
-                Or(RegEx(Template.name, q, "i"), RegEx(Template.description, q, "i"))
+                Or(RegEx(Template.name, escaped_q, "i"), RegEx(Template.description, escaped_q, "i"))
             )
         return await query.to_list()
 

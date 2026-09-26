@@ -1,6 +1,8 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from typing import List, Optional
 from app.models.policy import Template, PoStatus
+from app.models.user import User
+from app.deps.deps import get_current_user
 from app.dto.policy import (
     TemplateCreateSchema,
     TemplateUpdateSchema,
@@ -40,11 +42,17 @@ async def list_templates(
     return [TemplateReadSchema(**t.dict()) for t in templates]
 
 @router.post("/import", response_model=TemplateReadSchema)
-async def import_template(payload: TemplateImportSchema):
+async def import_template(
+    payload: TemplateImportSchema,
+    user: User = Depends(get_current_user),
+):
+    # created_by is derived from the authenticated session, not the request
+    # body — otherwise any caller could attribute an imported policy to an
+    # arbitrary identity.
     imported = await TemplateRepository.import_template(
         source_policy_id=payload.source_policy_id,
         custom_name=payload.custom_name,
-        created_by=payload.created_by,
+        created_by=user.email,
     )
     if not imported:
         raise HTTPException(status_code=404, detail="Source policy not found")

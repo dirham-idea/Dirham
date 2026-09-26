@@ -18,15 +18,10 @@ export function Header() {
             {title.back}
           </Link>
         ) : (
-          <h1 className="text-xl font-title font-bold text-primary mb-1">
+          <h1 className="text-xl font-title font-bold text-foreground mb-1">
             {title.text}
           </h1>
         )}
-        <div className="flex items-center gap-2">
-          <div className="size-2.5 rounded-full bg-green-400 shadow-sm" />
-          <div className="size-2.5 rounded-full bg-amber-400 shadow-sm" />
-          <div className="size-2.5 rounded-full bg-red-400 shadow-sm" />
-        </div>
       </div>
       <hr className="border-muted-foreground/20" />
       <div className="absolute inset-0 -bottom-4 bg-linear-to-b from-background to-transparent from-60% -z-10" />

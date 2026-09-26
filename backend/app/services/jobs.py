@@ -1,0 +1,180 @@
+import asyncio
+from datetime import datetime, timezone
+from typing import Optional
+
+from beanie import PydanticObjectId
+from beanie.operators import In
+
+from app.models.documentUploaded import ContractStatus
+from app.models.job import JobStatus, ProcessingJob
+from app.repositories.contract import ContractRepository
+from app.services.compliance_check import check_compliance, convert_clauses_for_compliance
+from app.services.segmenter import extract_clauses
+
+
+async def _mark(job: ProcessingJob, **fields) -> None:
+    fields["updated_at"] = datetime.now(timezone.utc)
+    await job.set(fields)
+
+
+def job_payload(job: ProcessingJob) -> dict:
+    return {
+        "job_id": str(job.id),
+        "job_type": job.job_type,
+        "status": job.status,
+        "progress": job.progress,
+        "stage_message": job.stage_message,
+        "result": job.result,
+        "error": job.error,
+    }
+
+
+# If a job hasn't reported any progress in this long, treat it as orphaned
+# (e.g. the worker crashed mid-job) rather than "active" — otherwise a
+# contract could show "still processing" forever with nothing left running
+# to ever finish it. The worker's own heartbeat/progress updates happen far
+# more often than this during normal operation, so this only ever kicks in
+# for a genuinely dead job.
+STALE_JOB_THRESHOLD_SECONDS = 900
+
+
+async def get_active_job_for_contract(contract_id: str) -> Optional[ProcessingJob]:
+    """Latest non-terminal (pending/running) job for a contract, if any —
+    excluding jobs that have gone quiet long enough to be considered dead."""
+    job = (
+        await ProcessingJob.find(
+            ProcessingJob.contract_id == contract_id,
+            In(ProcessingJob.status, [JobStatus.PENDING, JobStatus.RUNNING]),
+        )
+        .sort("-created_at")
+        .first_or_none()
+    )
+    if not job:
+        return None
+
+    # Mongo can hand back naive datetimes even though we always write
+    # tz-aware UTC ones — normalize before subtracting so this never raises
+    # on a naive/aware mismatch.
+    updated_at = job.updated_at
+    if updated_at.tzinfo is None:
+        updated_at = updated_at.replace(tzinfo=timezone.utc)
+    age_seconds = (datetime.now(timezone.utc) - updated_at).total_seconds()
+    if age_seconds > STALE_JOB_THRESHOLD_SECONDS:
+        return None
+
+    return job
+
+
+async def run_extract_clauses_job(job_id: str, contract_id: str) -> None:
+    job = await ProcessingJob.get(PydanticObjectId(job_id))
+    if not job:
+        return
+
+    await _mark(job, status=JobStatus.RUNNING, progress=10, stage_message="Reading contract text")
+
+    contract = await ContractRepository.get_contract_by_id(PydanticObjectId(contract_id))
+    if not contract:
+        await _mark(job, status=JobStatus.FAILED, error="Contract not found")
+        return
+
+    try:
+        await _mark(job, progress=30, stage_message="Segmenting contract into clauses")
+        # extract_clauses is a blocking LLM call — run off the event loop so
+        # the NATS connection this worker holds open can keep servicing its
+        # own keepalive traffic while the job runs (a call this long would
+        # otherwise starve the loop and risk the server treating the
+        # connection as stale).
+        result = await asyncio.to_thread(extract_clauses, contract.content or "")
+        clauses_data = [clause.model_dump() for clause in result.clauses]
+
+        await _mark(job, progress=80, stage_message="Saving extracted clauses")
+        update_fields = {
+            "clauses": clauses_data,
+            "status": ContractStatus.UNDER_REVIEW,
+        }
+        # Only fill in a category the extraction agent guessed if the user
+        # never set one themselves — never override an explicit choice.
+        if not contract.category:
+            update_fields["category"] = result.category.value
+        await contract.update({"$set": update_fields})
+
+        await _mark(
+            job,
+            status=JobStatus.COMPLETED,
+            progress=100,
+            stage_message="Done",
+            result={"clauses": clauses_data},
+        )
+    except Exception as e:
+        await contract.update({"$set": {"status": ContractStatus.PROCESSING_FAILED}})
+        await _mark(job, status=JobStatus.FAILED, error=f"Clause extraction failed: {e}")
+
+
+async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
+    job = await ProcessingJob.get(PydanticObjectId(job_id))
+    if not job:
+        return
+
+    await _mark(job, status=JobStatus.RUNNING, progress=10, stage_message="Loading clauses")
+
+    contract = await ContractRepository.get_contract_by_id(PydanticObjectId(contract_id))
+    if not contract:
+        await _mark(job, status=JobStatus.FAILED, error="Contract not found")
+        return
+
+    if not contract.clauses:
+        await _mark(job, status=JobStatus.FAILED, error="No clauses found. Run extraction first.")
+        return
+
+    try:
+        clauses = convert_clauses_for_compliance(contract.clauses)
+
+        await _mark(
+            job,
+            progress=30,
+            stage_message="Running compliance and tariff risk agents",
+        )
+        result = await asyncio.to_thread(
+            check_compliance,
+            clauses=clauses,
+            contract_id=contract_id,
+            collection_name="company_policies",
+            policy_ids=job.policy_ids,
+        )
+
+        findings = [finding.model_dump() for finding in result.findings]
+        compliance_score = result.metrics.overall_score
+
+        if result.recommendation == "APPROVE" and compliance_score >= 0.9:
+            new_status = ContractStatus.APPROVED
+        else:
+            new_status = ContractStatus.UNDER_REVIEW
+
+        await _mark(job, progress=85, stage_message="Saving findings")
+        await contract.update({
+            "$set": {
+                "risks": findings,
+                "compliance_score": compliance_score,
+                "status": new_status,
+                "policy_ids": job.policy_ids or [],
+            }
+        })
+
+        await _mark(
+            job,
+            status=JobStatus.COMPLETED,
+            progress=100,
+            stage_message="Done",
+            result={
+                "status": "completed",
+                "findings": findings,
+                "metrics": result.metrics.model_dump(),
+                "compliance_score": compliance_score,
+                "executive_summary": result.executive_summary,
+                "recommendation": result.recommendation,
+                "required_actions": result.required_actions,
+            },
+        )
+    except Exception as e:
+        await contract.update({"$set": {"status": ContractStatus.PROCESSING_FAILED}})
+        await _mark(job, status=JobStatus.FAILED, error=f"Compliance check failed: {e}")

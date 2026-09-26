@@ -4,15 +4,24 @@ from typing import Generator, List, Optional
 import uuid
 from pathlib import Path 
 from beanie import PydanticObjectId
-from fastapi import APIRouter, Body, File, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, Body, Depends, File, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import HTMLResponse, StreamingResponse
+from app import exceptions
 from app.minio import DocumentBucket
 from app.models.documentUploaded import ContractDocument, ContractStatus
+from app.models.policy import Template
 from app.services.extractor import DocumentExtractor, document_extraction_worker
 from app.repositories.contract import ContractRepository
 from app.services.agent import agent
-from app.services.segmenter import  extract_clauses
-from app.services.compliance_check import check_compliance, convert_clauses_for_compliance
+from app.models.job import JobType, ProcessingJob
+from app.services.jetstream import publish_job
+from app.services.jobs import get_active_job_for_contract, job_payload
+from app.deps.deps import get_current_user
+from app.deps.roles import require_contract_role
+from app.models.organization import Role
+from app.models.user import User
+from app.services.organizations import get_or_create_personal_org
+from app.services.activity import log_activity
 
 
 router = APIRouter(prefix="/contract", tags=["Contract"])
@@ -115,12 +124,14 @@ async def get_signed_url():
 @router.post("/upload-contract", description="Upload contract image, PDF, text, or handwriting", response_model=ContractDocument)
 async def upload_contract(
     request: Request,
+    user: User = Depends(get_current_user),
 ):
     """
     Upload a contract either as a file or as text content.
     - For file uploads: send as multipart/form-data with 'file', 'name', and 'category' fields
     - For text content: send as multipart/form-data with 'content', 'name', and 'category' fields
     """
+    org = await get_or_create_personal_org(str(user.id), user.full_name)
     document_extract: DocumentExtractor = request.app.state.document_extract
     doc_bucket = DocumentBucket(file_prefix="contracts")
 
@@ -141,7 +152,12 @@ async def upload_contract(
             tmp_file.write(await file.read())
             tmp_file_path = tmp_file.name
         path_obj = Path(tmp_file_path)
-        file_id = await doc_bucket.put(file=file, object_name=file.filename)
+        # Key the stored object by the generated uuid, NOT the raw upload
+        # filename — two uploads named "contract.pdf" would otherwise
+        # overwrite each other in MinIO and the older contract's "Original
+        # Document" view would silently show the newer file. The human
+        # filename is preserved in file_name + the object's metadata.
+        file_id = await doc_bucket.put(file=file, object_name=file_id)
         extracted_data = document_extract.extract(path_obj)
         path_obj.unlink()
         final_file_name = name if name else file.filename
@@ -157,50 +173,54 @@ async def upload_contract(
         file_id=file_id,
         category=category,
         content=extracted_data,
+        org_id=str(org.id),
+        created_by=str(user.id),
     )
     print(f"Creating contract: name={contract_doc.file_name}, category={category}")
     await contract_doc.insert()
-    
+
+    await log_activity(
+        org_id=str(org.id),
+        actor_id=str(user.id),
+        action_type="contract.created",
+        target_type="contract",
+        target_id=str(contract_doc.id),
+        metadata={"file_name": contract_doc.file_name},
+    )
+
     # Return the document - FastAPI will serialize it properly with response_model
     return contract_doc
 
 
-@router.post("/{contract_id}/extract-clauses")
+@router.post("/{contract_id}/extract-clauses", status_code=202)
 async def extract_clauses_endpoint(contract_id: PydanticObjectId):
+    """
+    Enqueues clause extraction as a durable background job instead of
+    blocking the request for the full LLM call. Returns immediately with a
+    job_id — poll/stream GET /jobs/{job_id}(/stream) for progress and the
+    final result.
+    """
     contract = await ContractRepository.get_contract_by_id(contract_id)
     if not contract:
         raise HTTPException(status_code=404, detail="Contract not found")
 
-    raw_text = contract.content
-    print(raw_text)
-    extraction_performed = False
-    if not raw_text:
-        if not contract.file_name:
-            raise HTTPException(status_code=400, detail="No file name")
+    job = ProcessingJob(contract_id=str(contract_id), job_type=JobType.EXTRACT_CLAUSES)
+    await job.insert()
+    await publish_job(JobType.EXTRACT_CLAUSES.value, str(job.id), str(contract_id))
 
-    try:
-        result = extract_clauses(raw_text)
-        clauses_data = [clause.model_dump() for clause in result.clauses]
+    return {"job_id": str(job.id)}
 
-        await contract.update({
-            "$set": {
-                "clauses": clauses_data,
-                "status": ContractStatus.UNDER_REVIEW
-            }
-        })
 
-        return clauses_data
-
-    except Exception as e:
-        await contract.update({"$set": {"status": ContractStatus.REJECTED}})
-        raise HTTPException(status_code=500, detail=f"Clause extraction failed: {e}")
-    
-    
-@router.post("/{contract_id}/compliance-check")
+@router.post("/{contract_id}/compliance-check", status_code=202)
 async def compliance_check_endpoint(
     contract_id: PydanticObjectId,
     policy_ids: Optional[List[str]] = Body(default=None, embed=True),
 ):
+    """
+    Enqueues the compliance check as a durable background job. See
+    extract_clauses_endpoint's docstring — same enqueue-and-return-job_id
+    pattern.
+    """
     contract = await ContractRepository.get_contract_by_id(contract_id)
     if not contract:
         raise HTTPException(status_code=404, detail="Contract not found")
@@ -211,72 +231,103 @@ async def compliance_check_endpoint(
             detail="No clauses found. Run extraction first."
         )
 
-    try:
-        print("x\n"*10)
-        print(f"Checking compliance for contract {contract_id}, clauses: {len(contract.clauses)}, policy_ids: {policy_ids}")
+    if policy_ids:
+        # Reject malformed/nonexistent ids here rather than letting a bad
+        # id reach PydanticObjectId(...) deep in the worker (crashes the job)
+        # or get silently used to inject arbitrary clause content.
+        if not all(PydanticObjectId.is_valid(pid) for pid in policy_ids):
+            raise HTTPException(status_code=400, detail="One or more policy_ids are malformed.")
+        found = await Template.find({"_id": {"$in": [PydanticObjectId(pid) for pid in policy_ids]}}).to_list()
+        if len(found) != len(set(policy_ids)):
+            raise HTTPException(status_code=400, detail="One or more policy_ids do not exist.")
 
-        clauses = convert_clauses_for_compliance(contract.clauses)
+    job = ProcessingJob(
+        contract_id=str(contract_id),
+        job_type=JobType.COMPLIANCE_CHECK,
+        policy_ids=policy_ids,
+    )
+    await job.insert()
+    await publish_job(JobType.COMPLIANCE_CHECK.value, str(job.id), str(contract_id))
 
-        print(f"Converted clauses: {len(clauses)}")
+    return {"job_id": str(job.id)}
 
-        result = check_compliance(
-            clauses=clauses,
-            contract_id=str(contract_id),
-            collection_name="company_policies",
-            policy_ids=policy_ids,
-        )
 
-        # Serialize findings to dict format
-        findings = [finding.model_dump() for finding in result.findings]
-        compliance_score = result.metrics.overall_score
-
-        # Determine status based on score and recommendation
-        if result.recommendation == "APPROVE" and compliance_score >= 0.9:
-            new_status = ContractStatus.APPROVED
-        elif compliance_score >= 0.7:
-            new_status = ContractStatus.UNDER_REVIEW
-        else:
-            new_status = ContractStatus.UNDER_REVIEW
-
-        # Update contract with new schema
-        await contract.update({
-            "$set": {
-                "risks": findings,  # Store as findings now
-                "compliance_score": compliance_score,
-                "status": new_status,
-                "policy_ids": policy_ids or [],
-            }
-        })
-        
-        # Return comprehensive result
-        return {
-            "status": "completed",
-            "findings": findings,
-            "metrics": result.metrics.model_dump(),
-            "compliance_score": compliance_score,
-            "executive_summary": result.executive_summary,
-            "recommendation": result.recommendation,
-            "required_actions": result.required_actions
-        }
-        
-    except Exception as e:
-        await contract.update({
-            "$set": {"status": ContractStatus.REJECTED}
-        })
-        raise HTTPException(
-            status_code=500,
-            detail=f"Compliance check failed: {str(e)}"
-        )
-        
-@router.get("/{contract_id}", response_model=ContractDocument)
-async def get_contract(contract_id: PydanticObjectId):
+@router.post("/{contract_id}/retry", status_code=202)
+async def retry_processing_endpoint(contract_id: PydanticObjectId):
     """
-    Retrieve a contract by its ID.
+    Re-enqueues whichever stage crashed for a contract stuck in
+    PROCESSING_FAILED (see run_extract_clauses_job/run_compliance_check_job's
+    except branches) — extraction if it never produced clauses, compliance
+    check otherwise. Lets the UI offer a plain "Retry" action instead of the
+    contract being stuck looking permanently rejected.
     """
     contract = await ContractRepository.get_contract_by_id(contract_id)
     if not contract:
         raise HTTPException(status_code=404, detail="Contract not found")
-    return contract
+
+    if not contract.clauses:
+        job = ProcessingJob(contract_id=str(contract_id), job_type=JobType.EXTRACT_CLAUSES)
+        await job.insert()
+        await publish_job(JobType.EXTRACT_CLAUSES.value, str(job.id), str(contract_id))
+    else:
+        job = ProcessingJob(contract_id=str(contract_id), job_type=JobType.COMPLIANCE_CHECK)
+        await job.insert()
+        await publish_job(JobType.COMPLIANCE_CHECK.value, str(job.id), str(contract_id))
+
+    return {"job_id": str(job.id)}
+
+
+@router.get("/{contract_id}/file")
+async def get_contract_file(contract_id: PydanticObjectId):
+    """
+    Streams back the original uploaded/scanned file (not the OCR'd text) so
+    the UI can show the real document instead of just the extracted
+    content. Hand-written contracts never had a real file put into MinIO
+    (upload_contract only stores one for the file-upload branch), so this
+    404s for those — the frontend should treat that as "no source file",
+    not an error.
+    """
+    contract = await ContractRepository.get_contract_by_id(contract_id)
+    if not contract:
+        raise HTTPException(status_code=404, detail="Contract not found")
+    if not contract.file_id:
+        raise HTTPException(status_code=404, detail="No file attached to this contract")
+
+    doc_bucket = DocumentBucket(file_prefix="contracts")
+    try:
+        data, filename, content_type = await doc_bucket.get(contract.file_id)
+    except exceptions.NotFound:
+        raise HTTPException(status_code=404, detail="File not found in storage")
+
+    return Response(
+        content=data,
+        media_type=content_type,
+        headers={"Content-Disposition": f'inline; filename="{filename}"'},
+    )
+
+
+@router.get("/{contract_id}")
+async def get_contract(contract_id: PydanticObjectId):
+    """
+    Retrieve a contract by its ID. If clause extraction or the compliance
+    check is still running for this contract, `active_job` carries that
+    job's live status — the frontend uses it to render a processing/status
+    screen instead of details that don't fully exist yet, without a
+    separate request to figure out whether anything is in flight.
+    """
+    contract = await ContractRepository.get_contract_by_id(contract_id)
+    if not contract:
+        raise HTTPException(status_code=404, detail="Contract not found")
+
+    active_job = await get_active_job_for_contract(str(contract_id))
+
+    # by_alias=True so this matches every other contract endpoint's shape
+    # (they go through response_model=ContractDocument, which serializes the
+    # id field as "_id" — a bare model_dump() here returned "id" instead,
+    # leaving contract._id undefined on the frontend detail page).
+    payload = contract.model_dump(mode="json", by_alias=True)
+    payload["active_job"] = job_payload(active_job) if active_job else None
+    return payload
 
 
 
@@ -294,11 +345,23 @@ async def list_contracts(
 @router.put("/{contract_id}/status", response_model=ContractDocument)
 async def update_contract_status(
     contract_id: PydanticObjectId,
-    new_status: ContractStatus = Body(...)
+    new_status: ContractStatus = Body(...),
+    user: User = Depends(get_current_user),
 ):
     updated = await ContractRepository.update_contract_status(contract_id, new_status)
     if not updated:
         raise HTTPException(status_code=404, detail="Contract not found")
+
+    org_id = getattr(updated, "org_id", None)
+    if org_id:
+        await log_activity(
+            org_id=org_id,
+            actor_id=str(user.id),
+            action_type="contract.status_changed",
+            target_type="contract",
+            target_id=str(contract_id),
+            metadata={"new_status": new_status.value},
+        )
     return updated
 
 @router.put("/{contract_id}", response_model=ContractDocument)
@@ -306,17 +369,45 @@ async def update_contract(
     contract_id: PydanticObjectId,
     content: Optional[str] = Body(None),
     name: Optional[str] = Body(None),
-    category: Optional[str] = Body(None)
+    category: Optional[str] = Body(None),
+    user: User = Depends(get_current_user),
+    _contract: ContractDocument = Depends(require_contract_role(Role.EDITOR)),
 ):
     """Update contract content, name, and/or category"""
     updated = await ContractRepository.update_contract(contract_id, content, name, category)
     if not updated:
         raise HTTPException(status_code=404, detail="Contract not found")
+
+    org_id = getattr(updated, "org_id", None)
+    if org_id:
+        await log_activity(
+            org_id=org_id,
+            actor_id=str(user.id),
+            action_type="contract.updated",
+            target_type="contract",
+            target_id=str(contract_id),
+            metadata={"fields": [k for k, v in {"content": content, "name": name, "category": category}.items() if v is not None]},
+        )
     return updated
 
 @router.delete("/{contract_id}", response_model=dict)
-async def delete_contract(contract_id: PydanticObjectId):
+async def delete_contract(
+    contract_id: PydanticObjectId,
+    user: User = Depends(get_current_user),
+    _contract: ContractDocument = Depends(require_contract_role(Role.ADMIN)),
+):
+    org_id = getattr(_contract, "org_id", None)
     deleted = await ContractRepository.delete_contract(contract_id)
     if not deleted:
         raise HTTPException(status_code=404, detail="Contract not found")
+
+    if org_id:
+        await log_activity(
+            org_id=org_id,
+            actor_id=str(user.id),
+            action_type="contract.deleted",
+            target_type="contract",
+            target_id=str(contract_id),
+            metadata={},
+        )
     return {"message": "Contract deleted successfully"}
