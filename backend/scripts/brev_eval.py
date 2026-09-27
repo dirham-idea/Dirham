@@ -30,6 +30,7 @@ import httpx
 
 FIXTURES = Path(__file__).resolve().parent.parent / "tests" / "fixtures" / "brev_eval"
 ARABIC_INDIC = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
+ARABIC_DIACRITICS = re.compile(r"[\u064B-\u0652\u0670\u0640]")
 EDGE_PUNCT = " \t\n\r.;:,،؛-–—\"'“”‘’()"
 
 
@@ -44,6 +45,10 @@ def normalize_text(text: Optional[str]) -> str:
     if not text:
         return ""
     text = unicodedata.normalize("NFKC", text)
+    # Arabic harakat (incl. tanween, e.g. وفقاً -> وفقا) and tatweel are
+    # optional orthography: the model routinely drops them while copying the
+    # words exactly, and they don't change a clause's meaning.
+    text = ARABIC_DIACRITICS.sub("", text)
     text = text.replace("“", '"').replace("”", '"').replace("’", "'").replace("‘", "'")
     text = re.sub(r"\s+", " ", text)
     return text.strip(EDGE_PUNCT)

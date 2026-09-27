@@ -102,3 +102,10 @@ def test_arabic_violation_matches_arabic_indic_clause_id():
     names = [p["name"] for p in EXPECTED["policies"]]
     result = score_compliance(AR["violations"], [_finding("٥", "payment terms policy")], ["٥"], names)
     assert result["passed"], result
+
+
+def test_arabic_diacritics_do_not_count_as_a_transcription_error():
+    # Observed live on Qwen3.8: tanween dropped (وفقاً -> وفقا), words intact.
+    assert normalize_text("وفقاً للملحق") == normalize_text("وفقا للملحق")
+    assert normalize_text("يوماً") == "يوما"
+    assert normalize_text("شهراً") != normalize_text("شهرين")  # a real change still differs
