@@ -27,25 +27,25 @@ const STATUS_STYLES: Record<
   draft: {
     label: "Draft",
     dot: "bg-slate-400",
-    text: "text-slate-600 dark:text-slate-300",
+    text: "text-slate-600",
     bg: "bg-slate-500/10",
   },
   under_review: {
     label: "Under review",
     dot: "bg-amber-500",
-    text: "text-amber-700 dark:text-amber-400",
+    text: "text-amber-700",
     bg: "bg-amber-500/10",
   },
   approved: {
     label: "Approved",
     dot: "bg-emerald-500",
-    text: "text-emerald-700 dark:text-emerald-400",
+    text: "text-emerald-700",
     bg: "bg-emerald-500/10",
   },
   rejected: {
     label: "Rejected",
     dot: "bg-red-500",
-    text: "text-red-700 dark:text-red-400",
+    text: "text-red-700",
     bg: "bg-red-500/10",
   },
   signed: {
@@ -57,7 +57,7 @@ const STATUS_STYLES: Record<
   processing_failed: {
     label: "Processing failed",
     dot: "bg-orange-500",
-    text: "text-orange-700 dark:text-orange-400",
+    text: "text-orange-700",
     bg: "bg-orange-500/10",
   },
 };
@@ -297,12 +297,12 @@ export function OverviewContent({
             {hasRisks ? `${contract.risks!.length} risk findings` : "No risks found"}
           </span>
           {hasRisks && riskStats.critical > 0 && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-red-500/10 text-red-700 dark:text-red-400">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-red-500/10 text-red-700">
               {riskStats.critical} critical
             </span>
           )}
           {hasRisks && riskStats.high > 0 && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-orange-500/10 text-orange-700 dark:text-orange-400">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-orange-500/10 text-orange-700">
               {riskStats.high} high
             </span>
           )}
@@ -338,7 +338,7 @@ export function OverviewContent({
         {!hasRisks ? (
           <div className="flex items-center gap-3 py-6 text-muted-foreground">
             <div className="size-9 rounded-full bg-emerald-500/10 flex items-center justify-center shrink-0">
-              <ShieldCheck className="size-4 text-emerald-600 dark:text-emerald-400" />
+              <ShieldCheck className="size-4 text-emerald-600" />
             </div>
             <p className="text-sm">
               No compliance risks found in this contract yet.
@@ -459,7 +459,7 @@ export function OverviewContent({
                                         key={idx}
                                         className="p-2 bg-yellow-500/10 rounded text-xs border border-yellow-500/20"
                                       >
-                                        <div className="font-medium text-yellow-700 dark:text-yellow-400">
+                                        <div className="font-medium text-yellow-700">
                                           {violation.policy_name}
                                         </div>
                                         <div className="text-muted-foreground mt-0.5">
@@ -489,7 +489,7 @@ export function OverviewContent({
                                       >
                                         <CheckCircle2 className="size-3 text-blue-600 mt-0.5 shrink-0" />
                                         <div className="flex-1">
-                                          <div className="font-medium text-blue-700 dark:text-blue-400">
+                                          <div className="font-medium text-blue-700">
                                             {action.action_type.replace(
                                               /_/g,
                                               " "
@@ -510,7 +510,7 @@ export function OverviewContent({
                             <h5 className="text-xs font-semibold text-muted-foreground mb-1.5 uppercase">
                               Business Impact
                             </h5>
-                            <div className="p-2 bg-red-500/10 rounded text-xs border border-red-500/20 text-red-700 dark:text-red-400">
+                            <div className="p-2 bg-red-500/10 rounded text-xs border border-red-500/20 text-red-700">
                               {risk.business_consequence}
                             </div>
                           </div>

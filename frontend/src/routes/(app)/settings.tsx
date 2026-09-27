@@ -14,7 +14,6 @@ import {
 import { Palette, ClipboardList } from "lucide-react";
 import { SecuritySettings } from "@/components/settings/account/security-settings";
 import { TwoFactorAuth } from "@/components/settings/account/two-factor-auth";
-import { ThemeSelector } from "@/components/settings/preferences/theme-selector";
 import { TeamTab } from "@/components/settings/team/team-tab";
 import { ActivityTab } from "@/components/settings/activity/activity-tab";
 import { NotificationPreferencesPanel } from "@/components/settings/notifications/notification-preferences-panel";
@@ -60,7 +59,6 @@ function RouteComponent() {
                 <h3 className="text-lg font-semibold">Appearance & Display</h3>
               </div>
               <div className="space-y-6">
-                <ThemeSelector />
                 <div>
                   <Label className="mb-2 block">Language</Label>
                   <Select defaultValue="en">

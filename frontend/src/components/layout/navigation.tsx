@@ -13,7 +13,6 @@ import {
 } from "lucide-react";
 import logo from "@/assets/logo-square.svg";
 import { NavItem } from "@/components/layout/nav-item";
-import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { logout } from "@/actions/auth";
 
 const topNavItems = [
@@ -74,7 +73,7 @@ export function Navigation() {
               <img
                 src={logo}
                 alt="Logo"
-                className="size-6 scale-135 contrast-125 dark:brightness-90 dark:saturate-150"
+                className="size-6 scale-135 contrast-125"
               />
             </Link>
           </li>
@@ -98,10 +97,6 @@ export function Navigation() {
       </nav>
       <nav className="rounded-full bg-card p-4 shadow-island border">
         <ul className="flex flex-col gap-4 text-sm">
-          <li className="flex justify-center">
-            <ThemeToggle />
-          </li>
-          <hr />
           {bottomNavItems.map((item) => (
             <Fragment key={item.to}>
               <NavItem

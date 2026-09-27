@@ -2,7 +2,6 @@
 
 @import "tw-animate-css";
 
-/* @custom-variant dark (&:is(.dark *)); */
 
 :root {
   --background: oklch(0.96 0.0099 267.36);
@@ -49,51 +48,6 @@
   --sidebar-accent-foreground: oklch(0.21 0.006 285.885);
   --sidebar-border: oklch(0.92 0.004 286.32);
   --sidebar-ring: oklch(0.871 0.006 286.286);
-}
-
-.dark {
-  --background: oklch(0.15 0.008 285.823);
-  --foreground: oklch(0.97 0.003 285.823);
-
-  --card: oklch(0.18 0.01 285.823);
-  --card-foreground: oklch(0.97 0.003 285.823);
-
-  --popover: oklch(0.18 0.01 285.823);
-  --popover-foreground: oklch(0.97 0.003 285.823);
-
-  --primary: #ff9500;
-  --primary-foreground: oklch(0.15 0.008 285.823);
-
-  --secondary: oklch(0.22 0.01 285.823);
-  --secondary-foreground: oklch(0.97 0.003 285.823);
-
-  --muted: oklch(0.22 0.01 285.823);
-  --muted-foreground: oklch(0.65 0.015 285.823);
-
-  --accent: oklch(0.22 0.01 285.823);
-  --accent-foreground: oklch(0.97 0.003 285.823);
-
-  --destructive: oklch(0.55 0.2 25);
-  --destructive-foreground: oklch(0.97 0.003 285.823);
-
-  --border: oklch(0.22 0.01 285.823);
-  --input: oklch(0.22 0.01 285.823);
-  --ring: oklch(0.5 0.02 285.823);
-
-  --chart-1: oklch(0.55 0.22 264);
-  --chart-2: oklch(0.65 0.17 162);
-  --chart-3: oklch(0.7 0.18 70);
-  --chart-4: oklch(0.6 0.25 303);
-  --chart-5: oklch(0.62 0.24 16);
-
-  --sidebar: oklch(0.18 0.01 285.823);
-  --sidebar-foreground: oklch(0.97 0.003 285.823);
-  --sidebar-primary: oklch(0.55 0.22 264);
-  --sidebar-primary-foreground: oklch(0.97 0.003 285.823);
-  --sidebar-accent: oklch(0.22 0.01 285.823);
-  --sidebar-accent-foreground: oklch(0.97 0.003 285.823);
-  --sidebar-border: oklch(0.22 0.01 285.823);
-  --sidebar-ring: oklch(0.5 0.02 285.823);
 }
 
 @theme inline {
@@ -165,7 +119,7 @@
     -moz-osx-font-smoothing: grayscale;
   }
   .shadow-island {
-    @apply [box-shadow:inset_0_-2px_5px_0_rgba(0,0,0,0.03),0_4px_6px_0_rgba(0,0,0,0.04)] dark:[box-shadow:inset_1px_2px_4px_0_rgba(255,255,255,0.03),0_4px_5px_1px_rgba(255,255,255,0.04)];
+    @apply [box-shadow:inset_0_-2px_5px_0_rgba(0,0,0,0.03),0_4px_6px_0_rgba(0,0,0,0.04)];
   }
   .scrollbar-hidden {
     scrollbar-width: none;

@@ -87,7 +87,7 @@ export function ClauseItem({ clause, index, onRegenerateClick }: ClauseItemProps
               initial={{ scale: 0 }}
               animate={{ scale: 1 }}
               transition={{ type: "spring", stiffness: 200, damping: 15 }}
-              className="flex items-center gap-1 text-xs font-medium px-2 py-1 rounded bg-yellow-500/10 text-yellow-600 dark:text-yellow-500"
+              className="flex items-center gap-1 text-xs font-medium px-2 py-1 rounded bg-yellow-500/10 text-yellow-600"
             >
               <AlertTriangle className="size-3" />
               Low Compliance
@@ -102,10 +102,10 @@ export function ClauseItem({ clause, index, onRegenerateClick }: ClauseItemProps
           )}
           <span className={`text-xs font-medium px-2 py-1 rounded ${
             complianceScore >= 80 
-              ? "bg-green-500/10 text-green-600 dark:text-green-500"
+              ? "bg-green-500/10 text-green-600"
               : complianceScore >= 70
-              ? "bg-yellow-500/10 text-yellow-600 dark:text-yellow-500"
-              : "bg-red-500/10 text-red-600 dark:text-red-500"
+              ? "bg-yellow-500/10 text-yellow-600"
+              : "bg-red-500/10 text-red-600"
           }`}>
             {complianceScore}% Compliant
           </span>

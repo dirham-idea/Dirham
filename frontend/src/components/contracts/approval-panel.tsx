@@ -25,9 +25,9 @@ import { extractErrorMessage } from "@/actions/api";
 import { currentUserQueryOptions } from "@/routes/(app)/route";
 
 const STATUS_STYLES: Record<string, string> = {
-  pending: "bg-amber-500/10 text-amber-700 dark:text-amber-400",
-  approved: "bg-green-500/10 text-green-700 dark:text-green-400",
-  changes_requested: "bg-red-500/10 text-red-700 dark:text-red-400",
+  pending: "bg-amber-500/10 text-amber-700",
+  approved: "bg-green-500/10 text-green-700",
+  changes_requested: "bg-red-500/10 text-red-700",
 };
 
 const STATUS_LABELS: Record<string, string> = {
