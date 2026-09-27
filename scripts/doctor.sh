@@ -24,6 +24,19 @@ if [ -f .env ]; then
 fi
 
 echo "LLM"
-./scripts/llm.sh check || warn "LLM not ready — run 'make llm-setup' (AI features will fail)"
+if [ "${SKIP_LLM:-0}" = "1" ]; then
+  # Lite mode: no local Ollama expected. Only check a remote one if .env points at it.
+  url=$( [ -f .env ] && grep -E '^OLLAMA_BASE_URL=' .env | tail -1 | cut -d= -f2- | sed 's/[[:space:]]*#.*//' )
+  case "$url" in
+    ""|*host.docker.internal*|*localhost*|*127.0.0.1*|*ollama:11434*)
+      warn "lite mode: no LLM configured — AI features (treatment, compliance, suggestions) are disabled" ;;
+    *)
+      curl -fsS --max-time 5 "$url/api/tags" >/dev/null 2>&1 \
+        && ok "remote Ollama reachable at $url" \
+        || warn "remote Ollama at $url not reachable — AI features will fail" ;;
+  esac
+else
+  ./scripts/llm.sh check || warn "LLM not ready — run 'make llm-setup', or use 'make setup-lite' on light laptops (AI features will fail)"
+fi
 
 exit $FAIL

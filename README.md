@@ -28,6 +28,8 @@ make up         # starts the whole stack in Docker
 make seed       # optional: load starter policies
 ```
 
+> **Laptop can't run a local LLM?** Use `make setup-lite` instead of `make setup`. It sets everything up except Ollama. Everything works except the AI features (treatment, compliance, suggestions, policy indexing). To get those back, point `OLLAMA_BASE_URL` in `.env` at a teammate's or GPU host's Ollama (`http://<ip>:11434`).
+
 | Service | URL |
 |---|---|
 | Web app | http://localhost:3001 |
@@ -44,6 +46,7 @@ Run `make help` for the full list.
 | | |
 |---|---|
 | `make setup` | First-time setup (`.env`, deps, local models, doctor) |
+| `make setup-lite` | Same, but without a local LLM (for light laptops) |
 | `make up` / `make dev` | Start the dev stack with hot reload (`dev` also follows the backend and worker logs) |
 | `make stop` / `make down` | Stop the containers / stop and remove them (data is kept) |
 | `make logs s=worker` · `make ps` · `make shell s=backend` | Inspect the stack |

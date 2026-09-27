@@ -32,6 +32,7 @@ docker-compose.yml  dev stack · docker-compose.prod.yml = prod overrides
 | Task | Command |
 |---|---|
 | First-time setup (`.env`, deps, local models, doctor) | `make setup` |
+| Same, without a local LLM (light laptops; AI features off) | `make setup-lite` |
 | Start the dev stack (hot reload) · follow logs | `make up` · `make dev` / `make logs s=worker` |
 | Stop · remove containers (data kept) | `make stop` · `make down` |
 | Production stack | `make prod` / `make prod-down` |

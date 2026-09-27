@@ -7,7 +7,7 @@ DC_PROD := docker compose -f docker-compose.yml -f docker-compose.prod.yml
 # `s` = optional service filter, e.g. `make logs s=worker`
 s ?=
 
-.PHONY: help setup install doctor llm-setup llm-check \
+.PHONY: help setup setup-lite install doctor llm-setup llm-check \
         dev up up-ollama stop down restart build logs ps shell seed \
         prod prod-down prod-logs \
         check check-backend check-frontend lint format test \
@@ -22,6 +22,16 @@ setup: ## First-time setup: create .env, install deps, pull local models, run do
 	@$(MAKE) --no-print-directory install
 	@$(MAKE) --no-print-directory llm-setup
 	@$(MAKE) --no-print-directory doctor
+
+setup-lite: ## First-time setup WITHOUT a local LLM (light laptops): .env, deps, Docker images, doctor
+	@test -f .env || { cp .env.example .env && echo "Created .env from .env.example — fill in secrets (NVIDIA_NIM_API_KEY, JWT_SECRET)"; }
+	@$(MAKE) --no-print-directory install
+	$(DC) pull --ignore-buildable --quiet
+	$(DC) build
+	@SKIP_LLM=1 ./scripts/doctor.sh
+	@echo ""
+	@echo "Lite setup done — run 'make up'. Everything works except AI features (treatment, compliance, suggestions, policy indexing)."
+	@echo "To enable them without a local model, set OLLAMA_BASE_URL in .env to a teammate's/GPU host Ollama (http://<ip>:11434)."
 
 install: ## Install backend (uv) + frontend (pnpm) deps on the host (editor/CI parity)
 	cd backend && uv sync --extra dev
