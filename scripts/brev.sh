@@ -45,6 +45,7 @@ rate_for_profile() {
 instance_name() { local n; n=$(env_get BREV_INSTANCE_NAME); echo "${n:-derham-llm}"; }
 current_profile() { local p="${BREV_PROFILE:-$(env_get BREV_PROFILE)}"; echo "${p:-a100}"; }
 instance_listed() { brev ls 2>/dev/null | awk 'NR>1 {print $1}' | grep -qx "$1"; }
+instance_status() { brev ls 2>/dev/null | awk -v n="$1" '$1==n {print $2}'; }
 pid_alive() { [ -f "$1" ] && kill -0 "$(cat "$1")" 2>/dev/null; }
 
 session_get() {
@@ -159,13 +160,19 @@ cmd_up() {
   local profile; profile=$(current_profile)
   local name; name=$(instance_name)
 
-  if instance_listed "$name"; then
-    ok "reusing instance '$name'"
-    cmd_tunnel
-    wait_ready
-    start_guard
-    return 0
-  fi
+  case "$(instance_status "$name")" in
+    RUNNING|DEPLOYING|STARTING)
+      ok "reusing instance '$name'"
+      cmd_tunnel
+      wait_ready
+      start_guard
+      return 0 ;;
+    "") ;;
+    *)
+      warn "'$name' is $(instance_status "$name") — deleting it before creating a fresh one"
+      brev delete "$name" </dev/null >/dev/null 2>&1 || true
+      while instance_listed "$name"; do sleep 10; done ;;
+  esac
 
   [ -n "$(env_get BREV_LLM_API_KEY)" ] || { bad "BREV_LLM_API_KEY is empty — run 'make brev-env' first"; exit 1; }
 
@@ -195,16 +202,33 @@ cmd_up() {
     -e "s|__BREV_API_KEY__|$(env_get BREV_API_KEY)|" \
     "$ROOT/scripts/brev/startup.sh" >"$tmp"
 
-  # Record the session BEFORE create, so a failed/timed-out create is still
-  # billed in the ledger by `down`.
-  python3 -c "
+  # One type at a time: `brev create` can report success and then have the
+  # provider fail the instance (e.g. InsufficientCapacity), leaving a
+  # FAILURE row instead of trying the next type — so check the real status,
+  # delete a failed attempt, and move on down the chain.
+  local type status created=""
+  for type in $(chain_for_profile "$profile" | tr ',' ' '); do
+    echo "Trying $type..."
+    # Record the session BEFORE create, so a timed-out create is still
+    # billed in the ledger by `down`.
+    python3 -c "
 import json, time
-json.dump({'name': '$name', 'profile': '$profile', 'rate': $rate, 'started_epoch': time.time()}, open('$SESSION_FILE', 'w'))
+json.dump({'name': '$name', 'profile': '$profile', 'type': '$type', 'rate': $rate, 'started_epoch': time.time()}, open('$SESSION_FILE', 'w'))
 "
-  brev create "$name" --type "$(chain_for_profile "$profile")" --timeout 1200 --startup-script "@$tmp" || {
-    rm -f "$tmp"; bad "brev create failed — run 'make brev-status' and 'make brev-down' so nothing is left billing"; exit 1;
-  }
+    brev create "$name" --type "$type" --timeout 1200 --startup-script "@$tmp" || true
+    status=$(instance_status "$name")
+    if [ "$status" = "RUNNING" ]; then
+      created="$type"; break
+    fi
+    warn "$type ended as '${status:-not listed}' — deleting it and trying the next type"
+    instance_listed "$name" && brev delete "$name" </dev/null >/dev/null 2>&1 || true
+    local tries=0
+    while instance_listed "$name" && [ "$tries" -lt 30 ]; do tries=$((tries + 1)); sleep 10; done
+    rm -f "$SESSION_FILE"
+  done
   rm -f "$tmp"
+  [ -n "$created" ] || { bad "no instance type in the $profile chain had capacity — try another BREV_PROFILE later"; exit 1; }
+  ok "instance RUNNING on $created"
 
   cmd_tunnel
   wait_ready
