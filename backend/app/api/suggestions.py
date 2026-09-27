@@ -1,3 +1,4 @@
+import asyncio
 import json
 
 from fastapi import APIRouter, HTTPException
@@ -37,9 +38,13 @@ async def generate_clause_suggestions(request: SuggestionsRequest):
     # Any LLM failure raises a typed HTTPBaseException (LLMUnavailable/
     # LLMTimeout/LLMInvalidOutput) — let it propagate to the global handler
     # in main.py instead of masking it as a generic 500 (NFR-01).
-    result = generate_suggestions(
+    # generate_suggestions is a blocking LLM call — off the event loop so
+    # one slow request doesn't stall every other request this process is
+    # handling (same pattern as the worker's asyncio.to_thread usage).
+    result = await asyncio.to_thread(
+        generate_suggestions,
         content=request.content,
-        query=request.query
+        query=request.query,
     )
 
     return result.model_dump()
