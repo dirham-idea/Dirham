@@ -41,6 +41,8 @@ from app.api.presence import router as presence_router
 from app.models.settings import OrgSettings, UserSettings
 from app.api.settings import router as settings_router
 from app.api.integrations import router as integrations_router
+from app.api.collab import router as collab_router
+from app.services.collab import get_collab_server
 from app.models.user import User
 from app.services.jetstream import close_jetstream, get_jetstream
 from app.services.rule_engine import RuleEngineService
@@ -86,10 +88,13 @@ async def lifespan(app: FastAPI):
     # setup cost (and so a misconfigured NATS_URL fails fast at startup
     # instead of on the first job a user submits).
     await get_jetstream()
-    # The MCP bridge's ASGI app (mounted below) needs its own session
-    # manager task group running, which `app.mount()` alone doesn't start —
-    # entered here so it shares this app's lifetime.
-    async with mcp_bridge.session_manager.run():
+    # Two long-lived task groups share the app's lifetime:
+    # - the MCP bridge's ASGI app (mounted below) needs its session manager
+    #   running, which `app.mount()` alone doesn't start;
+    # - FR-COL-08's collaborative-editing room server — `async with` (not a
+    #   bare `.start()`, which blocks until stopped) is that library's
+    #   documented pattern.
+    async with mcp_bridge.session_manager.run(), get_collab_server():
         yield
     await close_jetstream()
 
@@ -177,6 +182,10 @@ app.include_router(my_approvals_router, dependencies=[Depends(get_current_user)]
 app.include_router(presence_router, dependencies=[Depends(get_current_user)])
 app.include_router(settings_router, dependencies=[Depends(get_current_user)])
 app.include_router(integrations_router, dependencies=[Depends(get_current_user)])
+# No shared `Depends(get_current_user)` here — that dependency is typed for
+# an HTTP `Request`, which doesn't exist in a WebSocket connection's scope.
+# collab_endpoint authenticates the same session cookie manually instead.
+app.include_router(collab_router)
 app.include_router(contract_router, dependencies=[Depends(get_current_user)])
 app.include_router(jobs_router, dependencies=[Depends(get_current_user)])
 app.include_router(chat_router, dependencies=[Depends(get_current_user)])

@@ -16,7 +16,7 @@ import ContractProcessingStage from "@/components/upload/contract-processing-sta
 import { ArrowCounterClockwiseIcon, ChatCircleTextIcon, CircleNotchIcon, FileTextIcon, ListBulletsIcon, MagnifyingGlassIcon, MagnifyingGlassPlusIcon, ShieldCheckIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { useState, useRef, useEffect, useMemo } from "react";
 import { Tabs, useTabs, TabContent } from "@/components/ui/tabs";
-import { TextEditor } from "@/components/editor/text-editor";
+import { CollabTextEditor, type CollabEditorHandle } from "@/components/editor/collab-text-editor";
 import { MetadataForm } from "@/components/editor/metadata-form";
 import { ClauseSuggestions } from "@/components/editor/clause-suggestions";
 import { TemplateDialog } from "@/components/editor/template-dialog";
@@ -41,6 +41,7 @@ import {
   type ClauseSuggestion as APIClauseSuggestion,
 } from "@/actions/suggestions";
 import { useAiActionsDisabled } from "@/actions/hooks/use-health";
+import { currentUserQueryOptions } from "@/routes/(app)/route";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/(app)/contracts/$id")({
@@ -111,6 +112,15 @@ function RouteComponent() {
 
   const { disabled: aiDisabled, reason: aiDisabledReason } = useAiActionsDisabled();
 
+  // The (app) layout's beforeLoad already ensures this is cached before any
+  // child route renders, so this is synchronous in practice — no loading
+  // branch needed before handing an identity to the collab room's awareness.
+  const { data: currentUser } = useQuery(currentUserQueryOptions);
+  const collaborator = useMemo(
+    () => (currentUser ? { id: currentUser.id, name: currentUser.full_name } : { id: "me", name: "You" }),
+    [currentUser]
+  );
+
   // Live progress for the contract's in-flight pipeline job (if any) — the
   // contract query's own active_job.progress is just a snapshot from when
   // the page loaded, so it's re-streamed here for real-time updates.
@@ -146,7 +156,7 @@ function RouteComponent() {
   const [content, setContent] = useState("");
   const [isTemplateDialogOpen, setIsTemplateDialogOpen] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(true);
-  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const editorRef = useRef<CollabEditorHandle | null>(null);
 
   // Copilot Assistant State
   const [isCopilotOpen, setIsCopilotOpen] = useState(false);
@@ -235,10 +245,8 @@ function RouteComponent() {
   const handleInsertClause = (clause: ClauseSuggestion) => {
     if (insertedSuggestionIds.has(clause.id)) return;
 
-    const el = textareaRef.current;
-    const start = el?.selectionStart ?? 0;
-    const end = el?.selectionEnd ?? 0;
-    const hasSelection = !!el && end > start;
+    const editor = editorRef.current;
+    const hasSelection = editor?.hasSelection() ?? false;
 
     // Remove has no body to insert — it only makes sense against a
     // selected clause, so without one there's nothing to act on.
@@ -247,7 +255,7 @@ function RouteComponent() {
         toast.error("Select the clause you want to remove first");
         return;
       }
-      setContent(content.slice(0, start) + content.slice(end));
+      editor?.removeSelection();
       setInsertedSuggestionIds((prev) => new Set(prev).add(clause.id));
       return;
     }
@@ -256,24 +264,13 @@ function RouteComponent() {
     // selected (and for "add") it falls back to inserting as new text —
     // matching the hint shown under each suggestion in the AI panel.
     if (hasSelection && clause.type !== "add") {
-      const newContent = content.slice(0, start) + clause.content + content.slice(end);
-      setContent(newContent);
+      editor?.replaceSelection(clause.content);
       setInsertedSuggestionIds((prev) => new Set(prev).add(clause.id));
-      requestAnimationFrame(() => {
-        el.focus();
-        el.setSelectionRange(start, start + clause.content.length);
-      });
       return;
     }
 
-    const newContent = content + (content ? "\n\n" : "") + clause.content;
-    setContent(newContent);
+    editor?.appendText(clause.content);
     setInsertedSuggestionIds((prev) => new Set(prev).add(clause.id));
-    setTimeout(() => {
-      if (textareaRef.current) {
-        textareaRef.current.scrollTop = textareaRef.current.scrollHeight;
-      }
-    }, 100);
   };
 
   // Risk finding → clause deep link (FR-UI-03): jump to the Clauses tab and
@@ -332,6 +329,18 @@ function RouteComponent() {
       // rather than assuming one retry always resolves it.
       const conflict = getVersionConflict(error);
       if (conflict) {
+        // FR-COL-07 (#85): while live in the collaborative room, everyone's
+        // edits already merged through the CRDT before either side ever
+        // saves — a stale `expected_version` here just means someone
+        // else's checkpoint landed first, not a real divergence. If the
+        // content the server just told us is current is identical to what
+        // we're about to save, retry once against that version instead of
+        // showing the reload-vs-keep-mine panel. A genuine offline/
+        // reconnect divergence (content actually differs) still falls
+        // through to the panel below.
+        if (conflict.currentContent === content) {
+          return saveContent(conflict.currentVersion);
+        }
         setVersionConflict(conflict);
         return;
       }
@@ -487,6 +496,7 @@ function RouteComponent() {
       >
         <TabContent value="overview" activeTab={activeTab}>
           <div className="space-y-4">
+            <PresenceBanner contractId={id} />
             <ApprovalPanel contractId={id} />
             <OverviewContent
               contract={contract}
@@ -582,8 +592,6 @@ function RouteComponent() {
             layout
           >
             <motion.div className="space-y-4" layout>
-              <PresenceBanner contractId={id} />
-
               {versionConflict && (
                 <ConflictResolutionPanel
                   conflict={versionConflict}
@@ -602,10 +610,12 @@ function RouteComponent() {
                 onTemplatesClick={() => setIsTemplateDialogOpen(true)}
               />
 
-              <TextEditor
-                content={content}
+              <CollabTextEditor
+                ref={editorRef}
+                contractId={id}
+                initialContent={contract.content || ""}
+                collaborator={collaborator}
                 onContentChange={setContent}
-                textareaRef={textareaRef}
               />
 
               <div className="flex items-center justify-end gap-2">
@@ -667,8 +677,8 @@ function RouteComponent() {
         isOpen={isTemplateDialogOpen}
         onOpenChange={setIsTemplateDialogOpen}
         onSelectTemplate={(templateId) => {
-          setContent(getTemplateContent(templateId));
-          textareaRef.current?.focus();
+          editorRef.current?.setContent(getTemplateContent(templateId));
+          editorRef.current?.focus();
           setIsTemplateDialogOpen(false);
         }}
       />
