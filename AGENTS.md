@@ -20,6 +20,7 @@ backend/            FastAPI + Beanie (MongoDB) + agno agents — see backend/AGE
   app/models/       Beanie documents   app/dto/  request/response schemas
   app/worker.py     NATS JetStream consumer: runs extraction/compliance jobs, 1 at a time
 frontend/           React 19 + Vite 7 + TanStack Router/Query + Tailwind v4 + shadcn/ui — see frontend/AGENTS.md
+  DESIGN.md         the design system (tokens, components, states, motion, a11y, voice): read before any UI work
 docs/PRD.md         product requirements (source of truth)
 scripts/            check.sh (CI), doctor.sh, llm.sh — called by the Makefile
 docker-compose.yml  dev stack · docker-compose.prod.yml = prod overrides

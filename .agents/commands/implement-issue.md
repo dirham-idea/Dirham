@@ -19,7 +19,7 @@ git fetch origin && git switch main && git pull --ff-only
 
 ## Phase 1: Context (PRD first, issue second)
 
-1. **Read `AGENTS.md`**, plus `backend/AGENTS.md` and/or `frontend/AGENTS.md` for the areas you'll touch.
+1. **Read `AGENTS.md`**, plus `backend/AGENTS.md` and/or `frontend/AGENTS.md` for the areas you'll touch. For **any UI change**, also read `frontend/DESIGN.md` and follow its recipes; if the issue touches a file listed in its §12 design debt, fix that debt in the same direction.
 2. **Read the issue in full:**
    ```bash
    gh issue view <N> --comments
