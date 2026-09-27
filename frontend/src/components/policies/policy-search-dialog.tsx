@@ -7,6 +7,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
+import { useImportPolicy } from "@/actions/hooks/use-policies";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,7 +15,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { usePolicyFacets } from "@/actions/hooks/use-policies";
 import { usePolicies } from "@/actions/hooks/use-policies";
-import { PolicyStatus } from "@/actions/policies";
+import { PolicyStatus, type Policy } from "@/actions/policies";
+import { toast } from "sonner";
 import { format } from "date-fns";
 
 const ANY_VALUE = "__any__";
@@ -37,9 +39,11 @@ export function PolicySearchDialog({ open, onClose }: { open: boolean; onClose: 
 
   const [previewPolicyId, setPreviewPolicyId] = useState<string | null>(null);
   const [selected, setSelected] = useState<Record<string, boolean>>({});
+  const [isSaving, setIsSaving] = useState(false);
+  const importPolicy = useImportPolicy();
 
-  const toggleSelected = (policy: any) => {
-    setSelected((prev) => ({ ...prev, [policy.id]: true }));
+  const toggleSelected = (policy: Policy) => {
+    setSelected((prev) => ({ ...prev, [policy.id]: !prev[policy.id] }));
   };
 
   const setPolicyTypeValue = (v: string) => {
@@ -125,7 +129,7 @@ export function PolicySearchDialog({ open, onClose }: { open: boolean; onClose: 
                     className="p-4 border rounded-lg transition-colors cursor-pointer hover:bg-primary/5"
                     onClick={() => setPreviewPolicyId(policy.id)}
                   >
-                    <div className="flex items-start gap-3">
+                    <div className="flex items-start gap=3">
                       <input
                         type="checkbox"
                         checked={!!selected[policy.id]}
@@ -177,13 +181,61 @@ export function PolicySearchDialog({ open, onClose }: { open: boolean; onClose: 
 
           <div className="pt-6 justify-end">
             <Button
+              disabled={isSaving}
               className="w-full bg-primary text-primary-foreground"
-              onClick={() => {
-                // TODO: Save selected policies to library
-                onClose();
+              onClick={async () => {
+                if (Object.keys(selected).length === 0) {
+                  toast.error("Select at least one policy to save");
+                  return;
+                }
+
+                setIsSaving(true);
+                try {
+                  // Save selected policies to library
+                  const selectedIds = Object.keys(selected).filter((id) => selected[id]);
+                  for (const id of selectedIds) {
+                    const policy = results.find((p) => p.id === id);
+                    if (policy) {
+                      await importPolicy.mutateAsync({
+                        source_policy_id: id,
+                        custom_name: policy.name,
+                      });
+                    }
+                  }
+                  toast.success(
+                    `Saved ${selectedIds.length} policy${selectedIds.length === 1 ? "" : "s"} to your library`
+                  );
+                  onClose();
+                } catch (error) {
+                  toast.error("Failed to save policies");
+                  console.error(error);
+                } finally {
+                  setIsSaving(false);
+                }
               }}
             >
-              Add Policy
+              {isSaving ? (
+                <svg
+                  className="size-4 animate-spin"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                >
+                  <circle
+                    cx="12"
+                    cy="12"
+                    r="10"
+                    strokeWidth="4"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M4 12a8 8 0 018-8 8 8 0 018 8 8 8 0 01-8 8zm0-8a4 4 0 110 8 4 4 0 010-8z"
+                  ></path>
+                </svg>
+              ) : (
+                "Add Policy"
+              )}
             </Button>
           </div>
         </DialogContent>
@@ -223,12 +275,12 @@ function PreviewPolicy({ policy, onClose }: { policy: any; onClose: () => void }
       {showFull ? (
         <details>
           <summary>Full Policy Details</summary>
-          <pre className="bg-muted p-4 rounded overflow-x-auto text-xs mt-2">{JSON.stringify(policy, null, 2)}</pre>
+          <pre className="bg-muted p-4 rounded overflow-x-auto text-xs mt=2">{JSON.stringify(policy, null, 2)}</pre>
         </details>
       ) : (
         <button
           onClick={() => setShowFull(true)}
-          className="w-full text-left hover:text-primary mb-3"
+          className="w-full text-left hover:text-primary mb=3"
         >
           Show full details
         </button>
