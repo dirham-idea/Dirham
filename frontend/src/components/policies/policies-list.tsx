@@ -24,14 +24,7 @@ import {
 
 const ANY_VALUE = "__any__";
 
-export function PoliciesList({
-  setActiveTab,
-}: {
-  setActiveTab: (
-    tabId: string,
-    additionalSearch?: Record<string, string>
-  ) => void;
-}) {
+export function PoliciesList({ onEdit }: { onEdit: (policyId: string) => void }) {
   const [country, setCountry] = useState("");
   const [policyType, setPolicyType] = useState("");
   const { data: facets } = usePolicyFacets();
@@ -78,10 +71,6 @@ export function PoliciesList({
   const openStatusDialog = (policyId: string, currentStatus: PolicyStatus) => {
     setSelectedPolicy({ id: policyId, currentStatus });
     setIsDialogOpen(true);
-  };
-
-  const handleEdit = (policyId: string) => {
-    setActiveTab("edit-policy", { policyId });
   };
 
   return (
@@ -171,7 +160,7 @@ export function PoliciesList({
                 >
                   <PolicyItem
                     policy={policy}
-                    onEdit={handleEdit}
+                    onEdit={onEdit}
                     onChangeStatus={openStatusDialog}
                   />
                 </motion.div>

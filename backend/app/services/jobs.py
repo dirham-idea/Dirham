@@ -17,6 +17,12 @@ from app.services.activity import log_activity
 from app.services.compliance_check import check_compliance, convert_clauses_for_compliance, resolve_policy_context
 from app.services.extractor import DocumentExtractor
 from app.services.segmenter import extract_clauses
+from app.services.policy_discovery import (
+    draft_policies,
+    fetch_sources,
+    search_sources,
+    verify_candidates,
+)
 from app.models.notification import NotificationType
 from app.models.organization import Membership, Role
 from app.services.notifications import create_notification
@@ -360,3 +366,49 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
         await _set_stage(contract, "compliance", StageStatus.FAILED, error=str(e), policy_ids=job.policy_ids)
         await _mark(job, status=JobStatus.FAILED, error=f"Compliance check failed: {e}")
         await _notify_creator(contract, f'Compliance check failed for "{contract.file_name}"')
+
+
+async def run_discover_policies_job(job_id: str, contract_id: Optional[str] = None) -> None:
+    """FR-POL-05: search → fetch → draft → verify. Nothing is saved here —
+    candidates live in job.result until the user picks some to add."""
+    job = await ProcessingJob.get(PydanticObjectId(job_id))
+    if not job:
+        return
+
+    params = job.params or {}
+    field = params.get("policy_type", "")
+    country = params.get("country", "")
+
+    try:
+        await _mark(job, status=JobStatus.RUNNING, progress=10, stage_message="Searching the web")
+        hits = await asyncio.to_thread(search_sources, field, country)
+        if not hits:
+            await _mark(
+                job, status=JobStatus.COMPLETED, progress=100, stage_message="No sources found",
+                result={"candidates": [], "sources": []},
+            )
+            return
+
+        await _mark(job, progress=35, stage_message=f"Reading {len(hits)} sources")
+        sources = await asyncio.to_thread(fetch_sources, hits)
+        source_list = [{"url": s.url, "title": s.title} for s in sources]
+        if not sources:
+            await _mark(
+                job, status=JobStatus.COMPLETED, progress=100, stage_message="No readable sources",
+                result={"candidates": [], "sources": []},
+            )
+            return
+
+        await _mark(job, progress=60, stage_message=f"Drafting policies from {len(sources)} sources")
+        drafted = await asyncio.to_thread(draft_policies, field, country, sources)
+        candidates = verify_candidates(drafted, sources, field, country)
+
+        await _mark(
+            job, status=JobStatus.COMPLETED, progress=100, stage_message="Done",
+            result={"candidates": candidates, "sources": source_list},
+        )
+    except Exception as e:
+        # HTTPBaseException carries a user-facing message; str() of anything
+        # else is the best we have.
+        message = getattr(e, "message", None) or str(e)
+        await _mark(job, status=JobStatus.FAILED, error=f"Policy discovery failed: {message}")

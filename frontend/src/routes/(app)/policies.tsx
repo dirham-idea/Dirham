@@ -1,42 +1,45 @@
 import { useHeader } from "@/stores/header";
 import { createFileRoute } from "@tanstack/react-router";
-import { Tabs, TabContent, useTabs } from "@/components/ui/tabs";
-import { NewPolicyForm } from "@/components/policies/new-policy-form";
+import { Button } from "@/components/ui/button";
+import { useState } from "react";
+import { PlusIcon } from "@phosphor-icons/react";
 import { PoliciesList } from "@/components/policies/policies-list";
-import { EditPolicyForm } from "@/components/policies/edit-policy-form";
-import { PolicyDiscovery } from "@/components/policies/policy-discovery";
+import { PolicySearchDialog } from "@/components/policies/policy-search-dialog";
+import { PolicyFormDialog, type PolicyFormMode } from "@/components/policies/policy-form-dialog";
 
 export const Route = createFileRoute("/(app)/policies")({
   component: RouteComponent,
 });
 
-const tabs = [
-  { id: "policies", label: "Policies" },
-  { id: "discover", label: "Discover" },
-  { id: "new-policy", label: "New Policy" },
-  { id: "edit-policy", label: "Edit Policy", hidden: true },
-];
-
 function RouteComponent() {
   useHeader("Update and manage your policies");
-  const { activeTab, setActiveTab } = useTabs({ tabs, defaultTab: "policies" });
-  const searchParams = new URLSearchParams(window.location.search);
-  const policyId = searchParams.get("policyId") || "";
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [formMode, setFormMode] = useState<PolicyFormMode>(null);
 
   return (
-    <Tabs tabs={tabs} activeTab={activeTab} onTabChange={setActiveTab}>
-      <TabContent value="policies" activeTab={activeTab}>
-        <PoliciesList setActiveTab={setActiveTab} />
-      </TabContent>
-      <TabContent value="discover" activeTab={activeTab}>
-        <PolicyDiscovery setActiveTab={setActiveTab} />
-      </TabContent>
-      <TabContent value="new-policy" activeTab={activeTab}>
-        <NewPolicyForm setActiveTab={setActiveTab} />
-      </TabContent>
-      <TabContent value="edit-policy" activeTab={activeTab}>
-        <EditPolicyForm policyId={policyId} setActiveTab={setActiveTab} />
-      </TabContent>
-    </Tabs>
+    <>
+      <div className="flex items-center justify-between rounded-xl bg-card p-4 shadow-island border border-border">
+        <h2 className="text-lg font-semibold">Policies</h2>
+        <Button
+          className="bg-primary text-primary-foreground p-2"
+          onClick={() => setSearchOpen(true)}
+        >
+          <PlusIcon size={20} />
+        </Button>
+      </div>
+
+      <PoliciesList onEdit={(policyId) => setFormMode({ edit: policyId })} />
+
+      <PolicySearchDialog
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        onStartFromScratch={() => {
+          setSearchOpen(false);
+          setFormMode("new");
+        }}
+      />
+
+      <PolicyFormDialog mode={formMode} onClose={() => setFormMode(null)} />
+    </>
   );
 }

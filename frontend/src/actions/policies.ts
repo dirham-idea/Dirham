@@ -65,6 +65,29 @@ export interface PolicyImport {
   custom_name: string;
 }
 
+// A web-discovered policy, shaped as a bulk-create body plus the source it
+// was drafted from — the dialog shows source_url/source_title so a
+// reviewer can verify the claim before adding it (FR-POL-05).
+export interface DiscoveredPolicy {
+  name: string;
+  description?: string;
+  country: string;
+  policy_type: string;
+  source_url: string;
+  source_title: string;
+  clauses: { title: string; text: string }[];
+}
+
+export interface DiscoverPoliciesResult {
+  candidates: DiscoveredPolicy[];
+  sources: { url: string; title: string }[];
+}
+
+export interface BulkCreateResult {
+  created: Policy[];
+  skipped: string[];
+}
+
 export const policyActions = {
   // Get list of policies (templates)
   async listPolicies(params?: PoliciesListParams): Promise<Policy[]> {
@@ -113,5 +136,13 @@ export const policyActions = {
   // Delete a policy
   async deletePolicy(id: string): Promise<{ detail: string }> {
     return api.delete<{ detail: string }>(`/templates/${id}`);
+  },
+
+  // Add one or more (already-drafted) policies to the caller's library in
+  // one step. Always lands as draft server-side (PRD N-3: review before use).
+  async bulkCreatePolicies(
+    policies: DiscoveredPolicy[]
+  ): Promise<BulkCreateResult> {
+    return api.post<BulkCreateResult>("/templates/bulk", { policies });
   },
 };

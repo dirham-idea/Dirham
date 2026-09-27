@@ -160,6 +160,8 @@ class Settings(BaseSettings):
     LLM_REASONING_SUGGESTIONS: str = "off"
     LLM_REASONING_COMPLIANCE: str = "medium"
     LLM_REASONING_REGENERATION: str = "low"
+    # Drafting policies from fetched pages is paraphrase, not judgement.
+    LLM_REASONING_DISCOVERY: str = "off"
 
     # --- Brev instance lifecycle (scripts/brev.sh only; the app never reads
     # these — they exist so .env is the single source of truth) -----------

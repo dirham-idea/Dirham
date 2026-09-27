@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 from typing import List, Optional
+from app.models.job import JobType, ProcessingJob
 from app.models.policy import Template, PoStatus
 from app.models.user import User
 from app.deps.deps import get_current_user
@@ -9,10 +10,16 @@ from app.dto.policy import (
     TemplateReadSchema,
     TemplateImportSchema,
     TemplateFacetsSchema,
+    TemplateBulkCreateSchema,
+    TemplateBulkCreateResponse,
+    TemplateCatalogSchema,
+    TemplateDiscoverSchema,
 )
 from app.repositories.policy import TemplateRepository
 from app.services.activity import log_activity
+from app.services.jetstream import publish_job
 from app.services.organizations import get_or_create_personal_org
+from app.services.policy_catalog import build_catalog
 
 router = APIRouter(prefix="/templates", tags=["Templates"])
 
@@ -38,9 +45,53 @@ async def create_template(
     )
     return TemplateReadSchema(**created.dict())
 
+@router.post("/bulk", response_model=TemplateBulkCreateResponse)
+async def bulk_create_templates(
+    payload: TemplateBulkCreateSchema,
+    user: User = Depends(get_current_user),
+):
+    # Backs "Add policies": everything lands as a draft owned by the session
+    # user, whatever the body says — web-drafted policies must be reviewed
+    # before they can feed a compliance check (PRD N-3).
+    owned = await TemplateRepository.list_templates(created_by=user.email)
+    taken = {(t.name.strip().lower(), t.country) for t in owned}
+    created: List[TemplateReadSchema] = []
+    skipped: List[str] = []
+    for item in payload.policies:
+        key = (item.name.strip().lower(), item.country)
+        if key in taken:
+            skipped.append(item.name)
+            continue
+        taken.add(key)
+        data = item.dict()
+        data["status"] = PoStatus.DRAFT
+        template = await TemplateRepository.create(Template(**data, created_by=user.email))
+        created.append(TemplateReadSchema(**template.dict()))
+    return TemplateBulkCreateResponse(created=created, skipped=skipped)
+
+@router.post("/discover", status_code=202)
+async def discover_templates(
+    payload: TemplateDiscoverSchema,
+    user: User = Depends(get_current_user),
+):
+    # Search + fetch + LLM takes tens of seconds, so it runs as a worker job
+    # (PRD §10); the dialog follows it on /jobs/{id}/stream.
+    job = ProcessingJob(
+        job_type=JobType.DISCOVER_POLICIES,
+        created_by=user.email,
+        params={"country": payload.country, "policy_type": payload.policy_type},
+    )
+    await job.insert()
+    await publish_job(JobType.DISCOVER_POLICIES.value, str(job.id))
+    return {"job_id": str(job.id)}
+
 @router.get("/facets", response_model=TemplateFacetsSchema)
 async def get_template_facets():
     return await TemplateRepository.get_facets()
+
+@router.get("/catalog", response_model=TemplateCatalogSchema)
+async def get_template_catalog():
+    return build_catalog(await TemplateRepository.get_facets())
 
 @router.get("/{template_id}", response_model=TemplateReadSchema)
 async def get_template(template_id: str):

@@ -10,6 +10,7 @@ the message is durably queued and only removed once a worker explicitly acks
 it, so a job survives the web container restarting, crashing, or reloading.
 """
 import json
+from typing import Optional
 
 import nats
 from nats.js.api import StreamConfig
@@ -52,7 +53,7 @@ async def ensure_stream(js) -> None:
         pass
 
 
-async def publish_job(job_type: str, job_id: str, contract_id: str) -> None:
+async def publish_job(job_type: str, job_id: str, contract_id: Optional[str] = None) -> None:
     js = await get_jetstream()
     payload = json.dumps({"job_id": job_id, "contract_id": contract_id}).encode()
     await js.publish(f"{SUBJECT_PREFIX}.{job_type}", payload)

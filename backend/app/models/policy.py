@@ -35,6 +35,10 @@ class Template(Document):
     updated_at: datetime = Field(default_factory=datetime.utcnow)
     status: PoStatus = PoStatus.DRAFT
     source_policy_id: Optional[str] = None
+    # Provenance for policies drafted by web discovery (FR-POL-05), so a
+    # reviewer can check the public source before activating the policy.
+    source_url: Optional[str] = None
+    source_title: Optional[str] = None
 
     class Settings:
         name = "templates"

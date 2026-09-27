@@ -17,6 +17,8 @@ venv/
 node_modules/
 frontend/.pnpm-store/
 frontend/dist/
+# pnpm is the only package manager (AGENTS.md) — never npm's lockfile.
+frontend/package-lock.json
 
 # OS / editors
 .DS_Store

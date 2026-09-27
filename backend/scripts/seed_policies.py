@@ -15,7 +15,7 @@ from qdrant_client import AsyncQdrantClient
 from beanie import init_beanie
 
 from app.config import settings
-from app.models.notification import notification
+from app.models.notification import Notification
 from app.models.policy import Template, PoStatus
 from app.models.documentUploaded import ContractDocument
 from app.models.user import User
@@ -113,7 +113,7 @@ POLICY_SEED_CORPUS = [
 async def seed():
     mongo_client = AsyncMongoClient(settings.MONGO_URI)
     mongo_db = mongo_client[settings.MONGO_DB]
-    await init_beanie(database=mongo_db, document_models=[notification, Template, ContractDocument, User])
+    await init_beanie(database=mongo_db, document_models=[Notification, Template, ContractDocument, User])
 
     qdrant_client = AsyncQdrantClient(url=settings.QDRANT_URL, port=6333)
     await TextDocumentProcessor.init(qdrant_client)

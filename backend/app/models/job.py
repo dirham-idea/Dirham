@@ -9,6 +9,7 @@ from pydantic import Field
 class JobType(str, Enum):
     EXTRACT_CLAUSES = "extract_clauses"
     COMPLIANCE_CHECK = "compliance_check"
+    DISCOVER_POLICIES = "discover_policies"
 
 
 class JobStatus(str, Enum):
@@ -19,7 +20,9 @@ class JobStatus(str, Enum):
 
 
 class ProcessingJob(Document):
-    contract_id: str
+    # None for jobs that aren't about a contract (DISCOVER_POLICIES); those
+    # are authorized by created_by instead of the contract's org.
+    contract_id: Optional[str] = None
     job_type: JobType
     status: JobStatus = JobStatus.PENDING
     progress: int = 0
@@ -29,6 +32,10 @@ class ProcessingJob(Document):
     # Only set for COMPLIANCE_CHECK jobs when the caller scoped the check to
     # specific saved policies instead of the (unscoped) global knowledge base.
     policy_ids: Optional[List[str]] = None
+    # Session email of the requester, and the job's own inputs, for jobs
+    # with no contract to hang them on (DISCOVER_POLICIES: country, policy_type).
+    created_by: Optional[str] = None
+    params: Optional[dict[str, Any]] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 

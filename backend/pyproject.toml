@@ -35,6 +35,7 @@ dependencies = [
     "ollama>=0.4.0",
     "nats-py>=2.7.2",
     "anthropic>=0.125.0",
+    "trafilatura>=2.0",
     "reportlab>=5.0.1",
 ]
 
