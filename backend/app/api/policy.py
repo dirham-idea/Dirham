@@ -9,8 +9,12 @@ from app.dto.policy import (
     TemplateReadSchema,
     TemplateImportSchema,
     TemplateFacetsSchema,
+    TemplateBulkCreateSchema,
+    TemplateBulkCreateResponse,
+    TemplateCatalogSchema,
 )
 from app.repositories.policy import TemplateRepository
+from app.services.policy_catalog import build_catalog
 
 router = APIRouter(prefix="/templates", tags=["Templates"])
 
@@ -26,9 +30,37 @@ async def create_template(
     created = await TemplateRepository.create(template)
     return TemplateReadSchema(**created.dict())
 
+@router.post("/bulk", response_model=TemplateBulkCreateResponse)
+async def bulk_create_templates(
+    payload: TemplateBulkCreateSchema,
+    user: User = Depends(get_current_user),
+):
+    # Backs "Add policies": everything lands as a draft owned by the session
+    # user, whatever the body says — web-drafted policies must be reviewed
+    # before they can feed a compliance check (PRD N-3).
+    owned = await TemplateRepository.list_templates(created_by=user.email)
+    taken = {(t.name.strip().lower(), t.country) for t in owned}
+    created: List[TemplateReadSchema] = []
+    skipped: List[str] = []
+    for item in payload.policies:
+        key = (item.name.strip().lower(), item.country)
+        if key in taken:
+            skipped.append(item.name)
+            continue
+        taken.add(key)
+        data = item.dict()
+        data["status"] = PoStatus.DRAFT
+        template = await TemplateRepository.create(Template(**data, created_by=user.email))
+        created.append(TemplateReadSchema(**template.dict()))
+    return TemplateBulkCreateResponse(created=created, skipped=skipped)
+
 @router.get("/facets", response_model=TemplateFacetsSchema)
 async def get_template_facets():
     return await TemplateRepository.get_facets()
+
+@router.get("/catalog", response_model=TemplateCatalogSchema)
+async def get_template_catalog():
+    return build_catalog(await TemplateRepository.get_facets())
 
 @router.get("/{template_id}", response_model=TemplateReadSchema)
 async def get_template(template_id: str):

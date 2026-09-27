@@ -25,6 +25,8 @@ class TemplateCreateSchema(BaseModel):
     description: Optional[str] = None
     clauses: List[ClauseSchema] = []
     status: Optional[PoStatus] = PoStatus.DRAFT
+    source_url: Optional[str] = None
+    source_title: Optional[str] = None
 
 
 class TemplateUpdateSchema(BaseModel):
@@ -47,6 +49,8 @@ class TemplateReadSchema(BaseModel):
     updated_at: datetime
     status: PoStatus
     source_policy_id: Optional[str] = None
+    source_url: Optional[str] = None
+    source_title: Optional[str] = None
 
 
 class TemplateImportSchema(BaseModel):
@@ -55,6 +59,27 @@ class TemplateImportSchema(BaseModel):
 
 
 class TemplateFacetsSchema(BaseModel):
+    countries: List[str]
+    policy_types: List[str]
+
+
+# Upper bound on one "Add policies" confirmation — each policy is embedded
+# inline, so an unbounded list would make the request arbitrarily slow.
+MAX_BULK_POLICIES = 20
+
+
+class TemplateBulkCreateSchema(BaseModel):
+    policies: List[TemplateCreateSchema] = Field(min_length=1, max_length=MAX_BULK_POLICIES)
+
+
+class TemplateBulkCreateResponse(BaseModel):
+    created: List[TemplateReadSchema]
+    # Names the caller already owns in the same country — skipped rather
+    # than duplicated when "Add policies" is confirmed twice.
+    skipped: List[str]
+
+
+class TemplateCatalogSchema(BaseModel):
     countries: List[str]
     policy_types: List[str]
 
