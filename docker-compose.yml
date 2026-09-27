@@ -175,6 +175,28 @@ services:
       - derham_net
     restart: unless-stopped
 
+  # Real AI Legal Assistant engine (FR-AI-10, #62) — optional, off by
+  # default. `make hermes-up` renders hermes-data/config.yaml (from
+  # whichever LLM_PROVIDER this repo is already using) before starting
+  # this, so the model's config always matches what the rest of the app
+  # is configured for; the backend's MCP bridge (mounted at
+  # /mcp-bridge) is what actually gates what Hermes can see.
+  hermes:
+    image: ghcr.io/nousresearch/hermes-agent:latest
+    container_name: derham-hermes
+    profiles: ["hermes"]
+    ports:
+      - "8642:8642"
+    volumes:
+      - ./hermes-data:/home/node/.hermes
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - backend
+    networks:
+      - derham_net
+    restart: unless-stopped
+
 volumes:
   ollama_data:
   minio_data:

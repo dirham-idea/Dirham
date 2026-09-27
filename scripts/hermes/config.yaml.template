@@ -1,0 +1,48 @@
+# TEMPLATE — rendered by `scripts/hermes.sh config` (placeholders substituted
+# with `sed`) into hermes-data/config.yaml, which is bind-mounted into the
+# `hermes` container at /home/node/.hermes/config.yaml. Never edit the
+# rendered file by hand — it's regenerated (and gitignored).
+#
+# Written from https://hermes-agent.nousresearch.com/docs/user-guide/configuration
+# and .../docs/reference/mcp-config-reference — NOT verified against a live
+# Hermes instance (see the #62 PR body).
+
+model:
+  default: __HERMES_MODEL_ID__
+provider: custom
+base_url: __HERMES_MODEL_BASE_URL__
+api_key: __HERMES_MODEL_API_KEY__
+context_length: 65536
+
+gateway:
+  platforms:
+    api_server:
+      enabled: true
+      host: 0.0.0.0
+      port: 8642
+      # Bearer token for POST /v1/chat/completions — this is HERMES_API_KEY
+      # in Derham's own .env (our backend's client key), NOT the identity
+      # token minted per chat turn.
+      key: __HERMES_API_SERVER_KEY__
+
+# Disabled on purpose (#62 "memory isolation" decision): Hermes's headline
+# feature is persistent, self-authored memory across sessions, which would
+# be a cross-tenant leak vector in a multi-tenant app like Derham — an
+# org A clause "remembered" and surfaced in an org B session. Every chat
+# session here is stateless beyond its own turns; all contract/policy
+# context comes live from the MCP bridge on every request.
+memory:
+  enabled: false
+skills:
+  auto_author: false
+
+# Our backend-owned MCP server (app/services/mcp_bridge.py, mounted at
+# /mcp-bridge on the backend container). identity_header names the header
+# Hermes copies from ITS OWN inbound request (the one our /chat/stream
+# endpoint makes) onto every outbound tool call to this server — this is
+# what lets one shared Hermes instance stay correctly scoped per end user
+# without Hermes itself needing any concept of our users/orgs.
+mcp_servers:
+  derham:
+    url: __MCP_BRIDGE_URL__
+    identity_header: __MCP_IDENTITY_HEADER__
