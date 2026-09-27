@@ -31,6 +31,7 @@ import { CopilotAssistant } from "@/components/contracts/copilot-assistant";
 import { CommentsPanel } from "@/components/contracts/comments-panel";
 import { ApprovalPanel } from "@/components/contracts/approval-panel";
 import { ContractActivity } from "@/components/contracts/contract-activity";
+import { ContractVersions } from "@/components/contracts/contract-versions";
 import { PresenceBanner } from "@/components/contracts/presence-banner";
 import { TreatmentBanner } from "@/components/contracts/treatment-banner";
 import type { Clause } from "@/actions/contracts";
@@ -439,6 +440,7 @@ function RouteComponent() {
           { id: "clauses", label: "Clauses" },
               { id: "comments", label: "Comments" },
           { id: "activity", label: "Activity" },
+          { id: "versions", label: "Versions" },
           { id: "edit", label: "Edit" },
         ]}
         activeTab={activeTab}
@@ -522,6 +524,11 @@ function RouteComponent() {
         {/* Activity Tab */}
         <TabContent value="activity" activeTab={activeTab}>
           <ContractActivity contractId={id} />
+        </TabContent>
+
+        {/* Versions Tab */}
+        <TabContent value="versions" activeTab={activeTab}>
+          <ContractVersions contractId={id} />
         </TabContent>
 
         {/* Edit Tab */}

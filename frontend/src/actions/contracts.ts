@@ -240,6 +240,24 @@ export interface DashboardStats {
   untreatedContracts: number;
 }
 
+export interface DiffSummary {
+  lines_added: number;
+  lines_removed: number;
+  changed: boolean;
+}
+
+// FR-AUD-02 (#47): one real, backend-computed entry per save — content
+// hash, real author, real diff. Never generate this shape client-side.
+export interface ContractVersionEntry {
+  id: string;
+  version: number;
+  content_hash: string;
+  author_id: string;
+  diff_summary: DiffSummary;
+  changed_fields: string[];
+  created_at: string;
+}
+
 export const contractActions = {
   // Get list of contracts
   async listContracts(
@@ -266,6 +284,17 @@ export const contractActions = {
   // FR-PIPE-06: the one consolidated treatment state.
   async getTreatmentStatus(id: string): Promise<TreatmentStatus> {
     return api.get<TreatmentStatus>(`/contract/${id}/treatment-status`);
+  },
+
+  // FR-AUD-02: real per-version history, newest first.
+  async getVersions(
+    id: string,
+    skip = 0,
+    limit = 50
+  ): Promise<ContractVersionEntry[]> {
+    return api.get<ContractVersionEntry[]>(
+      `/contract/${id}/versions?skip=${skip}&limit=${limit}`
+    );
   },
 
   // URL of the original uploaded/scanned file (see GET /contract/{id}/file)
