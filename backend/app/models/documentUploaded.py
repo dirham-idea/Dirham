@@ -34,6 +34,24 @@ class Risk(BaseModel):
     reason: str
 
 
+class StageStatus(str, Enum):
+    PENDING = "pending"
+    RUNNING = "running"
+    DONE = "done"
+    FAILED = "failed"
+    STALE = "stale"
+
+
+class StageState(BaseModel):
+    """Per-stage pipeline state (FR-PIPE-06) — kept separate from the
+    contract's business `status`, which only a human moves between
+    draft/under_review/approved/rejected/signed."""
+    status: StageStatus = StageStatus.PENDING
+    error: Optional[str] = None
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    policy_ids: Optional[list[str]] = None
+
+
 class ContractDocument(Document):
     file_name: str
     file_id: str
@@ -48,6 +66,15 @@ class ContractDocument(Document):
     risks: Optional[list[dict]] = None
     compliance_score: Optional[float] = None
     policy_ids: Optional[list[str]] = None
+    # FR-COMP-03/D-11: the compliance roll-up, persisted on the contract
+    # (not only on the ProcessingJob) so it survives a reload.
+    executive_summary: Optional[str] = None
+    recommendation: Optional[str] = None
+    required_actions: Optional[list[str]] = None
+    failed_checks: Optional[list[str]] = None
+    # FR-PIPE-06: per-stage pipeline state, distinct from business `status`.
+    extraction: StageState = Field(default_factory=StageState)
+    compliance: StageState = Field(default_factory=StageState)
     # Optional (not required) so contracts created before the org/roles model
     # existed keep loading unchanged — see app/deps/roles.py, which treats a
     # missing org_id as "no permission model applies yet" rather than denying
