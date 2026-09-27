@@ -50,6 +50,7 @@ cmd_env() {
   echo "Hermes env — by key name only, never values:"
   for k in "${added[@]:-}"; do [ -n "$k" ] && ok "added $k"; done
   for k in "${kept[@]:-}"; do [ -n "$k" ] && ok "kept existing $k"; done
+  return 0  # the loops above end on a false `[ -n "" ]` when a list is empty
 }
 
 # Picks the OpenAI-compatible endpoint Hermes's own model should call,
@@ -101,7 +102,12 @@ cmd_up() {
   docker compose --profile hermes up -d hermes
   ok "started — waiting for it to answer /v1/models"
   local tries=0
-  until curl -fsS "$(env_get HERMES_BASE_URL)/models" -H "Authorization: Bearer $(env_get HERMES_API_KEY)" >/dev/null 2>&1; do
+  # HERMES_BASE_URL is the in-network address the backend uses; from the
+  # host, Hermes is reached through its published port. -K - keeps the key
+  # out of `ps`.
+  local host_url; host_url=$(env_get HERMES_BASE_URL); host_url=${host_url/\/\/hermes:/\/\/localhost:}
+  until printf 'header = "Authorization: Bearer %s"\n' "$(env_get HERMES_API_KEY)" \
+      | curl -fsS -m 5 -K - "$host_url/models" >/dev/null 2>&1; do
     tries=$((tries + 1))
     [ "$tries" -gt 30 ] && { bad "Hermes never answered /v1/models after 5 min"; exit 1; }
     sleep 10
