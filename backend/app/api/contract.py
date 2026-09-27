@@ -26,6 +26,7 @@ from app.services.activity import log_activity
 from app.services.notifications import create_notification
 from app.models.notification import NotificationType
 from app.services.clause_regeneration import regenerate_clause
+from app.services.versioning import get_contract_versions, record_contract_version
 
 
 router = APIRouter(prefix="/contract", tags=["Contract"])
@@ -473,11 +474,26 @@ async def update_contract(
     _contract: ContractDocument = Depends(require_contract_role(Role.EDITOR)),
 ):
     """Update contract content, name, and/or category"""
+    changed_fields = [k for k, v in {"content": content, "name": name, "category": category}.items() if v is not None]
+
     updated = await ContractRepository.update_contract(
         contract_id, content, name, category, expected_version
     )
     if not updated:
         raise HTTPException(status_code=404, detail="Contract not found")
+
+    # #47: a version snapshot for every save, regardless of org_id — unlike
+    # the activity feed (org-scoped), a contract's own version history has
+    # nowhere else to live even for the org-less "creator only" contracts
+    # handled by require_contract_role.
+    await record_contract_version(
+        contract_id=str(contract_id),
+        version=updated.version,
+        author_id=str(user.id),
+        old_content=_contract.content,
+        new_content=updated.content,
+        changed_fields=changed_fields,
+    )
 
     org_id = getattr(updated, "org_id", None)
     if org_id:
@@ -487,7 +503,7 @@ async def update_contract(
             action_type="contract.updated",
             target_type="contract",
             target_id=str(contract_id),
-            metadata={"fields": [k for k, v in {"content": content, "name": name, "category": category}.items() if v is not None]},
+            metadata={"fields": changed_fields},
         )
     return updated
 
@@ -527,6 +543,17 @@ async def update_clause_endpoint(
         contract_id, clause_id, text, heading, expected_version
     )
 
+    # #47: a clause save (#26) is still a contract-content save, diffed on
+    # just that clause's text rather than the whole document.
+    await record_contract_version(
+        contract_id=str(contract_id),
+        version=updated.version,
+        author_id=str(user.id),
+        old_content=before.text if before else None,
+        new_content=text,
+        changed_fields=["clauses"],
+    )
+
     org_id = getattr(updated, "org_id", None)
     if org_id:
         await log_activity(
@@ -542,6 +569,30 @@ async def update_clause_endpoint(
             },
         )
     return updated
+
+
+@router.get("/{contract_id}/versions")
+async def list_contract_versions(
+    contract_id: PydanticObjectId,
+    skip: int = Query(0),
+    limit: int = Query(50),
+    _contract: ContractDocument = Depends(require_contract_role(Role.VIEWER)),
+):
+    """FR-AUD-02: real per-version records — content hash, author, diff
+    summary — backed by ContractVersion, never generated client-side."""
+    versions = await get_contract_versions(str(contract_id), skip=skip, limit=limit)
+    return [
+        {
+            "id": str(v.id),
+            "version": v.version,
+            "content_hash": v.content_hash,
+            "author_id": v.author_id,
+            "diff_summary": v.diff_summary,
+            "changed_fields": v.changed_fields,
+            "created_at": v.created_at.isoformat(),
+        }
+        for v in versions
+    ]
 
 
 @router.delete("/{contract_id}", response_model=dict)
