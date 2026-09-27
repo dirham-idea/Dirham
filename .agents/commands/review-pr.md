@@ -1,20 +1,13 @@
 ---
-description: Review a PR against its linked issue and the PRD, fix small gaps on its branch and stop; after the user confirms CI is green, merge it and clean up (issue, branches)
-argument-hint: <pr-number> [merge]
+description: Review a PR against its linked issue and the PRD, fix small gaps on its branch, wait for CI, then merge it and clean up (issue, branches)
+argument-hint: <pr-number>
 ---
 
 # /review-pr
 
-**Input:** `$ARGUMENTS`. This is the PR number, e.g. `57` or `#57`, optionally followed by `merge`. Agents that don't substitute `$ARGUMENTS` take it from the user's message instead. If you have no number, ask for one and stop.
+**PR:** `$ARGUMENTS`. This is the PR number, e.g. `57` or `#57`. Agents that don't substitute `$ARGUMENTS` take it from the user's message instead. If you have no number, ask for one and stop.
 
-The command runs in **two stages**, and the user sits between them:
-
-| Stage | When | What |
-|---|---|---|
-| **1. Review & fix** | `/review-pr <N>` (the default) | Review the PR, fix small gaps yourself with commits pushed to the PR branch, post the review, report, **stop**. Don't wait for CI. |
-| **2. Merge & clean up** | `/review-pr <N> merge`, or the user saying CI is green after Stage 1 in the same session ("CI passes, merge it") | Merge, close the issue(s), delete the branches. |
-
-Never go from Stage 1 to Stage 2 on your own. The user checks CI and gives the go-ahead.
+**Flow:** review, then fix small gaps (pushed to the PR branch), then wait for CI (quietly), then merge, then clean up. One run and no extra prompt. It stops early only when the PR isn't ready or CI fails for a reason you can't fix.
 
 **Goal:** make sure the PR **does the job its issue asked for** and is safe to merge. Be **pragmatic, not pedantic.**
 - A PR that delivers the issue's intent and its critical acceptance criteria, with no blockers left, is ready.
@@ -23,8 +16,6 @@ Never go from Stage 1 to Stage 2 on your own. The user checks CI and gives the g
 - Nice-to-haves and polish never block. Record them as follow-ups.
 
 ---
-
-# Stage 1: Review & fix
 
 Work through the phases **in order**.
 
@@ -117,72 +108,68 @@ Skip this phase if there's nothing in the "fix it" bucket.
    git rev-parse HEAD      # the new head: this is the commit you reviewed
    ```
 
-**Don't wait for CI.** Don't watch, poll or re-run checks.
+## Phase 6: Post the review
 
-## Phase 6: Post the review and stop
-
-Every review comment ends with a marker line that Stage 2 relies on:
-
-```
-Reviewed head: <full-sha>
-```
-
-`<full-sha>` is `git rev-parse HEAD` after Phase 5, or `headRefOid` if you pushed nothing.
+End every review with a marker line: `Reviewed head: <full-sha>`. The sha is `git rev-parse HEAD` after Phase 5, or `headRefOid` if you pushed nothing.
 
 ### A. Not ready (a large gap, or fixes you couldn't push)
 
-List each blocker with its `file:line` and the expected fix, then the commits you did push (if any), then the follow-ups.
+List each blocker with its `file:line` and the expected fix, then the commits you did push (if any), then the follow-ups. Report to the user and **stop**. Don't merge.
 
 ```bash
 gh pr review <N> --request-changes --body "<review>"   # on your own PR: gh pr comment <N> --body "<review>"
 ```
 
-### B. Ready, pending CI
+### B. Ready
 
-Post the acceptance-criteria table, the checks you ran locally, the commits you pushed (short sha + subject), and the follow-ups.
+Post the acceptance-criteria table, the checks you ran locally, the commits you pushed (short sha + subject), and the follow-ups. Then continue to Phase 7.
 
 ```bash
 gh pr review <N> --approve --body "<review>"           # on your own PR: gh pr comment <N> --body "<review>"
 ```
 
-### Report to the user, then STOP
+## Phase 7: Wait for CI (token-cheap)
 
-- **Verdict:** ready pending CI, or changes requested.
-- **The acceptance-criteria table.**
-- **What you fixed:** the commits pushed to the branch.
-- **What you verified:** `make check`, `make test`, any manual run.
-- **The follow-ups.**
-- **The next step:** if ready, "Check CI on <PR URL>. When it's green, tell me (or run `/review-pr <N> merge`) and I'll merge and clean up."
-
-Don't merge.
-
----
-
-# Stage 2: Merge & clean up
-
-Runs only after the user confirms CI is green.
-
-## Phase 7: Pre-merge sanity check
+Waiting must cost almost nothing. **One silent, blocking command.** Never stream `--watch` output, never poll in a loop of separate tool calls, never dump whole logs.
 
 ```bash
-git fetch origin --prune
-gh pr view <N> --json state,isDraft,mergeable,mergeStateStatus,headRefName,headRefOid,closingIssuesReferences
-gh pr checks <N>                                        # a quick look, no --watch
+sleep 20   # give GitHub time to register the checks for the new head
+gh pr checks <N> --watch --fail-fast --interval 60 >/dev/null 2>&1; echo "ci-exit=$?"
 ```
 
-- **The head must match your review.** Find the latest `Reviewed head: <sha>` in the PR's comments or reviews. If `headRefOid` differs, new commits have landed since the review. Run Stage 1 again on them (it can be quick when they're small) and stop.
-- **The checks must match what the user said.** If any required check shows failing or pending, tell the user what you see and stop. Don't merge over a red or unfinished check.
-- If the PR is unmergeable (`CONFLICTING`), go back to Stage 1, Phase 5, step 2.
+- Run it with the longest tool timeout you have, or as a background task you're notified about. If it times out, run the **same** command again. Don't switch to manual polling.
+- `ci-exit=0` means every check passed. Go to Phase 8.
+- **Anything else:** print only the checks that didn't pass.
+  ```bash
+  gh pr checks <N> --json name,bucket,link --jq '.[] | select(.bucket!="pass" and .bucket!="skipping") | "\(.bucket)\t\(.name)\t\(.link)"'
+  ```
+  - If it prints nothing (no checks were registered yet), wait once more with the command above.
+  - For a `fail`, read only the end of the failing log:
+    ```bash
+    gh run view <run-id> --log-failed | tail -n 60
+    ```
+    - **Clearly an infrastructure flake** (runner, network, registry): re-run once with `gh run rerun <run-id> --failed`, then wait again.
+    - **A small fix** (lint, a type error, a test): fix it the Phase 5 way (one-line commit, `make check`, `make test`, plain push) and wait again.
+    - **Otherwise**, or after **2 fix/re-run rounds**: post the failure as requested changes (Phase 6A), report, and **stop**.
 
-## Phase 8: Merge
-
-Merge exactly the reviewed commit with a merge commit, which keeps the PR's one-line conventional commits and deletes the branch locally and remotely:
+## Phase 8: Pre-merge sanity check
 
 ```bash
-gh pr merge <N> --merge --delete-branch --match-head-commit <reviewed-sha>
+gh pr view <N> --json state,mergeable,headRefName,headRefOid,closingIssuesReferences
 ```
 
-## Phase 9: Clean up everything
+- `headRefOid` must equal the last commit you reviewed or pushed. If someone else pushed in the meantime, review those new commits (Phases 4–7, quickly when they're small) before merging.
+- If the PR is `CONFLICTING`, resolve it as in Phase 5 step 2, then wait for CI again.
+
+## Phase 9: Merge
+
+Merge exactly the verified commit with a merge commit, which keeps the PR's one-line conventional commits and deletes the branch locally and remotely:
+
+```bash
+gh pr merge <N> --merge --delete-branch --match-head-commit <verified-sha>
+```
+
+## Phase 10: Clean up everything
 
 1. **Close the linked issue(s)** if merging didn't close them automatically:
    ```bash
@@ -199,9 +186,15 @@ gh pr merge <N> --merge --delete-branch --match-head-commit <reviewed-sha>
    ```
 3. **Verify:** `git ls-remote --heads origin <headRefName>` prints nothing, `gh pr view <N> --json state` returns `MERGED`, and every linked issue is `CLOSED`.
 
-## Phase 10: Report
+## Phase 11: Report
 
-Give the merge commit, the issues closed and the branches deleted.
+Give the user a short summary:
+- **The verdict:** merged, or changes requested.
+- **The acceptance-criteria table.**
+- **Your fixes:** the commits you pushed.
+- **What you verified:** `make check`, `make test`, CI, and any manual run.
+- **The follow-ups.**
+- **For a merge:** the merge commit, the issues closed, and the branches deleted.
 
 ---
 
@@ -209,6 +202,6 @@ Give the merge commit, the issues closed and the branches deleted.
 **Never:**
 - push to `main`
 - force-push
-- merge without the user's go-ahead on CI
+- merge over a failing or pending check
 - use `--admin` to bypass checks
 - make large or out-of-scope changes on someone's branch; send those back instead
