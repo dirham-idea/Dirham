@@ -16,8 +16,18 @@ exec 9>/tmp/derham-deploy.lock
 flock -w 600 9 || { echo "ERROR: another deploy still holds the lock" >&2; exit 1; }
 
 echo "==> pulling images for tag $TAG"
-docker compose -f docker-compose.yml -f docker-compose.prod.yml \
-  -f docker-compose.deploy.yml --env-file .env pull
+# GHCR pulls over this box's IPv6 route sometimes die mid-layer
+# ("connection reset by peer"); retry instead of failing the deploy.
+for attempt in 1 2 3 4 5; do
+  docker compose -f docker-compose.yml -f docker-compose.prod.yml \
+    -f docker-compose.deploy.yml --env-file .env pull && break
+  if [ "$attempt" -eq 5 ]; then
+    echo "ERROR: image pull failed 5 times" >&2
+    exit 1
+  fi
+  echo "pull failed (attempt $attempt), retrying in $((attempt * 5))s"
+  sleep $((attempt * 5))
+done
 
 echo "==> restarting stack"
 docker compose -f docker-compose.yml -f docker-compose.prod.yml \
