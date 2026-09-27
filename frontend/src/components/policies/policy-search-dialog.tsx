@@ -35,11 +35,12 @@ export function PolicySearchDialog({ open, onClose }: { open: boolean; onClose: 
     status: PolicyStatus.ACTIVE,
   }) || [];
 
-  const toggleSelected = (policy: any) => {
-    setSelected((prev) => ({ ...prev, [policy.id]: "selected" }));
-  };
+  const [previewPolicyId, setPreviewPolicyId] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Record<string, boolean>>({});
 
-  const [selected, setSelected] = useState<Record<string, string>>({});
+  const toggleSelected = (policy: any) => {
+    setSelected((prev) => ({ ...prev, [policy.id]: true }));
+  };
 
   const setPolicyTypeValue = (v: string) => {
     setPolicyType(v === ANY_VALUE ? "" : v);
@@ -115,14 +116,14 @@ export function PolicySearchDialog({ open, onClose }: { open: boolean; onClose: 
             </div>
           </DialogDescription>
 
-          <div className="pt-6 border-t border-border">
+          <div className="pt-6 border-t border-border space-y-4">
             {results.length > 0 && (
-              <div className="space-y-4">
+              <div>
                 {results.map((policy) => (
                   <div
                     key={policy.id}
                     className="p-4 border rounded-lg transition-colors cursor-pointer hover:bg-primary/5"
-                    onClick={() => setSelected((prev) => ({ ...prev, [policy.id]: "selected" }))}
+                    onClick={() => setPreviewPolicyId(policy.id)}
                   >
                     <div className="flex items-start gap-3">
                       <input
@@ -153,24 +154,6 @@ export function PolicySearchDialog({ open, onClose }: { open: boolean; onClose: 
                             {format(new Date(policy.updated_at), "MMM d, yyyy")}
                           </span>
                         </div>
-                        {selected[policy.id] && (
-                          <div className="mt-2">
-                            <Label className="mb-1 block text-xs">
-                              Save as (custom name)
-                            </Label>
-                            <Input
-                              value={selected[policy.id] || policy.name}
-                              onChange={(e) =>
-                                setSelected((prev) => ({
-                                  ...prev,
-                                  [policy.id]: e.target.value,
-                                }))
-                              }
-                              className="bg-muted! h-8 text-sm w-full"
-                              placeholder="Name this policy for your library..."
-                            />
-                          </div>
-                        )}
                       </div>
                     </div>
                   </div>
@@ -185,13 +168,80 @@ export function PolicySearchDialog({ open, onClose }: { open: boolean; onClose: 
             )}
           </div>
 
+          {/* Preview section - shown when a policy is clicked */}
+          {previewPolicyId && results.length > 0 && (
+            <div className="pt-6 border-t border-border">
+              <PreviewPolicy policy={results.find((p) => p.id === previewPolicyId)!} onClose={() => setPreviewPolicyId(null)} />
+            </div>
+          )}
+
           <div className="pt-6 justify-end">
-            <Button className="w-full" onClick={onClose}>
-              Close
+            <Button
+              className="w-full bg-primary text-primary-foreground"
+              onClick={() => {
+                // TODO: Save selected policies to library
+                onClose();
+              }}
+            >
+              Add Policy
             </Button>
           </div>
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+/* Preview Policy component */
+function PreviewPolicy({ policy, onClose }: { policy: any; onClose: () => void }) {
+  const [showFull, setShowFull] = useState(false);
+
+  return (
+    <div>
+      <div className="p-4 border rounded-lg mb-4">
+        <h3 className="font-semibold mb-3">{policy.name}</h3>
+        <p className="text-sm text-muted-foreground mb-2">
+          <strong>Country:</strong> {policy.country}
+        </p>
+        <p className="text-sm text-muted-foreground mb-2">
+          <strong>Policy Type:</strong> {policy.policy_type}
+        </p>
+        {policy.description && (
+          <p className="text-sm text-muted-foreground mb-3 line-clamp-3">
+            {policy.description}
+          </p>
+        )}
+        <div className="flex items-center gap-3 mb-3 text-xs text-muted-foreground">
+          <span>{policy.clauses.length} clause(s)</span>
+          <span>
+            Updated{" "}
+            {format(new Date(policy.updated_at), "MMM d, yyyy")}
+          </span>
+        </div>
+      </div>
+
+      {showFull ? (
+        <details>
+          <summary>Full Policy Details</summary>
+          <pre className="bg-muted p-4 rounded overflow-x-auto text-xs mt-2">{JSON.stringify(policy, null, 2)}</pre>
+        </details>
+      ) : (
+        <button
+          onClick={() => setShowFull(true)}
+          className="w-full text-left hover:text-primary mb-3"
+        >
+          Show full details
+        </button>
+      )}
+
+      <div className="pt-4 border-t border-border">
+        <Button
+          className="w-full justify-end"
+          onClick={onClose}
+        >
+          Close Preview
+        </Button>
+      </div>
     </div>
   );
 }
