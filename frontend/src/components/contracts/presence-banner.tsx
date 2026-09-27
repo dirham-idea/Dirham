@@ -42,7 +42,7 @@ export function PresenceBanner({ contractId }: PresenceBannerProps) {
     <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-amber-500/10 text-amber-700 text-sm">
       <UsersIcon className="size-4 shrink-0" />
       <span>
-        {names} {viewers.length === 1 ? "is" : "are"} also editing this contract right now.
+        {names} {viewers.length === 1 ? "is" : "are"} also viewing this contract right now.
       </span>
     </div>
   );
