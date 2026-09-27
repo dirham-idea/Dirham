@@ -99,6 +99,9 @@ class Settings(BaseSettings):
     SECRET_KEY: str = "your-very-secret-key"
     PASSWORD_RESET_TOKEN_EXPIRES: int = 3600  # 1 hour
     BASE_URL: str = "http://localhost:8000"
+    # Public subpath the API is served under when a single domain fronts
+    # both apps (nginx strips it before proxying). Empty = served from /.
+    API_ROOT_PATH: str = ""
     notificationMessage: str = "You have a new notification."
     GOOGLE_CLIENT_ID: str = "1054139531486-amoevmmhnalq2s33lnhuk89qju7430i5.apps.googleusercontent.com"
     TESSERACT_PATH: Optional[str] = None 

@@ -1,0 +1,40 @@
+# Deploy overlay for the VPS (single domain: derham.serveirc.com).
+# Usage (on the server, in ~/derham):
+#   IMAGE_TAG=<sha> docker compose -f docker-compose.yml \
+#     -f docker-compose.prod.yml -f docker-compose.deploy.yml --env-file .env up -d
+# scripts/deploy.sh wraps exactly this (pull first, healthcheck after).
+#
+# What it changes over base+prod:
+# - backend/worker/frontend run prebuilt GHCR images (no source builds on VPS)
+# - app ports bound to loopback only (host nginx reverse-proxies :443)
+# - infra ports unpublished (reachable only inside derham_net)
+# - persistent backend data volume (collab SQLite logs, chroma index)
+services:
+  backend:
+    image: ghcr.io/wailbentafat/clm-backend:${IMAGE_TAG:-main}
+    ports: !override
+      - "127.0.0.1:8000:8000"
+    volumes: !override
+      - collab_data:/app/data
+
+  worker:
+    image: ghcr.io/wailbentafat/clm-backend:${IMAGE_TAG:-main}
+    volumes: !override
+      - collab_data:/app/data
+
+  frontend:
+    image: ghcr.io/wailbentafat/clm-frontend:${IMAGE_TAG:-main}
+    ports: !override
+      - "127.0.0.1:3001:3000"
+
+  mongo:
+    ports: !override []
+  minio:
+    ports: !override []
+  qdrant:
+    ports: !override []
+  nats:
+    ports: !override []
+
+volumes:
+  collab_data:

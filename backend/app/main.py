@@ -82,7 +82,14 @@ async def lifespan(app: FastAPI):
 
 
 
-app = FastAPI(lifespan=lifespan)
+app = FastAPI(
+    lifespan=lifespan,
+    # Single-domain deploys serve the API under a subpath (e.g. nginx maps
+    # https://derham.serveirc.com/api/ -> backend /) and strip the prefix
+    # before proxying. root_path keeps generated URLs (OpenAPI docs) correct
+    # there; empty (direct) serving is unaffected. See API_ROOT_PATH.
+    root_path=settings.API_ROOT_PATH,
+)
 
 app.add_middleware(
     CORSMiddleware,

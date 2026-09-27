@@ -1,0 +1,100 @@
+# CD: build + push GHCR images, then rolling deploy to the VPS.
+# Triggers on every push to main (CI must already be green — branch
+# protection is the gate; this workflow only ships what main accepted)
+# plus manual dispatch for re-deploying a known tag.
+name: CD
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "GHCR tag to deploy (default: main-branch HEAD sha)"
+        required: false
+        default: ""
+
+concurrency:
+  group: cd-main
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  REGISTRY: ghcr.io
+  BACKEND_IMAGE: ghcr.io/wailbentafat/clm-backend
+  FRONTEND_IMAGE: ghcr.io/wailbentafat/clm-frontend
+  # Single-domain prod: app on /, API under /api/ (see deploy/*.conf).
+  VITE_API_BASE_URL: https://derham.serveirc.com/api
+
+jobs:
+  build-backend:
+    name: Build + push backend image
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: tag
+        run: echo "tag=${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: backend
+          push: true
+          tags: |
+            ${{ env.BACKEND_IMAGE }}:${{ steps.tag.outputs.tag }}
+            ${{ env.BACKEND_IMAGE }}:main
+
+  build-frontend:
+    name: Build + push frontend image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: frontend
+          push: true
+          build-args:
+            VITE_API_BASE_URL: ${{ env.VITE_API_BASE_URL }}
+          tags: |
+            ${{ env.FRONTEND_IMAGE }}:${{ github.sha }}
+            ${{ env.FRONTEND_IMAGE }}:main
+        # NOTE: frontend tags use the full sha; the deploy step truncates.
+
+  deploy:
+    name: Deploy to VPS
+    runs-on: ubuntu-latest
+    needs: [build-backend, build-frontend]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Copy deploy files to VPS
+        uses: appleboy/scp-action@v1
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          source: "docker-compose.yml,docker-compose.prod.yml,docker-compose.deploy.yml,scripts/deploy.sh"
+          target: /home/wail/derham
+          strip_components: 0
+      - name: Pull, restart, healthcheck
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          script: |
+            cd /home/wail/derham
+            chmod +x scripts/deploy.sh
+            ./scripts/deploy.sh "${{ inputs.image_tag || needs.build-backend.outputs.tag }}"
