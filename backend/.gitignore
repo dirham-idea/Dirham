@@ -2,3 +2,7 @@
 .env
 venv
 *.egg-info
+data/
+# pycrdt SQLiteYStore's default CWD-relative fallback file — our rooms always
+# override db_path into data/, but never let a stray one get committed.
+ystore.db

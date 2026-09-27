@@ -37,6 +37,8 @@ dependencies = [
     "anthropic>=0.125.0",
     "trafilatura>=2.0",
     "reportlab>=5.0.1",
+    "pycrdt>=0.14.6",
+    "pycrdt-websocket>=0.16.5",
 ]
 
 [project.optional-dependencies]
@@ -48,6 +50,7 @@ dev = [
     "isort>=5.12.0",
     "flake8>=6.0.0",
     "mypy>=1.6.0",
+    "websockets>=15.0.1",
 ]
 
 [tool.setuptools.packages.find]
