@@ -16,6 +16,13 @@ backend() {
     uv run --no-sync python -c "import app.main, app.worker; print('  import OK')" )
 }
 
+brev_scripts() {
+  echo "▶ brev scripts: syntax only (CI never creates instances or calls an LLM)"
+  bash -n "$ROOT/scripts/brev.sh"
+  bash -n "$ROOT/scripts/brev/startup.sh"
+  echo "  syntax OK"
+}
+
 frontend() {
   echo "▶ frontend: frozen install, typecheck, build"
   cd "$ROOT/frontend"
@@ -37,6 +44,6 @@ case "${1:-all}" in
   backend) backend ;;
   frontend) frontend ;;
   compose) compose ;;
-  all) backend; frontend; compose ;;
+  all) backend; frontend; compose; brev_scripts ;;
   *) echo "usage: $0 [backend|frontend|compose|all]" >&2; exit 2 ;;
 esac

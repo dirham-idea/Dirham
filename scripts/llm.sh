@@ -23,7 +23,13 @@ setup() {
     if [ "$(uname)" = "Linux" ]; then OLLAMA_HOST=0.0.0.0 nohup ollama serve >/dev/null 2>&1 & else nohup ollama serve >/dev/null 2>&1 & fi
     for _ in $(seq 1 20); do curl -fsS "$OLLAMA_URL/api/tags" >/dev/null 2>&1 && break; sleep 1; done
   fi
-  for m in $MODELS; do echo "Pulling $m"; ollama pull "$m"; done
+  # EMBED_ONLY=1 (light laptops, e.g. via `make setup-lite`): embeddings
+  # stay on local Ollama regardless of LLM_PROVIDER (services/embedding.py,
+  # 768-dim, Qdrant collection template_clauses_1), so only pull the small
+  # CPU-friendly embed model — never the full extraction/compliance models.
+  local models="$MODELS"
+  [ "${EMBED_ONLY:-0}" = "1" ] && models="$OLLAMA_EMBED_MODEL"
+  for m in $models; do echo "Pulling $m"; ollama pull "$m"; done
   echo "Ollama ready at $OLLAMA_URL"
 }
 
