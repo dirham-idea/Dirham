@@ -24,6 +24,8 @@ from app.services.notifications import create_notification
 from app.models.notification import NotificationType
 from app.services.clause_regeneration import regenerate_clause
 from app.services.versioning import get_contract_versions, record_contract_version
+from app.services.integrations import hubspot
+from app.services.integrations.webhook import deliver_event
 
 
 router = APIRouter(prefix="/contract", tags=["Contract"])
@@ -448,6 +450,21 @@ async def update_contract_status(
             metadata={"new_status": new_status.value},
         )
 
+        # FR-INT-01: only a human moving a contract to approved counts as
+        # the "contract.approved" integration event — never a pipeline job
+        # (mirrors the same human-only rule the status transitions
+        # themselves already enforce, see _ALLOWED_STATUS_TRANSITIONS).
+        if new_status == ContractStatus.APPROVED:
+            await deliver_event(
+                org_id,
+                "contract.approved",
+                {
+                    "contract_id": str(contract_id),
+                    "file_name": updated.file_name,
+                    "compliance_score": updated.compliance_score,
+                },
+            )
+
     creator_id = getattr(updated, "created_by", None)
     if creator_id and creator_id != str(user.id):
         await create_notification(
@@ -592,6 +609,30 @@ async def list_contract_versions(
         }
         for v in versions
     ]
+
+
+@router.post("/{contract_id}/sync")
+async def sync_contract_endpoint(
+    contract_id: PydanticObjectId,
+    contract: ContractDocument = Depends(require_contract_role(Role.EDITOR)),
+):
+    """FR-INT: manual "Sync now" — pushes this contract to whatever's
+    connected (webhook + HubSpot), regardless of auto-sync events, so a
+    user isn't stuck waiting for the next approval/compliance run to
+    retry a delivery that failed earlier."""
+    org_id = getattr(contract, "org_id", None)
+    if not org_id:
+        raise HTTPException(status_code=400, detail="This contract has no organization to sync from")
+
+    payload = {
+        "contract_id": str(contract_id),
+        "file_name": contract.file_name,
+        "status": contract.status.value,
+        "compliance_score": contract.compliance_score,
+    }
+    await deliver_event(org_id, "contract.manual_sync", payload, force=True)
+    await hubspot.push_contract(org_id, contract)
+    return {"status": "synced"}
 
 
 @router.delete("/{contract_id}", response_model=dict)
