@@ -218,6 +218,11 @@ class LLMInvalidOutput(HTTPBaseException):
     code = status.HTTP_502_BAD_GATEWAY
     message = "The LLM returned output that could not be parsed"
 
+# ==================== EXTRACTION ERRORS ====================
+class ExtractionFailed(HTTPBaseException):
+    code = status.HTTP_502_BAD_GATEWAY
+    message = "Document text extraction failed"
+
 # ==================== MISC ERRORS ====================
 class NotImplemented(HTTPBaseException):
     code = status.HTTP_501_NOT_IMPLEMENTED

@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from qdrant_client import AsyncQdrantClient
-from app.config import get_config, settings
+from app.config import settings
 from pymongo import AsyncMongoClient
 from beanie import init_beanie
 from app.minio import init_minio_client
@@ -41,7 +41,6 @@ from app.models.settings import OrgSettings, UserSettings
 from app.api.settings import router as settings_router
 from app.models.user import User
 from app.services.jetstream import close_jetstream, get_jetstream
-from app.services.extractor import DocumentExtractor
 from app.services.rule_engine import RuleEngineService
 from app.api.health import router as health_router
 
@@ -59,11 +58,6 @@ async def init_qdrant():
     client =AsyncQdrantClient(url=settings.QDRANT_URL, port=6333)
     return client
 
-async def init_ocr():
-    config = get_config()
-    document_extract =DocumentExtractor(config=config)
-    return document_extract
-
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -76,8 +70,6 @@ async def lifespan(app: FastAPI):
         minio_root_password=settings.MINIO_ROOT_PASSWORD
     )
     await TextDocumentProcessor.init(client)
-    document_extract =await init_ocr()
-    app.state.document_extract = document_extract
     # Establishes the connection and ensures the JOBS stream exists so the
     # very first extract-clauses/compliance-check request doesn't pay that
     # setup cost (and so a misconfigured NATS_URL fails fast at startup

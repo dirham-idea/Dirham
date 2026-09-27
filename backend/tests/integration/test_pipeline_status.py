@@ -1,6 +1,7 @@
 """Stage state and the AI-can-never-approve rule (FR-PIPE-06/09, D-9, D-11)."""
 from datetime import datetime, timedelta, timezone
 
+from app.exceptions import ExtractionFailed
 from app.models.documentUploaded import ContractDocument, ContractStatus, StageStatus
 from app.models.job import JobStatus, JobType, ProcessingJob
 from app.models.organization import Membership, Organization, Role
@@ -175,6 +176,66 @@ async def test_extraction_marks_stage_done(db, monkeypatch):
     updated = await ContractDocument.get(contract.id)
     assert updated.extraction.status == StageStatus.DONE
     assert updated.status == ContractStatus.UNDER_REVIEW
+
+
+async def test_extraction_job_runs_raw_text_extraction_when_content_missing(db, monkeypatch):
+    """FR-PIPE-02/FR-EXT-05 (#53): a file upload no longer OCRs/parses the
+    document synchronously inside the request — it's deferred here, as the
+    extraction job's first step, whenever `content` hasn't been set yet."""
+    class _FakeClause:
+        def model_dump(self):
+            return {"clause_id": "c1", "text": "x", "level": 1}
+
+    class _FakeResult:
+        clauses = [_FakeClause()]
+
+        class category:
+            value = "nda"
+
+    async def _fake_extract_raw_text(contract):
+        assert contract.file_id == "f7"
+        return "the real contract text"
+
+    monkeypatch.setattr(jobs_service, "_extract_raw_text", _fake_extract_raw_text)
+    monkeypatch.setattr(jobs_service, "extract_clauses", lambda content: _FakeResult())
+
+    contract = ContractDocument(file_name="scan.pdf", file_id="f7", content=None)
+    await contract.insert()
+    job = ProcessingJob(contract_id=str(contract.id), job_type=JobType.EXTRACT_CLAUSES)
+    await job.insert()
+
+    await jobs_service.run_extract_clauses_job(str(job.id), str(contract.id))
+
+    updated = await ContractDocument.get(contract.id)
+    assert updated.content == "the real contract text"
+    assert updated.extraction.status == StageStatus.DONE
+    assert updated.status == ContractStatus.UNDER_REVIEW
+
+
+async def test_raw_text_extraction_failure_never_saves_error_as_content(db, monkeypatch):
+    """The core FR-EXT-05/D-3 bug: an OCR/parsing failure must never be
+    stored as if it were the contract's real content."""
+    async def _boom(contract):
+        raise ExtractionFailed("NVIDIA NIM OCR request failed: timeout")
+
+    monkeypatch.setattr(jobs_service, "_extract_raw_text", _boom)
+
+    contract = ContractDocument(file_name="scan.pdf", file_id="f8", content=None)
+    await contract.insert()
+    job = ProcessingJob(contract_id=str(contract.id), job_type=JobType.EXTRACT_CLAUSES)
+    await job.insert()
+
+    await jobs_service.run_extract_clauses_job(str(job.id), str(contract.id))
+
+    updated = await ContractDocument.get(contract.id)
+    assert updated.content is None
+    assert updated.extraction.status == StageStatus.FAILED
+    assert "NVIDIA NIM OCR request failed" in updated.extraction.error
+    assert updated.status == ContractStatus.PROCESSING_FAILED
+
+    finished_job = await ProcessingJob.get(job.id)
+    assert finished_job.status == JobStatus.FAILED
+    assert "NVIDIA NIM OCR request failed" in finished_job.error
 
 
 async def test_treatment_status_reports_next_action(api):

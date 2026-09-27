@@ -1,10 +1,8 @@
 
 import asyncio
 import hashlib
-import tempfile
 from typing import Generator, List, Optional
 import uuid
-from pathlib import Path
 from beanie import PydanticObjectId
 from fastapi import APIRouter, Body, Depends, File, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import HTMLResponse, StreamingResponse
@@ -12,7 +10,6 @@ from app import exceptions
 from app.minio import DocumentBucket
 from app.models.documentUploaded import ContractDocument, ContractStatus, StageStatus
 from app.models.policy import Template
-from app.services.extractor import DocumentExtractor, document_extraction_worker
 from app.repositories.contract import ContractRepository
 from app.models.job import JobType, ProcessingJob
 from app.services.jetstream import publish_job
@@ -150,7 +147,6 @@ async def upload_contract(
     - For text content: send as multipart/form-data with 'content', 'name', and 'category' fields
     """
     org = await get_or_create_personal_org(str(user.id), user.full_name)
-    document_extract: DocumentExtractor = request.app.state.document_extract
     doc_bucket = DocumentBucket(file_prefix="contracts")
 
     # Get form data to extract all fields
@@ -163,22 +159,21 @@ async def upload_contract(
     file_id = str(uuid.uuid4())
     extracted_data = None
     final_file_name = None
-    
+
     if file and hasattr(file, 'filename'):
-        # Handle file upload (multipart/form-data)
-        with tempfile.NamedTemporaryFile(delete=False, suffix=file.filename) as tmp_file:
-            tmp_file.write(await file.read())
-            tmp_file_path = tmp_file.name
-        path_obj = Path(tmp_file_path)
-        # Key the stored object by the generated uuid, NOT the raw upload
-        # filename — two uploads named "contract.pdf" would otherwise
-        # overwrite each other in MinIO and the older contract's "Original
-        # Document" view would silently show the newer file. The human
-        # filename is preserved in file_name + the object's metadata.
+        # Handle file upload (multipart/form-data). Key the stored object by
+        # the generated uuid, NOT the raw upload filename — two uploads named
+        # "contract.pdf" would otherwise overwrite each other in MinIO and the
+        # older contract's "Original Document" view would silently show the
+        # newer file. The human filename is preserved in file_name + the
+        # object's metadata.
         file_id = await doc_bucket.put(file=file, object_name=file_id)
-        extracted_data = document_extract.extract(path_obj)
-        path_obj.unlink()
         final_file_name = name if name else file.filename
+        # Text extraction (OCR/parsing) is deferred to the extraction job
+        # (FR-PIPE-02, FR-EXT-05/D-3) instead of running here: it used to
+        # block this request for the full OCR round-trip, and a failure
+        # string from it was saved straight into `content` as if it were the
+        # real contract text. `content` stays None until that job runs.
     elif content:
         # Handle text content upload
         final_file_name = name if name else f"draft_contract_{file_id}.txt"

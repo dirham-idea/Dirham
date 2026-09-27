@@ -20,6 +20,7 @@ from pymongo import AsyncMongoClient
 from qdrant_client import AsyncQdrantClient
 
 from app.config import settings
+from app.minio import init_minio_client
 from app.models.documentUploaded import ContractDocument
 from app.models.job import ProcessingJob
 from app.models.notification import Notification, NotificationPreferences
@@ -122,6 +123,15 @@ async def main() -> None:
     # compliance checks (which always run here, never in the web process)
     # silently retrieve zero policy clauses from Qdrant (PRD D-1).
     await TextDocumentProcessor.init(AsyncQdrantClient(url=settings.QDRANT_URL, port=6333))
+    # Same reason: the extraction job now fetches the originally uploaded
+    # file back out of MinIO to OCR/parse it (#53), which needs the bucket
+    # client this worker process never had before.
+    await init_minio_client(
+        minio_host=settings.MINIO_HOST,
+        minio_port=settings.MINIO_PORT,
+        minio_root_user=settings.MINIO_ROOT_USER,
+        minio_root_password=settings.MINIO_ROOT_PASSWORD,
+    )
 
     nc = await nats.connect(settings.NATS_URL)
     js = nc.jetstream()
