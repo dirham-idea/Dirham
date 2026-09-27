@@ -122,4 +122,4 @@ EOF
 )"
 ```
 
-Report the PR URL and a 3–5 line summary to the user, then **stop**. Merging and cleanup happen through `/review-pr <PR>`. Don't wait for, poll or re-run CI; don't merge; don't push to `main`.
+Report the PR URL and a 3–5 line summary to the user, then **stop**. Review happens through `/review-pr <PR>`. Merging and cleanup happen through `/review-pr <PR> merge` once the user confirms CI is green. Don't wait for, poll or re-run CI; don't merge; don't push to `main`.

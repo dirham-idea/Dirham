@@ -11,7 +11,7 @@ Instructions for AI coding agents. This file is read by Codex, Cursor and Copilo
 
 **Two shared commands** live in `.agents/commands/` (Claude Code reads them through the `.claude/commands` symlink; agents without slash commands can open the file and follow it):
 - `/implement-issue <n>`: issue → branch → implementation → PR.
-- `/review-pr <n>`: review a PR against its issue and the PRD. If it does the job and CI is green, merge it, close the issue and delete the branches.
+- `/review-pr <n>`: review a PR against its issue and the PRD, fix small gaps on its branch (one-line commits, pushed), then stop. Once you've confirmed CI is green, `/review-pr <n> merge` merges it, closes the issue and deletes the branches.
 
 ## Project map
 
