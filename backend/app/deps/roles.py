@@ -16,9 +16,9 @@ def require_contract_role(min_role: Role):
     endpoint doesn't need to look it up again.
 
     Contracts created before this model existed (or with no org_id for any
-    other reason) are allowed through unchecked — org membership is being
-    introduced without a hard migration, so a missing org_id means "no
-    permission model applies yet" rather than "deny everyone."
+    other reason) have no org to check membership against, so they fall
+    back to "creator only" rather than "anyone" (D-8) — the creator gets
+    full (admin-equivalent) access, everyone else is forbidden.
     """
 
     async def dependency(
@@ -31,7 +31,12 @@ def require_contract_role(min_role: Role):
 
         org_id = getattr(contract, "org_id", None)
         if not org_id:
-            return contract
+            if getattr(contract, "created_by", None) == str(user.id):
+                return contract
+            raise HTTPException(
+                status_code=403,
+                detail="This contract has no organization; only its creator can access it",
+            )
 
         role = await get_user_role_in_org(str(user.id), org_id)
         if not role or not role_at_least(role, min_role):
