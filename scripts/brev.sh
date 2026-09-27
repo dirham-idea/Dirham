@@ -130,6 +130,7 @@ PY
   echo "Brev env — by key name only, never values:"
   for k in "${added[@]:-}"; do [ -n "$k" ] && ok "added $k"; done
   for k in "${kept[@]:-}"; do [ -n "$k" ] && ok "kept existing $k"; done
+  return 0  # the loops above end on a false `[ -n "" ]` when a list is empty
   if [ "$(env_get LLM_PROVIDER)" != "brev" ]; then
     warn "LLM_PROVIDER is not 'brev' — switch with: make brev-use p=brev"
   fi
