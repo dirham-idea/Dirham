@@ -21,6 +21,7 @@ export const contractKeys = {
   details: () => [...contractKeys.all, "detail"] as const,
   detail: (id: string) => [...contractKeys.details(), id] as const,
   stats: () => [...contractKeys.all, "stats"] as const,
+  versions: (id: string) => [...contractKeys.detail(id), "versions"] as const,
 };
 
 // Hook to get list of contracts
@@ -59,6 +60,15 @@ export function useContract(id: string) {
   return useQuery({
     queryKey: contractKeys.detail(id),
     queryFn: () => contractActions.getContract(id),
+    enabled: !!id,
+  });
+}
+
+// Hook to get a contract's real version history (FR-AUD-02, #47)
+export function useContractVersions(id: string) {
+  return useQuery({
+    queryKey: contractKeys.versions(id),
+    queryFn: () => contractActions.getVersions(id),
     enabled: !!id,
   });
 }
@@ -102,8 +112,17 @@ export function useUpdateContractStatus() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ id, status }: { id: string; status: ContractStatus }) =>
-      contractActions.updateContractStatus(id, status),
+    mutationFn: ({
+      id,
+      status,
+      expected_version,
+      signature_image,
+    }: {
+      id: string;
+      status: ContractStatus;
+      expected_version?: number;
+      signature_image?: string;
+    }) => contractActions.updateContractStatus(id, status, expected_version, signature_image),
     onSuccess: (data) => {
       // Invalidate the specific contract and related queries
       queryClient.invalidateQueries({
@@ -113,10 +132,24 @@ export function useUpdateContractStatus() {
       queryClient.invalidateQueries({ queryKey: contractKeys.stats() });
     },
     onError: (error) => {
+      if (getVersionConflict(error)) return;
       toast.error(
         extractErrorMessage(error) || "Failed to update contract status"
       );
     },
+  });
+}
+
+// FR-PIPE-06: the consolidated treatment state driving the Run-treatment
+// banner. Polled while a job could plausibly be active, since SSE alone
+// (see contracts.$id.tsx's job stream) doesn't cover the moment right
+// after a job is enqueued but before the page has picked up active_job.
+export function useTreatmentStatus(id: string, options?: { refetchInterval?: number | false }) {
+  return useQuery({
+    queryKey: [...contractKeys.detail(id), "treatment-status"],
+    queryFn: () => contractActions.getTreatmentStatus(id),
+    enabled: !!id,
+    refetchInterval: options?.refetchInterval,
   });
 }
 
@@ -215,6 +248,44 @@ export function useUpdateContract() {
       // would be redundant and less actionable.
       if (getVersionConflict(error)) return;
       toast.error(extractErrorMessage(error) || "Failed to update contract");
+    },
+  });
+}
+
+// FR-AI-07: proposes a clause rewrite. Nothing is cached or invalidated —
+// it saves nothing until the user confirms via useUpdateClause.
+export function useRegenerateClause() {
+  return useMutation({
+    mutationFn: ({ contractId, clauseId }: { contractId: string; clauseId: string }) =>
+      contractActions.regenerateClause(contractId, clauseId),
+    onError: (error) => {
+      toast.error(extractErrorMessage(error) || "Couldn't regenerate this clause");
+    },
+  });
+}
+
+// Persists a confirmed clause rewrite. A stale version surfaces as a
+// conflict banner in the confirm dialog (see copilot-assistant.tsx), not a
+// generic toast — same pattern as useUpdateContract's 409 handling.
+export function useUpdateClause() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      contractId,
+      clauseId,
+      data,
+    }: {
+      contractId: string;
+      clauseId: string;
+      data: { text: string; heading?: string; expected_version?: number };
+    }) => contractActions.updateClause(contractId, clauseId, data),
+    onSuccess: (_, { contractId }) => {
+      queryClient.invalidateQueries({ queryKey: contractKeys.detail(contractId) });
+    },
+    onError: (error) => {
+      if (getVersionConflict(error)) return;
+      toast.error(extractErrorMessage(error) || "Couldn't save the clause");
     },
   });
 }

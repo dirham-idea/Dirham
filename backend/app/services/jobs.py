@@ -1,15 +1,21 @@
 import asyncio
+import tempfile
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Optional
 
 from beanie import PydanticObjectId
 from beanie.operators import In
 
+from app import exceptions
+from app.config import get_config
+from app.minio import DocumentBucket
 from app.models.documentUploaded import ContractStatus, StageStatus
-from app.models.job import JobStatus, ProcessingJob
+from app.models.job import JobStatus, JobType, ProcessingJob
 from app.repositories.contract import ContractRepository
 from app.services.activity import log_activity
-from app.services.compliance_check import check_compliance, convert_clauses_for_compliance
+from app.services.compliance_check import check_compliance, convert_clauses_for_compliance, resolve_policy_context
+from app.services.extractor import DocumentExtractor
 from app.services.segmenter import extract_clauses
 from app.services.policy_discovery import (
     draft_policies,
@@ -18,7 +24,9 @@ from app.services.policy_discovery import (
     verify_candidates,
 )
 from app.models.notification import NotificationType
+from app.models.organization import Membership, Role
 from app.services.notifications import create_notification
+from app.services.integrations.webhook import deliver_event
 
 
 async def _set_stage(
@@ -64,6 +72,24 @@ async def _notify_creator(contract, body: str) -> None:
             user_id=creator_id,
             type=NotificationType.CONTRACT_STATUS_CHANGED,
             body=body,
+            link=f"/contracts/{contract.id}",
+        )
+
+
+async def _notify_org_admins_ready_for_review(contract) -> None:
+    """The creator alone can't act on a contract that reaches
+    under_review — approving requires the Admin role (FR-PIPE-09). Without
+    this, nobody who *can* decide is ever told a decision is needed."""
+    org_id = getattr(contract, "org_id", None)
+    if not org_id:
+        return
+
+    admins = await Membership.find(Membership.org_id == org_id, Membership.role == Role.ADMIN).to_list()
+    for admin in admins:
+        await create_notification(
+            user_id=admin.user_id,
+            type=NotificationType.CONTRACT_STATUS_CHANGED,
+            body=f'"{contract.file_name}" is ready for review',
             link=f"/contracts/{contract.id}",
         )
 
@@ -116,9 +142,55 @@ async def get_active_job_for_contract(contract_id: str) -> Optional[ProcessingJo
         updated_at = updated_at.replace(tzinfo=timezone.utc)
     age_seconds = (datetime.now(timezone.utc) - updated_at).total_seconds()
     if age_seconds > STALE_JOB_THRESHOLD_SECONDS:
+        await _fail_orphaned_job(job, contract_id)
         return None
 
     return job
+
+
+async def _extract_raw_text(contract) -> str:
+    """Fetches the originally uploaded file from MinIO and OCRs/parses it,
+    off the event loop. This used to run synchronously inside
+    `upload_contract` (FR-EXT-05/D-3): a slow OCR round-trip blocked the
+    request, and a raw `"Error: ..."` string from a failed extraction was
+    saved straight into `content` as if it were the real contract text.
+    Moving it here means it now shares the extraction stage's normal
+    running/failed lifecycle instead."""
+    if not contract.file_id:
+        raise exceptions.ExtractionFailed("No file or content available to extract")
+
+    doc_bucket = DocumentBucket(file_prefix="contracts")
+    data, filename, _content_type = await doc_bucket.get(contract.file_id)
+
+    suffix = Path(filename).suffix
+    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
+        tmp.write(data)
+        tmp_path = Path(tmp.name)
+
+    try:
+        document_extract = DocumentExtractor(get_config())
+        return await asyncio.to_thread(document_extract.extract, tmp_path)
+    finally:
+        tmp_path.unlink(missing_ok=True)
+
+
+_ORPHANED_JOB_ERROR = "Stopped responding — the worker may have crashed or lost the message."
+
+
+async def _fail_orphaned_job(job: ProcessingJob, contract_id: str) -> None:
+    """A job stuck at pending/running with no heartbeat for
+    STALE_JOB_THRESHOLD_SECONDS almost certainly means the worker that owned
+    it died or lost the message. Surface that as a real failure — on both
+    the job and the contract's matching stage — instead of leaving the
+    contract stuck looking identical to one that was simply never
+    processed (#68)."""
+    await _mark(job, status=JobStatus.FAILED, error=_ORPHANED_JOB_ERROR)
+
+    contract = await ContractRepository.get_contract_by_id(PydanticObjectId(contract_id))
+    if not contract:
+        return
+    field = "extraction" if job.job_type == JobType.EXTRACT_CLAUSES else "compliance"
+    await _set_stage(contract, field, StageStatus.FAILED, error=_ORPHANED_JOB_ERROR)
 
 
 async def run_extract_clauses_job(job_id: str, contract_id: str) -> None:
@@ -136,14 +208,39 @@ async def run_extract_clauses_job(job_id: str, contract_id: str) -> None:
     await _set_stage(contract, "extraction", StageStatus.RUNNING)
 
     try:
+        content = contract.content
+        if content is None:
+            await _mark(job, progress=15, stage_message="Extracting document text")
+            ocr_text = await _extract_raw_text(contract)
+
+            # The OCR call above can run long enough for a manual edit
+            # (PUT /contract/{id}) to have set real content in the
+            # meantime — re-check before persisting so a now-stale OCR
+            # result can never clobber content someone already saved.
+            current = await ContractRepository.get_contract_by_id(contract.id)
+            if current and current.content is not None:
+                contract = current
+                content = current.content
+            else:
+                await contract.update({"$set": {"content": ocr_text}})
+                content = ocr_text
+
         await _mark(job, progress=30, stage_message="Segmenting contract into clauses")
         # extract_clauses is a blocking LLM call — run off the event loop so
         # the NATS connection this worker holds open can keep servicing its
         # own keepalive traffic while the job runs (a call this long would
         # otherwise starve the loop and risk the server treating the
         # connection as stale).
-        result = await asyncio.to_thread(extract_clauses, contract.content or "")
+        result = await asyncio.to_thread(extract_clauses, content or "")
         clauses_data = [clause.model_dump() for clause in result.clauses]
+
+        # FR-PIPE-11: zero clauses is a failure, not a treated contract
+        # with nothing in it (NFR-01) — e.g. garbled OCR text or a
+        # near-empty document. Never let this look like success.
+        if not clauses_data:
+            raise exceptions.ExtractionFailed(
+                "No clauses could be extracted from this document — check the source file"
+            )
 
         await _mark(job, progress=80, stage_message="Saving extracted clauses")
         update_fields = {
@@ -167,8 +264,8 @@ async def run_extract_clauses_job(job_id: str, contract_id: str) -> None:
     except Exception as e:
         await contract.update({"$set": {"status": ContractStatus.PROCESSING_FAILED}})
         await _set_stage(contract, "extraction", StageStatus.FAILED, error=str(e))
-        await _mark(job, status=JobStatus.FAILED, error=f"Clause extraction failed: {e}")
-        await _notify_creator(contract, f'Clause extraction failed for "{contract.file_name}"')
+        await _mark(job, status=JobStatus.FAILED, error=f"Extraction failed: {e}")
+        await _notify_creator(contract, f'Extraction failed for "{contract.file_name}"')
 
 
 async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
@@ -197,12 +294,17 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
             progress=30,
             stage_message="Running compliance and tariff risk agents",
         )
+        # Resolve the selected policies here, on the worker's event loop —
+        # the shared Mongo/Qdrant clients can't be used from check_compliance's
+        # thread (see resolve_policy_context).
+        policy_context = await resolve_policy_context(job.policy_ids, clauses) if job.policy_ids else None
         result = await asyncio.to_thread(
             check_compliance,
             clauses=clauses,
             contract_id=contract_id,
             collection_name="company_policies",
             policy_ids=job.policy_ids,
+            policy_context=policy_context,
         )
 
         findings = [finding.model_dump() for finding in result.findings]
@@ -226,6 +328,19 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
         })
         await _set_stage(contract, "compliance", StageStatus.DONE, policy_ids=job.policy_ids)
 
+        org_id = getattr(contract, "org_id", None)
+        if org_id:
+            await deliver_event(
+                org_id,
+                "compliance.completed",
+                {
+                    "contract_id": contract_id,
+                    "file_name": contract.file_name,
+                    "compliance_score": compliance_score,
+                    "required_actions": result.required_actions,
+                },
+            )
+
         await _mark(
             job,
             status=JobStatus.COMPLETED,
@@ -245,6 +360,7 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
         await _notify_creator(
             contract, f'Compliance check finished for "{contract.file_name}": under_review'
         )
+        await _notify_org_admins_ready_for_review(contract)
     except Exception as e:
         await contract.update({"$set": {"status": ContractStatus.PROCESSING_FAILED}})
         await _set_stage(contract, "compliance", StageStatus.FAILED, error=str(e), policy_ids=job.policy_ids)

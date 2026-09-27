@@ -13,7 +13,7 @@ import { CircleNotchIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { format } from "date-fns";
 import { useInfiniteContracts } from "@/actions/hooks/use-contracts";
 import { ContractStatus } from "@/actions/contracts";
-import { getStatusColor, getStatusLabel } from "@/lib/contract-status";
+import { getStatusColor, getStatusLabel, isTreated } from "@/lib/contract-status";
 import { motion } from "motion/react";
 import { Button } from "@/components/ui/button";
 
@@ -22,12 +22,14 @@ export const Route = createFileRoute("/(app)/contracts/" as any)({
 });
 
 type ProcessingStep = "all" | "pending" | "completed" | "discarded";
+type TreatmentFilter = "all" | "treated" | "untreated";
 
 function RouteComponent() {
   useHeader("Your contracts");
   const [searchQuery, setSearchQuery] = useState("");
   const [dateFilter, setDateFilter] = useState("");
   const [processingStep, setProcessingStep] = useState<ProcessingStep>("all");
+  const [treatmentFilter, setTreatmentFilter] = useState<TreatmentFilter>("all");
 
   const {
     data,
@@ -63,7 +65,11 @@ function RouteComponent() {
       }
     }
 
-    return matchesSearch && matchesDate && matchesStatus;
+    let matchesTreatment = true;
+    if (treatmentFilter === "treated") matchesTreatment = isTreated(contract);
+    if (treatmentFilter === "untreated") matchesTreatment = !isTreated(contract);
+
+    return matchesSearch && matchesDate && matchesStatus && matchesTreatment;
   });
 
   return (
@@ -99,6 +105,19 @@ function RouteComponent() {
             <SelectItem value="discarded">Discarded</SelectItem>
           </SelectContent>
         </Select>
+        <Select
+          value={treatmentFilter}
+          onValueChange={(value) => setTreatmentFilter(value as TreatmentFilter)}
+        >
+          <SelectTrigger className="w-full sm:w-[160px]">
+            <SelectValue placeholder="Treatment" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Treated & untreated</SelectItem>
+            <SelectItem value="treated">Treated</SelectItem>
+            <SelectItem value="untreated">Untreated</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
       {/* Table */}
       <div className="border rounded-xl shadow-island bg-card overflow-hidden min-h-[calc(90vh-5rem)]">
@@ -130,6 +149,9 @@ function RouteComponent() {
                   </th>
                   <th className="text-left p-4 font-semibold text-sm text-primary">
                     Status
+                  </th>
+                  <th className="text-left p-4 font-semibold text-sm text-primary">
+                    Treatment
                   </th>
                   <th className="text-left p-4 font-semibold text-sm text-primary">
                     Created At
@@ -180,6 +202,17 @@ function RouteComponent() {
                           )}`}
                         >
                           {getStatusLabel(contract.status)}
+                        </span>
+                      </td>
+                      <td className="p-4 text-sm">
+                        <span
+                          className={`px-2 py-1 rounded-md text-xs font-medium ${
+                            isTreated(contract)
+                              ? "bg-green-500/10 text-green-600"
+                              : "bg-gray-500/10 text-gray-600"
+                          }`}
+                        >
+                          {isTreated(contract) ? "Treated" : "Untreated"}
                         </span>
                       </td>
                       <td className="p-4 text-sm">

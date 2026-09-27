@@ -1,4 +1,5 @@
 from datetime import timedelta
+import io
 import random
 import string
 import uuid
@@ -80,6 +81,29 @@ class Bucket:
             metadata={
              "filename": sanitize_filename(file.filename or object_name),
             },
+        )
+        return object_name
+
+    async def put_bytes(
+        self,
+        data: bytes,
+        content_type: str,
+        object_name: str | None = None,
+        filename: str | None = None,
+    ) -> str:
+        """Same as put(), for raw bytes that never arrived as an
+        UploadFile — e.g. a signature PNG built server-side from a data
+        URL, not a multipart upload."""
+        if object_name is None:
+            object_name = str(uuid.uuid4())
+
+        await self.client.put_object(
+            bucket_name=self.bucket_name,
+            object_name=f"{self.file_prefix}/{object_name}",
+            data=io.BytesIO(data),
+            length=len(data),
+            content_type=content_type,
+            metadata={"filename": sanitize_filename(filename or object_name)},
         )
         return object_name
 

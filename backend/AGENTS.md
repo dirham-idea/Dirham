@@ -13,7 +13,7 @@ This adds to the root [`AGENTS.md`](../AGENTS.md). Product rules live in [`docs/
 - **Errors:** raise `HTTPBaseException` subclasses from `app/exceptions.py`. They serialize as `{"error": {"message", "code", "extra_details"}}`, and the frontend parses that shape. Concurrency conflicts return 409 with `extra_details.current_version`.
 - **Activity:** call `services.activity.log_activity(...)` for user-visible actions. It maintains the hash chain, so don't write `ActivityLog` directly.
 - **Notifications:** use `services.notifications.create_notification(...)`, which checks preferences itself.
-- **AI agents:** use `think: False` via `request_params`, time-bound every call, and validate structured output. On failure, raise; never return a "compliant" or empty default (PRD NFR-01).
+- **AI agents:** build every agent with `**services.llm.agent_model_kwargs(role, reasoning)` (never `model=get_model(...)` directly) so automatic Ollama fallback applies uniformly; use `think: False`/`enable_thinking: False` unless the call site's `LLM_REASONING_*` setting says otherwise, time-bound every call, and validate structured output. On failure, raise; never return a "compliant" or empty default (PRD NFR-01).
 - **Config:** add settings to `Settings` in `app/config.py` **and** to the root `.env.example`, with a comment.
 
 ## Commands

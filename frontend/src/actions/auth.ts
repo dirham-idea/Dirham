@@ -36,3 +36,7 @@ export function logout(): Promise<{ status: string }> {
 export function me(): Promise<User> {
   return api.get<User>("/auth/me");
 }
+
+export function updateProfile(fullName: string): Promise<User> {
+  return api.patch<User>("/auth/me", { full_name: fullName });
+}

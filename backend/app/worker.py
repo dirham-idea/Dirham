@@ -20,9 +20,13 @@ from pymongo import AsyncMongoClient
 from qdrant_client import AsyncQdrantClient
 
 from app.config import settings
+from app.minio import init_minio_client
+from app.models.activity import ActivityLog
 from app.models.documentUploaded import ContractDocument
-from app.models.job import ProcessingJob
+from app.models.integrations import Integration, IntegrationSyncLog
+from app.models.job import JobStatus, ProcessingJob
 from app.models.notification import Notification, NotificationPreferences
+from app.models.organization import Invite, Membership, Organization
 from app.models.policy import Template
 from app.models.user import User
 from app.services.embedding import TextDocumentProcessor
@@ -61,20 +65,32 @@ JOB_HANDLERS = {
 }
 
 
+# Every Beanie document a job handler reads or writes, directly or through a
+# service (services/jobs.py -> log_activity, notifications, webhooks). The
+# worker is a separate process, so a model missing here is uninitialized in
+# it: ActivityLog was, and every org contract's extraction/compliance job
+# crashed on its final log_activity with "AttributeError: org_id" and was
+# redelivered forever. Covered by tests/unit/test_worker_models.py.
+WORKER_DOCUMENT_MODELS = [
+    ActivityLog,
+    Notification,
+    NotificationPreferences,
+    Template,
+    ContractDocument,
+    User,
+    ProcessingJob,
+    Organization,
+    Membership,
+    Invite,
+    Integration,
+    IntegrationSyncLog,
+]
+
+
 async def init_db() -> None:
     mongo_client: AsyncMongoClient = AsyncMongoClient(settings.MONGO_URI)
     mongo_db = mongo_client[settings.MONGO_DB]
-    await init_beanie(
-        database=mongo_db,
-        document_models=[
-            Notification,
-            NotificationPreferences,
-            Template,
-            ContractDocument,
-            User,
-            ProcessingJob,
-        ],
-    )
+    await init_beanie(database=mongo_db, document_models=WORKER_DOCUMENT_MODELS)
 
 
 async def _heartbeat_in_progress(msg) -> None:
@@ -101,6 +117,16 @@ async def handle_message(msg, semaphore: asyncio.Semaphore) -> None:
                 await msg.ack()
                 return
 
+            # The worker pre-fetches a batch and keeps every message "in
+            # progress" while they wait their turn, so a restart hands the
+            # whole batch back — including jobs that already finished. Re-running
+            # one repeats a paid LLM call and can overwrite newer results.
+            existing = await ProcessingJob.get(data["job_id"])
+            if existing and existing.status in (JobStatus.COMPLETED, JobStatus.FAILED):
+                print(f"Skipping redelivered {job_type} job {data['job_id']}: already {existing.status.value}")
+                await msg.ack()
+                return
+
             contract_id = data.get("contract_id")
             print(f"Processing {job_type} job {data['job_id']}" + (f" for contract {contract_id}" if contract_id else ""))
             await handler(data["job_id"], contract_id)
@@ -124,6 +150,15 @@ async def main() -> None:
     # compliance checks (which always run here, never in the web process)
     # silently retrieve zero policy clauses from Qdrant (PRD D-1).
     await TextDocumentProcessor.init(AsyncQdrantClient(url=settings.QDRANT_URL, port=6333))
+    # Same reason: the extraction job now fetches the originally uploaded
+    # file back out of MinIO to OCR/parse it (#53), which needs the bucket
+    # client this worker process never had before.
+    await init_minio_client(
+        minio_host=settings.MINIO_HOST,
+        minio_port=settings.MINIO_PORT,
+        minio_root_user=settings.MINIO_ROOT_USER,
+        minio_root_password=settings.MINIO_ROOT_PASSWORD,
+    )
 
     nc = await nats.connect(settings.NATS_URL)
     js = nc.jetstream()

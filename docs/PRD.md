@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | Derham: AI-assisted contract lifecycle management (CLM) |
-| **Version** | 3.0 |
+| **Version** | 3.3 |
 | **Last updated** | 2026-09-27 |
 | **Source of truth** | This file defines **what** Derham must do. **Progress lives only in GitHub issues** (open = to do, closed = done). This PRD never tracks issue or implementation status. If an issue and this PRD disagree, this PRD wins until someone updates it. |
 | **Repo** | `wailbentafat/Contract-Lifecycle-Management` |
@@ -70,8 +70,8 @@ Derham exists to make each review **fast** (automatic extraction and checking), 
 
 Agents must **not** build these unless this section is changed first:
 
-- **N-1 Real-time co-editing** (character-level merge, CRDT or OT). FR-COL-07 covers conflict detection and presence only.
-- **N-2 E-signature capture.** `signed` is a status a human sets; Derham does not collect signatures.
+- ~~N-1 Real-time co-editing (character-level merge, CRDT or OT)~~ **Superseded (v3.3, FR-COL-08..10).** Product direction changed: Derham now supports live CRDT-based co-editing of contract content with real collaborator cursors, replacing the plain-text editor. FR-COL-07's stale-version conflict prompt (#81) remains for the reconnect/offline-edit case, which CRDT sync alone doesn't cover. Still out of scope: office-suite-grade rich-text OT (tables, images, complex formatting) — the collaborative editor covers the existing plain-text/lightweight-markdown contract body only.
+- ~~N-2 E-signature capture~~ **Superseded (v3.2, FR-SIGN).** Product direction changed: Derham now captures a real signature (drawn or typed) as part of the `signed` transition. See §8.13.
 - **N-3 Legal advice.** Findings are decision support, and the UI must not present them as legal opinion.
 - **N-4 Blockchain anchoring as a shipped claim.** Never show a "Blockchain Verified" claim that isn't real. Anchoring is optional future work (FR-AUD-05) and must never be shown unless it has actually been verified.
 - **N-5 Multi-currency, tax or usage-metered billing.**
@@ -131,6 +131,7 @@ Agents must **not** build these unless this section is changed first:
 |  FR-PIPE-08 | THE SYSTEM SHALL let the contracts list and dashboard filter and badge contracts as treated or untreated. |
 |  FR-PIPE-09 | WHEN compliance completes THE SYSTEM SHALL set the business status to `under_review` at most. `approved`, `rejected` and `signed` SHALL come only from a human, through the status endpoint or the approval workflow (FR-COL-06). |
 |  FR-PIPE-10 | Every contract- and job-scoped endpoint (`GET /contract/`, `GET /contract/{id}`, `/file`, `/extract-clauses`, `/compliance-check`, `/retry`, `PUT /{id}/status`, `/jobs/{id}` and `/stream`, `/presence/*`, `PUT /comments/{id}/resolve`) SHALL check the caller's role in the contract's org: Viewer to read, Editor to run or edit, and a status change SHALL follow FR-PIPE-09. The list SHALL return only the caller's orgs. Contracts without `org_id` SHALL NOT bypass the check. |
+|  FR-PIPE-11 | WHEN clause extraction completes with zero clauses THE SYSTEM SHALL mark the extraction stage `failed` (never `done`) with a clear error, and SHALL NOT advance the contract's business status — an empty result is a failure, not a treated contract with nothing in it (NFR-01). |
 
 ### 8.2 Extraction & segmentation — `FR-EXT`
 
@@ -168,15 +169,17 @@ Agents must **not** build these unless this section is changed first:
 | ID | Requirement |
 |---|---|
 |  FR-AI-01 | WHILE a user edits contract text THE SYSTEM SHALL stream 3–5 typed, scored clause suggestions (`add / modify / improve …`). |
-|  FR-AI-02 | THE SYSTEM SHALL build every model through one factory (`get_model(role)`) that honors `LLM_PROVIDER ∈ {ollama, openai-compatible (groq, vllm, lmstudio, openrouter), openai, anthropic, google}`. No agent constructs `Ollama(...)` directly. |
+|  FR-AI-02 | THE SYSTEM SHALL build every model through one factory (`get_model(role, reasoning)`) that honors `LLM_PROVIDER ∈ {ollama, brev, openai-compatible (groq, vllm, lmstudio, openrouter), openai, anthropic, google}`. No agent constructs `Ollama(...)` directly. |
 |  FR-AI-03 | THE SYSTEM SHALL remove the stub `gemini_pro_connector` and the unauthenticated `/agno` AgentOS mount from the production path. |
 |  FR-AI-04 | WHEN the model is unreachable, times out, or returns invalid output THE SYSTEM SHALL raise a typed error (`LLMUnavailable`, `LLMTimeout`, `LLMInvalidOutput`) that maps to 502/504 with a machine-readable code. Suggestions SHALL NOT silently return `[]`. |
-|  FR-AI-05 | THE SYSTEM SHALL expose `GET /health/llm` (provider, model, embed model, reachability, Qdrant). The UI SHALL disable AI actions, with an explanation, while it is unhealthy. |
+|  FR-AI-05 | THE SYSTEM SHALL expose `GET /health/llm` (provider, model, embed model, reachability, Qdrant, and the primary/fallback/active provider breakdown). The UI SHALL disable AI actions, with an explanation, while it is unhealthy. |
 |  FR-AI-06 | THE SYSTEM SHALL apply the same timeout and `think: False` hardening to the segmenter as to the other agents. |
 |  FR-AI-07 | WHEN a user regenerates a clause THE SYSTEM SHALL show an old-vs-new diff with **Confirm & Save / Discard**, persist it only on confirm via `PATCH /contract/{id}/clauses/{clause_id}`, bump the version, log activity, and mark compliance stale. Discard SHALL NOT write anything. |
 |  FR-AI-08 | The Copilot panel SHALL show only backend data: the clause's real findings (from `risks[].affected_clauses`) and backend-generated rewrites. No local heuristics, invented risk levels or fake progress delays (`lib/ai-copilot-engine.ts` removed). |
 |  FR-AI-09 | THE SYSTEM SHALL log per-agent latency, model and errors with structured logging, not `print()`. |
 |  FR-AI-10 | WHEN a user asks the AI Chat a question THE SYSTEM SHALL answer only from retrieved context (the selected contract's clauses, findings and selected policies, or else the caller's own policy library), stream the answer, and return server-built sources limited to clauses and policies that were actually retrieved and cited. WHEN the context doesn't cover the question THE SYSTEM SHALL say so. It SHALL NOT show invented sources or confidence scores, and SHALL enforce contract access (Viewer or higher). |
+|  FR-AI-11 | WHEN `LLM_PROVIDER=brev` THE SYSTEM SHALL send every agent and streaming call to the Brev vLLM endpoint, with per-call reasoning effort, and WHEN it is unreachable SHALL fall back automatically to `LLM_FALLBACK_PROVIDER` (default local Ollama), logging each switch. With no fallback available it SHALL raise `LLMUnavailable`. Model reasoning SHALL never be stored or shown as a result. |
+|  FR-AI-12 | THE SYSTEM SHALL provide Brev lifecycle commands (`brev-env/-up/-tunnel/-status/-smoke/-down`), GPU profiles (`a6000`, `a100`, `h100`), an idle guard (`BREV_IDLE_MINUTES`, default 30; `BREV_MAX_HOURS`, default 12) and a local spend ledger checked against `BREV_BUDGET_USD`. |
 
 ### 8.6 Auth & onboarding — `FR-AUTH`
 
@@ -196,7 +199,10 @@ Agents must **not** build these unless this section is changed first:
 |  FR-COL-04 | THE SYSTEM SHALL keep a per-contract activity feed in which every entry stores `SHA-256(prev_hash + fields)`. `GET /activity/verify` (Admin) SHALL report the first broken entry. |
 |  FR-COL-05 | THE SYSTEM SHALL deliver in-app notifications for @mentions (only to users with access), status changes, role changes, reviewer assignment and decisions. It SHALL check stored preferences *before* creating a notification. |
 |  FR-COL-06 | An Editor SHALL assign a reviewer. Only that reviewer SHALL decide (approve / request changes, with an optional note), and only once. This decision is separate from the AI status. |
-|  FR-COL-07 | WHEN a save carries a stale `version` THE SYSTEM SHALL reject it with 409 (`current_version`). THE SYSTEM SHALL show live edit presence over SSE. |
+|  FR-COL-07 | WHEN a save carries a stale `version` THE SYSTEM SHALL reject it with 409 (`current_version`, plus the current content so the caller can resolve without reloading blind). THE SYSTEM SHALL show live edit presence over SSE. This covers the reconnect/offline-edit case; while a session is live in the collaborative editor (FR-COL-08), concurrent edits merge automatically and this conflict path does not fire. |
+|  FR-COL-08 | THE SYSTEM SHALL support real-time collaborative editing of a contract's content: multiple connected editors' changes SHALL merge automatically (CRDT) without a conflict prompt, replacing the plain-text editor with a CRDT-bound editor. |
+|  FR-COL-09 | THE SYSTEM SHALL show each connected collaborator's live cursor position and selection (name and a distinct color) via the CRDT awareness protocol. |
+|  FR-COL-10 | A live collaborative session SHALL still produce a `ContractVersion` snapshot (FR-AUD-02) at each save checkpoint (autosave or explicit save), preserving version history and the real content hash/diff/author — collaborative editing changes *when* a save happens, not what a save records. |
 
 ### 8.8 Contract detail page — `FR-UI`
 
@@ -244,6 +250,13 @@ Agents must **not** build these unless this section is changed first:
 |  FR-BILL-02 | THE SYSTEM SHALL gate plans on the server. An over-limit action returns 402/403 `upgrade_required`, which the UI renders as a paywall. |
 |  FR-BILL-03 | Return pages SHALL reconcile via `GET /billing/subscription` and SHALL NOT trust query parameters. |
 
+### 8.13 Signing & document export — `FR-SIGN`
+
+| ID | Requirement |
+|---|---|
+|  FR-SIGN-01 | WHEN an Editor or Admin moves an `approved` contract to `signed` THE SYSTEM SHALL require a captured signature (drawn on a canvas, or typed and rendered) from the signer. THE SYSTEM SHALL store the signature image, the signer's identity, and a timestamp immutably alongside that transition — once captured, a signature SHALL NOT be edited or replaced. |
+|  FR-SIGN-02 | THE SYSTEM SHALL let a user export a contract as a paginated PDF containing its content, key metadata (title, version, status), and — once `signed` — the captured signature block with signer name and timestamp. |
+
 ---
 
 ## 9. Non-functional requirements
@@ -255,11 +268,12 @@ Agents must **not** build these unless this section is changed first:
 |  NFR-03 **Secrets** | No secrets in git, the frontend bundle or logs. `.env` is untracked, and `.env.example` is the template. |
 |  NFR-04 **Local-first** | The full stack SHALL run on one machine with `make setup && make up`. Hosted AI providers are optional. |
 |  NFR-05 **Throughput** | One LLM job at a time per worker, which keeps the host from overheating. Throughput scales by adding workers or a separate GPU host, not by running jobs concurrently on one Ollama. |
-|  NFR-06 **Latency** | Suggestions: first streamed item < 10 s on the 7B model. Compliance: < 5 min for a 30-clause contract on the 14B model. |
+|  NFR-06 **Latency** | Suggestions: first streamed item < 10 s on the 7B model, < 3 s on Brev's `a100` tier. Compliance: < 5 min for a 30-clause contract on the 14B model, < 3 min on Brev's `a100` tier with `medium` reasoning. Extraction of 20 clauses: < 60 s on Brev's `a100` tier. |
 |  NFR-07 **Accessibility & responsiveness** | Keyboard reachable. Metric cards collapse to 2 columns on tablet. |
 |  NFR-08 **CI safety** | Every PR SHALL pass `make check` (backend critical lint + import smoke test, frontend typecheck + build, compose config) and `make test`. |
 |  NFR-10 **Tests** | Every backend change SHALL ship unit and/or integration tests (`backend/tests/`, real MongoDB, run in CI). LLM-dependent behavior is NOT tested; agents are stubbed at their boundary. The frontend has no tests by design. |
 |  NFR-09 **i18n** | Clause extraction handles Arabic/RTL. The UI is English only for now. |
+|  NFR-11 **Cost** | $100 of NVIDIA Brev credits SHALL cover a 4-day to 1-week demo push using the default profiles. No profile SHALL include multi-GPU types or types above $3.30/hr. |
 
 ## 10. Architecture, stack & constraints
 
@@ -272,20 +286,23 @@ backend  (FastAPI · Beanie/Mongo · agno agents)                               
    ├── Qdrant 1.15      policy clause vectors (collection template_clauses_1, 768-dim)
    ├── NATS JetStream   job queue ──► worker (python -m app.worker, 1 job at a time)
    ├── Ollama (host)    qwen3:14b · qwen2.5:7b · nomic-embed-text
+   ├── NVIDIA Brev      optional primary LLM — Qwen3.8-27B-FP8 via vLLM (a6000/a100/h100), auto-fallback to Ollama
    └── NVIDIA NIM       hosted OCR for scans
 ```
 
-**Model layer:** every agent is built through `services/llm.py`'s `get_model(role)` factory (FR-AI-02), which honors `LLM_PROVIDER`. `role="primary"` (extraction, compliance) vs `role="fast"` (suggestions, classifier) only changes which Ollama model id is picked today; hosted providers use one configured model for both.
+**Model layer:** every agent is built through `services/llm.py`'s `get_model(role, reasoning)` factory (FR-AI-02), which honors `LLM_PROVIDER`. `role="primary"` (extraction, compliance) vs `role="fast"` (suggestions, classifier) only changes which Ollama/Brev model id is picked today; hosted providers use one configured model for both. Every `Agent(...)` is built via `agent_model_kwargs(role, reasoning)`, which adds agno's `FallbackConfig` so a Brev/hosted failure falls back to `LLM_FALLBACK_PROVIDER` (default Ollama) automatically (FR-AI-11).
 
 | Role | Setting | Default | Where |
 |---|---|---|---|
-| Extraction and compliance agents | `OLLAMA_MODEL` | `qwen3:14b` | `services/segmenter.py`, `services/compliance_check.py` |
-| Suggestions and classifier | `SUGGESTIONS_OLLAMA_MODEL` | `qwen2.5:7b` | `services/suggestions.py`, `segmenter.classify_category` |
+| Extraction and compliance agents | `OLLAMA_MODEL` (Ollama) / `BREV_LLM_MODEL` (Brev) | `qwen3:14b` / `qwen3.8-27b` | `services/segmenter.py`, `services/compliance_check.py` |
+| Suggestions and classifier | `SUGGESTIONS_OLLAMA_MODEL` (Ollama) / `BREV_LLM_MODEL` (Brev) | `qwen2.5:7b` / `qwen3.8-27b` | `services/suggestions.py`, `segmenter.classify_category` |
 | Embeddings (always Ollama, regardless of `LLM_PROVIDER`) | `OLLAMA_EMBED_MODEL` | `nomic-embed-text` (must be 768-dim) | `services/embedding.py` |
-| Endpoint | `OLLAMA_BASE_URL` (+ optional `OLLAMA_API_KEY`) | `http://host.docker.internal:11434` | every Ollama agent |
+| Ollama endpoint | `OLLAMA_BASE_URL` (+ optional `OLLAMA_API_KEY`) | `http://host.docker.internal:11434` | every Ollama agent |
+| Brev endpoint | `BREV_LLM_BASE_URL` / `BREV_LLM_API_KEY` | `http://host.docker.internal:8001/v1` (via `brev port-forward`) | every Brev agent |
+| Per-call reasoning | `LLM_REASONING_{EXTRACTION,CLASSIFIER,SUGGESTIONS,COMPLIANCE,REGENERATION}` | `off`/`off`/`off`/`medium`/`low` | Brev only — ignored by Ollama |
 | OCR | `NVIDIA_NIM_API_KEY` | — | `services/extractor.py` |
 
-`LLM_PROVIDER ∈ {ollama, openai-compatible, openai, anthropic, google}`; `openai-compatible` covers Groq/vLLM/LM Studio/OpenRouter via `GROQ_API_KEY`/`GROQ_MODEL`/`GROQ_BASE_URL`. Streaming suggestions (`/suggestions/generate/stream`) still requires `LLM_PROVIDER=ollama` — it talks to the raw `ollama` client directly for NDJSON, not through the factory.
+`LLM_PROVIDER ∈ {ollama, brev, openai-compatible, openai, anthropic, google}`; `openai-compatible` covers Groq/vLLM/LM Studio/OpenRouter via `GROQ_API_KEY`/`GROQ_MODEL`/`GROQ_BASE_URL`. Streaming suggestions (`/suggestions/generate/stream`) work with `LLM_PROVIDER ∈ {ollama, brev, openai-compatible}` — Ollama via the raw `ollama` client, the other two via `openai.AsyncOpenAI(stream=True)`.
 
 **Constraints**
 
@@ -294,6 +311,7 @@ backend  (FastAPI · Beanie/Mongo · agno agents)                               
 - **Jobs:** long AI work runs as a JetStream job, never inline in a request.
 - **Status handling:** business status and pipeline state are separate. Never write `rejected` on a pipeline error.
 - **Embeddings:** changing the embedding model or dimension means recreating the Qdrant collection and re-indexing every policy.
+- **NVIDIA Brev:** contract text sent to Brev goes to an org-controlled GPU instance only (never a third-party model API). Request logging stays off on the instance, and the instance's disk is destroyed on `make brev-down`.
 
 ## 11. Key entities
 
@@ -316,6 +334,7 @@ backend  (FastAPI · Beanie/Mongo · agno agents)                               
 | Worker crash mid-job | The job is treated as stale after 15 min and JetStream redelivers it (max 3). | Automatic, or manual retry. |
 | Stale save | 409 with `current_version`, plus a reload prompt. | Reload and re-apply. |
 | Activity row tampered | `/activity/verify` returns the first broken entry. | Investigate. The record is evidence. |
+| Clause extraction finds zero clauses | Extraction stage → `failed` with a clear error. Business status does NOT advance. | Retry, or check the source document is actually parseable. |
 
 ## 13. Roadmap & milestones
 
@@ -323,7 +342,7 @@ Order matters. Derham's value is *trustworthy* review, so the AI has to stop lyi
 
 | Milestone | Scope | Why this order |
 |---|---|---|
-| **M1 Truthful AI** (P0) | FR-AI-02..06, FR-AI-09, FR-COMP-02, FR-COMP-05, FR-EXT-05, NFR-01 | Every other feature shows AI output, so it must never be silently wrong. |
+| **M1 Truthful AI** (P0) | FR-AI-02..06, FR-AI-09, FR-AI-11, FR-AI-12, FR-COMP-02, FR-COMP-05, FR-EXT-05, NFR-01, NFR-11 | Every other feature shows AI output, so it must never be silently wrong. |
 | **M2 Treatment lifecycle & tenancy** (P0) | FR-PIPE-06..10, FR-COMP-03, NFR-02 | Cross-org access and AI auto-approval are critical. The detail page and dashboard need one truthful state. |
 | **M3 Real AI assistance** (P1) | FR-AI-07, FR-AI-08, FR-AI-10, FR-COMP-06 | Assistant surfaces must be real and grounded, and legal text must never change without confirmation. The Copilot's grounding is reused by the AI Chat. |
 | **M4 Detail page & settings** (P1) | FR-UI-*, FR-SET-03..04 | Polish on top of truthful data. |
@@ -350,12 +369,16 @@ These are measured after launch; they are not release gates.
 | Q-1 | Which hosted provider do we support first behind `LLM_PROVIDER`: Groq (already in config) or an OpenAI-compatible endpoint in general? | Team | Open |
 | Q-2 | Copilot panel and AI Chat: wire them to the backend suggestions agent, or hide them until then? | Team | Resolved 2026-09-27: **option B**, make both real. The Copilot shows real findings and backend rewrites (FR-AI-08); AI Chat becomes a contract- and policy-grounded assistant with verified citations (FR-AI-10). |
 | Q-3 | Rule engine: wire it in as a deterministic pre-check that complements the LLM, or delete it? | Team | Open |
-| Q-4 | Delete the vendored `backend/blockchain/fabric-samples` and the dead services (`services/{classifier,compliance_with_prompt,consistency_checker,fabric}.py`, `repositories/{risk_repo,templates_repo}.py`, `api/risk.py`, empty `api/analytics.py`)? | Team | Open |
+| Q-4 | Delete the vendored `backend/blockchain/fabric-samples` and the dead services (`services/{classifier,compliance_with_prompt,consistency_checker}.py`, `repositories/{risk_repo,templates_repo}.py`, `api/risk.py`, empty `api/analytics.py`)? | Team | Open. `services/fabric.py` resolved 2026-09-27 (#48): deleted, no real anchoring built (FR-AUD-05 stays optional/future); the hash chain's internal-only guarantee is now shown in the `/activity/verify` response and the Activity tab, not just a code comment. |
 
 ## 16. Changelog
 
 | Date | Version | Change |
 |---|---|---|
+| 2026-09-27 | 3.4 | NVIDIA Brev added as the primary LLM backend option (#63): amended FR-AI-02 (`brev` in `LLM_PROVIDER`) and FR-AI-05 (`/health/llm` reports primary/fallback/active); new FR-AI-11 (per-call reasoning, automatic Ollama fallback, never a silent empty result) and FR-AI-12 (Brev lifecycle commands, GPU profiles, idle guard, spend ledger); NFR-06 gained per-tier latency targets; new NFR-11 (Cost: $100 of credits covers a 4-day-to-1-week demo push, no profile above $3.30/hr or multi-GPU). Verified live against a real Brev instance before merge (issue #63 §8; evidence in PR #76). |
+| 2026-09-27 | 3.3 | Product direction change: N-1 (no real-time co-editing) is superseded — user explicitly requested live collaborator cursors after seeing #81's conflict-resolution UI, and confirmed the full CRDT build (not a scoped-down cursor-only approximation) after a feasibility review flagged the real cost (editor replacement, new WebSocket/broadcast infra, largely retiring FR-COL-07's conflict path for live sessions). New FR-COL-08 (CRDT merge, replacing the plain-text editor), FR-COL-09 (live cursor/selection via CRDT awareness), FR-COL-10 (save checkpoints still produce a `ContractVersion`, FR-AUD-02). FR-COL-07 reworded: still covers the reconnect/offline-edit conflict case, no longer the common concurrent-editing case. |
+| 2026-09-27 | 3.2 | Product direction change: N-2 (no e-signature capture) is superseded — new §8.13 `FR-SIGN` adds real signature capture on the `signed` transition (FR-SIGN-01) and paginated signed-PDF export (FR-SIGN-02). Also added FR-PIPE-11: zero-clause extraction results must fail loudly (`failed`, not `done`), not silently advance the contract as if it were treated — a real NFR-01 violation found in production. |
+| 2026-09-27 | 3.1 | Q-4 partially resolved: `services/fabric.py` (unwired blockchain stub) deleted rather than wired up (#48). No real anchoring built — FR-AUD-05 stays optional/future work. The activity hash chain's internal-only guarantee is now user-visible (`/activity/verify` response, Activity tab), not just a code comment. |
 | 2026-09-27 | 3.0 | The PRD is now requirements-only. Removed every status marker and Issue/PR column, the known-defects list and the issue ↔ requirement traceability. Progress is tracked only in GitHub issues, which cite requirement IDs. Finishing an issue no longer requires a PRD edit. Sections renumbered. |
 | 2026-09-27 | 2.3 | Synced with shipped work: #27 closed. M1 shipped for the AI agents: `get_model(role)` factory (FR-AI-02), stub connector and `/agno` removed (FR-AI-03), typed LLM errors (FR-AI-04), `GET /health/llm` and UI gating (FR-AI-05), segmenter hardening (FR-AI-06), structured logging (FR-AI-09). FR-COMP-02 (D-1) and FR-COMP-05 (D-2) marked shipped. OCR remainder (FR-EXT-05, D-3) moved to new issue #53. NFR-01 stays partial until #53 lands. D-9 reworded: partial results can't auto-approve anymore, but the AI still approves on its own (#50). Q-2 resolved (option B: make both AI surfaces real): FR-AI-08 rewritten for the Copilot (#26), new FR-AI-10 for AI Chat (#56), new defect D-12 (fabricated sources and confidence), M3 renamed "Real AI assistance". |
 | 2026-09-27 | 2.2 | Synced with the reorganized tracker: #25 → #50 (backend) and #51 (UI); #23 → #47/#48/#49; #19 and #28 closed. Critical issue bodies rewritten against this PRD. |

@@ -25,31 +25,6 @@ class OCRConfig:
 
 
 @dataclass
-class LLMConfig:
-    """Configuration for LLM services."""
-    gemini_api_key: Optional[str] = None
-    gemini_model: str = "gemini-2.5-flash"
-    
-    
-    openai_api_key: Optional[str] = None
-    openai_model: str = "gpt-4o"
-    
-    
-    anthropic_api_key: Optional[str] = None
-    anthropic_model: str = "claude-3-haiku-20240307"
-    
-    
-    groq_api_key: Optional[str] = None
-    groq_model: str = "openai/gpt-oss-120b"
-    
-    
-    temperature: float = 0.2
-    max_output_tokens: int = 2048
-    top_p: float = 0.95
-    top_k: int = 40
-
-
-@dataclass
 class ExtractionConfig:
     """Configuration for document extraction."""
     output_dir: Path = Path("./extracted_data")
@@ -61,50 +36,29 @@ class Config:
     
     def __init__(self):
         self.ocr = OCRConfig()
-        self.llm = LLMConfig()
         self.extraction = ExtractionConfig()
         self._load_from_env()
-    
+
     def _load_from_env(self):
         """Load configuration from environment variables."""
-        self.llm.gemini_api_key = os.getenv('GEMINI_API_KEY')
-        self.llm.openai_api_key = os.getenv('OPENAI_API_KEY')
-        self.llm.anthropic_api_key = os.getenv('ANTHROPIC_API_KEY')
-        self.llm.groq_api_key = os.getenv('GROQ_API_KEY')
-        
         output_dir = os.getenv('OUTPUT_DIR')
         if output_dir:
             self.extraction.output_dir = Path(output_dir)
-    
+
     def validate(self) -> bool:
         """Validate configuration."""
-        has_llm_key = any([
-            self.llm.gemini_api_key,
-            self.llm.openai_api_key,
-            self.llm.anthropic_api_key,
-            self.llm.groq_api_key
-        ])
-        
-        if not has_llm_key:
-            print("Warning: No LLM API key configured. Set GEMINI_API_KEY, OPENAI_API_KEY, ANTHROPIC_API_KEY, or GROQ_API_KEY")
-        
         return True
-    
+
     @classmethod
     def from_dict(cls, config_dict: dict) -> 'Config':
         """Create config from dictionary."""
         config = cls()
-        
+
         if 'ocr' in config_dict:
             for key, value in config_dict['ocr'].items():
                 if hasattr(config.ocr, key):
                     setattr(config.ocr, key, value)
-        
-        if 'llm' in config_dict:
-            for key, value in config_dict['llm'].items():
-                if hasattr(config.llm, key):
-                    setattr(config.llm, key, value)
-        
+
         if 'extraction' in config_dict:
             for key, value in config_dict['extraction'].items():
                 if hasattr(config.extraction, key):
@@ -156,6 +110,11 @@ class Settings(BaseSettings):
     CHROMA_PERSIST_DIR: str = "./data/chroma"
     CHROMA_COLLECTION_NAME: str = "contract_templates"
     LLM_PROVIDER: str = "ollama"
+    # ollama | none — who every agent falls back to when LLM_PROVIDER's
+    # primary is unreachable (FR-AI-11). "ollama" is the default so a
+    # Brev-configured deploy never goes fully dark; "none" surfaces a
+    # typed LLMUnavailable instead of silently degrading (NFR-01).
+    LLM_FALLBACK_PROVIDER: str = "ollama"
     OPENAI_API_KEY: Optional[str] = None
     ANTHROPIC_API_KEY: Optional[str] = None
     GOOGLE_API_KEY: Optional[str] = None
@@ -175,6 +134,40 @@ class Settings(BaseSettings):
     SUGGESTIONS_OLLAMA_MODEL: str = "qwen2.5:7b"
     OLLAMA_EMBED_MODEL: str = "nomic-embed-text"
     NVIDIA_NIM_API_KEY: Optional[str] = None
+
+    # --- NVIDIA Brev (vLLM, OpenAI-compatible) ------------------------------
+    # The org's own GPU instance, reached through `brev port-forward`
+    # (see scripts/brev.sh). Never printed/logged (NFR-03) — see
+    # api/health.py, which reports reachability only, never the key.
+    BREV_LLM_BASE_URL: str = "http://host.docker.internal:8001/v1"
+    BREV_LLM_API_KEY: Optional[str] = None
+    BREV_LLM_MODEL: str = "qwen3.8-27b"
+    # Thinking calls on the cheapest (a6000) tier are slower than the
+    # general LLM_TIMEOUT, so Brev gets its own ceiling.
+    BREV_LLM_TIMEOUT: int = 300
+    # A cached GET /v1/models probe (services/llm.py) uses this TTL so a
+    # known-down Brev doesn't pay a connect timeout on every single call.
+    BREV_HEALTH_PROBE_TTL: int = 30
+
+    # Per-call-site reasoning effort sent as chat_template_kwargs to Qwen3.8
+    # (off | low | medium | xhigh). Ignored by Ollama (which always runs
+    # with think: False) — only meaningful for LLM_PROVIDER=brev.
+    LLM_REASONING_EXTRACTION: str = "off"
+    LLM_REASONING_CLASSIFIER: str = "off"
+    LLM_REASONING_SUGGESTIONS: str = "off"
+    LLM_REASONING_COMPLIANCE: str = "medium"
+    LLM_REASONING_REGENERATION: str = "low"
+
+    # --- Brev instance lifecycle (scripts/brev.sh only; the app never reads
+    # these — they exist so .env is the single source of truth) -----------
+    BREV_PROFILE: str = "a100"
+    BREV_INSTANCE_NAME: str = "derham-llm"
+    BREV_HF_MODEL: str = "Qwen/Qwen3.8-27B-FP8"
+    BREV_HF_REVISION: str = "017b9c7af6b5689d5dd426a76e0bc077eb5ca20a"
+    BREV_VLLM_IMAGE: str = "vllm/vllm-openai:v0.29.0"
+    BREV_IDLE_MINUTES: int = 30
+    BREV_MAX_HOURS: int = 12
+    BREV_BUDGET_USD: int = 100
     LLM_TEMPERATURE: float = 0.1
     LLM_MAX_TOKENS: int = 2000
     # Applied as the model-level request timeout in services/llm.py.
@@ -199,21 +192,21 @@ class Settings(BaseSettings):
     ZR_EXPRESS_KEY: Optional[str] = None
     GOOGLE_EMBEDDING_API_KEY: Optional[str] = None
     EMBEDDING_MODEL:str="gemini-embedding-001"
+    # --- Integrations (FR-INT, #20) --------------------------------------
+    # Fernet key encrypting integration secrets (webhook signing secrets,
+    # HubSpot OAuth tokens) at rest. If unset, a random key is generated at
+    # process startup (services/integrations/crypto.py) — fine for dev, but
+    # it means stored credentials become undecryptable after a restart, so
+    # production must set a real one: `python -c "from cryptography.fernet
+    # import Fernet; print(Fernet.generate_key().decode())"`.
+    INTEGRATION_ENCRYPTION_KEY: Optional[str] = None
+    HUBSPOT_CLIENT_ID: Optional[str] = None
+    HUBSPOT_CLIENT_SECRET: Optional[str] = None
+    HUBSPOT_REDIRECT_URI: str = "http://localhost:8000/integrations/hubspot/callback"
     model_config = SettingsConfigDict(
         case_sensitive=True,
-        extra="allow",  
+        extra="allow",
     )
-    
-    def model_post_init(self, __context) -> None:
-        """Post-initialization to set up API keys based on provider."""
-        # If using Groq provider, use GROQ_API_KEY for OpenAI client compatibility
-        if self.LLM_PROVIDER == "groq" and self.GROQ_API_KEY:
-            # Set OPENAI_API_KEY to GROQ_API_KEY for OpenAI-compatible clients
-            if not self.OPENAI_API_KEY:
-                self.OPENAI_API_KEY = self.GROQ_API_KEY
-            # Also set in environment for clients that read from env
-            os.environ['OPENAI_API_KEY'] = self.GROQ_API_KEY
-        return super().model_post_init(__context) if hasattr(super(), 'model_post_init') else None
 
 
 settings = Settings()

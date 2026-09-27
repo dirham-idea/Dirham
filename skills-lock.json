@@ -49,12 +49,6 @@
       "skillPath": "skills/multi-stage-dockerfile/SKILL.md",
       "computedHash": "698bf93a84dae18fd7bd0b1d35c21427307fde78fbdf4624be9726f5f98189ca"
     },
-    "nemo-rl-brev-etiquette": {
-      "source": "nvidia/skills",
-      "sourceType": "github",
-      "skillPath": "skills/nemo-rl-brev-etiquette/SKILL.md",
-      "computedHash": "eb109ae913352bef976d3a2f061be232f73fd17b135a8030ed12cae4f9ed7c3a"
-    },
     "pr-writer": {
       "source": "getsentry/skills",
       "sourceType": "github",

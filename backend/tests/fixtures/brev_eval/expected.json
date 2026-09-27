@@ -1,0 +1,106 @@
+{
+  "_about": "Synthetic accuracy eval for PRD FR-AI-11 / issue #63 §8.5. Scored by backend/scripts/brev_eval.py against a live model; never run in CI (no LLM in tests).",
+  "policies": [
+    {
+      "name": "Payment Terms Policy",
+      "country": "Global",
+      "policy_type": "Finance",
+      "description": "Maximum payment term for invoices.",
+      "clauses": [
+        {
+          "title": "Maximum payment term",
+          "text": "Every invoice must be payable no later than thirty (30) days after it is received. A payment term longer than 30 days is not allowed.",
+          "numeric_limits": {"max_payment_days": 30},
+          "mandatory": true
+        }
+      ]
+    },
+    {
+      "name": "Liability Cap Policy",
+      "country": "Global",
+      "policy_type": "Legal",
+      "description": "Supplier liability must be capped.",
+      "clauses": [
+        {
+          "title": "Liability cap",
+          "text": "A supplier's total liability must be capped at no more than the fees paid in the preceding twelve (12) months. Unlimited liability is prohibited.",
+          "numeric_limits": {"max_liability_months_of_fees": 12},
+          "mandatory": true
+        }
+      ]
+    },
+    {
+      "name": "Confidentiality Policy",
+      "country": "Global",
+      "policy_type": "Legal",
+      "description": "Minimum survival of confidentiality obligations.",
+      "clauses": [
+        {
+          "title": "Confidentiality survival",
+          "text": "Confidentiality obligations must survive for at least three (3) years after the agreement terminates or expires.",
+          "numeric_limits": {"min_confidentiality_survival_years": 3},
+          "mandatory": true
+        }
+      ]
+    }
+  ],
+  "contracts": [
+    {
+      "file": "contract_en.txt",
+      "name": "brev-eval Master Services Agreement (EN)",
+      "category": "Commercial",
+      "clauses": {
+        "1.1": "\"Services\" means the data analytics services described in Schedule A",
+        "1.2": "\"Fees\" means the charges set out in Schedule B",
+        "2.1": "This Agreement starts on the Effective Date and continues for twenty-four (24) months",
+        "2.2": "Either party may renew this Agreement for successive twelve (12) month periods by written notice",
+        "3.1": "Supplier shall perform the Services with reasonable skill and care",
+        "3.2": "Supplier shall",
+        "4.1": "Customer shall pay the Fees in United States dollars",
+        "4.2": "Customer shall pay each undisputed invoice within ninety (90) days of receipt",
+        "4.3": "Late payments accrue interest at one percent (1%) per month",
+        "5.1": "Each party retains ownership of its pre-existing intellectual property",
+        "5.2": "Supplier assigns to Customer all rights in deliverables created specifically for Customer",
+        "6.1": "Supplier warrants that the Services will conform to Schedule A in all material respects",
+        "7.1": "Supplier shall indemnify Customer against third-party claims that the deliverables infringe intellectual property rights",
+        "8.1": "Supplier's total liability under this Agreement shall be unlimited",
+        "8.2": "Neither party is liable for indirect or consequential losses",
+        "9.1": "Each party shall keep the other party's Confidential Information secret",
+        "9.2": "The obligations in this clause 9 survive for six (6) months after termination",
+        "10.1": "Either party may terminate this Agreement for a material breach that is not cured within thirty (30) days of written notice",
+        "11.1": "This Agreement is governed by the laws of England and Wales"
+      },
+      "text_only": [
+        "assign qualified personnel to the Services",
+        "comply with Customer's reasonable security policies",
+        "provide monthly service reports"
+      ],
+      "violations": [
+        {"clause_id": "4.2", "policy": "Payment Terms Policy"},
+        {"clause_id": "8.1", "policy": "Liability Cap Policy"},
+        {"clause_id": "9.2", "policy": "Confidentiality Policy"}
+      ]
+    },
+    {
+      "file": "contract_ar.txt",
+      "name": "brev-eval عقد توريد (AR)",
+      "category": "Procurement",
+      "clauses": {
+        "1": "يلتزم المورد بتوريد أجهزة الحاسوب المحمولة الموضحة في الملحق (أ) إلى المشتري",
+        "2": "يسري هذا العقد لمدة سنة واحدة تبدأ من تاريخ توقيعه",
+        "3": "يلتزم المورد بتوريد مائتي (200) جهاز على دفعات شهرية",
+        "4": "تكون الأسعار ثابتة طوال مدة العقد وفقاً للملحق (ب)",
+        "5": "يلتزم المشتري بسداد قيمة كل فاتورة خلال مائة وعشرين (120) يوماً من تاريخ استلامها",
+        "6": "يتم التسليم في مستودع المشتري بمدينة الرياض خلال خمسة عشر (15) يوماً من تاريخ أمر الشراء",
+        "7": "يضمن المورد خلو الأجهزة من عيوب التصنيع لمدة اثني عشر (12) شهراً من تاريخ التسليم",
+        "8": "يلتزم الطرفان بالحفاظ على سرية المعلومات المتبادلة بينهما لمدة ثلاث (3) سنوات بعد انتهاء العقد",
+        "9": "يحق لأي من الطرفين إنهاء العقد عند إخلال الطرف الآخر بالتزاماته وعدم تصحيح الإخلال خلال ثلاثين (30) يوماً من إخطاره كتابياً",
+        "10": "يخضع هذا العقد لأنظمة المملكة العربية السعودية"
+      },
+      "text_only": [],
+      "violations": [
+        {"clause_id": "5", "policy": "Payment Terms Policy"}
+      ]
+    }
+  ]
+}

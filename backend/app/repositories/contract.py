@@ -1,8 +1,8 @@
 from typing import List, Optional
 from datetime import datetime
 from beanie import PydanticObjectId
-from app.models.documentUploaded import ContractDocument, ContractStatus
-from app.exceptions import ContractVersionConflict
+from app.models.documentUploaded import ContractDocument, ContractStatus, StageStatus
+from app.exceptions import ClauseNotFound, ContractVersionConflict
 
 
 class ContractRepository:
@@ -92,9 +92,24 @@ class ContractRepository:
         # send a version (e.g. older/other callers of this method), rather
         # than treating "no version" as itself a conflict.
         if expected_version is not None and contract.version != expected_version:
+            # #81: carries the actual current content (not just the version
+            # number) so the frontend can offer a real Keep mine/Keep theirs
+            # choice instead of a bare "reload and lose your draft" banner.
             raise ContractVersionConflict(
-                extra_details={"current_version": contract.version}
+                extra_details={
+                    "current_version": contract.version,
+                    "current_content": contract.content,
+                    "current_name": contract.file_name,
+                    "current_category": contract.category,
+                }
             )
+
+        # FR-COMP-06: a raw content edit can change what clauses even exist,
+        # so both stages go stale — unlike a single clause save (see
+        # update_clause below), which only invalidates compliance.
+        if content is not None and content != contract.content:
+            contract.extraction.status = StageStatus.STALE
+            contract.compliance.status = StageStatus.STALE
 
         # Update fields if provided
         if content is not None:
@@ -104,6 +119,42 @@ class ContractRepository:
         if category is not None:
             contract.category = category
 
+        contract.version += 1
+        contract.last_updated = datetime.utcnow()
+        await contract.save()
+        return contract
+
+    @staticmethod
+    async def update_clause(
+        contract_id: PydanticObjectId,
+        clause_id: str,
+        text: str,
+        heading: Optional[str] = None,
+        expected_version: Optional[int] = None,
+    ) -> ContractDocument:
+        """FR-AI-07/FR-COMP-06: persists one clause's text (from a
+        confirmed regeneration or a manual fix), bumps the contract
+        version, and marks compliance stale — the clause list itself is
+        still valid, only whether it still passes compliance is now
+        unknown, so extraction is left alone (unlike a full content edit)."""
+        contract = await ContractDocument.get(contract_id)
+        if not contract:
+            raise ClauseNotFound("Contract not found")
+
+        if expected_version is not None and contract.version != expected_version:
+            raise ContractVersionConflict(
+                extra_details={"current_version": contract.version}
+            )
+
+        target = next((c for c in (contract.clauses or []) if c.clause_id == clause_id), None)
+        if target is None:
+            raise ClauseNotFound(f"Clause '{clause_id}' not found on this contract")
+
+        target.text = text
+        if heading is not None:
+            target.heading = heading
+
+        contract.compliance.status = StageStatus.STALE
         contract.version += 1
         contract.last_updated = datetime.utcnow()
         await contract.save()

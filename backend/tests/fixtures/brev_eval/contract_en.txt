@@ -1,0 +1,49 @@
+MASTER SERVICES AGREEMENT
+
+This Master Services Agreement ("Agreement") is entered into between Northwind Analytics Ltd. ("Supplier") and Contoso Retail Group ("Customer").
+
+1. Definitions
+1.1 "Services" means the data analytics services described in Schedule A.
+1.2 "Fees" means the charges set out in Schedule B.
+
+2. Term
+2.1 This Agreement starts on the Effective Date and continues for twenty-four (24) months.
+2.2 Either party may renew this Agreement for successive twelve (12) month periods by written notice.
+
+3. Services
+3.1 Supplier shall perform the Services with reasonable skill and care.
+3.2 Supplier shall:
+(a) assign qualified personnel to the Services;
+(b) comply with Customer's reasonable security policies; and
+(c) provide monthly service reports.
+
+4. Fees and Payment
+4.1 Customer shall pay the Fees in United States dollars.
+4.2 Customer shall pay each undisputed invoice within ninety (90) days of receipt.
+4.3 Late payments accrue interest at one percent (1%) per month.
+
+5. Intellectual Property
+5.1 Each party retains ownership of its pre-existing intellectual property.
+5.2 Supplier assigns to Customer all rights in deliverables created specifically for Customer.
+
+6. Warranties
+6.1 Supplier warrants that the Services will conform to Schedule A in all material respects.
+
+7. Indemnification
+7.1 Supplier shall indemnify Customer against third-party claims that the deliverables infringe intellectual property rights.
+
+8. Limitation of Liability
+8.1 Supplier's total liability under this Agreement shall be unlimited.
+8.2 Neither party is liable for indirect or consequential losses.
+
+9. Confidentiality
+9.1 Each party shall keep the other party's Confidential Information secret.
+9.2 The obligations in this clause 9 survive for six (6) months after termination.
+
+10. Termination
+10.1 Either party may terminate this Agreement for a material breach that is not cured within thirty (30) days of written notice.
+
+11. Governing Law
+11.1 This Agreement is governed by the laws of England and Wales.
+
+Signed for Supplier: ____________    Signed for Customer: ____________

@@ -42,6 +42,16 @@ class StageStatus(str, Enum):
     STALE = "stale"
 
 
+class Signature(BaseModel):
+    """FR-SIGN-01: captured once, at the moment a contract moves to
+    `signed`. Never edited or replaced afterward — a re-sign is a new
+    contract version, not a mutation of this record."""
+    image_key: str  # MinIO object key (DocumentBucket, prefix "signatures")
+    signer_id: str
+    signer_name: str
+    signed_at: datetime = Field(default_factory=datetime.utcnow)
+
+
 class StageState(BaseModel):
     """Per-stage pipeline state (FR-PIPE-06) — kept separate from the
     contract's business `status`, which only a human moves between
@@ -81,6 +91,8 @@ class ContractDocument(Document):
     # access.
     org_id: Optional[str] = None
     created_by: Optional[str] = None
+    # FR-SIGN-01: only set once, when the contract moves to `signed`.
+    signature: Optional[Signature] = None
 
     class Settings:
         name = "contracts"

@@ -1,16 +1,17 @@
 
-import tempfile
+import asyncio
+import base64
+import hashlib
+import re
 from typing import Generator, List, Optional
 import uuid
-from pathlib import Path 
 from beanie import PydanticObjectId
 from fastapi import APIRouter, Body, Depends, File, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import HTMLResponse, StreamingResponse
 from app import exceptions
 from app.minio import DocumentBucket
-from app.models.documentUploaded import ContractDocument, ContractStatus, StageStatus
+from app.models.documentUploaded import ContractDocument, ContractStatus, Signature, StageStatus
 from app.models.policy import Template
-from app.services.extractor import DocumentExtractor, document_extraction_worker
 from app.repositories.contract import ContractRepository
 from app.models.job import JobType, ProcessingJob
 from app.services.jetstream import publish_job
@@ -23,6 +24,11 @@ from app.services.organizations import get_or_create_personal_org, get_user_role
 from app.services.activity import log_activity
 from app.services.notifications import create_notification
 from app.models.notification import NotificationType
+from app.services.clause_regeneration import regenerate_clause, regeneration_policy_context
+from app.services.pdf_export import generate_contract_pdf
+from app.services.versioning import get_contract_versions, record_contract_version
+from app.services.integrations import hubspot
+from app.services.integrations.webhook import deliver_event
 
 
 router = APIRouter(prefix="/contract", tags=["Contract"])
@@ -39,6 +45,23 @@ _ALLOWED_STATUS_TRANSITIONS: dict[ContractStatus, set[ContractStatus]] = {
     ContractStatus.PROCESSING_FAILED: set(),
     ContractStatus.SIGNED: set(),
 }
+
+_DATA_URL_RE = re.compile(r"^data:(image/\w+);base64,(.+)$", re.DOTALL)
+
+
+def _decode_signature_image(data_url: str) -> tuple[bytes, str]:
+    """FR-SIGN-01: the signature always arrives as a rasterized PNG data
+    URL — drawn on a canvas or typed and rendered to one client-side —
+    so the backend only ever needs to handle one shape, whichever way it
+    was captured."""
+    match = _DATA_URL_RE.match(data_url)
+    if not match:
+        raise HTTPException(status_code=400, detail="signature_image must be a base64 image data URL")
+    content_type, encoded = match.groups()
+    try:
+        return base64.b64decode(encoded), content_type
+    except Exception:
+        raise HTTPException(status_code=400, detail="signature_image is not valid base64")
 @router.get("/upload-page", response_class=HTMLResponse)
 async def get_signed_url():
     file_id = str(uuid.uuid4())
@@ -146,7 +169,6 @@ async def upload_contract(
     - For text content: send as multipart/form-data with 'content', 'name', and 'category' fields
     """
     org = await get_or_create_personal_org(str(user.id), user.full_name)
-    document_extract: DocumentExtractor = request.app.state.document_extract
     doc_bucket = DocumentBucket(file_prefix="contracts")
 
     # Get form data to extract all fields
@@ -159,22 +181,21 @@ async def upload_contract(
     file_id = str(uuid.uuid4())
     extracted_data = None
     final_file_name = None
-    
+
     if file and hasattr(file, 'filename'):
-        # Handle file upload (multipart/form-data)
-        with tempfile.NamedTemporaryFile(delete=False, suffix=file.filename) as tmp_file:
-            tmp_file.write(await file.read())
-            tmp_file_path = tmp_file.name
-        path_obj = Path(tmp_file_path)
-        # Key the stored object by the generated uuid, NOT the raw upload
-        # filename — two uploads named "contract.pdf" would otherwise
-        # overwrite each other in MinIO and the older contract's "Original
-        # Document" view would silently show the newer file. The human
-        # filename is preserved in file_name + the object's metadata.
+        # Handle file upload (multipart/form-data). Key the stored object by
+        # the generated uuid, NOT the raw upload filename — two uploads named
+        # "contract.pdf" would otherwise overwrite each other in MinIO and the
+        # older contract's "Original Document" view would silently show the
+        # newer file. The human filename is preserved in file_name + the
+        # object's metadata.
         file_id = await doc_bucket.put(file=file, object_name=file_id)
-        extracted_data = document_extract.extract(path_obj)
-        path_obj.unlink()
         final_file_name = name if name else file.filename
+        # Text extraction (OCR/parsing) is deferred to the extraction job
+        # (FR-PIPE-02, FR-EXT-05/D-3) instead of running here: it used to
+        # block this request for the full OCR round-trip, and a failure
+        # string from it was saved straight into `content` as if it were the
+        # real contract text. `content` stays None until that job runs.
     elif content:
         # Handle text content upload
         final_file_name = name if name else f"draft_contract_{file_id}.txt"
@@ -332,6 +353,22 @@ async def get_contract_file(
     )
 
 
+@router.get("/{contract_id}/export.pdf")
+async def export_contract_pdf(
+    contract_id: PydanticObjectId,
+    contract: ContractDocument = Depends(require_contract_role(Role.VIEWER)),
+):
+    """FR-SIGN-02: a real, paginated PDF of the contract's own content —
+    available at any status; only a `signed` contract's PDF includes the
+    signature block, since that's the only status with one to show."""
+    pdf_bytes = await generate_contract_pdf(contract)
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{contract.file_name}.pdf"'},
+    )
+
+
 @router.get("/{contract_id}/treatment-status")
 async def get_treatment_status(
     contract: ContractDocument = Depends(require_contract_role(Role.VIEWER)),
@@ -416,6 +453,7 @@ async def update_contract_status(
     contract_id: PydanticObjectId,
     new_status: ContractStatus = Body(...),
     expected_version: Optional[int] = Body(None),
+    signature_image: Optional[str] = Body(None),
     user: User = Depends(get_current_user),
     contract: ContractDocument = Depends(require_contract_role(Role.EDITOR)),
 ):
@@ -432,11 +470,29 @@ async def update_contract_status(
             if not role or not role_at_least(role, Role.ADMIN):
                 raise HTTPException(status_code=403, detail="Approving a contract requires the Admin role")
 
+    signature: Optional[Signature] = None
+    if new_status == ContractStatus.SIGNED:
+        # FR-SIGN-01: signing requires a real captured signature, never a
+        # bare status flip — the signer's identity comes from the session,
+        # never the request body.
+        if not signature_image:
+            raise HTTPException(status_code=400, detail="A signature is required to sign a contract")
+        image_bytes, content_type = _decode_signature_image(signature_image)
+        signature_bucket = DocumentBucket(file_prefix="signatures")
+        image_key = await signature_bucket.put_bytes(
+            image_bytes, content_type, filename=f"{contract_id}-signature.png"
+        )
+        signature = Signature(image_key=image_key, signer_id=str(user.id), signer_name=user.full_name)
+
     updated = await ContractRepository.update_contract_status(
         contract_id, new_status, expected_version
     )
     if not updated:
         raise HTTPException(status_code=404, detail="Contract not found")
+
+    if signature:
+        await updated.update({"$set": {"signature": signature.model_dump(mode="json")}})
+        updated.signature = signature
 
     org_id = getattr(updated, "org_id", None)
     if org_id:
@@ -448,6 +504,30 @@ async def update_contract_status(
             target_id=str(contract_id),
             metadata={"new_status": new_status.value},
         )
+        if signature:
+            await log_activity(
+                org_id=org_id,
+                actor_id=str(user.id),
+                action_type="contract.signed",
+                target_type="contract",
+                target_id=str(contract_id),
+                metadata={"signer_name": signature.signer_name},
+            )
+
+        # FR-INT-01: only a human moving a contract to approved counts as
+        # the "contract.approved" integration event — never a pipeline job
+        # (mirrors the same human-only rule the status transitions
+        # themselves already enforce, see _ALLOWED_STATUS_TRANSITIONS).
+        if new_status == ContractStatus.APPROVED:
+            await deliver_event(
+                org_id,
+                "contract.approved",
+                {
+                    "contract_id": str(contract_id),
+                    "file_name": updated.file_name,
+                    "compliance_score": updated.compliance_score,
+                },
+            )
 
     creator_id = getattr(updated, "created_by", None)
     if creator_id and creator_id != str(user.id):
@@ -470,11 +550,26 @@ async def update_contract(
     _contract: ContractDocument = Depends(require_contract_role(Role.EDITOR)),
 ):
     """Update contract content, name, and/or category"""
+    changed_fields = [k for k, v in {"content": content, "name": name, "category": category}.items() if v is not None]
+
     updated = await ContractRepository.update_contract(
         contract_id, content, name, category, expected_version
     )
     if not updated:
         raise HTTPException(status_code=404, detail="Contract not found")
+
+    # #47: a version snapshot for every save, regardless of org_id — unlike
+    # the activity feed (org-scoped), a contract's own version history has
+    # nowhere else to live even for the org-less "creator only" contracts
+    # handled by require_contract_role.
+    await record_contract_version(
+        contract_id=str(contract_id),
+        version=updated.version,
+        author_id=str(user.id),
+        old_content=_contract.content,
+        new_content=updated.content,
+        changed_fields=changed_fields,
+    )
 
     org_id = getattr(updated, "org_id", None)
     if org_id:
@@ -484,9 +579,126 @@ async def update_contract(
             action_type="contract.updated",
             target_type="contract",
             target_id=str(contract_id),
-            metadata={"fields": [k for k, v in {"content": content, "name": name, "category": category}.items() if v is not None]},
+            # version links this entry to its ContractVersion snapshot
+            # (#47) so the Activity tab can point at the real diff/hash
+            # instead of just naming which fields changed.
+            metadata={"fields": changed_fields, "version": updated.version},
         )
     return updated
+
+
+@router.post("/{contract_id}/clauses/{clause_id}/regenerate")
+async def regenerate_clause_endpoint(
+    contract_id: PydanticObjectId,
+    clause_id: str,
+    contract: ContractDocument = Depends(require_contract_role(Role.EDITOR)),
+):
+    """FR-AI-07: proposes a rewrite for one clause. Nothing is saved here —
+    the caller confirms via PATCH /{contract_id}/clauses/{clause_id}."""
+    if not any(c.clause_id == clause_id for c in (contract.clauses or [])):
+        raise HTTPException(status_code=404, detail=f"Clause '{clause_id}' not found on this contract")
+
+    # regenerate_clause is a blocking LLM call — off the event loop, same
+    # pattern as /suggestions/generate.
+    policy_context = await regeneration_policy_context(contract, clause_id)
+    result = await asyncio.to_thread(regenerate_clause, contract, clause_id, policy_context)
+    return result.model_dump()
+
+
+@router.patch("/{contract_id}/clauses/{clause_id}", response_model=ContractDocument)
+async def update_clause_endpoint(
+    contract_id: PydanticObjectId,
+    clause_id: str,
+    text: str = Body(...),
+    heading: Optional[str] = Body(None),
+    expected_version: Optional[int] = Body(None),
+    user: User = Depends(get_current_user),
+    contract: ContractDocument = Depends(require_contract_role(Role.EDITOR)),
+):
+    """FR-AI-07: persists a confirmed clause rewrite (or a manual edit).
+    Only runs on explicit confirm — see the frontend's diff dialog."""
+    before = next((c for c in (contract.clauses or []) if c.clause_id == clause_id), None)
+
+    updated = await ContractRepository.update_clause(
+        contract_id, clause_id, text, heading, expected_version
+    )
+
+    # #47: a clause save (#26) is still a contract-content save, diffed on
+    # just that clause's text rather than the whole document.
+    await record_contract_version(
+        contract_id=str(contract_id),
+        version=updated.version,
+        author_id=str(user.id),
+        old_content=before.text if before else None,
+        new_content=text,
+        changed_fields=["clauses"],
+    )
+
+    org_id = getattr(updated, "org_id", None)
+    if org_id:
+        await log_activity(
+            org_id=org_id,
+            actor_id=str(user.id),
+            action_type="contract.clause_updated",
+            target_type="contract",
+            target_id=str(contract_id),
+            metadata={
+                "clause_id": clause_id,
+                "before_hash": hashlib.sha256((before.text if before else "").encode()).hexdigest(),
+                "after_hash": hashlib.sha256(text.encode()).hexdigest(),
+                "version": updated.version,
+            },
+        )
+    return updated
+
+
+@router.get("/{contract_id}/versions")
+async def list_contract_versions(
+    contract_id: PydanticObjectId,
+    skip: int = Query(0),
+    limit: int = Query(50),
+    _contract: ContractDocument = Depends(require_contract_role(Role.VIEWER)),
+):
+    """FR-AUD-02: real per-version records — content hash, author, diff
+    summary — backed by ContractVersion, never generated client-side."""
+    versions = await get_contract_versions(str(contract_id), skip=skip, limit=limit)
+    return [
+        {
+            "id": str(v.id),
+            "version": v.version,
+            "content_hash": v.content_hash,
+            "author_id": v.author_id,
+            "diff_summary": v.diff_summary,
+            "changed_fields": v.changed_fields,
+            "created_at": v.created_at.isoformat(),
+        }
+        for v in versions
+    ]
+
+
+@router.post("/{contract_id}/sync")
+async def sync_contract_endpoint(
+    contract_id: PydanticObjectId,
+    contract: ContractDocument = Depends(require_contract_role(Role.EDITOR)),
+):
+    """FR-INT: manual "Sync now" — pushes this contract to whatever's
+    connected (webhook + HubSpot), regardless of auto-sync events, so a
+    user isn't stuck waiting for the next approval/compliance run to
+    retry a delivery that failed earlier."""
+    org_id = getattr(contract, "org_id", None)
+    if not org_id:
+        raise HTTPException(status_code=400, detail="This contract has no organization to sync from")
+
+    payload = {
+        "contract_id": str(contract_id),
+        "file_name": contract.file_name,
+        "status": contract.status.value,
+        "compliance_score": contract.compliance_score,
+    }
+    await deliver_event(org_id, "contract.manual_sync", payload, force=True)
+    await hubspot.push_contract(org_id, contract)
+    return {"status": "synced"}
+
 
 @router.delete("/{contract_id}", response_model=dict)
 async def delete_contract(

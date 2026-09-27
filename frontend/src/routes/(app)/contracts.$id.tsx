@@ -1,8 +1,9 @@
 import { useHeader } from "@/stores/header";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { contractActions, ContractStatus } from "@/actions/contracts";
-import { getVersionConflict } from "@/actions/api";
+import { contractActions, ContractStatus, findingsForClause } from "@/actions/contracts";
+import { getVersionConflict, type VersionConflict } from "@/actions/api";
+import { ConflictResolutionPanel } from "@/components/editor/conflict-resolution-panel";
 import { useUpdateContract } from "@/actions/hooks/use-contracts";
 import { jobsActions } from "@/actions/jobs";
 import {
@@ -12,7 +13,7 @@ import {
   COMPLIANCE_TIPS,
 } from "@/lib/processing-steps";
 import ContractProcessingStage from "@/components/upload/contract-processing-stage";
-import { ArrowCounterClockwiseIcon, CircleNotchIcon, FileTextIcon, ListBulletsIcon, MagnifyingGlassPlusIcon, ShieldCheckIcon, WarningCircleIcon } from "@phosphor-icons/react";
+import { ArrowCounterClockwiseIcon, CircleNotchIcon, FileTextIcon, ListBulletsIcon, MagnifyingGlassIcon, MagnifyingGlassPlusIcon, ShieldCheckIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { useState, useRef, useEffect, useMemo } from "react";
 import { Tabs, useTabs, TabContent } from "@/components/ui/tabs";
 import { TextEditor } from "@/components/editor/text-editor";
@@ -20,6 +21,7 @@ import { MetadataForm } from "@/components/editor/metadata-form";
 import { ClauseSuggestions } from "@/components/editor/clause-suggestions";
 import { TemplateDialog } from "@/components/editor/template-dialog";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { AnimatePresence, motion } from "motion/react";
 import type { ClauseSuggestion } from "@/lib/mocks";
 import { getTemplateContent } from "@/lib/mocks";
@@ -30,7 +32,9 @@ import { CopilotAssistant } from "@/components/contracts/copilot-assistant";
 import { CommentsPanel } from "@/components/contracts/comments-panel";
 import { ApprovalPanel } from "@/components/contracts/approval-panel";
 import { ContractActivity } from "@/components/contracts/contract-activity";
+import { ContractVersions } from "@/components/contracts/contract-versions";
 import { PresenceBanner } from "@/components/contracts/presence-banner";
+import { TreatmentBanner } from "@/components/contracts/treatment-banner";
 import type { Clause } from "@/actions/contracts";
 import {
   suggestionsActions,
@@ -99,6 +103,7 @@ function RouteComponent() {
     data: contract,
     isLoading,
     error,
+    refetch,
   } = useQuery({
     queryKey: ["contract", id],
     queryFn: () => contractActions.getContract(id),
@@ -146,9 +151,15 @@ function RouteComponent() {
   // Copilot Assistant State
   const [isCopilotOpen, setIsCopilotOpen] = useState(false);
   const [selectedClause, setSelectedClause] = useState<Clause | null>(null);
-  const [versionConflict, setVersionConflict] = useState<{ currentVersion: number } | null>(
-    null
-  );
+  const [versionConflict, setVersionConflict] = useState<VersionConflict | null>(null);
+  const [insertedSuggestionIds, setInsertedSuggestionIds] = useState<Set<string>>(new Set());
+  const [clauseSearch, setClauseSearch] = useState("");
+  // Set when a risk finding's "Affected Clauses" is clicked from the
+  // Overview tab (FR-UI-03) — jumps to and rings the target clause.
+  const [highlightClauseId, setHighlightClauseId] = useState<string | null>(null);
+  // Set when an Activity entry's "v{N}" link is clicked (#47 follow-up) —
+  // jumps to and rings that version's row in the Versions tab.
+  const [highlightVersion, setHighlightVersion] = useState<number | null>(null);
 
   const { activeTab, setActiveTab } = useTabs({
     tabs: [
@@ -192,7 +203,10 @@ function RouteComponent() {
   const debouncedFetchSuggestions = useMemo(
     () =>
       debounce((content: string, mutate: typeof suggestionsMutation.mutate) => {
-        if (content.trim() && content.length < 1200) {
+        // Same 8000-char cap as the write flow (contracts.create.write.tsx)
+        // — this used to cap at 1200, so AI suggestions silently stopped
+        // firing on any contract past a short first paragraph.
+        if (content.trim() && content.length < 8000) {
           mutate({ content });
         }
       }, 15000),
@@ -219,8 +233,42 @@ function RouteComponent() {
   }, [content, debouncedFetchSuggestions, suggestionsMutation.mutate, aiDisabled]);
 
   const handleInsertClause = (clause: ClauseSuggestion) => {
+    if (insertedSuggestionIds.has(clause.id)) return;
+
+    const el = textareaRef.current;
+    const start = el?.selectionStart ?? 0;
+    const end = el?.selectionEnd ?? 0;
+    const hasSelection = !!el && end > start;
+
+    // Remove has no body to insert — it only makes sense against a
+    // selected clause, so without one there's nothing to act on.
+    if (clause.type === "remove") {
+      if (!hasSelection) {
+        toast.error("Select the clause you want to remove first");
+        return;
+      }
+      setContent(content.slice(0, start) + content.slice(end));
+      setInsertedSuggestionIds((prev) => new Set(prev).add(clause.id));
+      return;
+    }
+
+    // Modify/clarify/strengthen replace whatever's selected. With nothing
+    // selected (and for "add") it falls back to inserting as new text —
+    // matching the hint shown under each suggestion in the AI panel.
+    if (hasSelection && clause.type !== "add") {
+      const newContent = content.slice(0, start) + clause.content + content.slice(end);
+      setContent(newContent);
+      setInsertedSuggestionIds((prev) => new Set(prev).add(clause.id));
+      requestAnimationFrame(() => {
+        el.focus();
+        el.setSelectionRange(start, start + clause.content.length);
+      });
+      return;
+    }
+
     const newContent = content + (content ? "\n\n" : "") + clause.content;
     setContent(newContent);
+    setInsertedSuggestionIds((prev) => new Set(prev).add(clause.id));
     setTimeout(() => {
       if (textareaRef.current) {
         textareaRef.current.scrollTop = textareaRef.current.scrollHeight;
@@ -228,29 +276,60 @@ function RouteComponent() {
     }, 100);
   };
 
+  // Risk finding → clause deep link (FR-UI-03): jump to the Clauses tab and
+  // ring the target clause. The scroll itself happens in the effect below,
+  // once the tab switch has actually rendered ClauseList.
+  const handleNavigateToClause = (clauseId: string) => {
+    setActiveTab("clauses");
+    setHighlightClauseId(clauseId);
+  };
+
+  useEffect(() => {
+    if (activeTab !== "clauses" || !highlightClauseId) return;
+    const el = document.getElementById(`clause-${highlightClauseId}`);
+    el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    const timer = setTimeout(() => setHighlightClauseId(null), 2500);
+    return () => clearTimeout(timer);
+  }, [activeTab, highlightClauseId]);
+
+  const handleViewVersion = (version: number) => {
+    setActiveTab("versions");
+    setHighlightVersion(version);
+  };
+
+  useEffect(() => {
+    if (activeTab !== "versions" || highlightVersion === null) return;
+    const el = document.getElementById(`version-${highlightVersion}`);
+    el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    const timer = setTimeout(() => setHighlightVersion(null), 2500);
+    return () => clearTimeout(timer);
+  }, [activeTab, highlightVersion]);
+
   const handleAskAI = (query: string) => {
     suggestionsMutation.mutate({ content, query });
   };
 
-  const handleSaveChanges = async () => {
-    if (!id || !content.trim()) return;
+  const saveContent = async (expectedVersion?: number) => {
+    if (!id) return;
 
     try {
-      // Update content and metadata in a single call
       await updateContractMutation.mutateAsync({
         id,
         data: {
           content,
           name: metadata.title,
           category: metadata.category,
-          expected_version: contract?.version,
+          expected_version: expectedVersion,
         },
       });
 
       toast.success("Contract updated successfully");
-      // Switch to overview tab after successful save
+      setVersionConflict(null);
       setActiveTab("overview");
     } catch (error) {
+      // #81: a save can hit a fresh conflict even on retry (someone saved
+      // again in the meantime) — re-show the panel with the newer state
+      // rather than assuming one retry always resolves it.
       const conflict = getVersionConflict(error);
       if (conflict) {
         setVersionConflict(conflict);
@@ -261,34 +340,31 @@ function RouteComponent() {
     }
   };
 
-  const handleReloadLatestVersion = () => {
+  const handleSaveChanges = () => {
+    if (!content.trim()) return;
+    return saveContent(contract?.version);
+  };
+
+  // #81: overwrite the other person's save with this tab's draft, now that
+  // the conflict panel has surfaced what it would be overwriting — saves
+  // against the version the server told us is current in the 409.
+  const handleKeepMine = () => {
+    if (!versionConflict) return;
+    return saveContent(versionConflict.currentVersion);
+  };
+
+  // #81: discard this tab's unsaved draft and load the server's current
+  // content instead. The contract-refresh effect (see the useEffect
+  // syncing metadata/content from `contract`) re-syncs local state once
+  // this refetch lands.
+  const handleKeepTheirs = () => {
     setVersionConflict(null);
-    // The contract-refresh effect (see the useEffect syncing metadata/
-    // content from `contract`) re-syncs the editor's local state once
-    // this refetch lands — discarding this tab's unsaved edits, which is
-    // the point: they were made against a version that's no longer current.
     queryClient.invalidateQueries({ queryKey: ["contract", id] });
   };
 
   const handleRegenerateClause = (clause: Clause) => {
     setSelectedClause(clause);
     setIsCopilotOpen(true);
-  };
-
-  const handleClauseUpdate = async (clauseId: string, newContent: string) => {
-    // In a real implementation, this would update the specific clause in the backend
-    console.log(`Updating clause ${clauseId} with new content:`, newContent);
-    
-    // For demo purposes, we'll just close the copilot and show success
-    // In production, you'd want to:
-    // 1. Call an API to update the clause
-    // 2. Re-fetch the contract
-    // 3. Show a success toast
-    
-    setTimeout(() => {
-      setIsCopilotOpen(false);
-      setSelectedClause(null);
-    }, 2000);
   };
 
   useHeader(contract?.file_name || "Contract Details");
@@ -310,9 +386,13 @@ function RouteComponent() {
         <div className="text-center max-w-md">
           <WarningCircleIcon className="size-12 mx-auto mb-4 text-destructive" />
           <h2 className="text-xl font-semibold mb-2">Error Loading Contract</h2>
-          <p className="text-muted-foreground">
+          <p className="text-muted-foreground mb-4">
             {error instanceof Error ? error.message : "Unknown error occurred"}
           </p>
+          <Button variant="outline" onClick={() => refetch()}>
+            <ArrowCounterClockwiseIcon className="size-4" />
+            Retry
+          </Button>
         </div>
       </div>
     );
@@ -381,6 +461,8 @@ function RouteComponent() {
 
   return (
     <div className="space-y-4">
+      <TreatmentBanner contractId={id} contract={contract} />
+
       {/* Tabs */}
       <Tabs
         tabs={[
@@ -388,6 +470,7 @@ function RouteComponent() {
           { id: "clauses", label: "Clauses" },
               { id: "comments", label: "Comments" },
           { id: "activity", label: "Activity" },
+          { id: "versions", label: "Versions" },
           { id: "edit", label: "Edit" },
         ]}
         activeTab={activeTab}
@@ -396,28 +479,70 @@ function RouteComponent() {
         <TabContent value="overview" activeTab={activeTab}>
           <div className="space-y-4">
             <ApprovalPanel contractId={id} />
-            <OverviewContent contract={contract} setActiveTab={setActiveTab} />
+            <OverviewContent
+              contract={contract}
+              setActiveTab={setActiveTab}
+              onNavigateToClause={handleNavigateToClause}
+            />
           </div>
         </TabContent>
 
         {/* Clauses Tab */}
         <TabContent value="clauses" activeTab={activeTab}>
           <div className="p-6 border rounded-xl shadow-island bg-card">
-            <h3 className="text-lg font-semibold mb-4">
-              <ListBulletsIcon className="size-5 text-primary inline me-2 mb-1" />{" "}
-              Extracted Clauses
-            </h3>
-            <ClauseList
-              clauses={contract.clauses || []}
-              // DRAFT = extraction never ran (fresh upload, job not started
-              // yet) — show "not processed yet". Anything past DRAFT ran
-              // extraction, so an empty list genuinely means the AI read the
-              // document and found no clauses ("this contract doesn't have
-              // any clauses"), not a crash. PROCESSING_FAILED and live jobs
-              // never reach this tab (they early-return above).
-              hasBeenProcessed={contract.status !== ContractStatus.DRAFT}
-              onRegenerateClick={handleRegenerateClause}
-            />
+            <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
+              <h3 className="text-lg font-semibold">
+                <ListBulletsIcon className="size-5 text-primary inline me-2 mb-1" />{" "}
+                Extracted Clauses
+              </h3>
+              {!!contract.clauses?.length && (
+                <div className="relative w-full sm:w-64">
+                  <MagnifyingGlassIcon className="size-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Input
+                    placeholder="Search clauses..."
+                    value={clauseSearch}
+                    onChange={(e) => setClauseSearch(e.target.value)}
+                    className="pl-9"
+                  />
+                </div>
+              )}
+            </div>
+            {(() => {
+              const query = clauseSearch.trim().toLowerCase();
+              const filteredClauses = query
+                ? (contract.clauses || []).filter(
+                    (c) =>
+                      c.heading?.toLowerCase().includes(query) ||
+                      c.text?.toLowerCase().includes(query) ||
+                      c.clause_id?.toLowerCase().includes(query)
+                  )
+                : contract.clauses || [];
+
+              if (query && filteredClauses.length === 0) {
+                return (
+                  <p className="text-center py-12 text-sm text-muted-foreground">
+                    No clauses match "{clauseSearch}".
+                  </p>
+                );
+              }
+
+              return (
+                <ClauseList
+                  clauses={filteredClauses}
+                  findings={contract.risks || []}
+                  // DRAFT = extraction never ran (fresh upload, job not
+                  // started yet) — show "not processed yet". Anything past
+                  // DRAFT ran extraction, so an empty list genuinely means
+                  // the AI read the document and found no clauses ("this
+                  // contract doesn't have any clauses"), not a crash.
+                  // PROCESSING_FAILED and live jobs never reach this tab
+                  // (they early-return above).
+                  hasBeenProcessed={contract.status !== ContractStatus.DRAFT}
+                  onRegenerateClick={handleRegenerateClause}
+                  highlightedClauseId={highlightClauseId}
+                />
+              );
+            })()}
           </div>
         </TabContent>
 
@@ -428,7 +553,12 @@ function RouteComponent() {
 
         {/* Activity Tab */}
         <TabContent value="activity" activeTab={activeTab}>
-          <ContractActivity contractId={id} />
+          <ContractActivity contractId={id} onViewVersion={handleViewVersion} />
+        </TabContent>
+
+        {/* Versions Tab */}
+        <TabContent value="versions" activeTab={activeTab}>
+          <ContractVersions contractId={id} highlightedVersion={highlightVersion} />
         </TabContent>
 
         {/* Edit Tab */}
@@ -446,16 +576,13 @@ function RouteComponent() {
               <PresenceBanner contractId={id} />
 
               {versionConflict && (
-                <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-lg bg-destructive/10 text-destructive text-sm">
-                  <span>
-                    Someone else saved changes to this contract while you were editing (it's
-                    now at version {versionConflict.currentVersion}). Reload to see the latest
-                    version before continuing — your current edits will be discarded.
-                  </span>
-                  <Button size="sm" variant="outline" onClick={handleReloadLatestVersion}>
-                    Reload
-                  </Button>
-                </div>
+                <ConflictResolutionPanel
+                  conflict={versionConflict}
+                  myContent={content}
+                  onKeepMine={handleKeepMine}
+                  onKeepTheirs={handleKeepTheirs}
+                  isSaving={updateContractMutation.isPending}
+                />
               )}
 
               <MetadataForm
@@ -517,6 +644,7 @@ function RouteComponent() {
                     isLoading={suggestionsMutation.isPending}
                     paragraph={suggestionsMutation.data?.paragraph}
                     disabledReason={aiDisabledReason}
+                    insertedIds={insertedSuggestionIds}
                   />
                 </motion.div>
               )}
@@ -537,16 +665,20 @@ function RouteComponent() {
       />
 
       {/* Copilot Assistant */}
-      <CopilotAssistant
-        isOpen={isCopilotOpen}
-        onClose={() => {
-          setIsCopilotOpen(false);
-          setSelectedClause(null);
-        }}
-        onRegenerateClause={handleClauseUpdate}
-        initialClauseId={selectedClause?.clause_id}
-        initialClauseText={selectedClause?.content || selectedClause?.text}
-      />
+      {selectedClause && (
+        <CopilotAssistant
+          isOpen={isCopilotOpen}
+          onClose={() => {
+            setIsCopilotOpen(false);
+            setSelectedClause(null);
+          }}
+          contractId={id}
+          contractVersion={contract.version}
+          clause={selectedClause}
+          findings={findingsForClause(contract.risks, selectedClause.clause_id)}
+          hasBeenAnalyzed={!!contract.risks}
+        />
+      )}
     </div>
   );
 }

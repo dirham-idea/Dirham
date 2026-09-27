@@ -16,6 +16,7 @@ const statsTitles = [
   "Pending contracts",
   "Completed contracts",
   "Discarded contracts",
+  "Untreated contracts",
 ];
 
 function RouteComponent() {
@@ -28,15 +29,17 @@ function RouteComponent() {
         { title: statsTitles[1], value: stats.pendingContracts },
         { title: statsTitles[2], value: stats.completedContracts },
         { title: statsTitles[3], value: stats.discardedContracts },
+        // FR-PIPE-08: pipeline state, not the business status buckets above.
+        { title: statsTitles[4], value: stats.untreatedContracts },
       ]
     : [];
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
         {isLoading
           ? // Loading skeleton
-            Array.from({ length: 4 }).map((_, index) => (
+            Array.from({ length: 5 }).map((_, index) => (
               <div
                 key={index}
                 className="p-4 pb-6 border rounded-xl shadow-island bg-card flex gap-4 items-center"

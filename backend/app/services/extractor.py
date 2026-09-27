@@ -6,7 +6,8 @@ from pdfminer.high_level import extract_text as pdfminer_extract_text
 from PIL import Image
 import pypdfium2 as pdfium
 import requests
-from app.config import get_config, settings, Config
+from app.config import settings, Config
+from app.exceptions import ExtractionFailed
 
 
 SCANNED_IMAGE_EXTENSIONS = {'.jpg', '.jpeg', '.png', '.webp', '.heic', '.bmp', '.tiff'}
@@ -55,7 +56,14 @@ class DocumentExtractor:
             file_path: The Path object pointing to the document.
 
         Returns:
-            The extracted text content or an error message.
+            The extracted text content.
+
+        Raises:
+            ExtractionFailed: the format is unsupported, or parsing/OCR
+            failed. Never returns an "Error: ..." sentinel string — a
+            caller storing the return value as contract content would
+            otherwise silently save the failure as if it were real text
+            (FR-EXT-05/D-3).
         """
         file_path = Path(file_path)
         suffix = file_path.suffix.lower()
@@ -67,7 +75,7 @@ class DocumentExtractor:
         elif suffix in SCANNED_IMAGE_EXTENSIONS:
             return self._ocr_image(file_path)
         else:
-            return f"Error: Unsupported file format {file_path.suffix}."
+            raise ExtractionFailed(f"Unsupported file format {file_path.suffix}.")
 
     def _extract_docx(self, file_path: Path) -> str:
         print(f"Processing digital DOCX file: {file_path.name}")
@@ -85,7 +93,7 @@ class DocumentExtractor:
 
             return "\n\n".join(full_text)
         except Exception as e:
-            return f"Error extracting DOCX text: {e}"
+            raise ExtractionFailed(f"Error extracting DOCX text: {e}") from e
 
     def _extract_pdf(self, file_path: Path) -> str:
         """Extracts text from a PDF, falling back to OCR if digital text is insufficient."""
@@ -145,8 +153,10 @@ class DocumentExtractor:
 
             return "\n\n---PAGE BREAK---\n\n".join(full_ocr_text)
 
+        except ExtractionFailed:
+            raise
         except Exception as e:
-            return f"Error during PDF OCR extraction: {e}"
+            raise ExtractionFailed(f"Error during PDF OCR extraction: {e}") from e
 
     def _ocr_image(self, file_path: Path) -> str:
         """OCRs a scanned/photographed document image via NVIDIA NIM."""
@@ -157,8 +167,10 @@ class DocumentExtractor:
                 pil_image = _clamp_to_max_dimension(pil_image)
                 pil_image = pil_image.convert("RGB")
                 return self._nim_ocr(pil_image)
+        except ExtractionFailed:
+            raise
         except Exception as e:
-            return f"Error during image OCR extraction: {e}"
+            raise ExtractionFailed(f"Error during image OCR extraction: {e}") from e
 
     def _nim_ocr(self, pil_image: Image.Image) -> str:
         """
@@ -195,7 +207,7 @@ class DocumentExtractor:
         """Sends one page image (or tile of one) to the NVIDIA nemoretriever-ocr NIM and returns its text in reading order."""
 
         if not settings.NVIDIA_NIM_API_KEY:
-            return "Error: NVIDIA_NIM_API_KEY is not configured."
+            raise ExtractionFailed("NVIDIA_NIM_API_KEY is not configured.")
 
         buffer = io.BytesIO()
         pil_image.save(buffer, format="PNG")
@@ -219,7 +231,7 @@ class DocumentExtractor:
             )
             response.raise_for_status()
         except requests.RequestException as e:
-            return f"Error: NVIDIA NIM OCR request failed: {e}"
+            raise ExtractionFailed(f"NVIDIA NIM OCR request failed: {e}") from e
 
         results = response.json().get("data", [])
         if not results:
@@ -233,30 +245,3 @@ class DocumentExtractor:
 
         detections.sort(key=reading_order)
         return "\n".join(d["text_prediction"]["text"] for d in detections)
-
-
-# --- Worker Function ---
-
-def document_extraction_worker(file_path: str) -> str:
-    """
-    The main worker entry point.
-
-    In a real system, this would be called by a task queue (like Celery)
-    with a path to a file in a storage bucket.
-    """
-    file_path_obj = Path(file_path)
-    print(f"Starting extraction worker for file: {file_path_obj.name}")
-
-    try:
-        # Get the global, validated configuration
-        config = get_config()
-
-        # Initialize the extractor with the config
-        extractor = DocumentExtractor(config)
-        extracted_text = extractor.extract(file_path_obj)
-
-        return extracted_text
-
-    except Exception as e:
-        print(f"CRITICAL WORKER FAILURE: {e}")
-        return f"Extraction failed: {e}"

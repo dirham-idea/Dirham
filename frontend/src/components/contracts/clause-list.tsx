@@ -1,30 +1,27 @@
 import { FileMagnifyingGlassIcon, ListBulletsIcon } from "@phosphor-icons/react";
 import { ClauseItem } from "./clause-item";
-
-interface Clause {
-  clause_id?: string;
-  text?: string;
-  content?: string;
-  heading?: string;
-  level?: number;
-  type?: string;
-  confidence?: number;
-}
+import type { Clause, ComplianceFinding } from "@/actions/contracts";
 
 interface ClauseListProps {
   clauses: Clause[];
+  findings: ComplianceFinding[];
   onRegenerateClick?: (clause: Clause) => void;
   // Whether clause extraction has actually run for this contract — lets us
   // tell "hasn't been processed yet" apart from "was processed and
   // genuinely found nothing" (e.g. a blank/unreadable scan), which used to
   // show the same generic message either way.
   hasBeenProcessed?: boolean;
+  // The clause a risk finding deep-linked to (FR-UI-03) — rings it so the
+  // jump from the Overview tab is visible.
+  highlightedClauseId?: string | null;
 }
 
 export function ClauseList({
   clauses,
+  findings,
   onRegenerateClick,
   hasBeenProcessed = true,
+  highlightedClauseId,
 }: ClauseListProps) {
   if (!clauses || clauses.length === 0) {
     if (!hasBeenProcessed) {
@@ -59,7 +56,9 @@ export function ClauseList({
           key={clause.clause_id || index}
           clause={clause}
           index={index}
+          findings={findings}
           onRegenerateClick={onRegenerateClick}
+          highlighted={!!clause.clause_id && clause.clause_id === highlightedClauseId}
         />
       ))}
     </div>

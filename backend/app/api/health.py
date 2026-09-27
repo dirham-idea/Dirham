@@ -7,10 +7,19 @@ from app.config import settings
 router = APIRouter(prefix="/health", tags=["Health"])
 
 _HOSTED_MODEL_BY_PROVIDER = {
+    "brev": lambda: settings.BREV_LLM_MODEL,
     "openai-compatible": lambda: settings.GROQ_MODEL,
     "openai": lambda: settings.OPENAI_MODEL,
     "anthropic": lambda: settings.ANTHROPIC_MODEL,
     "google": lambda: settings.GOOGLE_MODEL,
+}
+
+# The reachable base_url/host per provider, reported so the UI/operator can
+# tell which endpoint is being hit — never the API key.
+_HOST_BY_PROVIDER = {
+    "ollama": lambda: settings.OLLAMA_BASE_URL,
+    "brev": lambda: settings.BREV_LLM_BASE_URL,
+    "openai-compatible": lambda: settings.GROQ_BASE_URL,
 }
 
 
@@ -27,8 +36,30 @@ async def _check_ollama() -> dict:
     return {
         "reachable": True,
         "models_available": sorted(available),
-        "missing_models": sorted(required - available),
+        "missing_models": sorted(m for m in required if not _ollama_has(m, available)),
     }
+
+
+def _ollama_has(model: str, available: set[str]) -> bool:
+    """Ollama lists an untagged pull as `<name>:latest`, so a configured
+    `nomic-embed-text` must match `nomic-embed-text:latest` — an exact
+    comparison reported pulled models as missing."""
+    return model in available or (":" not in model and f"{model}:latest" in available)
+
+
+async def _check_brev() -> dict:
+    if not settings.BREV_LLM_BASE_URL or not settings.BREV_LLM_API_KEY:
+        return {"reachable": False, "error": "BREV_LLM_BASE_URL/BREV_LLM_API_KEY are not configured"}
+    try:
+        async with httpx.AsyncClient(timeout=5) as client:
+            resp = await client.get(
+                f"{settings.BREV_LLM_BASE_URL}/models",
+                headers={"Authorization": f"Bearer {settings.BREV_LLM_API_KEY}"},
+            )
+            resp.raise_for_status()
+    except Exception as e:
+        return {"reachable": False, "error": str(e)}
+    return {"reachable": True}
 
 
 async def _check_hosted_provider(provider: str) -> dict:
@@ -86,22 +117,61 @@ async def _check_qdrant() -> dict:
                 pass
 
 
+async def _check_provider(provider: str) -> dict:
+    if provider == "ollama":
+        return await _check_ollama()
+    if provider == "brev":
+        return await _check_brev()
+    return await _check_hosted_provider(provider)
+
+
 @router.get("/llm")
 async def llm_health():
-    """Reachability of the configured LLM provider and Qdrant (FR-AI-05).
-    Intended for the UI to gate/disable AI actions with an explanation."""
+    """Reachability of the configured LLM provider, its fallback and Qdrant
+    (FR-AI-05, FR-AI-11). Intended for the UI to gate/disable AI actions
+    with an explanation. Never includes a key or credential — only
+    reachability, model names and hosts."""
     provider = settings.LLM_PROVIDER.lower()
-    llm_status = await (_check_ollama() if provider == "ollama" else _check_hosted_provider(provider))
+    fallback_provider = settings.LLM_FALLBACK_PROVIDER.lower()
+
+    llm_status = await _check_provider(provider)
     qdrant_status = await _check_qdrant()
 
     model = settings.OLLAMA_MODEL if provider == "ollama" else None
     if provider in _HOSTED_MODEL_BY_PROVIDER:
         model = _HOSTED_MODEL_BY_PROVIDER[provider]()
 
+    primary_reachable = bool(llm_status.get("reachable"))
+
+    fallback_status = None
+    fallback_reachable = False
+    if fallback_provider != "none" and fallback_provider != provider:
+        fallback_status = await _check_provider(fallback_provider)
+        fallback_reachable = bool(fallback_status.get("reachable")) and not fallback_status.get("missing_models")
+
+    active = None
+    if primary_reachable:
+        active = provider
+    elif fallback_reachable:
+        active = fallback_provider
+
     return {
+        # Kept for backward compatibility with existing callers (e.g. the
+        # frontend's healthActions.getLlmHealth) alongside the new fields.
         "provider": provider,
         "model": model,
         "embed_model": settings.OLLAMA_EMBED_MODEL,
         "llm": llm_status,
         "qdrant": qdrant_status,
+        "primary": {
+            "reachable": primary_reachable,
+            "model": model,
+            "host": _HOST_BY_PROVIDER[provider]() if provider in _HOST_BY_PROVIDER else None,
+        },
+        "fallback": {
+            "provider": fallback_provider if fallback_provider != "none" else None,
+            "reachable": fallback_status.get("reachable") if fallback_status else None,
+            "missing_models": fallback_status.get("missing_models") if fallback_status else None,
+        },
+        "active": active,
     }

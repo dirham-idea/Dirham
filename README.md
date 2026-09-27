@@ -9,7 +9,7 @@ Derham takes a contract from **upload to decision**:
 - It checks the clauses against **your own policy library** and returns scored, cited findings.
 - It gives your team a real review workflow: comments, @mentions, reviewer sign-off, a tamper-evident activity log, and conflict-safe editing.
 
-The AI runs on a local model (Ollama) by default.
+The AI runs on a local model (Ollama) by default, or on **NVIDIA Brev** — one GPU instance you control, serving Qwen3.8-27B-FP8 through vLLM — with automatic fallback to Ollama.
 
 > 📄 **What we're building, and where we are:** [`docs/PRD.md`](docs/PRD.md) is the source of truth, with requirement IDs, status, known defects and the roadmap.
 > 🤖 **Working with an AI agent?** Start from [`AGENTS.md`](AGENTS.md).
@@ -28,7 +28,7 @@ make up         # starts the whole stack in Docker
 make seed       # optional: load starter policies
 ```
 
-> **Laptop can't run a local LLM?** Use `make setup-lite` instead of `make setup`. It sets everything up except Ollama. Everything works except the AI features (treatment, compliance, suggestions, policy indexing). To get those back, point `OLLAMA_BASE_URL` in `.env` at a teammate's or GPU host's Ollama (`http://<ip>:11434`).
+> **Laptop can't run a local LLM?** Use `make setup-lite` instead of `make setup`. It installs Ollama's small embedding model (so policy indexing works) but skips the extraction/compliance models. To get the rest of the AI features back, either point `OLLAMA_BASE_URL` in `.env` at a teammate's or GPU host's Ollama (`http://<ip>:11434`), or run `make brev-env && make brev-tunnel` for the shared NVIDIA Brev instance below.
 
 | Service | URL |
 |---|---|
@@ -55,6 +55,7 @@ Run `make help` for the full list.
 | `make test` | Backend pytest and frontend vitest |
 | `make llm-setup` / `make llm-check` | Install and pull the Ollama models / verify they are ready |
 | `make up-ollama` | Run Ollama as a container instead (Linux/GPU hosts) |
+| `make brev-env` / `-up` / `-tunnel` / `-status` / `-smoke` / `-logs` / `-down` | NVIDIA Brev lifecycle — see "NVIDIA Brev" below |
 | `make clean` / `make nuke` | Remove build caches / **delete all containers and data** (asks first) |
 
 ## Architecture
@@ -67,13 +68,50 @@ backend   FastAPI · Beanie (MongoDB) · agno agents                            
    ├─ MinIO        original files
    ├─ Qdrant       policy clause embeddings (768-dim)
    ├─ NATS JetStream ─► worker (extraction + compliance jobs, one at a time)
-   ├─ Ollama       qwen3:14b · qwen2.5:7b · nomic-embed-text (on the host by default)
+   ├─ Ollama       qwen3:14b · qwen2.5:7b · nomic-embed-text (on the host by default; always used for embeddings)
+   ├─ NVIDIA Brev  optional primary LLM — Qwen3.8-27B-FP8 via vLLM, falls back to Ollama
    └─ NVIDIA NIM   hosted OCR for scans
 ```
 
-## Models: local Ollama or an external endpoint
+## Models: NVIDIA Brev, local Ollama, or another hosted endpoint
 
-Every agent is built with agno's `Ollama(id=…, host=OLLAMA_BASE_URL)`. You switch models by changing these `.env` values:
+Every agent is built through `services/llm.py`'s `get_model(role, reasoning)` factory (PRD FR-AI-02). `LLM_PROVIDER` picks the backend: `ollama` (default) · `brev` · `openai-compatible` (Groq/vLLM/LM Studio/OpenRouter) · `openai` · `anthropic` · `google`. Embeddings always stay on local Ollama (`OLLAMA_EMBED_MODEL`, 768-dim) regardless of `LLM_PROVIDER`.
+
+### NVIDIA Brev (recommended)
+
+One GPU instance you control, serving **Qwen3.8-27B-FP8** through **vLLM** behind an OpenAI-compatible API — strict JSON-schema output, tool calling, and speculative decoding. Falls back to local Ollama automatically if the instance is unreachable (FR-AI-11).
+
+**Whoever starts the GPU for a work session:**
+
+```bash
+brev login                      # once per machine
+make brev-env                   # fills in the Brev keys in .env (never overwrites, never prints the key)
+make brev-use p=brev            # LLM_PROVIDER=brev, recreates backend + worker
+make brev-up                    # provisions the instance + tunnel + idle guard (BREV_PROFILE=a6000|a100|h100)
+make brev-smoke                 # optional: live API checks + the EN/AR accuracy eval (spends credits)
+make brev-down                  # deletes it when you're done (the idle guard does it after 30 min anyway)
+```
+
+**Teammates using that running instance** (you need to be in the Brev org — ask for a `brev invite` — and the session's `BREV_LLM_API_KEY` from whoever started it, shared out-of-band, never in git or chat):
+
+```bash
+brev login && make brev-env     # then paste the shared key over BREV_LLM_API_KEY in .env
+make brev-use p=brev
+make brev-tunnel                # host :8001 -> instance :8000
+make doctor                     # "Brev vLLM reachable" = you're on Brev; /health/llm shows active: "brev"
+```
+
+GPU profiles (`BREV_PROFILE`, never a multi-GPU type or over $3.30/hr — NFR-11):
+
+| Profile | GPU | $/hr | Use it for |
+|---|---|---|---|
+| `a6000` | A6000 48 GB | 0.60–0.68 | Long integration-testing days |
+| `a100` (default) | A100 80 GB | 1.62–1.80 | Daily demo prep, rehearsals |
+| `h100` | H100 80 GB | 3.00–3.28 | The live demo slot only |
+
+Budget guardrails: an idle instance (`BREV_IDLE_MINUTES`, default 30) or one past `BREV_MAX_HOURS` (default 12) is deleted automatically; `make brev-status` shows the running total against `BREV_BUDGET_USD` (default $100 — enough for a 4-day to 1-week demo push on the default profiles, NFR-11). `make brev-smoke` runs the live API checks (auth, strict JSON schema, reasoning, tool calls) and the EN/AR accuracy eval (`backend/scripts/brev_eval.py`) against the running stack. If Brev is unreachable, every agent falls back to local Ollama; with no fallback models pulled you get a typed error, never a fake result.
+
+### Local Ollama
 
 | Setting | Default | Used for |
 |---|---|---|
@@ -86,7 +124,10 @@ Every agent is built with agno's `Ollama(id=…, host=OLLAMA_BASE_URL)`. You swi
 - **Ollama in Docker:** set `OLLAMA_BASE_URL=http://ollama:11434`, run `make up-ollama`, then pull the models once with `docker exec derham-ollama ollama pull qwen3:14b` (repeat for the other two).
 - **A remote GPU box:** run Ollama there with `OLLAMA_HOST=0.0.0.0` and set `OLLAMA_BASE_URL=http://<ip>:11434`.
 - **Ollama Cloud:** set `OLLAMA_BASE_URL=https://ollama.com` and `OLLAMA_API_KEY=…`, and pick cloud model ids. Embeddings still need an endpoint that serves `nomic-embed-text`.
-- **OpenAI, Groq, Anthropic and other providers:** the `LLM_PROVIDER` and `*_API_KEY` settings exist but are **not wired up yet**. A single model factory is planned in [#27](https://github.com/wailbentafat/Contract-Lifecycle-Management/issues/27) (PRD FR-AI-02).
+
+### Other hosted providers
+
+OpenAI, Groq (`openai-compatible`), Anthropic and Google are wired through the same factory — set `LLM_PROVIDER` and that provider's `*_API_KEY`/`*_MODEL` in `.env`. `LLM_FALLBACK_PROVIDER=ollama` (default) applies to every non-Ollama provider, not just Brev.
 
 ## Repository layout
 
@@ -94,7 +135,7 @@ Every agent is built with agno's `Ollama(id=…, host=OLLAMA_BASE_URL)`. You swi
 backend/        FastAPI app (app/api, app/services, app/models) + JetStream worker   → backend/AGENTS.md
 frontend/       React SPA (src/routes, src/actions, src/components)                  → frontend/AGENTS.md
 docs/PRD.md     Product requirements: the source of truth
-scripts/        check.sh (CI), doctor.sh, llm.sh
+scripts/        check.sh (CI), doctor.sh, llm.sh, brev.sh (NVIDIA Brev lifecycle)
 .agents/skills/   Shared AI-agent skills (Claude via .claude/skills, Codex, Cursor, Copilot)
 .agents/commands/ Shared slash commands (/implement-issue, /review-pr), exposed to Claude via .claude/commands
 .github/        CI workflow

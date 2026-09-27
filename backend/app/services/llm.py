@@ -3,47 +3,104 @@ Ollama(...)/OpenAIChat(...)/etc. directly — route through get_model()
 so LLM_PROVIDER is actually honored (PRD FR-AI-02, #27)."""
 
 import asyncio
-from typing import Literal
+import time
+from typing import Any, Literal
 
 import httpx
 from agno.models.anthropic import Claude
 from agno.models.base import Model
+from agno.models.fallback import FallbackConfig
 from agno.models.google import Gemini
 from agno.models.ollama import Ollama
+from agno.models.openai.like import OpenAILike
 from agno.models.openai import OpenAIChat
 
 from app.config import settings
 from app.exceptions import HTTPBaseException, LLMInvalidOutput, LLMTimeout, LLMUnavailable
+from app.logger import logger
+
+# Swapped out in tests so the probe TTL can be exercised without real time
+# passing.
+_now = time.monotonic
 
 # "primary" = heavier model (extraction, compliance); "fast" = lighter,
 # latency-sensitive model (suggestions, classification). Only Ollama
 # distinguishes the two today (OLLAMA_MODEL vs SUGGESTIONS_OLLAMA_MODEL);
 # hosted providers use one configured model for both roles for now.
 Role = Literal["primary", "fast"]
+# Per-call reasoning effort forwarded to Qwen3.8's chat template
+# (services/llm.py's get_model callers each pick one for their call site —
+# see settings.LLM_REASONING_* — FR-AI-11). Ignored by every non-Brev
+# provider.
+Reasoning = Literal["off", "low", "medium", "xhigh"]
 
 
-def get_model(role: Role = "primary") -> Model:
+def _ollama_model(role: Role) -> Ollama:
+    model_id = settings.OLLAMA_MODEL if role == "primary" else settings.SUGGESTIONS_OLLAMA_MODEL
+    return Ollama(
+        id=model_id,
+        host=settings.OLLAMA_BASE_URL,
+        timeout=settings.LLM_TIMEOUT,
+        # Qwen3 defaults to an extended "thinking" pass before answering,
+        # which repeatedly pushed agents past their timeout. Applied
+        # uniformly here instead of per call site (segmenter used to
+        # miss it — FR-AI-06).
+        request_params={"think": False},
+    )
+
+
+def reasoning_sampling(reasoning: Reasoning) -> dict:
+    """Qwen3.8's own recommended sampling per mode (vLLM recipe) — thinking
+    calls need a much higher temperature/top_p than non-thinking ones, and
+    Qwen's suggested presence_penalty (1.5) hurts our verbatim clause
+    copying, so non-thinking calls get 0 instead."""
+    if reasoning == "off":
+        return {
+            "temperature": settings.LLM_TEMPERATURE,
+            "top_p": 0.8,
+            "presence_penalty": 0,
+            "extra_body": {"chat_template_kwargs": {"enable_thinking": False}},
+        }
+    return {
+        "temperature": 1.0,
+        "top_p": 0.95,
+        "extra_body": {
+            "chat_template_kwargs": {"enable_thinking": True, "reasoning_effort": reasoning},
+            "top_k": 20,
+        },
+    }
+
+
+def _brev_model(reasoning: Reasoning) -> OpenAILike:
+    if not settings.BREV_LLM_BASE_URL or not settings.BREV_LLM_API_KEY:
+        raise LLMUnavailable("LLM_PROVIDER=brev but BREV_LLM_BASE_URL/BREV_LLM_API_KEY are not configured")
+    return OpenAILike(
+        id=settings.BREV_LLM_MODEL,
+        api_key=settings.BREV_LLM_API_KEY,
+        base_url=settings.BREV_LLM_BASE_URL,
+        timeout=settings.BREV_LLM_TIMEOUT,
+        **reasoning_sampling(reasoning),
+    )
+
+
+def get_model(role: Role = "primary", reasoning: Reasoning = "off") -> Model:
     provider = settings.LLM_PROVIDER.lower()
 
     if provider == "ollama":
-        model_id = settings.OLLAMA_MODEL if role == "primary" else settings.SUGGESTIONS_OLLAMA_MODEL
-        return Ollama(
-            id=model_id,
-            host=settings.OLLAMA_BASE_URL,
-            timeout=settings.LLM_TIMEOUT,
-            # Qwen3 defaults to an extended "thinking" pass before answering,
-            # which repeatedly pushed agents past their timeout. Applied
-            # uniformly here instead of per call site (segmenter used to
-            # miss it — FR-AI-06).
-            request_params={"think": False},
-        )
+        return _ollama_model(role)
+
+    if provider == "brev":
+        return _brev_model(reasoning)
 
     if provider == "openai-compatible":
         # Groq, vLLM, LM Studio, OpenRouter, etc. — anything speaking the
         # OpenAI chat-completions wire format behind a custom base_url.
+        # OpenAILike (not OpenAIChat) because OpenAIChat maps the "system"
+        # role to "developer", which non-OpenAI templates (e.g. vLLM's
+        # Qwen template) don't expect.
         if not settings.GROQ_API_KEY:
             raise LLMUnavailable("LLM_PROVIDER=openai-compatible but GROQ_API_KEY is not configured")
-        return OpenAIChat(
+        return OpenAILike(
             id=settings.GROQ_MODEL,
             api_key=settings.GROQ_API_KEY,
             base_url=settings.GROQ_BASE_URL,
@@ -66,6 +123,86 @@ def get_model(role: Role = "primary") -> Model:
         return Gemini(id=settings.GOOGLE_MODEL, api_key=settings.GOOGLE_API_KEY, timeout=settings.LLM_TIMEOUT)
 
     raise LLMUnavailable(f"Unsupported LLM_PROVIDER '{provider}'")
+
+
+# Cached across calls so a known-down Brev doesn't pay a fresh connect
+# timeout on every single agent call — refreshed every BREV_HEALTH_PROBE_TTL
+# seconds (FR-AI-11).
+_brev_probe_cache: dict[str, Any] = {"reachable": None, "checked_at": 0.0}
+
+
+def _probe_brev_reachable() -> bool:
+    cached, checked_at = _brev_probe_cache["reachable"], _brev_probe_cache["checked_at"]
+    if cached is not None and _now() - checked_at < settings.BREV_HEALTH_PROBE_TTL:
+        return cached
+
+    reachable = False
+    if settings.BREV_LLM_BASE_URL:
+        try:
+            resp = httpx.get(f"{settings.BREV_LLM_BASE_URL}/models", timeout=2.0)
+            # Any HTTP response (even 401 with no/bad key) means the server
+            # itself is up — only a connection failure means "unreachable".
+            reachable = resp.status_code < 500
+        except Exception:
+            reachable = False
+
+    _brev_probe_cache["reachable"] = reachable
+    _brev_probe_cache["checked_at"] = _now()
+    return reachable
+
+
+def _log_fallback_switch(primary_model_id: str, fallback_model_id: str, error: Exception) -> None:
+    logger.warning(
+        f"[llm] falling back from '{primary_model_id}' to '{fallback_model_id}' after error: {error}"
+    )
+
+
+def agent_model_kwargs(role: Role = "primary", reasoning: Reasoning = "off") -> dict:
+    """
+    Every Agent(...) call site spreads this in (`**agent_model_kwargs(...)`)
+    instead of passing `model=get_model(...)` directly, so automatic
+    fallback (FR-AI-11) is applied uniformly rather than per call site.
+
+    When LLM_PROVIDER=brev and a cached probe already knows Brev is down,
+    skips straight to Ollama as the primary model (no fallback_config
+    needed — there's nothing left to fall back from) instead of paying a
+    per-call connect timeout against a Brev that's already known dead.
+    """
+    provider = settings.LLM_PROVIDER.lower()
+    fallback_provider = settings.LLM_FALLBACK_PROVIDER.lower()
+
+    if provider == "brev" and fallback_provider == "ollama" and not _probe_brev_reachable():
+        logger.warning("[llm] Brev reachability probe failed — using Ollama directly for this call")
+        return {"model": _ollama_model(role)}
+
+    model = get_model(role, reasoning)
+
+    if fallback_provider == "ollama" and provider != "ollama":
+        return {
+            "model": model,
+            "fallback_config": FallbackConfig(on_error=[_ollama_model(role)], callback=_log_fallback_switch),
+        }
+
+    return {"model": model}
+
+
+def llm_call_timeout() -> int:
+    """Per-call ceiling for the active provider — Brev's thinking calls get
+    their own, longer BREV_LLM_TIMEOUT; everything else uses LLM_TIMEOUT."""
+    return settings.BREV_LLM_TIMEOUT if settings.LLM_PROVIDER.lower() == "brev" else settings.LLM_TIMEOUT
+
+
+def structured_content(response: Any, schema: type, agent_name: str) -> Any:
+    """agno returns the raw text instead of a `schema` instance when the
+    model's output doesn't parse into `output_schema` (truncated or
+    malformed JSON). Callers used to pass that string on, and it crashed
+    later as "'str' object has no attribute 'clauses'" — raise the typed
+    error here instead (FR-AI-04, NFR-01)."""
+    content = getattr(response, "content", None)
+    if isinstance(content, schema):
+        return content
+    logger.error(f"[{agent_name}] output did not match {schema.__name__} (got {type(content).__name__})")
+    raise LLMInvalidOutput(f"{agent_name} returned output that doesn't match {schema.__name__}")
 
 
 def classify_llm_error(exc: Exception) -> HTTPBaseException:

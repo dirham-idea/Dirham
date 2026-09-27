@@ -1,4 +1,7 @@
 """Stage state and the AI-can-never-approve rule (FR-PIPE-06/09, D-9, D-11)."""
+from datetime import datetime, timedelta, timezone
+
+from app.exceptions import ExtractionFailed
 from app.models.documentUploaded import ContractDocument, ContractStatus, StageStatus
 from app.models.job import JobStatus, JobType, ProcessingJob
 from app.models.organization import Membership, Organization, Role
@@ -58,6 +61,74 @@ async def test_compliance_completion_never_auto_approves(db, monkeypatch):
     assert finished_job.status == JobStatus.COMPLETED
 
 
+async def test_orphaned_job_is_marked_failed_not_left_stuck(db):
+    """A job whose heartbeat went quiet past STALE_JOB_THRESHOLD_SECONDS
+    means the worker died mid-run (#68) — it must surface as a real
+    failure, not stay pending/running looking identical to a contract
+    that was simply never processed."""
+    contract = ContractDocument(file_name="nda.txt", file_id="f2", content="v1")
+    await contract.insert()
+
+    job = ProcessingJob(contract_id=str(contract.id), job_type=JobType.EXTRACT_CLAUSES)
+    await job.insert()
+    stale_time = datetime.now(timezone.utc) - timedelta(
+        seconds=jobs_service.STALE_JOB_THRESHOLD_SECONDS + 60
+    )
+    await job.set({"updated_at": stale_time})
+
+    active = await jobs_service.get_active_job_for_contract(str(contract.id))
+    assert active is None
+
+    dead_job = await ProcessingJob.get(job.id)
+    assert dead_job.status == JobStatus.FAILED
+    assert dead_job.error
+
+    updated_contract = await ContractDocument.get(contract.id)
+    assert updated_contract.extraction.status == StageStatus.FAILED
+    assert updated_contract.extraction.error == dead_job.error
+    # compliance is a separate stage — untouched by an extraction job dying.
+    assert updated_contract.compliance.status == StageStatus.PENDING
+
+
+async def test_compliance_completion_notifies_org_admins(db, monkeypatch):
+    """The creator alone can't approve (approving needs Admin) — every
+    Admin in the contract's org must be told it's ready for review."""
+    from app.models.notification import Notification
+
+    monkeypatch.setattr(jobs_service, "check_compliance", lambda **kwargs: _perfect_result())
+
+    org = Organization(name="Acme", created_by="creator-1")
+    await org.insert()
+    await Membership(user_id="creator-1", org_id=str(org.id), role=Role.EDITOR).insert()
+    await Membership(user_id="admin-1", org_id=str(org.id), role=Role.ADMIN).insert()
+    await Membership(user_id="admin-2", org_id=str(org.id), role=Role.ADMIN).insert()
+    await Membership(user_id="viewer-1", org_id=str(org.id), role=Role.VIEWER).insert()
+
+    contract = ContractDocument(
+        file_name="nda.txt",
+        file_id="f3",
+        content="v1",
+        org_id=str(org.id),
+        created_by="creator-1",
+        clauses=[{"clause_id": "c1", "text": "...", "level": 1}],
+    )
+    await contract.insert()
+    job = ProcessingJob(contract_id=str(contract.id), job_type=JobType.COMPLIANCE_CHECK)
+    await job.insert()
+
+    await jobs_service.run_compliance_check_job(str(job.id), str(contract.id))
+
+    admin_notifications = await Notification.find(Notification.user_id == "admin-1").to_list()
+    assert len(admin_notifications) == 1
+    assert "ready for review" in admin_notifications[0].body
+
+    admin2_notifications = await Notification.find(Notification.user_id == "admin-2").to_list()
+    assert len(admin2_notifications) == 1
+
+    viewer_notifications = await Notification.find(Notification.user_id == "viewer-1").to_list()
+    assert viewer_notifications == []
+
+
 async def test_compliance_failure_marks_stage_failed(db, monkeypatch):
     def _boom(**kwargs):
         raise RuntimeError("agent exploded")
@@ -105,6 +176,137 @@ async def test_extraction_marks_stage_done(db, monkeypatch):
     updated = await ContractDocument.get(contract.id)
     assert updated.extraction.status == StageStatus.DONE
     assert updated.status == ContractStatus.UNDER_REVIEW
+
+
+async def test_extraction_with_zero_clauses_fails_instead_of_treating(db, monkeypatch):
+    """FR-PIPE-11: a zero-clause result is a failure, not a treated
+    contract with nothing in it — the empty-findings anti-pattern NFR-01
+    already forbids elsewhere."""
+    class _EmptyResult:
+        clauses = []
+
+        class category:
+            value = "nda"
+
+    monkeypatch.setattr(jobs_service, "extract_clauses", lambda content: _EmptyResult())
+
+    contract = ContractDocument(file_name="empty.txt", file_id="f4", content="v1")
+    await contract.insert()
+    job = ProcessingJob(contract_id=str(contract.id), job_type=JobType.EXTRACT_CLAUSES)
+    await job.insert()
+
+    await jobs_service.run_extract_clauses_job(str(job.id), str(contract.id))
+
+    updated = await ContractDocument.get(contract.id)
+    assert updated.extraction.status == StageStatus.FAILED
+    assert "No clauses could be extracted" in updated.extraction.error
+    assert updated.status == ContractStatus.PROCESSING_FAILED
+    assert updated.clauses is None
+
+    finished_job = await ProcessingJob.get(job.id)
+    assert finished_job.status == JobStatus.FAILED
+
+
+async def test_extraction_job_runs_raw_text_extraction_when_content_missing(db, monkeypatch):
+    """FR-PIPE-02/FR-EXT-05 (#53): a file upload no longer OCRs/parses the
+    document synchronously inside the request — it's deferred here, as the
+    extraction job's first step, whenever `content` hasn't been set yet."""
+    class _FakeClause:
+        def model_dump(self):
+            return {"clause_id": "c1", "text": "x", "level": 1}
+
+    class _FakeResult:
+        clauses = [_FakeClause()]
+
+        class category:
+            value = "nda"
+
+    async def _fake_extract_raw_text(contract):
+        assert contract.file_id == "f7"
+        return "the real contract text"
+
+    monkeypatch.setattr(jobs_service, "_extract_raw_text", _fake_extract_raw_text)
+    monkeypatch.setattr(jobs_service, "extract_clauses", lambda content: _FakeResult())
+
+    contract = ContractDocument(file_name="scan.pdf", file_id="f7", content=None)
+    await contract.insert()
+    job = ProcessingJob(contract_id=str(contract.id), job_type=JobType.EXTRACT_CLAUSES)
+    await job.insert()
+
+    await jobs_service.run_extract_clauses_job(str(job.id), str(contract.id))
+
+    updated = await ContractDocument.get(contract.id)
+    assert updated.content == "the real contract text"
+    assert updated.extraction.status == StageStatus.DONE
+    assert updated.status == ContractStatus.UNDER_REVIEW
+
+
+async def test_extraction_job_never_overwrites_content_set_during_ocr(db, monkeypatch):
+    """A slow OCR call must never clobber a manual content edit
+    (PUT /contract/{id}) that lands while it's still in flight — flagged in
+    PR review as a stale-write race introduced by deferring extraction."""
+    class _FakeClause:
+        def model_dump(self):
+            return {"clause_id": "c1", "text": "x", "level": 1}
+
+    class _FakeResult:
+        clauses = [_FakeClause()]
+
+        class category:
+            value = "nda"
+
+    async def _fake_extract_raw_text(contract):
+        # Simulates a concurrent PUT /contract/{id} landing while the OCR
+        # call (this stand-in for it) is still in flight.
+        concurrent = await ContractDocument.get(contract.id)
+        await concurrent.update({"$set": {"content": "manually typed content"}})
+        return "stale ocr text"
+
+    segmented_with = []
+
+    def _fake_extract_clauses(content):
+        segmented_with.append(content)
+        return _FakeResult()
+
+    monkeypatch.setattr(jobs_service, "_extract_raw_text", _fake_extract_raw_text)
+    monkeypatch.setattr(jobs_service, "extract_clauses", _fake_extract_clauses)
+
+    contract = ContractDocument(file_name="scan.pdf", file_id="f9", content=None)
+    await contract.insert()
+    job = ProcessingJob(contract_id=str(contract.id), job_type=JobType.EXTRACT_CLAUSES)
+    await job.insert()
+
+    await jobs_service.run_extract_clauses_job(str(job.id), str(contract.id))
+
+    updated = await ContractDocument.get(contract.id)
+    assert updated.content == "manually typed content"
+    assert segmented_with == ["manually typed content"]
+
+
+async def test_raw_text_extraction_failure_never_saves_error_as_content(db, monkeypatch):
+    """The core FR-EXT-05/D-3 bug: an OCR/parsing failure must never be
+    stored as if it were the contract's real content."""
+    async def _boom(contract):
+        raise ExtractionFailed("NVIDIA NIM OCR request failed: timeout")
+
+    monkeypatch.setattr(jobs_service, "_extract_raw_text", _boom)
+
+    contract = ContractDocument(file_name="scan.pdf", file_id="f8", content=None)
+    await contract.insert()
+    job = ProcessingJob(contract_id=str(contract.id), job_type=JobType.EXTRACT_CLAUSES)
+    await job.insert()
+
+    await jobs_service.run_extract_clauses_job(str(job.id), str(contract.id))
+
+    updated = await ContractDocument.get(contract.id)
+    assert updated.content is None
+    assert updated.extraction.status == StageStatus.FAILED
+    assert "NVIDIA NIM OCR request failed" in updated.extraction.error
+    assert updated.status == ContractStatus.PROCESSING_FAILED
+
+    finished_job = await ProcessingJob.get(job.id)
+    assert finished_job.status == JobStatus.FAILED
+    assert "NVIDIA NIM OCR request failed" in finished_job.error
 
 
 async def test_treatment_status_reports_next_action(api):
@@ -174,3 +376,38 @@ async def test_treatment_status_reports_queued_job_as_treating(api):
     assert body["extraction"]["status"] == "pending"
     assert body["next_action"] is None
     assert body["active_job"]["job_id"] == str(job.id)
+
+
+async def test_policy_context_is_resolved_on_the_job_loop_and_passed_in(db, monkeypatch):
+    # Resolving policies inside check_compliance's thread (asyncio.run on a
+    # second loop) failed with "Cannot use AsyncMongoClient in different
+    # event loop" — the job must resolve it itself and hand it over.
+    import asyncio
+
+    job_loop = asyncio.get_running_loop()
+    seen = {}
+
+    async def _fake_resolve(policy_ids, clauses):
+        seen["loop"] = asyncio.get_running_loop()
+        return "[Policy: Payment Terms Policy | Finance - Global] Max term: 30 days"
+
+    def _fake_check(**kwargs):
+        seen["policy_context"] = kwargs.get("policy_context")
+        return _perfect_result()
+
+    monkeypatch.setattr(jobs_service, "resolve_policy_context", _fake_resolve)
+    monkeypatch.setattr(jobs_service, "check_compliance", _fake_check)
+
+    contract = ContractDocument(
+        file_name="nda.txt", file_id="fpc", content="v1",
+        clauses=[{"clause_id": "c1", "text": "...", "level": 1}],
+    )
+    await contract.insert()
+    job = ProcessingJob(contract_id=str(contract.id), job_type=JobType.COMPLIANCE_CHECK, policy_ids=["p1"])
+    await job.insert()
+
+    await jobs_service.run_compliance_check_job(str(job.id), str(contract.id))
+
+    assert seen["loop"] is job_loop
+    assert seen["policy_context"].startswith("[Policy: Payment Terms Policy")
+    assert (await ProcessingJob.get(job.id)).status == JobStatus.COMPLETED

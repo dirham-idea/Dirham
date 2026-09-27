@@ -128,6 +128,14 @@ export interface ComplianceFinding {
   source: AnalysisSource;
 }
 
+// FR-AI-07: a proposed clause rewrite, returned by /clauses/{id}/regenerate
+// and never saved until the user confirms via updateClause.
+export interface ClauseRegenerationResult {
+  text: string;
+  rationale: string;
+  addressed_finding_ids: string[];
+}
+
 export interface ComplianceMetrics {
   overall_score: number;
   completeness_score: number;
@@ -140,11 +148,33 @@ export interface ComplianceMetrics {
   missing_critical_clauses: string[];
 }
 
+// FR-PIPE-06: per-stage pipeline state, kept separate from the contract's
+// business `status` — a stage can be `stale` after an edit even when the
+// business status hasn't changed.
+export type StageStatusValue = "pending" | "running" | "done" | "failed" | "stale";
+
+export interface StageState {
+  status: StageStatusValue;
+  error: string | null;
+  updated_at: string;
+  policy_ids?: string[] | null;
+}
+
+// FR-SIGN-01: only present once the contract is `signed`; immutable once set.
+export interface ContractSignature {
+  image_key: string;
+  signer_id: string;
+  signer_name: string;
+  signed_at: string;
+}
+
 export interface ContractDocument {
   _id: string;
   file_name: string;
   file_id: string;
+  created_by?: string;
   category?: string;
+  signature?: ContractSignature | null;
   content?: string;
   status: ContractStatus;
   created_at: string;
@@ -158,6 +188,8 @@ export interface ContractDocument {
   metrics?: ComplianceMetrics;
   executive_summary?: string;
   recommendation?: string;
+  extraction: StageState;
+  compliance: StageState;
   // Present only while clause extraction or the compliance check is still
   // running for this contract — the detail page renders a live processing
   // screen off this instead of details that don't fully exist yet.
@@ -170,6 +202,35 @@ export interface ContractDocument {
     result: unknown;
     error: string | null;
   } | null;
+}
+
+// FR-PIPE-06: the one consolidated treatment state — the UI reads this
+// instead of inferring "treated" from null clauses/risks.
+export type TreatmentAction =
+  | "extract_clauses"
+  | "compliance_check"
+  | "retry_extraction"
+  | "retry_compliance"
+  | null;
+
+export interface TreatmentStatus {
+  extraction: StageState;
+  compliance: StageState;
+  treated: boolean;
+  next_action: TreatmentAction;
+  active_job: ContractDocument["active_job"];
+}
+
+// FR-AI-08: the Copilot and clause list must only show findings the
+// backend actually produced for this clause — never an invented score.
+export function findingsForClause(
+  findings: ComplianceFinding[] | undefined,
+  clauseId: string | undefined
+): ComplianceFinding[] {
+  if (!findings || !clauseId) return [];
+  return findings.filter((f) =>
+    f.affected_clauses.some((a) => a.clause_id === clauseId)
+  );
 }
 
 export interface ContractsListParams {
@@ -185,6 +246,25 @@ export interface DashboardStats {
   pendingContracts: number;
   completedContracts: number;
   discardedContracts: number;
+  untreatedContracts: number;
+}
+
+export interface DiffSummary {
+  lines_added: number;
+  lines_removed: number;
+  changed: boolean;
+}
+
+// FR-AUD-02 (#47): one real, backend-computed entry per save — content
+// hash, real author, real diff. Never generate this shape client-side.
+export interface ContractVersionEntry {
+  id: string;
+  version: number;
+  content_hash: string;
+  author_id: string;
+  diff_summary: DiffSummary;
+  changed_fields: string[];
+  created_at: string;
 }
 
 export const contractActions = {
@@ -208,6 +288,22 @@ export const contractActions = {
   // Get a single contract by ID
   async getContract(id: string): Promise<ContractDocument> {
     return api.get<ContractDocument>(`/contract/${id}`);
+  },
+
+  // FR-PIPE-06: the one consolidated treatment state.
+  async getTreatmentStatus(id: string): Promise<TreatmentStatus> {
+    return api.get<TreatmentStatus>(`/contract/${id}/treatment-status`);
+  },
+
+  // FR-AUD-02: real per-version history, newest first.
+  async getVersions(
+    id: string,
+    skip = 0,
+    limit = 50
+  ): Promise<ContractVersionEntry[]> {
+    return api.get<ContractVersionEntry[]>(
+      `/contract/${id}/versions?skip=${skip}&limit=${limit}`
+    );
   },
 
   // URL of the original uploaded/scanned file (see GET /contract/{id}/file)
@@ -253,11 +349,21 @@ export const contractActions = {
   // Update contract status
   async updateContractStatus(
     id: string,
-    status: ContractStatus
+    status: ContractStatus,
+    expected_version?: number,
+    signature_image?: string
   ): Promise<ContractDocument> {
     return api.put<ContractDocument>(`/contract/${id}/status`, {
       new_status: status,
+      expected_version,
+      signature_image,
     });
+  },
+
+  // FR-SIGN-02: a real, paginated PDF — the signature block is included
+  // automatically server-side once the contract is signed.
+  async exportPdf(id: string): Promise<Blob> {
+    return api.getBlob(`/contract/${id}/export.pdf`);
   },
 
   // Update contract (content, name, and/or category)
@@ -276,9 +382,48 @@ export const contractActions = {
     return this.getContract(id);
   },
 
+  // FR-AI-07: proposes a rewrite for one clause. Saves nothing — the
+  // caller confirms via updateClause below.
+  async regenerateClause(
+    contractId: string,
+    clauseId: string
+  ): Promise<ClauseRegenerationResult> {
+    return api.post<ClauseRegenerationResult>(
+      `/contract/${contractId}/clauses/${clauseId}/regenerate`
+    );
+  },
+
+  // Persists a confirmed clause rewrite (or a manual edit). Marks
+  // compliance stale server-side; does not re-run it automatically.
+  async updateClause(
+    contractId: string,
+    clauseId: string,
+    data: { text: string; heading?: string; expected_version?: number }
+  ): Promise<ContractDocument> {
+    return api.patch<ContractDocument>(
+      `/contract/${contractId}/clauses/${clauseId}`,
+      data
+    );
+  },
+
   // Delete a contract
   async deleteContract(id: string): Promise<{ message: string }> {
     return api.delete<{ message: string }>(`/contract/${id}`);
+  },
+
+  // FR-PIPE-07: enqueues extraction and returns immediately — the caller
+  // (the detail page's Run-treatment banner) invalidates the contract
+  // query and lets the existing active_job mechanism take over the live
+  // progress screen, rather than this method streaming it itself.
+  async startExtraction(id: string): Promise<{ job_id: string }> {
+    return api.post<{ job_id: string }>(`/contract/${id}/extract-clauses`);
+  },
+
+  // Same as startExtraction, for the compliance stage.
+  async startComplianceCheck(id: string, policyIds?: string[]): Promise<{ job_id: string }> {
+    return api.post<{ job_id: string }>(`/contract/${id}/compliance-check`, {
+      policy_ids: policyIds,
+    });
   },
 
   // Extract clauses from a contract — enqueues a background job and drives
@@ -350,12 +495,19 @@ export const contractActions = {
     const discardedContracts = contracts.filter(
       (c) => c.status === ContractStatus.REJECTED
     ).length;
+    // FR-PIPE-08: derived from the real per-stage state, not a null check
+    // (kept inline — lib/contract-status.ts's isTreated already imports
+    // ContractDocument from this file, so importing back would cycle).
+    const untreatedContracts = contracts.filter(
+      (c) => !(c.extraction?.status === "done" && c.compliance?.status === "done")
+    ).length;
 
     return {
       totalContracts,
       pendingContracts,
       completedContracts,
       discardedContracts,
+      untreatedContracts,
     };
   },
 };
