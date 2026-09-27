@@ -47,6 +47,10 @@ current_profile() { local p="${BREV_PROFILE:-$(env_get BREV_PROFILE)}"; echo "${
 instance_listed() { brev ls 2>/dev/null | awk 'NR>1 {print $1}' | grep -qx "$1"; }
 instance_status() { brev ls 2>/dev/null | awk -v n="$1" '$1==n {print $2}'; }
 pid_alive() { [ -f "$1" ] && kill -0 "$(cat "$1")" 2>/dev/null; }
+# `brev port-forward` hands off to an ssh child and exits, so the tunnel is
+# tracked by whoever listens on the port, not by the pid we launched.
+tunnel_pids() { lsof -nP -iTCP:"$LOCAL_PORT" -sTCP:LISTEN -t 2>/dev/null | sort -u; }
+tunnel_up() { [ -n "$(tunnel_pids)" ]; }
 
 session_get() {
   [ -f "$SESSION_FILE" ] || return 0
@@ -245,7 +249,7 @@ wait_ready() {
     tries=$((tries + 1))
     [ "$tries" -gt 180 ] && { bad "vLLM never answered /v1/models after 30 min — check 'make brev-logs'"; exit 1; }
     # The tunnel can die while the instance is still booting; reopen it.
-    pid_alive "$TUNNEL_PID" || cmd_tunnel >/dev/null
+    tunnel_up || cmd_tunnel >/dev/null
     sleep 10
   done
   ok "vLLM ready (waited $(( $(date +%s) - started ))s; session so far $(session_hours) h)"
@@ -253,8 +257,8 @@ wait_ready() {
 
 cmd_tunnel() {
   local name; name=$(instance_name)
-  if pid_alive "$TUNNEL_PID"; then
-    ok "tunnel already open on :$LOCAL_PORT (pid $(cat "$TUNNEL_PID"))"
+  if tunnel_up; then
+    ok "tunnel already open on :$LOCAL_PORT"
     return 0
   fi
   if [ "$(uname)" = "Linux" ]; then
@@ -267,9 +271,8 @@ cmd_tunnel() {
   else
     nohup brev port-forward "$name" -p "$LOCAL_PORT:8000" >"$STATE_DIR/.brev-tunnel.log" 2>&1 &
   fi
-  echo $! >"$TUNNEL_PID"
-  sleep 3
-  if pid_alive "$TUNNEL_PID"; then
+  sleep 5
+  if tunnel_up; then
     ok "tunnel opened on host :$LOCAL_PORT -> $name:8000"
   else
     warn "tunnel exited (instance still booting?) — see .brev-tunnel.log; retrying on the next wait"
@@ -292,8 +295,10 @@ start_guard() {
 # vLLM's request counter through the tunnel — an unreachable tunnel counts
 # as idle too, so a dead tunnel can't keep an instance billing forever.
 cmd_guard() {
-  local idle_limit; idle_limit=$(env_get BREV_IDLE_MINUTES); idle_limit="${idle_limit:-30}"
-  local max_hours; max_hours=$(env_get BREV_MAX_HOURS); max_hours="${max_hours:-12}"
+  # The environment wins over .env, so the guard can be exercised quickly
+  # (e.g. BREV_IDLE_MINUTES=1 scripts/brev.sh guard).
+  local idle_limit="${BREV_IDLE_MINUTES:-$(env_get BREV_IDLE_MINUTES)}"; idle_limit="${idle_limit:-30}"
+  local max_hours="${BREV_MAX_HOURS:-$(env_get BREV_MAX_HOURS)}"; max_hours="${max_hours:-12}"
   local interval="${BREV_GUARD_INTERVAL:-60}"
   local last_count="" last_moved; last_moved=$(date +%s)
   echo "[guard] $(date -u +%FT%TZ) watching '$(instance_name)': idle ${idle_limit}m, max ${max_hours}h"
@@ -334,7 +339,7 @@ cmd_status() {
     echo "Session: profile=$(session_get profile), $hours h at ≤\$$rate/hr ≈ \$$(python3 -c "print(round($hours * $rate, 2))")"
   fi
   echo "Ledger total: \$$(ledger_total) of \$$(env_get BREV_BUDGET_USD) budget (plus the running session)"
-  pid_alive "$TUNNEL_PID" && ok "tunnel up (pid $(cat "$TUNNEL_PID"))" || warn "tunnel down — 'make brev-tunnel'"
+  tunnel_up && ok "tunnel up on :$LOCAL_PORT" || warn "tunnel down — 'make brev-tunnel'"
   pid_alive "$GUARD_PID" && ok "idle guard running (pid $(cat "$GUARD_PID"))" || warn "idle guard not running"
   if printf 'header = "Authorization: Bearer %s"\n' "$(env_get BREV_LLM_API_KEY)" \
       | curl -fsS -m 5 -K - "http://localhost:$LOCAL_PORT/v1/models" >/dev/null 2>&1; then
@@ -372,6 +377,7 @@ cmd_down() {
     ok "'$name' no longer listed"
   fi
 
+  for pid in $(tunnel_pids); do kill "$pid" 2>/dev/null || true; done
   for f in "$TUNNEL_PID" "$GUARD_PID"; do
     pid_alive "$f" && [ "$(cat "$f")" != "$$" ] && kill "$(cat "$f")" 2>/dev/null || true
     rm -f "$f"
