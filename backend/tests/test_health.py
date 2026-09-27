@@ -127,11 +127,31 @@ async def test_check_brev_reachable_on_success(monkeypatch):
     assert result["reachable"] is True
 
 
+async def test_check_hermes_without_base_url_is_unreachable(monkeypatch):
+    monkeypatch.setattr(settings, "HERMES_BASE_URL", "")
+
+    result = await health._check_hermes()
+
+    assert result["reachable"] is False
+
+
+async def test_check_hermes_reachable_on_success(monkeypatch):
+    monkeypatch.setattr(settings, "HERMES_BASE_URL", "http://hermes:8642/v1")
+    monkeypatch.setattr(settings, "HERMES_API_KEY", "hermes-secret")
+    response = _FakeResponse({"data": []})
+    monkeypatch.setattr(health.httpx, "AsyncClient", lambda timeout=5: _FakeAsyncClient(response=response))
+
+    result = await health._check_hermes()
+
+    assert result["reachable"] is True
+
+
 class TestLlmHealthEndpoint:
     """GET /health/llm's brev x fallback matrix (FR-AI-05, FR-AI-11)."""
 
     def _no_qdrant_check(self, monkeypatch):
         monkeypatch.setattr(health, "_check_qdrant", lambda: _ok({"reachable": True}))
+        monkeypatch.setattr(health, "_check_hermes", lambda: _ok({"reachable": False, "error": "not configured"}))
 
     async def test_brev_up_reports_active_brev(self, monkeypatch):
         monkeypatch.setattr(settings, "LLM_PROVIDER", "brev")
@@ -141,13 +161,16 @@ class TestLlmHealthEndpoint:
         monkeypatch.setattr(settings, "BREV_LLM_API_KEY", "super-secret-key")
         self._no_qdrant_check(monkeypatch)
         monkeypatch.setattr(health, "_check_provider", lambda p: _ok({"reachable": p == "brev"}))
+        monkeypatch.setattr(settings, "HERMES_API_KEY", "hermes-secret-key")
 
         result = await health.llm_health()
 
         assert result["active"] == "brev"
         assert result["primary"]["reachable"] is True
         assert result["primary"]["model"] == "qwen3.8-27b"
+        assert "hermes" in result
         assert "super-secret-key" not in str(result)
+        assert "hermes-secret-key" not in str(result)
 
     async def test_brev_down_falls_back_to_ollama(self, monkeypatch):
         monkeypatch.setattr(settings, "LLM_PROVIDER", "brev")

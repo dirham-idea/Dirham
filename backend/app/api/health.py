@@ -117,6 +117,23 @@ async def _check_qdrant() -> dict:
                 pass
 
 
+async def _check_hermes() -> dict:
+    """Hermes Agent (AI Chat, FR-AI-10) is a separate service from the
+    LLM_PROVIDER pipeline agents use — checked independently so the chat
+    UI can disable itself without affecting extraction/compliance/
+    suggestions, and vice versa."""
+    if not settings.HERMES_BASE_URL:
+        return {"reachable": False, "error": "HERMES_BASE_URL is not configured"}
+    try:
+        async with httpx.AsyncClient(timeout=5) as client:
+            headers = {"Authorization": f"Bearer {settings.HERMES_API_KEY}"} if settings.HERMES_API_KEY else {}
+            resp = await client.get(f"{settings.HERMES_BASE_URL}/models", headers=headers)
+            resp.raise_for_status()
+    except Exception as e:
+        return {"reachable": False, "error": str(e)}
+    return {"reachable": True}
+
+
 async def _check_provider(provider: str) -> dict:
     if provider == "ollama":
         return await _check_ollama()
@@ -136,6 +153,7 @@ async def llm_health():
 
     llm_status = await _check_provider(provider)
     qdrant_status = await _check_qdrant()
+    hermes_status = await _check_hermes()
 
     model = settings.OLLAMA_MODEL if provider == "ollama" else None
     if provider in _HOSTED_MODEL_BY_PROVIDER:
@@ -163,6 +181,7 @@ async def llm_health():
         "embed_model": settings.OLLAMA_EMBED_MODEL,
         "llm": llm_status,
         "qdrant": qdrant_status,
+        "hermes": hermes_status,
         "primary": {
             "reachable": primary_reachable,
             "model": model,
