@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | **Product** | Derham: AI-assisted contract lifecycle management (CLM) |
-| **Version** | 2.2 |
-| **Status** | Core pipeline and collaboration suite are live. The AI is being hardened (the "truthful AI" milestone). |
+| **Version** | 2.3 |
+| **Status** | Core pipeline and collaboration suite are live. M1 "Truthful AI" shipped for the AI agents (#27); its OCR remainder is #53. Next: M2 tenancy and treatment status (#50 → #51). |
 | **Last updated** | 2026-09-27 |
 | **Source of truth** | This file comes first. GitHub issues come second: they elaborate a requirement here. If an issue and this PRD disagree, this PRD wins until someone updates it in the same PR. |
 | **Repo** | `wailbentafat/Contract-Lifecycle-Management` |
@@ -143,17 +143,17 @@ Agents must **not** build these unless this section is changed first:
 | FR-EXT-02 | WHEN a page has no usable text layer THE SYSTEM SHALL fall back to OCR via the NVIDIA NIM `nemoretriever-ocr` endpoint. | ✅ | — |
 | FR-EXT-03 | THE SYSTEM SHALL segment text into hierarchical clauses (`clause_id`, `heading`, `level`, `text`) for LTR and Arabic/RTL numbering. | ✅ | — |
 | FR-EXT-04 | THE SYSTEM SHALL classify each contract into exactly one of: Credit Facility, Security, Islamic Finance, Real Estate, Employment, Commercial, Procurement. A category the user set is never overwritten. | ✅ | — |
-| FR-EXT-05 | WHEN OCR or parsing fails THE SYSTEM SHALL fail the upload or job with a typed error. It SHALL NOT store the error message as contract content. | 🟡 | #27 (D-3) |
+| FR-EXT-05 | WHEN OCR or parsing fails THE SYSTEM SHALL fail the upload or job with a typed error. It SHALL NOT store the error message as contract content. | 🟡 | #53 (D-3) |
 
 ### 8.3 Compliance & risk — `FR-COMP`
 
 | ID | Requirement | Status | Issue/PR |
 |---|---|---|---|
 | FR-COMP-01 | THE SYSTEM SHALL run two specialist agents (general compliance, and tariff/financial risk) one after the other, with a 150 s cap each. | ✅ | — |
-| FR-COMP-02 | WHEN the user selects policies THE SYSTEM SHALL retrieve those policies' clauses from Qdrant (filtered by `template_id`), inject them as the agents' source of truth, and cite the user-facing policy name in `policy_violations`. | 🟡 | #18, D-1 |
+| FR-COMP-02 | WHEN the user selects policies THE SYSTEM SHALL retrieve those policies' clauses from Qdrant (filtered by `template_id`), inject them as the agents' source of truth, and cite the user-facing policy name in `policy_violations`. | ✅ | #18, #27 (D-1 fixed) |
 | FR-COMP-03 | THE SYSTEM SHALL roll results up into an overall score, counts by severity, missing critical clauses, an executive summary, a recommendation (approve / review) and required actions, and SHALL persist all of them on the contract (not only on the job). | 🟡 | #50 (D-11) |
 | FR-COMP-04 | WHEN every agent fails or times out THE SYSTEM SHALL fail the job. | ✅ | — |
-| FR-COMP-05 | WHEN any single agent fails THE SYSTEM SHALL record that agent as failed and exclude it from the score. It SHALL NOT contribute `score=1.0` or empty findings. | 🟡 | #27 (D-2) |
+| FR-COMP-05 | WHEN any single agent fails THE SYSTEM SHALL record that agent as failed and exclude it from the score. It SHALL NOT contribute `score=1.0` or empty findings. | ✅ | #27 (D-2 fixed) |
 | FR-COMP-06 | WHEN a clause or the contract content changes after extraction or compliance ran (clause regeneration, or `PUT /contract/{id}` with `content`) THE SYSTEM SHALL mark the results `stale` and never keep showing the old clauses or passing score as current. | 🔲 | #26 (D-10) |
 | FR-COMP-07 | THE SYSTEM SHALL decide whether to wire the deterministic rule engine (`services/rule_engine.py`: unlimited liability, one-sided termination, missing indemnity) into compliance, or delete it. | 🔲 | Q-3 |
 
@@ -252,7 +252,7 @@ Agents must **not** build these unless this section is changed first:
 
 | ID | Requirement | Status |
 |---|---|---|
-| NFR-01 **Truthfulness** | No code path SHALL turn an infrastructure or AI failure into a business outcome (`rejected`, `score=1.0`, empty findings or suggestions). | 🟡 (#27) |
+| NFR-01 **Truthfulness** | No code path SHALL turn an infrastructure or AI failure into a business outcome (`rejected`, `score=1.0`, empty findings or suggestions). | 🟡 (AI agents ✅ #27; OCR errors still saved as content: #53) |
 | NFR-02 **Tenancy** | Every read and write SHALL be scoped by `org_id`, with roles enforced on the server and ownership never taken from the client. | 🟡 (D-8, #50) |
 | NFR-03 **Secrets** | No secrets in git, the frontend bundle or logs. `.env` is untracked, and `.env.example` is the template. | ✅ (2026-09-27; history still contains old keys, see D-6) |
 | NFR-04 **Local-first** | The full stack SHALL run on one machine with `make setup && make up`. Hosted AI providers are optional. | ✅ |
@@ -323,14 +323,14 @@ backend  (FastAPI · Beanie/Mongo · agno agents)                               
 
 | ID | Defect | Violates | Fix in |
 |---|---|---|---|
-| **D-1** | The worker process (`app/worker.py`) never calls `TextDocumentProcessor.init`, so a policy-scoped compliance check (which runs in the worker) retrieves **no** policy clauses. `_resolve_policy_context` then returns `""`, and the agents run with no knowledge base and no policies. The fallback agno knowledge collection `company_policies` is never populated by anything. | FR-COMP-02, G-2 | #27 |
-| **D-2** | `_run_specialist_agent` returns `{"findings": [], "compliance_score": 1.0}` on any exception, or when the output contains "unable to check". One broken agent inflates the score. | FR-COMP-05, NFR-01 | #27 |
-| **D-3** | `DocumentExtractor` returns strings such as `"Error: NVIDIA_NIM_API_KEY is not configured."`, which are saved as contract `content` and then segmented as if they were a contract. The extraction also runs synchronously inside the async upload handler. | FR-EXT-05 | #27 |
-| **D-4** | `services/agent.py` holds a stub "Groq" connector that returns canned text. `main.py` mounts agno `AgentOS` at `/agno` **without authentication**, which exposes an LLM agent to anyone who can reach the API. | FR-AI-03 | #27 |
-| **D-5** | Suggestions swallow every error (`[]` or a silent end of stream). `print()` is used instead of logging. | FR-AI-04, FR-AI-09 | #27 |
+| **D-1** | The worker process (`app/worker.py`) never calls `TextDocumentProcessor.init`, so a policy-scoped compliance check (which runs in the worker) retrieves **no** policy clauses. `_resolve_policy_context` then returns `""`, and the agents run with no knowledge base and no policies. The fallback agno knowledge collection `company_policies` is never populated by anything. | FR-COMP-02, G-2 | ✅ Fixed in #27 |
+| **D-2** | `_run_specialist_agent` returns `{"findings": [], "compliance_score": 1.0}` on any exception, or when the output contains "unable to check". One broken agent inflates the score. | FR-COMP-05, NFR-01 | ✅ Fixed in #27 |
+| **D-3** | `DocumentExtractor` returns strings such as `"Error: NVIDIA_NIM_API_KEY is not configured."`, which are saved as contract `content` and then segmented as if they were a contract. The extraction also runs synchronously inside the async upload handler. | FR-EXT-05 | #53 |
+| **D-4** | `services/agent.py` holds a stub "Groq" connector that returns canned text. `main.py` mounts agno `AgentOS` at `/agno` **without authentication**, which exposes an LLM agent to anyone who can reach the API. | FR-AI-03 | ✅ Fixed in #27 |
+| **D-5** | Suggestions swallow every error (`[]` or a silent end of stream). `print()` is used instead of logging. | FR-AI-04, FR-AI-09 | ✅ Fixed in #27 |
 | **D-6** | `.env` with real third-party keys was committed in git history until 2026-09-27. | NFR-03 | Rotate the keys (ops task) |
 | **D-8** | Tenancy holes. `GET /contract/` returns **every org's** contracts. `GET /contract/{id}`, `/file`, `/extract-clauses`, `/compliance-check`, `/retry`, `PUT /{id}/status`, `/jobs/{id}` (which returns the findings), presence and comment-resolve check only that the caller is logged in, not their org. Any user can mark any contract `approved` or `signed`, bypassing the reviewer. `require_contract_role` also lets contracts without `org_id` through. | NFR-02, FR-PIPE-10, FR-COL-06 | #50 |
-| **D-9** | `run_compliance_check_job` sets the business status to `APPROVED` when `recommendation == "APPROVE"` and score ≥ 0.9. Combined with D-2, a contract whose agents failed can be auto-approved without any human deciding. | FR-PIPE-09, FR-COL-06, NFR-01 | #50 |
+| **D-9** | `run_compliance_check_job` (`services/jobs.py`) sets the business status to `APPROVED` when `recommendation == "APPROVE"` and score ≥ 0.9, so the AI alone approves contracts with no human decision. Since #27 a partial result (any agent failed) is forced to `REVIEW_REQUIRED`, so failed agents can no longer trigger it. | FR-PIPE-09, FR-COL-06, NFR-01 | #50 |
 | **D-10** | `PUT /contract/{id}` with new `content` keeps the old `clauses`, `risks` and `compliance_score`, so the UI shows analysis of text that no longer exists. | FR-COMP-06 | #26 |
 | **D-11** | Metrics, executive summary, recommendation and required actions are stored only in `ProcessingJob.result`, so after a reload the contract has just a score and findings. | FR-COMP-03 | #50 |
 | **D-7** | Dead code: `services/{classifier,compliance_with_prompt,consistency_checker,fabric}.py`, `repositories/{risk_repo,templates_repo}.py`, `api/risk.py` (not mounted), an empty `api/analytics.py`, and ~1000 vendored `backend/blockchain/fabric-samples` files. | Maintainability | Cleanup issue (Q-4) |
@@ -341,7 +341,7 @@ Order matters. Derham's value is *trustworthy* review, so the AI has to stop lyi
 
 | Milestone | Scope | Issues | Why now |
 |---|---|---|---|
-| **M1 Truthful AI** (P0) | FR-AI-02..06, FR-AI-09, FR-COMP-02 (D-1), FR-COMP-05, FR-EXT-05 | #27 | Every other feature shows AI output. Today that output can be silently wrong (D-1, D-2, D-3). |
+| **M1 Truthful AI** (P0) | FR-AI-02..06, FR-AI-09, FR-COMP-02 (D-1), FR-COMP-05, FR-EXT-05 | #27 ✅ · #53 | AI agents shipped in #27. Remaining: OCR failures must not become contract text (D-3, #53). |
 | **M2 Treatment lifecycle & tenancy** (P0) | FR-PIPE-06..10, FR-COMP-03 (D-8, D-9, D-11) | #50 (backend) → #51 (UI) | Cross-org access and AI auto-approval are critical. The detail page and dashboard need one truthful state. |
 | **M3 Safe clause edits** (P1) | FR-AI-07, FR-COMP-06 (D-10), FR-AI-08 | #26 | Mutating legal text without confirmation is a trust risk. |
 | **M4 Detail page & settings** (P1) | FR-UI-*, FR-SET-03..04 | #24, #21 | Polish on top of truthful data. |
@@ -390,13 +390,15 @@ These are measured after launch; they are not release gates.
 | #50 | open | FR-PIPE-06, FR-PIPE-09, FR-PIPE-10, FR-COMP-03, NFR-02, D-8, D-9, D-11 |
 | #51 | open | FR-PIPE-07, FR-PIPE-08 |
 | #26 | open | FR-AI-07, FR-COMP-06, FR-AI-08, D-10 |
-| #27 | open | FR-AI-02..06, FR-AI-09, FR-COMP-02/05, FR-EXT-05, D-1..D-5 |
+| #27 | closed (PR #52, #54) | FR-AI-02..06, FR-AI-09, FR-COMP-02/05, D-1, D-2, D-4, D-5 |
+| #53 | open | FR-EXT-05, NFR-01 (OCR path), D-3 |
 | #28 | closed | FR-UI-* (covered by #24) |
 
 ## 18. Changelog
 
 | Date | Version | Change |
 |---|---|---|
+| 2026-09-27 | 2.3 | Synced with shipped work: #27 closed. M1 shipped for the AI agents: `get_model(role)` factory (FR-AI-02), stub connector and `/agno` removed (FR-AI-03), typed LLM errors (FR-AI-04), `GET /health/llm` and UI gating (FR-AI-05), segmenter hardening (FR-AI-06), structured logging (FR-AI-09). FR-COMP-02 (D-1) and FR-COMP-05 (D-2) marked shipped. OCR remainder (FR-EXT-05, D-3) moved to new issue #53. NFR-01 stays partial until #53 lands. D-9 reworded: partial results can't auto-approve anymore, but the AI still approves on its own (#50). |
 | 2026-09-27 | 2.2 | Synced with the reorganized tracker: #25 → #50 (backend) and #51 (UI); #23 → #47/#48/#49; #19 and #28 closed. Critical issue bodies rewritten against this PRD. |
 | 2026-09-27 | 2.1 | Added verified defects D-8 (tenancy holes), D-9 (AI auto-approval), D-10 (stale analysis after a content edit) and D-11 (compliance summary not persisted). Added FR-PIPE-09/10 and NFR-10 (backend tests required, no LLM tests, no frontend tests). Marked NFR-02 and FR-COMP-03 partial. Resolved Q-5. |
 | 2026-09-27 | 2.0 | Restructured into an agent-ready PRD: stable requirement IDs, EARS acceptance criteria, status per requirement, traceability. Added verified defects D-1..D-7 and the roadmap M1–M7. Removed the claim that compliance currently uses the Qdrant policy library end to end (see D-1). |
