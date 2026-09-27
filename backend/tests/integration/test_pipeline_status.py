@@ -1,4 +1,6 @@
 """Stage state and the AI-can-never-approve rule (FR-PIPE-06/09, D-9, D-11)."""
+from datetime import datetime, timedelta, timezone
+
 from app.models.documentUploaded import ContractDocument, ContractStatus, StageStatus
 from app.models.job import JobStatus, JobType, ProcessingJob
 from app.models.organization import Membership, Organization, Role
@@ -56,6 +58,35 @@ async def test_compliance_completion_never_auto_approves(db, monkeypatch):
 
     finished_job = await ProcessingJob.get(job.id)
     assert finished_job.status == JobStatus.COMPLETED
+
+
+async def test_orphaned_job_is_marked_failed_not_left_stuck(db):
+    """A job whose heartbeat went quiet past STALE_JOB_THRESHOLD_SECONDS
+    means the worker died mid-run (#68) — it must surface as a real
+    failure, not stay pending/running looking identical to a contract
+    that was simply never processed."""
+    contract = ContractDocument(file_name="nda.txt", file_id="f2", content="v1")
+    await contract.insert()
+
+    job = ProcessingJob(contract_id=str(contract.id), job_type=JobType.EXTRACT_CLAUSES)
+    await job.insert()
+    stale_time = datetime.now(timezone.utc) - timedelta(
+        seconds=jobs_service.STALE_JOB_THRESHOLD_SECONDS + 60
+    )
+    await job.set({"updated_at": stale_time})
+
+    active = await jobs_service.get_active_job_for_contract(str(contract.id))
+    assert active is None
+
+    dead_job = await ProcessingJob.get(job.id)
+    assert dead_job.status == JobStatus.FAILED
+    assert dead_job.error
+
+    updated_contract = await ContractDocument.get(contract.id)
+    assert updated_contract.extraction.status == StageStatus.FAILED
+    assert updated_contract.extraction.error == dead_job.error
+    # compliance is a separate stage — untouched by an extraction job dying.
+    assert updated_contract.compliance.status == StageStatus.PENDING
 
 
 async def test_compliance_completion_notifies_org_admins(db, monkeypatch):

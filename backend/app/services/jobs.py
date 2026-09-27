@@ -6,7 +6,7 @@ from beanie import PydanticObjectId
 from beanie.operators import In
 
 from app.models.documentUploaded import ContractStatus, StageStatus
-from app.models.job import JobStatus, ProcessingJob
+from app.models.job import JobStatus, JobType, ProcessingJob
 from app.repositories.contract import ContractRepository
 from app.services.activity import log_activity
 from app.services.compliance_check import check_compliance, convert_clauses_for_compliance
@@ -129,9 +129,29 @@ async def get_active_job_for_contract(contract_id: str) -> Optional[ProcessingJo
         updated_at = updated_at.replace(tzinfo=timezone.utc)
     age_seconds = (datetime.now(timezone.utc) - updated_at).total_seconds()
     if age_seconds > STALE_JOB_THRESHOLD_SECONDS:
+        await _fail_orphaned_job(job, contract_id)
         return None
 
     return job
+
+
+_ORPHANED_JOB_ERROR = "Stopped responding — the worker may have crashed or lost the message."
+
+
+async def _fail_orphaned_job(job: ProcessingJob, contract_id: str) -> None:
+    """A job stuck at pending/running with no heartbeat for
+    STALE_JOB_THRESHOLD_SECONDS almost certainly means the worker that owned
+    it died or lost the message. Surface that as a real failure — on both
+    the job and the contract's matching stage — instead of leaving the
+    contract stuck looking identical to one that was simply never
+    processed (#68)."""
+    await _mark(job, status=JobStatus.FAILED, error=_ORPHANED_JOB_ERROR)
+
+    contract = await ContractRepository.get_contract_by_id(PydanticObjectId(contract_id))
+    if not contract:
+        return
+    field = "extraction" if job.job_type == JobType.EXTRACT_CLAUSES else "compliance"
+    await _set_stage(contract, field, StageStatus.FAILED, error=_ORPHANED_JOB_ERROR)
 
 
 async def run_extract_clauses_job(job_id: str, contract_id: str) -> None:
