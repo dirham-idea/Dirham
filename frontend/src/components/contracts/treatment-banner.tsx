@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import {
   ArrowsClockwiseIcon,
   CheckCircleIcon,
+  CircleDashedIcon,
   CircleNotchIcon,
   ListChecksIcon,
   ProhibitIcon,
@@ -18,10 +19,40 @@ import {
   contractActions,
   ContractStatus,
   type ContractDocument,
+  type StageState,
+  type StageStatusValue,
 } from "@/actions/contracts";
 import { useTreatmentStatus, useUpdateContractStatus } from "@/actions/hooks/use-contracts";
 import { organizationsActions } from "@/actions/organizations";
 import { extractErrorMessage } from "@/actions/api";
+
+// DESIGN.md's canonical status-pill recipe (inline-flex … rounded-full …
+// text-xs font-medium, -500/10 background + -700 text, icon + label —
+// never color alone) applied to pipeline StageStatus rather than
+// ContractStatus, which getStatusColor/getStatusLabel don't cover.
+const STAGE_PILL: Record<
+  StageStatusValue,
+  { label: string; className: string; icon: typeof CheckCircleIcon }
+> = {
+  pending: { label: "Not started", className: "bg-gray-500/10 text-gray-700", icon: CircleDashedIcon },
+  running: { label: "Running", className: "bg-blue-500/10 text-blue-700", icon: CircleNotchIcon },
+  done: { label: "Done", className: "bg-green-500/10 text-green-700", icon: CheckCircleIcon },
+  failed: { label: "Stopped", className: "bg-orange-500/10 text-orange-700", icon: WarningCircleIcon },
+  stale: { label: "Needs re-run", className: "bg-amber-500/10 text-amber-700", icon: ArrowsClockwiseIcon },
+};
+
+function StagePill({ label, stage }: { label: string; stage: StageState }) {
+  const pill = STAGE_PILL[stage.status];
+  const Icon = pill.icon;
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${pill.className}`}
+    >
+      <Icon className={`size-3.5 ${stage.status === "running" ? "animate-spin" : ""}`} />
+      {label}: {pill.label}
+    </span>
+  );
+}
 
 interface TreatmentBannerProps {
   contractId: string;
@@ -128,26 +159,16 @@ export function TreatmentBanner({ contractId, contract }: TreatmentBannerProps) 
       {/* Run-treatment banner — hidden once fully treated, since there's
           nothing left to run (a stale re-run still shows via next_action). */}
       {!treatment.treated && (
-        <div className="flex items-center justify-between gap-3 p-4 rounded-xl border bg-card shadow-island">
-          <div className="flex items-center gap-2 text-sm">
-            {treatment.extraction.status === "failed" || treatment.compliance.status === "failed" ? (
-              <>
-                <WarningCircleIcon className="size-5 text-destructive shrink-0" />
-                <span>
-                  {treatment.extraction.status === "failed"
-                    ? treatment.extraction.error || "Clause extraction failed."
-                    : treatment.compliance.error || "Compliance check failed."}
-                </span>
-              </>
-            ) : (
-              <>
-                <ListChecksIcon className="size-5 text-muted-foreground shrink-0" />
-                <span className="text-muted-foreground">
-                  {treatment.next_action === "compliance_check" || treatment.next_action === "retry_compliance"
-                    ? "Clauses extracted. Run the compliance check next."
-                    : "This contract hasn't been treated yet."}
-                </span>
-              </>
+        <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl border bg-card shadow-island">
+          <div className="flex flex-wrap items-center gap-2">
+            <StagePill label="Extraction" stage={treatment.extraction} />
+            <StagePill label="Compliance" stage={treatment.compliance} />
+            {(treatment.extraction.status === "failed" || treatment.compliance.status === "failed") && (
+              <span className="text-sm text-muted-foreground">
+                {treatment.extraction.status === "failed"
+                  ? treatment.extraction.error
+                  : treatment.compliance.error}
+              </span>
             )}
           </div>
 
@@ -158,7 +179,7 @@ export function TreatmentBanner({ contractId, contract }: TreatmentBannerProps) 
               ) : (
                 <ArrowsClockwiseIcon className="size-4 mr-1.5" />
               )}
-              {treatment.next_action === "retry_extraction" ? "Retry extraction" : "Run treatment"}
+              {treatment.next_action === "retry_extraction" ? "Resume extraction" : "Start extraction"}
             </Button>
           )}
 
@@ -172,7 +193,7 @@ export function TreatmentBanner({ contractId, contract }: TreatmentBannerProps) 
             runningStage !== "select-policies" && (
               <Button size="sm" onClick={() => setRunningStage("select-policies")}>
                 <ArrowsClockwiseIcon className="size-4 mr-1.5" />
-                {treatment.next_action === "retry_compliance" ? "Retry compliance check" : "Check compliance"}
+                {treatment.next_action === "retry_compliance" ? "Resume compliance check" : "Start compliance check"}
               </Button>
             )}
         </div>
