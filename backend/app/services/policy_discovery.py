@@ -20,7 +20,8 @@ from pydantic import BaseModel, Field
 
 from app.exceptions import WebSearchUnavailable
 from app.logger import logger
-from app.services.llm import classify_llm_error, get_model
+from app.config import settings
+from app.services.llm import agent_model_kwargs, classify_llm_error, structured_content
 
 MAX_SOURCES = 5
 RESULTS_PER_QUERY = 8
@@ -190,7 +191,7 @@ INSTRUCTIONS = [
 def create_policy_discovery_agent() -> Agent:
     return Agent(
         name="PolicyDiscoveryAgent",
-        model=get_model("primary"),
+        **agent_model_kwargs("primary", settings.LLM_REASONING_DISCOVERY),
         instructions=INSTRUCTIONS,
         stream=False,
         output_schema=DiscoveredPolicies,
@@ -216,10 +217,7 @@ def draft_policies(field: str, country: str, sources: List[Source]) -> List[Disc
         logger.error(f"[PolicyDiscoveryAgent] failed after {time.monotonic() - started:.1f}s: {e}")
         raise classify_llm_error(e) from e
     logger.info(f"[PolicyDiscoveryAgent] completed in {time.monotonic() - started:.1f}s")
-    content = response.content
-    if not isinstance(content, DiscoveredPolicies):
-        raise classify_llm_error(ValueError("Policy discovery agent returned unstructured output"))
-    return content.policies
+    return structured_content(response, DiscoveredPolicies, "PolicyDiscoveryAgent").policies
 
 
 def verify_candidates(

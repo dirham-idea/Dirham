@@ -142,3 +142,21 @@ def test_draft_returns_the_structured_policies(monkeypatch):
     out = DiscoveredPolicies(policies=[_policy(SOURCES[0].url)])
     monkeypatch.setattr(pd, "create_policy_discovery_agent", lambda: _Agent(result=out))
     assert pd.draft_policies("Data Protection", "Germany", SOURCES) == out.policies
+
+
+def test_discovery_agent_uses_brev_with_ollama_fallback(monkeypatch):
+    # AGENTS.md: every agent goes through agent_model_kwargs, so a Brev outage
+    # falls back to local Ollama instead of failing discovery outright.
+    from app.config import settings
+    from app.services import llm
+
+    monkeypatch.setattr(settings, "LLM_PROVIDER", "brev")
+    monkeypatch.setattr(settings, "LLM_FALLBACK_PROVIDER", "ollama")
+    monkeypatch.setattr(settings, "BREV_LLM_BASE_URL", "http://brev.test/v1")
+    monkeypatch.setattr(settings, "BREV_LLM_API_KEY", "test-key")
+    monkeypatch.setattr(llm, "_probe_brev_reachable", lambda: True)
+
+    agent = pd.create_policy_discovery_agent()
+
+    assert agent.model.id == settings.BREV_LLM_MODEL
+    assert agent.fallback_config is not None and agent.fallback_config.on_error
