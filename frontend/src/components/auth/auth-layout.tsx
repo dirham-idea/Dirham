@@ -1,6 +1,6 @@
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { Eye, EyeOff, type LucideIcon } from "lucide-react";
+import { EyeIcon, EyeSlashIcon, type Icon as PhosphorIcon } from "@phosphor-icons/react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 interface AuthFieldProps extends Omit<ComponentProps<typeof Input>, "id"> {
   id: string;
   label: string;
-  icon: LucideIcon;
+  icon: PhosphorIcon;
 }
 
 export function AuthField({ id, label, icon: Icon, type, className, ...props }: AuthFieldProps) {
@@ -35,7 +35,7 @@ export function AuthField({ id, label, icon: Icon, type, className, ...props }: 
             onClick={() => setRevealed((r) => !r)}
             className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
           >
-            {revealed ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+            {revealed ? <EyeSlashIcon className="size-4" /> : <EyeIcon className="size-4" />}
             <span className="sr-only">{revealed ? "Hide password" : "Show password"}</span>
           </button>
         )}

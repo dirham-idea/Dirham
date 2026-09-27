@@ -5,7 +5,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { HistoryIcon } from "lucide-react";
+import { ClockCounterClockwiseIcon } from "@phosphor-icons/react";
 import { mockTemplates } from "@/lib/mocks";
 
 interface TemplateDialogProps {
@@ -31,7 +31,7 @@ export function TemplateDialog({
               className="w-full justify-start"
               onClick={() => onSelectTemplate(template.id)}
             >
-              <HistoryIcon className="size-4" />
+              <ClockCounterClockwiseIcon className="size-4" />
               {template.name}
             </Button>
           ))}

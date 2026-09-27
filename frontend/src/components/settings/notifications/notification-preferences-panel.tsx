@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell } from "lucide-react";
+import { BellIcon } from "@phosphor-icons/react";
 import {
   notificationsActions,
   type NotificationPreferences,
@@ -47,7 +47,7 @@ export function NotificationPreferencesPanel() {
   return (
     <div className="p-6 border rounded-xl shadow-island bg-card">
       <div className="flex items-center gap-3 mb-6">
-        <Bell className="size-5" />
+        <BellIcon className="size-5" />
         <h3 className="text-lg font-semibold">Notifications</h3>
       </div>
 

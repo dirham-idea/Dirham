@@ -1,4 +1,4 @@
-import { Bank, Scales, Package, Buildings, Check, type Icon } from "@phosphor-icons/react";
+import { BankIcon, BuildingsIcon, CheckIcon, PackageIcon, ScalesIcon, type Icon } from "@phosphor-icons/react";
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
@@ -19,7 +19,7 @@ function UseCases() {
       title: "Financial Institutions",
       description:
         "Streamline loan agreements, compliance checks, and regulatory documentation with AI-powered analysis.",
-      icon: Bank,
+      icon: BankIcon,
       benefits: ["Faster contract reviews", "Automated compliance", "Risk detection"],
     },
     {
@@ -27,7 +27,7 @@ function UseCases() {
       title: "Legal Departments",
       description:
         "Manage contracts at scale with intelligent clause analysis, policy enforcement, and version control.",
-      icon: Scales,
+      icon: ScalesIcon,
       benefits: ["Clause regeneration", "Policy management", "Audit trails"],
     },
     {
@@ -35,7 +35,7 @@ function UseCases() {
       title: "Corporate Procurement",
       description:
         "Analyze vendor contracts, identify obligations, and ensure terms align with corporate policies.",
-      icon: Package,
+      icon: PackageIcon,
       benefits: ["Vendor analysis", "Term extraction", "Cost tracking"],
     },
     {
@@ -43,7 +43,7 @@ function UseCases() {
       title: "Government Entities",
       description:
         "Ensure transparency and security in public contracts with secure verification and bilingual support.",
-      icon: Buildings,
+      icon: BuildingsIcon,
       benefits: ["Immutable records", "Arabic/English", "Transparency"],
     },
   ];
@@ -138,7 +138,7 @@ function UseCaseTabs({ useCases }: { useCases: UseCase[] }) {
                     {active.benefits.map((b) => (
                       <li key={b} className="flex items-start gap-3">
                         <span className="mt-1 size-5 rounded-full bg-primary/10 text-primary flex items-center justify-center">
-                          <Check size={14} weight="bold" />
+                          <CheckIcon size={14} weight="bold" />
                         </span>
                         <span className="text-gray-700">{b}</span>
                       </li>

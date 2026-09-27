@@ -1,8 +1,8 @@
 import { motion } from "motion/react";
-import { type LucideIcon } from "lucide-react";
+import { type Icon as PhosphorIcon } from "@phosphor-icons/react";
 
 interface ScanningDocumentProps {
-  badgeIcon: LucideIcon;
+  badgeIcon: PhosphorIcon;
 }
 
 const LINE_WIDTHS = ["70%", "90%", "55%", "80%", "40%", "85%", "60%"];
@@ -50,7 +50,7 @@ export function ScanningDocument({ badgeIcon: Badge }: ScanningDocumentProps) {
         animate={{ scale: [1, 1.08, 1] }}
         transition={{ duration: 1.6, repeat: Infinity, ease: "easeInOut" }}
       >
-        <Badge className="size-5 text-primary-foreground" strokeWidth={2} />
+        <Badge className="size-5 text-primary-foreground" />
       </motion.div>
     </div>
   );

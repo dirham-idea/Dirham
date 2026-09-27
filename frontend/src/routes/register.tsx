@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Loader2, Mail, Lock, User } from "lucide-react";
+import { CircleNotchIcon, EnvelopeIcon, LockIcon, UserIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { AuthLayout, AuthField } from "@/components/auth/auth-layout";
 import { register } from "@/actions/auth";
@@ -55,7 +55,7 @@ function RegisterPage() {
         <AuthField
           id="full_name"
           label="Full name"
-          icon={User}
+          icon={UserIcon}
           placeholder="Jane Cooper"
           required
           value={fullName}
@@ -67,7 +67,7 @@ function RegisterPage() {
         <AuthField
           id="email"
           label="Email"
-          icon={Mail}
+          icon={EnvelopeIcon}
           type="email"
           placeholder="you@company.com"
           required
@@ -79,7 +79,7 @@ function RegisterPage() {
         <AuthField
           id="password"
           label="Password"
-          icon={Lock}
+          icon={LockIcon}
           type="password"
           placeholder="At least 8 characters"
           required
@@ -101,7 +101,7 @@ function RegisterPage() {
           className="w-full h-11 rounded-xl font-bold text-black mt-2"
           disabled={registerMutation.isPending}
         >
-          {registerMutation.isPending && <Loader2 className="animate-spin" />}
+          {registerMutation.isPending && <CircleNotchIcon className="animate-spin" />}
           Create account
         </Button>
       </form>

@@ -1,4 +1,4 @@
-import { UserIcon } from "lucide-react";
+import { UserIcon } from "@phosphor-icons/react";
 import { motion } from "motion/react";
 import type { Message } from "./types";
 

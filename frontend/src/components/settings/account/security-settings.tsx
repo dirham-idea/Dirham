@@ -1,13 +1,13 @@
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Lock } from "lucide-react";
+import { LockIcon } from "@phosphor-icons/react";
 
 export function SecuritySettings() {
   return (
     <div className="p-6 border rounded-xl shadow-island bg-card">
       <div className="flex items-center gap-3 mb-6">
-        <Lock className="size-5" />
+        <LockIcon className="size-5" />
         <h3 className="text-lg font-semibold">Security</h3>
       </div>
       <div className="space-y-6">

@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
-import { Loader2, Building2, UserPlus, X } from "lucide-react";
+import { BuildingsIcon, CircleNotchIcon, UserPlusIcon, XIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { AuthLayout, AuthField } from "@/components/auth/auth-layout";
 import { organizationsActions } from "@/actions/organizations";
@@ -57,7 +57,7 @@ function OnboardingPage() {
           <AuthField
             id="org_name"
             label="Organization name"
-            icon={Building2}
+            icon={BuildingsIcon}
             placeholder="Acme Legal Team"
             required
             value={orgName}
@@ -77,7 +77,7 @@ function OnboardingPage() {
             className="w-full h-11 rounded-xl font-bold text-black"
             disabled={createOrgMutation.isPending}
           >
-            {createOrgMutation.isPending && <Loader2 className="animate-spin" />}
+            {createOrgMutation.isPending && <CircleNotchIcon className="animate-spin" />}
             Continue
           </Button>
         </form>
@@ -102,7 +102,7 @@ function OnboardingPage() {
             <AuthField
               id="invite_email"
               label="Teammate's email"
-              icon={UserPlus}
+              icon={UserPlusIcon}
               type="email"
               placeholder="teammate@company.com"
               value={emailInput}
@@ -127,7 +127,7 @@ function OnboardingPage() {
                   onClick={() => setEmails((prev) => prev.filter((e) => e !== email))}
                   className="text-muted-foreground hover:text-foreground"
                 >
-                  <X className="size-4" />
+                  <XIcon className="size-4" />
                 </button>
               </li>
             ))}
@@ -156,7 +156,7 @@ function OnboardingPage() {
             onClick={() => inviteMutation.mutate()}
             disabled={inviteMutation.isPending || emails.length === 0}
           >
-            {inviteMutation.isPending && <Loader2 className="animate-spin" />}
+            {inviteMutation.isPending && <CircleNotchIcon className="animate-spin" />}
             Send invites
           </Button>
         </div>

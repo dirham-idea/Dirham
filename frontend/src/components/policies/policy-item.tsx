@@ -3,7 +3,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { Pencil, Power } from "lucide-react";
+import { PencilSimpleIcon, PowerIcon } from "@phosphor-icons/react";
 import { format } from "date-fns";
 import { PolicyStatus, type Policy } from "@/actions/policies";
 
@@ -72,14 +72,14 @@ export function PolicyItem({
               className="p-2 hover:bg-accent rounded-md transition-colors"
               onClick={() => onEdit(policy.id)}
             >
-              <Pencil className="size-4" />
+              <PencilSimpleIcon className="size-4" />
             </div>
             <div
               className="p-2 hover:bg-accent rounded-md transition-colors"
               onClick={() => onChangeStatus(policy.id, policy.status)}
               title="Change policy status"
             >
-              <Power className="size-4" />
+              <PowerIcon className="size-4" />
             </div>
           </div>
         </div>

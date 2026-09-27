@@ -1,11 +1,10 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, FileUp, NotebookPen, ScanText } from "lucide-react";
-import type { ComponentType } from "react";
+import { ArrowRightIcon, FileArrowUpIcon, NotePencilIcon, ScanIcon, type Icon as PhosphorIcon } from "@phosphor-icons/react";
 
 interface UploadAction {
   title: string;
   description: string;
-  icon: ComponentType<{ className?: string; strokeWidth?: number }>;
+  icon: PhosphorIcon;
   to: string;
   search?: Record<string, string>;
 }
@@ -14,20 +13,20 @@ const actions: UploadAction[] = [
   {
     title: "Upload Document",
     description: "Drop in a PDF, DOCX or TXT file and let AI read it for you.",
-    icon: FileUp,
+    icon: FileArrowUpIcon,
     to: "/contracts/create/upload",
   },
   {
     title: "Scan Document",
     description: "Snap a photo of a paper contract — we'll OCR and extract it.",
-    icon: ScanText,
+    icon: ScanIcon,
     to: "/contracts/create/upload",
     search: { mode: "scan" },
   },
   {
     title: "Write From Scratch",
     description: "Start with a blank contract and draft it clause by clause.",
-    icon: NotebookPen,
+    icon: NotePencilIcon,
     to: "/contracts/create/write",
   },
 ];
@@ -58,7 +57,7 @@ export function UploadSection() {
             className="group relative flex-1 flex items-center gap-5 px-6 rounded-xl border bg-muted/20 hover:bg-primary/5 hover:border-primary/40 transition-colors overflow-hidden"
           >
             <div className="size-16 shrink-0 rounded-2xl bg-primary/10 text-primary flex items-center justify-center group-hover:bg-primary group-hover:text-white transition-colors">
-              <action.icon className="size-7" strokeWidth={1.75} />
+              <action.icon className="size-7" />
             </div>
             <div className="min-w-0 flex-1">
               <div className="font-semibold text-base">{action.title}</div>
@@ -66,7 +65,7 @@ export function UploadSection() {
                 {action.description}
               </p>
             </div>
-            <ArrowRight className="size-5 text-muted-foreground shrink-0 group-hover:text-primary group-hover:translate-x-1 transition-all" />
+            <ArrowRightIcon className="size-5 text-muted-foreground shrink-0 group-hover:text-primary group-hover:translate-x-1 transition-all" />
           </Link>
         ))}
       </div>

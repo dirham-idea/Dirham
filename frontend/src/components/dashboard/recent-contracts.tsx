@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, ClipboardList, Loader2 } from "lucide-react";
+import { ArrowRightIcon, CircleNotchIcon, ClipboardTextIcon } from "@phosphor-icons/react";
 import { format } from "date-fns";
 import { useRecentContracts } from "@/actions/hooks/use-contracts";
 import { getStatusColor, getStatusLabel } from "@/lib/contract-status";
@@ -17,14 +17,14 @@ export function RecentContracts() {
           className="text-sm text-primary hover:underline flex items-center gap-1"
         >
           View all
-          <ArrowRight className="size-3" />
+          <ArrowRightIcon className="size-3" />
         </Link>
       </div>
 
       <div className="space-y-3 flex-1 overflow-y-auto overflow-x-hidden">
         {isLoading && (
           <div className="flex items-center justify-center py-8">
-            <Loader2 className="size-6 animate-spin text-muted-foreground" />
+            <CircleNotchIcon className="size-6 animate-spin text-muted-foreground" />
           </div>
         )}
 
@@ -63,7 +63,7 @@ export function RecentContracts() {
                   className="flex items-start gap-3 p-3 rounded-lg hover:bg-muted/30 transition-colors group"
                 >
                   <div className="size-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0 group-hover:bg-primary/20 transition-colors">
-                    <ClipboardList className="size-5 text-primary" />
+                    <ClipboardTextIcon className="size-5 text-primary" />
                   </div>
                   <div className="flex-1 min-w-0">
                     <h3 className="font-medium text-sm truncate">

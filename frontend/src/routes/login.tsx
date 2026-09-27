@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Loader2, Mail, Lock } from "lucide-react";
+import { CircleNotchIcon, EnvelopeIcon, LockIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { AuthLayout, AuthField } from "@/components/auth/auth-layout";
 import { login } from "@/actions/auth";
@@ -57,7 +57,7 @@ function LoginPage() {
         <AuthField
           id="email"
           label="Email"
-          icon={Mail}
+          icon={EnvelopeIcon}
           type="email"
           placeholder="you@company.com"
           required
@@ -70,7 +70,7 @@ function LoginPage() {
         <AuthField
           id="password"
           label="Password"
-          icon={Lock}
+          icon={LockIcon}
           type="password"
           placeholder="••••••••"
           required
@@ -91,7 +91,7 @@ function LoginPage() {
           className="w-full h-11 rounded-xl font-bold text-black mt-2"
           disabled={loginMutation.isPending}
         >
-          {loginMutation.isPending && <Loader2 className="animate-spin" />}
+          {loginMutation.isPending && <CircleNotchIcon className="animate-spin" />}
           Sign in
         </Button>
       </form>

@@ -1,5 +1,5 @@
 import { Accordion } from "@/components/ui/accordion";
-import { Loader2 } from "lucide-react";
+import { CircleNotchIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import {
   usePolicies,
@@ -138,7 +138,7 @@ export function PoliciesList({
         <div className="flex-1 overflow-y-auto overflow-x-hidden">
           {isLoading && (
             <div className="flex items-center justify-center py-12">
-              <Loader2 className="size-6 animate-spin text-muted-foreground" />
+              <CircleNotchIcon className="size-6 animate-spin text-muted-foreground" />
             </div>
           )}
 

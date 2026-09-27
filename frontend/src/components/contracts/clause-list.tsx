@@ -1,4 +1,4 @@
-import { ListIcon, FileSearchIcon } from "lucide-react";
+import { FileMagnifyingGlassIcon, ListBulletsIcon } from "@phosphor-icons/react";
 import { ClauseItem } from "./clause-item";
 
 interface Clause {
@@ -30,7 +30,7 @@ export function ClauseList({
     if (!hasBeenProcessed) {
       return (
         <div className="text-center py-12 text-muted-foreground">
-          <ListIcon className="size-12 mx-auto mb-4 opacity-50" />
+          <ListBulletsIcon className="size-12 mx-auto mb-4 opacity-50" />
           <p>No clauses extracted yet</p>
           <p className="text-xs mt-2">
             Clauses will appear here after processing
@@ -41,7 +41,7 @@ export function ClauseList({
 
     return (
       <div className="text-center py-12 text-muted-foreground">
-        <FileSearchIcon className="size-12 mx-auto mb-4 opacity-50" />
+        <FileMagnifyingGlassIcon className="size-12 mx-auto mb-4 opacity-50" />
         <p>No clauses were found in this document</p>
         <p className="text-xs mt-2 max-w-sm mx-auto">
           The AI read through the whole document but couldn't find any

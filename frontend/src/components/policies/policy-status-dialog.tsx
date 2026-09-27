@@ -5,7 +5,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { CheckCircle, Circle, Archive, Trash2 } from "lucide-react";
+import { ArchiveIcon, CheckCircleIcon, CircleIcon, TrashIcon } from "@phosphor-icons/react";
 import { PolicyStatus } from "@/actions/policies";
 
 interface PolicyStatusDialogProps {
@@ -43,7 +43,7 @@ export function PolicyStatusDialog({
                 : "border-border hover:border-primary/50"
             }`}
           >
-            <Circle className="size-5 mx-auto mb-2 text-primary" />
+            <CircleIcon className="size-5 mx-auto mb-2 text-primary" />
             <span className="text-sm font-medium">Draft</span>
           </button>
           <button
@@ -56,7 +56,7 @@ export function PolicyStatusDialog({
                 : "border-border hover:border-green-500/50"
             }`}
           >
-            <CheckCircle className="size-5 mx-auto mb-2 text-green-500" />
+            <CheckCircleIcon className="size-5 mx-auto mb-2 text-green-500" />
             <span className="text-sm font-medium">Active</span>
           </button>
           <button
@@ -69,7 +69,7 @@ export function PolicyStatusDialog({
                 : "border-border hover:border-amber-500/50"
             }`}
           >
-            <Archive className="size-5 mx-auto mb-2 text-amber-500" />
+            <ArchiveIcon className="size-5 mx-auto mb-2 text-amber-500" />
             <span className="text-sm font-medium">Archived</span>
           </button>
           <button
@@ -82,7 +82,7 @@ export function PolicyStatusDialog({
                 : "border-border hover:border-red-500/50"
             }`}
           >
-            <Trash2 className="size-5 mx-auto mb-2 text-red-500" />
+            <TrashIcon className="size-5 mx-auto mb-2 text-red-500" />
             <span className="text-sm font-medium">Deleted</span>
           </button>
         </div>

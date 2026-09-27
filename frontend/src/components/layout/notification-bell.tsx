@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Bell, CheckCheck } from "lucide-react";
+import { BellIcon, ChecksIcon } from "@phosphor-icons/react";
 import { formatDistanceToNow } from "date-fns";
 import { notificationsActions } from "@/actions/notifications";
 
@@ -45,7 +45,7 @@ export function NotificationBell() {
         onClick={() => setOpen((prev) => !prev)}
         className="relative flex items-center justify-center size-9 rounded-lg hover:bg-muted transition-colors"
       >
-        <Bell className="size-4.5" />
+        <BellIcon className="size-4.5" />
         {unreadCount > 0 && (
           <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-destructive text-destructive-foreground text-[10px] font-medium flex items-center justify-center">
             {unreadCount > 9 ? "9+" : unreadCount}
@@ -62,7 +62,7 @@ export function NotificationBell() {
                 onClick={() => markAllReadMutation.mutate()}
                 className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1"
               >
-                <CheckCheck className="size-3.5" />
+                <ChecksIcon className="size-3.5" />
                 Mark all read
               </button>
             )}

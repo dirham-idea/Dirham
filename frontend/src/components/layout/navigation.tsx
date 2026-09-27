@@ -1,43 +1,34 @@
 import { Fragment } from "react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import {
-  ClipboardListIcon,
-  LayoutDashboardIcon,
-  LogOutIcon,
-  MessageCircleQuestionIcon,
-  PlusIcon,
-  ScaleIcon,
-  SettingsIcon,
-  User2,
-} from "lucide-react";
+import { ChatCircleDotsIcon, ClipboardTextIcon, GearIcon, PlusIcon, ScalesIcon, SignOutIcon, SquaresFourIcon, UserIcon } from "@phosphor-icons/react";
 import logo from "@/assets/logo-square.svg";
 import { NavItem } from "@/components/layout/nav-item";
 import { logout } from "@/actions/auth";
 
 const topNavItems = [
   {
-    icon: LayoutDashboardIcon,
+    icon: SquaresFourIcon,
     label: "Dashboard",
     to: "/dashboard",
   },
   {
-    icon: ClipboardListIcon,
+    icon: ClipboardTextIcon,
     label: "Contracts",
     to: "/contracts",
   },
   {
-    icon: ScaleIcon,
+    icon: ScalesIcon,
     label: "Policies",
     to: "/policies",
   },
   {
-    icon: MessageCircleQuestionIcon,
+    icon: ChatCircleDotsIcon,
     label: "Ai Chat",
     to: "/ai-chat",
   },
   {
-    icon: SettingsIcon,
+    icon: GearIcon,
     label: "Settings",
     to: "/settings",
   },
@@ -45,7 +36,7 @@ const topNavItems = [
 
 const bottomNavItems = [
   {
-    icon: User2,
+    icon: UserIcon,
     label: "Profile",
     to: "/profile",
   },
@@ -89,7 +80,7 @@ export function Navigation() {
           <li>
             <Link to="/contracts/create">
               <button className="rounded-full bg-primary text-primary-foreground hover:bg-primary/90 p-1 scale-115 cursor-pointer">
-                <PlusIcon className="size-4" strokeWidth={2.5} />
+                <PlusIcon className="size-4" weight="bold" />
               </button>
             </Link>
           </li>
@@ -116,7 +107,7 @@ export function Navigation() {
               disabled={logoutMutation.isPending}
               className="text-muted-foreground hover:text-foreground transition-colors duration-300 disabled:opacity-50"
             >
-              <LogOutIcon className="size-6" />
+              <SignOutIcon className="size-6" />
               <span className="sr-only">Logout</span>
             </button>
           </li>

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { CheckCircle2, UserCheck, XCircle } from "lucide-react";
+import { CheckCircleIcon, UserCheckIcon, XCircleIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -61,7 +61,7 @@ function AssignReviewerDialog({ contractId }: { contractId: string }) {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button variant="outline" size="sm">
-          <UserCheck className="size-4 mr-1.5" />
+          <UserCheckIcon className="size-4 mr-1.5" />
           Assign reviewer
         </Button>
       </DialogTrigger>
@@ -159,7 +159,7 @@ export function ApprovalPanel({ contractId }: ApprovalPanelProps) {
                   onClick={() => decideMutation.mutate("approved")}
                   disabled={decideMutation.isPending}
                 >
-                  <CheckCircle2 className="size-4 mr-1.5" />
+                  <CheckCircleIcon className="size-4 mr-1.5" />
                   Approve
                 </Button>
                 <Button
@@ -168,7 +168,7 @@ export function ApprovalPanel({ contractId }: ApprovalPanelProps) {
                   onClick={() => decideMutation.mutate("changes_requested")}
                   disabled={decideMutation.isPending}
                 >
-                  <XCircle className="size-4 mr-1.5" />
+                  <XCircleIcon className="size-4 mr-1.5" />
                   Request changes
                 </Button>
               </div>

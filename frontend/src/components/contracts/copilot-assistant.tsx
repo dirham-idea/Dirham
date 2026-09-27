@@ -1,16 +1,6 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import {
-  Sparkles,
-  X,
-  Loader2,
-  CheckCircle2,
-  AlertCircle,
-  RefreshCw,
-  AlertTriangle,
-  Shield,
-  FileText,
-} from "lucide-react";
+import { ArrowsClockwiseIcon, CheckCircleIcon, CircleNotchIcon, FileTextIcon, ShieldIcon, SparkleIcon, WarningCircleIcon, WarningIcon, XIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { analyzeClause, type ClauseAnalysis } from "@/lib/ai-copilot-engine";
 
@@ -253,7 +243,7 @@ export function CopilotAssistant({
                     ease: "easeInOut",
                   }}
                 >
-                  <Sparkles className="size-6 text-primary" />
+                  <SparkleIcon className="size-6 text-primary" />
                 </motion.div>
                 <div>
                   <h2 className="text-lg font-semibold">AI Contract Assistant</h2>
@@ -263,7 +253,7 @@ export function CopilotAssistant({
                 </div>
               </div>
               <Button variant="ghost" size="icon" onClick={onClose}>
-                <X className="size-5" />
+                <XIcon className="size-5" />
               </Button>
             </div>
 
@@ -295,7 +285,7 @@ export function CopilotAssistant({
                     >
                       {message.type === "assistant" && (
                         <div className="flex items-start gap-2">
-                          <Sparkles className="size-4 text-primary mt-1 shrink-0" />
+                          <SparkleIcon className="size-4 text-primary mt-1 shrink-0" />
                           <p className="text-sm whitespace-pre-wrap">
                             {message.content}
                           </p>
@@ -308,7 +298,7 @@ export function CopilotAssistant({
                       )}
                       {message.type === "system" && (
                         <div className="flex items-start gap-2">
-                          <Loader2 className="size-4 animate-spin mt-0.5 shrink-0" />
+                          <CircleNotchIcon className="size-4 animate-spin mt-0.5 shrink-0" />
                           <p className="text-sm italic">{message.content}</p>
                         </div>
                       )}
@@ -325,7 +315,7 @@ export function CopilotAssistant({
                     className="bg-card border rounded-lg p-4 space-y-3"
                   >
                     <div className="flex items-center gap-2">
-                      <Shield className={`size-5 ${
+                      <ShieldIcon className={`size-5 ${
                         analysis.riskLevel === "Low" ? "text-green-500" :
                         analysis.riskLevel === "Medium" ? "text-yellow-500" :
                         analysis.riskLevel === "High" ? "text-orange-500" :
@@ -353,7 +343,7 @@ export function CopilotAssistant({
                           <ul className="mt-1 space-y-1">
                             {analysis.issues.slice(0, 3).map((issue, i) => (
                               <li key={i} className="flex items-start gap-2">
-                                <AlertTriangle className="size-3 text-yellow-500 mt-0.5 shrink-0" />
+                                <WarningIcon className="size-3 text-yellow-500 mt-0.5 shrink-0" />
                                 <span className="text-xs">{issue}</span>
                               </li>
                             ))}
@@ -367,7 +357,7 @@ export function CopilotAssistant({
                           <ul className="mt-1 space-y-1">
                             {analysis.complianceGaps.slice(0, 3).map((gap, i) => (
                               <li key={i} className="flex items-start gap-2">
-                                <FileText className="size-3 text-blue-500 mt-0.5 shrink-0" />
+                                <FileTextIcon className="size-3 text-blue-500 mt-0.5 shrink-0" />
                                 <span className="text-xs">{gap}</span>
                               </li>
                             ))}
@@ -387,7 +377,7 @@ export function CopilotAssistant({
                     className="bg-linear-to-br from-primary/5 to-primary/10 border-2 border-primary/20 rounded-xl p-4"
                   >
                     <div className="flex items-center gap-2 mb-3">
-                      <CheckCircle2 className="size-5 text-primary" />
+                      <CheckCircleIcon className="size-5 text-primary" />
                       <h3 className="font-semibold text-sm">
                         Regenerated Clause
                       </h3>
@@ -403,7 +393,7 @@ export function CopilotAssistant({
                         className="flex-1"
                         size="sm"
                       >
-                        <CheckCircle2 className="size-4 mr-2" />
+                        <CheckCircleIcon className="size-4 mr-2" />
                         Accept & Update
                       </Button>
                       <Button
@@ -412,7 +402,7 @@ export function CopilotAssistant({
                         className="flex-1"
                         size="sm"
                       >
-                        <AlertCircle className="size-4 mr-2" />
+                        <WarningCircleIcon className="size-4 mr-2" />
                         Reject
                       </Button>
                     </div>
@@ -436,7 +426,7 @@ export function CopilotAssistant({
                         ease: "linear",
                       }}
                     >
-                      <Sparkles className="size-8 text-primary" />
+                      <SparkleIcon className="size-8 text-primary" />
                     </motion.div>
                     <p className="text-sm text-muted-foreground">
                       AI is analyzing and regenerating...
@@ -457,12 +447,12 @@ export function CopilotAssistant({
                 >
                   {isGenerating ? (
                     <>
-                      <Loader2 className="size-4 mr-2 animate-spin" />
+                      <CircleNotchIcon className="size-4 mr-2 animate-spin" />
                       Generating...
                     </>
                   ) : (
                     <>
-                      <RefreshCw className="size-4 mr-2" />
+                      <ArrowsClockwiseIcon className="size-4 mr-2" />
                       Regenerate Clause
                     </>
                   )}

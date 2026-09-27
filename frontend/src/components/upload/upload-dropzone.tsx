@@ -1,6 +1,6 @@
 import { useCallback, useRef } from "react";
 import { motion } from "motion/react";
-import { UploadIcon, FileTextIcon, XIcon, Folder } from "lucide-react";
+import { FileTextIcon, FolderIcon, UploadSimpleIcon, XIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -128,7 +128,7 @@ export default function UploadDropzone({
           onDrop={handleDrop}
         >
           <div className="size-20 mx-auto rounded-full bg-primary flex items-center justify-center mb-6 shadow-island">
-            <UploadIcon className="size-10 text-white" strokeWidth={2.5} />
+            <UploadSimpleIcon className="size-10 text-white" weight="bold" />
           </div>
 
           <div>
@@ -182,7 +182,7 @@ export default function UploadDropzone({
                 animate={{ opacity: 1 }}
                 className="flex items-center gap-3 p-3 border rounded-lg bg-card shadow-island"
               >
-                <Folder className="size-5 text-primary shrink-0" />
+                <FolderIcon className="size-5 text-primary shrink-0" />
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium truncate">{file.name}</p>
                   <p className="text-xs text-muted-foreground">

@@ -1,4 +1,4 @@
-import { UploadSimple, Sparkle, ShieldCheck, CheckCircle, type Icon } from "@phosphor-icons/react";
+import { CheckCircleIcon, ShieldCheckIcon, SparkleIcon, UploadSimpleIcon, type Icon } from "@phosphor-icons/react";
 import { motion } from "motion/react";
 import { useState } from "react";
 import { fadeUp, viewport } from "./motion-variants";
@@ -57,22 +57,22 @@ function HowItWorks() {
     {
       title: "Upload Contract",
       description: "PDF or DOCX, OCR-extracted instantly",
-      icon: UploadSimple,
+      icon: UploadSimpleIcon,
     },
     {
       title: "AI Analysis",
       description: "Key data, risks, and gaps flagged",
-      icon: Sparkle,
+      icon: SparkleIcon,
     },
     {
       title: "Secure Storage",
       description: "Immutable, versioned, verifiable",
-      icon: ShieldCheck,
+      icon: ShieldCheckIcon,
     },
     {
       title: "Review & Collaborate",
       description: "Q&A, audit trail, approvals",
-      icon: CheckCircle,
+      icon: CheckCircleIcon,
     },
   ];
 

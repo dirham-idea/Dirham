@@ -1,4 +1,4 @@
-import { Sparkles, AlertTriangle } from "lucide-react";
+import { SparkleIcon, WarningIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { motion } from "motion/react";
 import { analyzeClause } from "@/lib/ai-copilot-engine";
@@ -89,7 +89,7 @@ export function ClauseItem({ clause, index, onRegenerateClick }: ClauseItemProps
               transition={{ type: "spring", stiffness: 200, damping: 15 }}
               className="flex items-center gap-1 text-xs font-medium px-2 py-1 rounded bg-yellow-500/10 text-yellow-600"
             >
-              <AlertTriangle className="size-3" />
+              <WarningIcon className="size-3" />
               Low Compliance
             </motion.div>
           )}
@@ -133,7 +133,7 @@ export function ClauseItem({ clause, index, onRegenerateClick }: ClauseItemProps
               animate={{ rotate: [0, 15, -15, 0] }}
               transition={{ duration: 1.5, repeat: Infinity, repeatDelay: 2 }}
             >
-              <Sparkles className="size-4 mr-2 text-primary" />
+              <SparkleIcon className="size-4 mr-2 text-primary" />
             </motion.div>
             <span>Regenerate with AI for Better Compliance</span>
           </Button>

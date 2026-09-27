@@ -1,6 +1,7 @@
 import { Outlet, createRootRouteWithContext } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { TanStackDevtools } from "@tanstack/react-devtools";
+import { IconContext } from "@phosphor-icons/react";
 
 import TanStackQueryDevtools from "../integrations/tanstack-query/devtools";
 import { NotFound } from "./not-found";
@@ -15,7 +16,12 @@ interface MyRouterContext {
 
 export const Route = createRootRouteWithContext<MyRouterContext>()({
   component: () => (
-    <>
+    // App-wide Phosphor defaults (DESIGN.md → Iconography): 24px so unsized
+    // icons keep the previous icon set's size (`size-*` classes still win), and
+    // decorative by default — a meaningful icon passes `alt` + aria-hidden={false}.
+    <IconContext.Provider
+      value={{ size: 24, weight: "regular", mirrored: false, "aria-hidden": true }}
+    >
       <Outlet />
       <Toaster />
       <TanStackDevtools
@@ -31,7 +37,7 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
           TanStackQueryDevtools,
         ]}
       />
-    </>
+    </IconContext.Provider>
   ),
   notFoundComponent: NotFound,
   errorComponent: RouteError,

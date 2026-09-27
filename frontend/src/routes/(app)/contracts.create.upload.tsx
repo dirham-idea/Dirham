@@ -2,14 +2,7 @@ import { useHeader } from "@/stores/header";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { AnimatePresence } from "motion/react";
-import {
-  UploadIcon,
-  CheckCircle2Icon,
-  ShieldCheckIcon,
-  ListChecksIcon,
-  BrainIcon,
-  FileSearchIcon,
-} from "lucide-react";
+import { BrainIcon, CheckCircleIcon, FileMagnifyingGlassIcon, ListChecksIcon, ShieldCheckIcon, UploadSimpleIcon } from "@phosphor-icons/react";
 import UploadDropzone from "@/components/upload/upload-dropzone";
 import ScanDocumentPages from "@/components/upload/scan-document-pages";
 import ContractProcessingStepper from "@/components/upload/contract-processing-stepper";
@@ -48,7 +41,7 @@ const steps = [
     id: "upload",
     label: "Upload",
     title: "Contract File Upload",
-    icon: UploadIcon,
+    icon: UploadSimpleIcon,
   },
   {
     id: "segmentation",
@@ -72,7 +65,7 @@ const steps = [
     id: "complete",
     label: "Completion",
     title: null,
-    icon: CheckCircle2Icon,
+    icon: CheckCircleIcon,
   },
 ];
 
@@ -298,7 +291,7 @@ function RouteComponent() {
           >
             <div className="text-center max-w-lg p-6 w-full">
               <div className="size-24 mx-auto mb-6 rounded-full bg-amber-500/10 flex items-center justify-center">
-                <FileSearchIcon className="size-12 text-amber-600" strokeWidth={1.75} />
+                <FileMagnifyingGlassIcon className="size-12 text-amber-600" />
               </div>
               <h2 className="text-2xl font-title font-bold mb-2">
                 No clauses found in this document
@@ -326,7 +319,7 @@ function RouteComponent() {
                     setError(null);
                   }}
                 >
-                  <UploadIcon className="size-4" />
+                  <UploadSimpleIcon className="size-4" />
                   Try Another Document
                 </Button>
                 <Button

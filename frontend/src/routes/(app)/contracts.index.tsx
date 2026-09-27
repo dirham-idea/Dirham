@@ -9,12 +9,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Search } from "lucide-react";
+import { CircleNotchIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { format } from "date-fns";
 import { useInfiniteContracts } from "@/actions/hooks/use-contracts";
 import { ContractStatus } from "@/actions/contracts";
 import { getStatusColor, getStatusLabel } from "@/lib/contract-status";
-import { Loader2 } from "lucide-react";
 import { motion } from "motion/react";
 import { Button } from "@/components/ui/button";
 
@@ -72,7 +71,7 @@ function RouteComponent() {
       {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-4">
         <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+          <MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
           <Input
             placeholder="Search contracts..."
             value={searchQuery}
@@ -105,7 +104,7 @@ function RouteComponent() {
       <div className="border rounded-xl shadow-island bg-card overflow-hidden min-h-[calc(90vh-5rem)]">
         {isLoading && (
           <div className="flex items-center justify-center py-12">
-            <Loader2 className="size-6 animate-spin text-muted-foreground" />
+            <CircleNotchIcon className="size-6 animate-spin text-muted-foreground" />
           </div>
         )}
 
@@ -216,7 +215,7 @@ function RouteComponent() {
           >
             {isFetchingNextPage ? (
               <>
-                <Loader2 className="size-4 mr-2 animate-spin" />
+                <CircleNotchIcon className="size-4 mr-2 animate-spin" />
                 Loading...
               </>
             ) : (

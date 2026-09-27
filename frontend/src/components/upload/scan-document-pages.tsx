@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
-import { Camera, FileImage, Loader2, ScanText } from "lucide-react";
+import { CameraIcon, CircleNotchIcon, FileImageIcon, ScanIcon } from "@phosphor-icons/react";
 import {
   DndContext,
   closestCenter,
@@ -286,7 +286,7 @@ export default function ScanDocumentPages({
                 className="flex flex-col items-center gap-1.5 text-sm font-medium text-primary hover:text-primary/80 transition-colors"
               >
                 <span className="size-11 rounded-full bg-primary/10 flex items-center justify-center">
-                  <Camera className="size-5" />
+                  <CameraIcon className="size-5" />
                 </span>
                 Take Photo
               </button>
@@ -297,7 +297,7 @@ export default function ScanDocumentPages({
                 className="flex flex-col items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
               >
                 <span className="size-11 rounded-full bg-muted flex items-center justify-center">
-                  <FileImage className="size-5" />
+                  <FileImageIcon className="size-5" />
                 </span>
                 Choose File
               </button>
@@ -319,12 +319,12 @@ export default function ScanDocumentPages({
         >
           {isBuilding ? (
             <>
-              <Loader2 className="size-4 animate-spin" />
+              <CircleNotchIcon className="size-4 animate-spin" />
               Preparing...
             </>
           ) : (
             <>
-              <ScanText className="size-4" />
+              <ScanIcon className="size-4" />
               Process {groups.length > 0 ? `${groups.length} ` : ""}
               Page{groups.length === 1 ? "" : "s"}
             </>

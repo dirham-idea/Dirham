@@ -12,15 +12,7 @@ import {
   COMPLIANCE_TIPS,
 } from "@/lib/processing-steps";
 import ContractProcessingStage from "@/components/upload/contract-processing-stage";
-import {
-  FileText,
-  AlertCircle,
-  Loader2,
-  ListIcon,
-  ScanSearchIcon,
-  ShieldCheckIcon,
-  RotateCcw,
-} from "lucide-react";
+import { ArrowCounterClockwiseIcon, CircleNotchIcon, FileTextIcon, ListBulletsIcon, MagnifyingGlassPlusIcon, ShieldCheckIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { useState, useRef, useEffect, useMemo } from "react";
 import { Tabs, useTabs, TabContent } from "@/components/ui/tabs";
 import { TextEditor } from "@/components/editor/text-editor";
@@ -299,7 +291,7 @@ function RouteComponent() {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
         <div className="text-center">
-          <Loader2 className="size-8 animate-spin mx-auto mb-4 text-primary" />
+          <CircleNotchIcon className="size-8 animate-spin mx-auto mb-4 text-primary" />
           <p className="text-muted-foreground">Loading contract...</p>
         </div>
       </div>
@@ -310,7 +302,7 @@ function RouteComponent() {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
         <div className="text-center max-w-md">
-          <AlertCircle className="size-12 mx-auto mb-4 text-destructive" />
+          <WarningCircleIcon className="size-12 mx-auto mb-4 text-destructive" />
           <h2 className="text-xl font-semibold mb-2">Error Loading Contract</h2>
           <p className="text-muted-foreground">
             {error instanceof Error ? error.message : "Unknown error occurred"}
@@ -324,7 +316,7 @@ function RouteComponent() {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
         <div className="text-center">
-          <FileText className="size-12 mx-auto mb-4 text-muted-foreground" />
+          <FileTextIcon className="size-12 mx-auto mb-4 text-muted-foreground" />
           <p className="text-muted-foreground">Contract not found</p>
         </div>
       </div>
@@ -338,7 +330,7 @@ function RouteComponent() {
     const isCompliance = contract.active_job.job_type === "compliance_check";
     return (
       <ContractProcessingStage
-        icon={isCompliance ? ShieldCheckIcon : ScanSearchIcon}
+        icon={isCompliance ? ShieldCheckIcon : MagnifyingGlassPlusIcon}
         title={isCompliance ? "Checking Compliance" : "Segmenting Contract and reading clauses"}
         progress={liveProgress}
         checklist={isCompliance ? COMPLIANCE_CHECKLIST : SEGMENTATION_CHECKLIST}
@@ -353,7 +345,7 @@ function RouteComponent() {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
         <div className="text-center max-w-md">
-          <AlertCircle className="size-12 mx-auto mb-4 text-orange-500" />
+          <WarningCircleIcon className="size-12 mx-auto mb-4 text-orange-500" />
           <h2 className="text-xl font-semibold mb-2">Processing Stopped</h2>
           <p className="text-muted-foreground mb-6">
             Something went wrong while reading or checking this contract, so
@@ -366,12 +358,12 @@ function RouteComponent() {
           >
             {retryMutation.isPending ? (
               <>
-                <Loader2 className="size-4 animate-spin" />
+                <CircleNotchIcon className="size-4 animate-spin" />
                 Restarting...
               </>
             ) : (
               <>
-                <RotateCcw className="size-4" />
+                <ArrowCounterClockwiseIcon className="size-4" />
                 Restart Processing
               </>
             )}
@@ -406,7 +398,7 @@ function RouteComponent() {
         <TabContent value="clauses" activeTab={activeTab}>
           <div className="p-6 border rounded-xl shadow-island bg-card">
             <h3 className="text-lg font-semibold mb-4">
-              <ListIcon className="size-5 text-primary inline me-2 mb-1" />{" "}
+              <ListBulletsIcon className="size-5 text-primary inline me-2 mb-1" />{" "}
               Extracted Clauses
             </h3>
             <ClauseList
@@ -491,7 +483,7 @@ function RouteComponent() {
                 >
                   {updateContractMutation.isPending ? (
                     <>
-                      <Loader2 className="size-4 mr-2 animate-spin" />
+                      <CircleNotchIcon className="size-4 mr-2 animate-spin" />
                       Saving...
                     </>
                   ) : (

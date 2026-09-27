@@ -7,7 +7,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { Bot, Brain, HistoryIcon } from "lucide-react";
+import { BrainIcon, ClockCounterClockwiseIcon, RobotIcon } from "@phosphor-icons/react";
 
 interface DraftMetadata {
   title: string;
@@ -74,16 +74,16 @@ export function MetadataForm({
           onClick={onTemplatesClick}
           className="justify-start ms-auto"
         >
-          <HistoryIcon className="size-4" /> Templates
+          <ClockCounterClockwiseIcon className="size-4" /> Templates
         </Button>
         <Button
           variant="outline"
           onClick={() => onShowSuggestionsChange(!showSuggestions)}
         >
           {showSuggestions ? (
-            <Bot className="size-4" />
+            <RobotIcon className="size-4" />
           ) : (
-            <Brain className="size-4" />
+            <BrainIcon className="size-4" />
           )}
         </Button>
       </div>

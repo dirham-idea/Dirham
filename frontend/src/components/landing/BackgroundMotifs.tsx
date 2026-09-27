@@ -1,9 +1,9 @@
 import type { CSSProperties } from "react";
-import type { LucideIcon } from "lucide-react";
+import { type Icon as PhosphorIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 
 export type Motif = {
-  icon?: LucideIcon;
+  icon?: PhosphorIcon;
   logo?: boolean;
   size: number;
   top?: string;
@@ -52,7 +52,7 @@ function BackgroundMotifs({ items }: { items: Motif[] }) {
             style={style}
             className={cn("pointer-events-none text-primary", m.className)}
           >
-            <Icon size={m.size} strokeWidth={1.75} />
+            <Icon size={m.size} />
           </div>
         );
       })}

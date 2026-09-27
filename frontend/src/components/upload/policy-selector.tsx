@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Loader2, ShieldCheck, AlertTriangle } from "lucide-react";
+import { CircleNotchIcon, ShieldCheckIcon, WarningIcon } from "@phosphor-icons/react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { usePolicies } from "@/actions/hooks/use-policies";
@@ -53,7 +53,7 @@ export default function PolicySelector({ onContinue }: PolicySelectorProps) {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-12">
-        <Loader2 className="size-6 animate-spin text-muted-foreground" />
+        <CircleNotchIcon className="size-6 animate-spin text-muted-foreground" />
       </div>
     );
   }
@@ -66,7 +66,7 @@ export default function PolicySelector({ onContinue }: PolicySelectorProps) {
     return (
       <div className="p-6 border rounded-xl shadow-island bg-card flex flex-col gap-4">
         <div className="flex items-center gap-2">
-          <AlertTriangle className="size-5 text-destructive" />
+          <WarningIcon className="size-5 text-destructive" />
           <h3 className="font-medium">Couldn't load your policy library</h3>
         </div>
         <p className="text-sm text-muted-foreground">
@@ -80,7 +80,7 @@ export default function PolicySelector({ onContinue }: PolicySelectorProps) {
             disabled={isFetching}
             className="gap-2"
           >
-            {isFetching && <Loader2 className="size-4 animate-spin" />}
+            {isFetching && <CircleNotchIcon className="size-4 animate-spin" />}
             Retry
           </Button>
         </div>
@@ -91,7 +91,7 @@ export default function PolicySelector({ onContinue }: PolicySelectorProps) {
   return (
     <div className="p-6 border rounded-xl shadow-island bg-card flex flex-col gap-4">
       <div className="flex items-center gap-2">
-        <ShieldCheck className="size-5 text-primary" />
+        <ShieldCheckIcon className="size-5 text-primary" />
         <h3 className="font-medium">Policies to check against</h3>
       </div>
 

@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { PlusIcon, Loader2, CheckIcon, PencilIcon, TrashIcon } from "lucide-react";
+import { CheckIcon, CircleNotchIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
 import { type ClauseSuggestion } from "@/lib/mocks";
 import { Input } from "../ui/input";
 import { useState } from "react";
@@ -51,7 +51,7 @@ export function ClauseSuggestions({
 
           {isLoading && (
             <div className="p-4 border rounded-xl shadow-island bg-card flex items-center justify-center gap-2 text-muted-foreground">
-              <Loader2 className="size-4 animate-spin" />
+              <CircleNotchIcon className="size-4 animate-spin" />
               <span className="text-sm">Generating suggestions...</span>
             </div>
           )}
@@ -112,7 +112,7 @@ export function ClauseSuggestions({
                     </>
                   ) : (
                     <>
-                      <PencilIcon className="size-3 mr-1" />
+                      <PencilSimpleIcon className="size-3 mr-1" />
                       {suggestion.type === "modify"
                         ? "Modify Clause"
                         : suggestion.type === "clarify"

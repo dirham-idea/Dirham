@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Keyboard, Upload } from "lucide-react";
+import { KeyboardIcon, UploadSimpleIcon } from "@phosphor-icons/react";
 import { useHeader } from "@/stores/header";
 
 export const Route = createFileRoute("/(app)/contracts/create/")({
@@ -16,7 +16,7 @@ function RouteComponent() {
         className="block py-4 px-6 border rounded-md shadow-island bg-card"
       >
         <div className="flex items-center gap-2">
-          Write <Keyboard className="size-4" />
+          Write <KeyboardIcon className="size-4" />
         </div>
         <p className="text-sm text-muted-foreground">
           Write a new contract from scratch.
@@ -27,7 +27,7 @@ function RouteComponent() {
         className="block py-4 px-6 border rounded-md shadow-island bg-card"
       >
         <div className="flex items-center gap-2">
-          Upload <Upload className="size-4" />
+          Upload <UploadSimpleIcon className="size-4" />
         </div>
         <p className="text-sm text-muted-foreground">
           Upload a contract from a file.

@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { SendIcon } from "lucide-react";
+import { PaperPlaneTiltIcon } from "@phosphor-icons/react";
 
 interface ChatInputProps {
   input: string;
@@ -40,7 +40,7 @@ export function ChatInput({
         disabled={!input.trim() || isTyping}
         className="shrink-0"
       >
-        <SendIcon className="size-4" />
+        <PaperPlaneTiltIcon className="size-4" />
       </Button>
     </div>
   );
