@@ -64,3 +64,12 @@ python_version = "3.12"
 warn_return_any = true
 warn_unused_configs = true
 disallow_untyped_defs = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+asyncio_default_test_loop_scope = "function"
+addopts = "-ra"
+# Third-party (beanie/lazy_model, passlib, starlette) deprecations — not ours to fix here.
+filterwarnings = ["ignore::DeprecationWarning"]

@@ -97,9 +97,8 @@ lint: ## Full ruff lint on the backend (informational, broader than CI)
 format: ## Format backend with ruff
 	cd backend && uvx ruff format app scripts
 
-test: ## Run backend (pytest) and frontend (vitest) tests
-	@if [ -d backend/tests ]; then cd backend && uv run pytest -q; else echo "backend: no tests yet (backend/tests/)"; fi
-	cd frontend && pnpm exec vitest run --passWithNoTests
+test: ## Backend unit + integration tests (starts a disposable MongoDB; no LLM needed)
+	@./scripts/test.sh -q
 
 ##@ Cleanup
 clean: ## Remove build artifacts and caches (keeps containers and data)
