@@ -12,7 +12,7 @@ import {
   COMPLIANCE_TIPS,
 } from "@/lib/processing-steps";
 import ContractProcessingStage from "@/components/upload/contract-processing-stage";
-import { ArrowCounterClockwiseIcon, CircleNotchIcon, FileTextIcon, ListBulletsIcon, MagnifyingGlassPlusIcon, ShieldCheckIcon, WarningCircleIcon } from "@phosphor-icons/react";
+import { ArrowCounterClockwiseIcon, CircleNotchIcon, FileTextIcon, ListBulletsIcon, MagnifyingGlassIcon, MagnifyingGlassPlusIcon, ShieldCheckIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { useState, useRef, useEffect, useMemo } from "react";
 import { Tabs, useTabs, TabContent } from "@/components/ui/tabs";
 import { TextEditor } from "@/components/editor/text-editor";
@@ -20,6 +20,7 @@ import { MetadataForm } from "@/components/editor/metadata-form";
 import { ClauseSuggestions } from "@/components/editor/clause-suggestions";
 import { TemplateDialog } from "@/components/editor/template-dialog";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { AnimatePresence, motion } from "motion/react";
 import type { ClauseSuggestion } from "@/lib/mocks";
 import { getTemplateContent } from "@/lib/mocks";
@@ -99,6 +100,7 @@ function RouteComponent() {
     data: contract,
     isLoading,
     error,
+    refetch,
   } = useQuery({
     queryKey: ["contract", id],
     queryFn: () => contractActions.getContract(id),
@@ -149,6 +151,11 @@ function RouteComponent() {
   const [versionConflict, setVersionConflict] = useState<{ currentVersion: number } | null>(
     null
   );
+  const [insertedSuggestionIds, setInsertedSuggestionIds] = useState<Set<string>>(new Set());
+  const [clauseSearch, setClauseSearch] = useState("");
+  // Set when a risk finding's "Affected Clauses" is clicked from the
+  // Overview tab (FR-UI-03) — jumps to and rings the target clause.
+  const [highlightClauseId, setHighlightClauseId] = useState<string | null>(null);
 
   const { activeTab, setActiveTab } = useTabs({
     tabs: [
@@ -192,7 +199,10 @@ function RouteComponent() {
   const debouncedFetchSuggestions = useMemo(
     () =>
       debounce((content: string, mutate: typeof suggestionsMutation.mutate) => {
-        if (content.trim() && content.length < 1200) {
+        // Same 8000-char cap as the write flow (contracts.create.write.tsx)
+        // — this used to cap at 1200, so AI suggestions silently stopped
+        // firing on any contract past a short first paragraph.
+        if (content.trim() && content.length < 8000) {
           mutate({ content });
         }
       }, 15000),
@@ -219,6 +229,8 @@ function RouteComponent() {
   }, [content, debouncedFetchSuggestions, suggestionsMutation.mutate, aiDisabled]);
 
   const handleInsertClause = (clause: ClauseSuggestion) => {
+    if (insertedSuggestionIds.has(clause.id)) return;
+
     const el = textareaRef.current;
     const start = el?.selectionStart ?? 0;
     const end = el?.selectionEnd ?? 0;
@@ -232,6 +244,7 @@ function RouteComponent() {
         return;
       }
       setContent(content.slice(0, start) + content.slice(end));
+      setInsertedSuggestionIds((prev) => new Set(prev).add(clause.id));
       return;
     }
 
@@ -241,6 +254,7 @@ function RouteComponent() {
     if (hasSelection && clause.type !== "add") {
       const newContent = content.slice(0, start) + clause.content + content.slice(end);
       setContent(newContent);
+      setInsertedSuggestionIds((prev) => new Set(prev).add(clause.id));
       requestAnimationFrame(() => {
         el.focus();
         el.setSelectionRange(start, start + clause.content.length);
@@ -250,12 +264,29 @@ function RouteComponent() {
 
     const newContent = content + (content ? "\n\n" : "") + clause.content;
     setContent(newContent);
+    setInsertedSuggestionIds((prev) => new Set(prev).add(clause.id));
     setTimeout(() => {
       if (textareaRef.current) {
         textareaRef.current.scrollTop = textareaRef.current.scrollHeight;
       }
     }, 100);
   };
+
+  // Risk finding → clause deep link (FR-UI-03): jump to the Clauses tab and
+  // ring the target clause. The scroll itself happens in the effect below,
+  // once the tab switch has actually rendered ClauseList.
+  const handleNavigateToClause = (clauseId: string) => {
+    setActiveTab("clauses");
+    setHighlightClauseId(clauseId);
+  };
+
+  useEffect(() => {
+    if (activeTab !== "clauses" || !highlightClauseId) return;
+    const el = document.getElementById(`clause-${highlightClauseId}`);
+    el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    const timer = setTimeout(() => setHighlightClauseId(null), 2500);
+    return () => clearTimeout(timer);
+  }, [activeTab, highlightClauseId]);
 
   const handleAskAI = (query: string) => {
     suggestionsMutation.mutate({ content, query });
@@ -323,9 +354,13 @@ function RouteComponent() {
         <div className="text-center max-w-md">
           <WarningCircleIcon className="size-12 mx-auto mb-4 text-destructive" />
           <h2 className="text-xl font-semibold mb-2">Error Loading Contract</h2>
-          <p className="text-muted-foreground">
+          <p className="text-muted-foreground mb-4">
             {error instanceof Error ? error.message : "Unknown error occurred"}
           </p>
+          <Button variant="outline" onClick={() => refetch()}>
+            <ArrowCounterClockwiseIcon className="size-4" />
+            Retry
+          </Button>
         </div>
       </div>
     );
@@ -409,29 +444,70 @@ function RouteComponent() {
         <TabContent value="overview" activeTab={activeTab}>
           <div className="space-y-4">
             <ApprovalPanel contractId={id} />
-            <OverviewContent contract={contract} setActiveTab={setActiveTab} />
+            <OverviewContent
+              contract={contract}
+              setActiveTab={setActiveTab}
+              onNavigateToClause={handleNavigateToClause}
+            />
           </div>
         </TabContent>
 
         {/* Clauses Tab */}
         <TabContent value="clauses" activeTab={activeTab}>
           <div className="p-6 border rounded-xl shadow-island bg-card">
-            <h3 className="text-lg font-semibold mb-4">
-              <ListBulletsIcon className="size-5 text-primary inline me-2 mb-1" />{" "}
-              Extracted Clauses
-            </h3>
-            <ClauseList
-              clauses={contract.clauses || []}
-              findings={contract.risks || []}
-              // DRAFT = extraction never ran (fresh upload, job not started
-              // yet) — show "not processed yet". Anything past DRAFT ran
-              // extraction, so an empty list genuinely means the AI read the
-              // document and found no clauses ("this contract doesn't have
-              // any clauses"), not a crash. PROCESSING_FAILED and live jobs
-              // never reach this tab (they early-return above).
-              hasBeenProcessed={contract.status !== ContractStatus.DRAFT}
-              onRegenerateClick={handleRegenerateClause}
-            />
+            <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
+              <h3 className="text-lg font-semibold">
+                <ListBulletsIcon className="size-5 text-primary inline me-2 mb-1" />{" "}
+                Extracted Clauses
+              </h3>
+              {!!contract.clauses?.length && (
+                <div className="relative w-full sm:w-64">
+                  <MagnifyingGlassIcon className="size-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Input
+                    placeholder="Search clauses..."
+                    value={clauseSearch}
+                    onChange={(e) => setClauseSearch(e.target.value)}
+                    className="pl-9"
+                  />
+                </div>
+              )}
+            </div>
+            {(() => {
+              const query = clauseSearch.trim().toLowerCase();
+              const filteredClauses = query
+                ? (contract.clauses || []).filter(
+                    (c) =>
+                      c.heading?.toLowerCase().includes(query) ||
+                      c.text?.toLowerCase().includes(query) ||
+                      c.clause_id?.toLowerCase().includes(query)
+                  )
+                : contract.clauses || [];
+
+              if (query && filteredClauses.length === 0) {
+                return (
+                  <p className="text-center py-12 text-sm text-muted-foreground">
+                    No clauses match "{clauseSearch}".
+                  </p>
+                );
+              }
+
+              return (
+                <ClauseList
+                  clauses={filteredClauses}
+                  findings={contract.risks || []}
+                  // DRAFT = extraction never ran (fresh upload, job not
+                  // started yet) — show "not processed yet". Anything past
+                  // DRAFT ran extraction, so an empty list genuinely means
+                  // the AI read the document and found no clauses ("this
+                  // contract doesn't have any clauses"), not a crash.
+                  // PROCESSING_FAILED and live jobs never reach this tab
+                  // (they early-return above).
+                  hasBeenProcessed={contract.status !== ContractStatus.DRAFT}
+                  onRegenerateClick={handleRegenerateClause}
+                  highlightedClauseId={highlightClauseId}
+                />
+              );
+            })()}
           </div>
         </TabContent>
 
@@ -531,6 +607,7 @@ function RouteComponent() {
                     isLoading={suggestionsMutation.isPending}
                     paragraph={suggestionsMutation.data?.paragraph}
                     disabledReason={aiDisabledReason}
+                    insertedIds={insertedSuggestionIds}
                   />
                 </motion.div>
               )}
