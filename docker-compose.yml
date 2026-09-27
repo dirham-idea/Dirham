@@ -182,7 +182,7 @@ services:
   # is configured for; the backend's MCP bridge (mounted at
   # /mcp-bridge) is what actually gates what Hermes can see.
   hermes:
-    image: ghcr.io/nousresearch/hermes-agent:latest
+    image: nousresearch/hermes-agent:latest
     container_name: derham-hermes
     profiles: ["hermes"]
     ports:
