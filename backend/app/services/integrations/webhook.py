@@ -154,18 +154,23 @@ async def deliver_event(
     *,
     background: bool = True,
     retry_delays: Optional[list[int]] = None,
+    force: bool = False,
 ) -> None:
     """FR-INT-01: delivers `event_type` to the org's connected webhook, if
-    any, and if it's subscribed to that event. Fire-and-forget by default
-    (`background=True`) so the caller's request never blocks on an
-    external endpoint's latency or downtime; tests pass
-    `background=False` to await the delivery deterministically."""
+    any, and if it's subscribed to that event. `force=True` (manual "Sync
+    now") skips the subscription check — a user who explicitly asked for a
+    sync shouldn't be silently ignored just because they never ticked this
+    event's checkbox. Fire-and-forget by default (`background=True`) so the
+    caller's request never blocks on an external endpoint's latency or
+    downtime; tests pass `background=False` to await deterministically."""
     integration = await Integration.find_one(
         Integration.org_id == org_id,
         Integration.provider == IntegrationProvider.WEBHOOK,
         Integration.status != IntegrationStatus.DISCONNECTED,
     )
-    if not integration or event_type not in integration.config.get("events", []):
+    if not integration:
+        return
+    if not force and event_type not in integration.config.get("events", []):
         return
 
     coro = _deliver_with_retry(integration, event_type, payload, retry_delays or RETRY_DELAYS_SECONDS)
