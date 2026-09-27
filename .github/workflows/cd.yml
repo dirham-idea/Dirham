@@ -66,8 +66,8 @@ jobs:
         with:
           context: frontend
           push: true
-          build-args:
-            VITE_API_BASE_URL: ${{ env.VITE_API_BASE_URL }}
+          build-args: |
+            VITE_API_BASE_URL=${{ env.VITE_API_BASE_URL }}
           tags: |
             ${{ env.FRONTEND_IMAGE }}:${{ github.sha }}
             ${{ env.FRONTEND_IMAGE }}:main
