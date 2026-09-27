@@ -228,6 +228,14 @@ async def run_extract_clauses_job(job_id: str, contract_id: str) -> None:
         result = await asyncio.to_thread(extract_clauses, content or "")
         clauses_data = [clause.model_dump() for clause in result.clauses]
 
+        # FR-PIPE-11: zero clauses is a failure, not a treated contract
+        # with nothing in it (NFR-01) — e.g. garbled OCR text or a
+        # near-empty document. Never let this look like success.
+        if not clauses_data:
+            raise exceptions.ExtractionFailed(
+                "No clauses could be extracted from this document — check the source file"
+            )
+
         await _mark(job, progress=80, stage_message="Saving extracted clauses")
         update_fields = {
             "clauses": clauses_data,

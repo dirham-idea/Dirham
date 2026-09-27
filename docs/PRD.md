@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | Derham: AI-assisted contract lifecycle management (CLM) |
-| **Version** | 3.1 |
+| **Version** | 3.2 |
 | **Last updated** | 2026-09-27 |
 | **Source of truth** | This file defines **what** Derham must do. **Progress lives only in GitHub issues** (open = to do, closed = done). This PRD never tracks issue or implementation status. If an issue and this PRD disagree, this PRD wins until someone updates it. |
 | **Repo** | `wailbentafat/Contract-Lifecycle-Management` |
@@ -71,7 +71,7 @@ Derham exists to make each review **fast** (automatic extraction and checking), 
 Agents must **not** build these unless this section is changed first:
 
 - **N-1 Real-time co-editing** (character-level merge, CRDT or OT). FR-COL-07 covers conflict detection and presence only.
-- **N-2 E-signature capture.** `signed` is a status a human sets; Derham does not collect signatures.
+- ~~N-2 E-signature capture~~ **Superseded (v3.2, FR-SIGN).** Product direction changed: Derham now captures a real signature (drawn or typed) as part of the `signed` transition. See §8.13.
 - **N-3 Legal advice.** Findings are decision support, and the UI must not present them as legal opinion.
 - **N-4 Blockchain anchoring as a shipped claim.** Never show a "Blockchain Verified" claim that isn't real. Anchoring is optional future work (FR-AUD-05) and must never be shown unless it has actually been verified.
 - **N-5 Multi-currency, tax or usage-metered billing.**
@@ -131,6 +131,7 @@ Agents must **not** build these unless this section is changed first:
 |  FR-PIPE-08 | THE SYSTEM SHALL let the contracts list and dashboard filter and badge contracts as treated or untreated. |
 |  FR-PIPE-09 | WHEN compliance completes THE SYSTEM SHALL set the business status to `under_review` at most. `approved`, `rejected` and `signed` SHALL come only from a human, through the status endpoint or the approval workflow (FR-COL-06). |
 |  FR-PIPE-10 | Every contract- and job-scoped endpoint (`GET /contract/`, `GET /contract/{id}`, `/file`, `/extract-clauses`, `/compliance-check`, `/retry`, `PUT /{id}/status`, `/jobs/{id}` and `/stream`, `/presence/*`, `PUT /comments/{id}/resolve`) SHALL check the caller's role in the contract's org: Viewer to read, Editor to run or edit, and a status change SHALL follow FR-PIPE-09. The list SHALL return only the caller's orgs. Contracts without `org_id` SHALL NOT bypass the check. |
+|  FR-PIPE-11 | WHEN clause extraction completes with zero clauses THE SYSTEM SHALL mark the extraction stage `failed` (never `done`) with a clear error, and SHALL NOT advance the contract's business status — an empty result is a failure, not a treated contract with nothing in it (NFR-01). |
 
 ### 8.2 Extraction & segmentation — `FR-EXT`
 
@@ -244,6 +245,13 @@ Agents must **not** build these unless this section is changed first:
 |  FR-BILL-02 | THE SYSTEM SHALL gate plans on the server. An over-limit action returns 402/403 `upgrade_required`, which the UI renders as a paywall. |
 |  FR-BILL-03 | Return pages SHALL reconcile via `GET /billing/subscription` and SHALL NOT trust query parameters. |
 
+### 8.13 Signing & document export — `FR-SIGN`
+
+| ID | Requirement |
+|---|---|
+|  FR-SIGN-01 | WHEN an Editor or Admin moves an `approved` contract to `signed` THE SYSTEM SHALL require a captured signature (drawn on a canvas, or typed and rendered) from the signer. THE SYSTEM SHALL store the signature image, the signer's identity, and a timestamp immutably alongside that transition — once captured, a signature SHALL NOT be edited or replaced. |
+|  FR-SIGN-02 | THE SYSTEM SHALL let a user export a contract as a paginated PDF containing its content, key metadata (title, version, status), and — once `signed` — the captured signature block with signer name and timestamp. |
+
 ---
 
 ## 9. Non-functional requirements
@@ -316,6 +324,7 @@ backend  (FastAPI · Beanie/Mongo · agno agents)                               
 | Worker crash mid-job | The job is treated as stale after 15 min and JetStream redelivers it (max 3). | Automatic, or manual retry. |
 | Stale save | 409 with `current_version`, plus a reload prompt. | Reload and re-apply. |
 | Activity row tampered | `/activity/verify` returns the first broken entry. | Investigate. The record is evidence. |
+| Clause extraction finds zero clauses | Extraction stage → `failed` with a clear error. Business status does NOT advance. | Retry, or check the source document is actually parseable. |
 
 ## 13. Roadmap & milestones
 
@@ -356,6 +365,7 @@ These are measured after launch; they are not release gates.
 
 | Date | Version | Change |
 |---|---|---|
+| 2026-09-27 | 3.2 | Product direction change: N-2 (no e-signature capture) is superseded — new §8.13 `FR-SIGN` adds real signature capture on the `signed` transition (FR-SIGN-01) and paginated signed-PDF export (FR-SIGN-02). Also added FR-PIPE-11: zero-clause extraction results must fail loudly (`failed`, not `done`), not silently advance the contract as if it were treated — a real NFR-01 violation found in production. |
 | 2026-09-27 | 3.1 | Q-4 partially resolved: `services/fabric.py` (unwired blockchain stub) deleted rather than wired up (#48). No real anchoring built — FR-AUD-05 stays optional/future work. The activity hash chain's internal-only guarantee is now user-visible (`/activity/verify` response, Activity tab), not just a code comment. |
 | 2026-09-27 | 3.0 | The PRD is now requirements-only. Removed every status marker and Issue/PR column, the known-defects list and the issue ↔ requirement traceability. Progress is tracked only in GitHub issues, which cite requirement IDs. Finishing an issue no longer requires a PRD edit. Sections renumbered. |
 | 2026-09-27 | 2.3 | Synced with shipped work: #27 closed. M1 shipped for the AI agents: `get_model(role)` factory (FR-AI-02), stub connector and `/agno` removed (FR-AI-03), typed LLM errors (FR-AI-04), `GET /health/llm` and UI gating (FR-AI-05), segmenter hardening (FR-AI-06), structured logging (FR-AI-09). FR-COMP-02 (D-1) and FR-COMP-05 (D-2) marked shipped. OCR remainder (FR-EXT-05, D-3) moved to new issue #53. NFR-01 stays partial until #53 lands. D-9 reworded: partial results can't auto-approve anymore, but the AI still approves on its own (#50). Q-2 resolved (option B: make both AI surfaces real): FR-AI-08 rewritten for the Copilot (#26), new FR-AI-10 for AI Chat (#56), new defect D-12 (fabricated sources and confidence), M3 renamed "Real AI assistance". |

@@ -6,6 +6,7 @@ import {
   CheckCircleIcon,
   CircleDashedIcon,
   CircleNotchIcon,
+  DownloadSimpleIcon,
   ListChecksIcon,
   ProhibitIcon,
   SealCheckIcon,
@@ -14,7 +15,15 @@ import {
 } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import PolicySelector from "@/components/upload/policy-selector";
+import { SignaturePad } from "@/components/contracts/signature-pad";
 import {
   contractActions,
   ContractStatus,
@@ -24,6 +33,7 @@ import {
 } from "@/actions/contracts";
 import { useTreatmentStatus, useUpdateContractStatus } from "@/actions/hooks/use-contracts";
 import { organizationsActions } from "@/actions/organizations";
+import { currentUserQueryOptions } from "@/routes/(app)/route";
 import { extractErrorMessage } from "@/actions/api";
 
 // DESIGN.md's canonical status-pill recipe (inline-flex … rounded-full …
@@ -83,18 +93,31 @@ const ALLOWED_FROM: Record<ContractStatus, ContractStatus[]> = {
   [ContractStatus.SIGNED]: [],
 };
 
+function downloadBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
 export function TreatmentBanner({ contractId, contract }: TreatmentBannerProps) {
   const queryClient = useQueryClient();
   const [runningStage, setRunningStage] = useState<"extract" | "select-policies" | "compliance" | null>(
     null
   );
   const [actionError, setActionError] = useState<string | null>(null);
+  const [signingOpen, setSigningOpen] = useState(false);
+  const [signatureDataUrl, setSignatureDataUrl] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
 
   const { data: treatment, isLoading } = useTreatmentStatus(contractId);
   const { data: org } = useQuery({
     queryKey: ["org", "me"],
     queryFn: organizationsActions.getMyOrg,
   });
+  const { data: currentUser } = useQuery(currentUserQueryOptions);
   const updateStatusMutation = useUpdateContractStatus();
 
   const invalidateContract = () => {
@@ -137,6 +160,13 @@ export function TreatmentBanner({ contractId, contract }: TreatmentBannerProps) 
   });
 
   const handleStatusAction = async (target: ContractStatus) => {
+    // FR-SIGN-01: signing needs a captured signature, not a bare confirm —
+    // opens its own dialog instead of the generic one.
+    if (target === ContractStatus.SIGNED) {
+      setSignatureDataUrl(null);
+      setSigningOpen(true);
+      return;
+    }
     if (!(await confirm())) return;
     updateStatusMutation.mutate(
       { id: contractId, status: target, expected_version: contract.version },
@@ -144,6 +174,36 @@ export function TreatmentBanner({ contractId, contract }: TreatmentBannerProps) 
         onSuccess: () => toast.success(`Status changed to ${target.replace("_", " ")}`),
       }
     );
+  };
+
+  const handleSign = () => {
+    if (!signatureDataUrl) return;
+    updateStatusMutation.mutate(
+      {
+        id: contractId,
+        status: ContractStatus.SIGNED,
+        expected_version: contract.version,
+        signature_image: signatureDataUrl,
+      },
+      {
+        onSuccess: () => {
+          toast.success("Contract signed");
+          setSigningOpen(false);
+        },
+      }
+    );
+  };
+
+  const handleExportPdf = async () => {
+    setExporting(true);
+    try {
+      const blob = await contractActions.exportPdf(contractId);
+      downloadBlob(blob, `${contract.file_name}.pdf`);
+    } catch (err) {
+      toast.error(extractErrorMessage(err) || "Export failed");
+    } finally {
+      setExporting(false);
+    }
   };
 
   if (isLoading || !treatment) return null;
@@ -241,7 +301,42 @@ export function TreatmentBanner({ contractId, contract }: TreatmentBannerProps) 
             </Button>
           );
         })}
+
+        {/* FR-SIGN-02: available regardless of status — an unsigned
+            contract exports without a signature block, a signed one
+            includes it. */}
+        <Button variant="outline" size="sm" onClick={handleExportPdf} disabled={exporting}>
+          {exporting ? (
+            <CircleNotchIcon className="size-4 mr-1.5 animate-spin" />
+          ) : (
+            <DownloadSimpleIcon className="size-4 mr-1.5" />
+          )}
+          Export PDF
+        </Button>
       </div>
+
+      <Dialog open={signingOpen} onOpenChange={setSigningOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Sign this contract</DialogTitle>
+          </DialogHeader>
+          <SignaturePad
+            defaultName={currentUser?.full_name || ""}
+            onChange={setSignatureDataUrl}
+          />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setSigningOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={handleSign}
+              disabled={!signatureDataUrl || updateStatusMutation.isPending}
+            >
+              {updateStatusMutation.isPending ? "Signing…" : "Sign"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

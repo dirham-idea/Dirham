@@ -1,3 +1,4 @@
+import asyncio
 from datetime import datetime, timedelta, timezone
 
 from app.models.activity import CHAIN_GUARANTEE, ActivityLog
@@ -65,6 +66,11 @@ async def test_get_activity_feed_filters_by_date_range(db):
 
 async def test_purge_deletes_old_entries_and_audits_itself(db):
     old_entries = await _seed("org-a", 2)
+    # log_activity rounds created_at to millisecond precision — without a
+    # gap, `cutoff` can tie with the last "old" entry's timestamp, and
+    # `created_at < cutoff` would then (correctly) exclude it, flaking
+    # this test's exact count.
+    await asyncio.sleep(0.01)
     cutoff = datetime.now(timezone.utc)
     await _seed("org-a", 1)  # survives the purge
 
@@ -83,6 +89,7 @@ async def test_purge_deletes_old_entries_and_audits_itself(db):
 
 async def test_verify_tolerates_an_audited_purge_but_not_real_tampering(db):
     await _seed("org-a", 2)
+    await asyncio.sleep(0.01)  # see the comment in the purge test above
     cutoff = datetime.now(timezone.utc)
     survivor = (await _seed("org-a", 1))[0]
 

@@ -178,6 +178,35 @@ async def test_extraction_marks_stage_done(db, monkeypatch):
     assert updated.status == ContractStatus.UNDER_REVIEW
 
 
+async def test_extraction_with_zero_clauses_fails_instead_of_treating(db, monkeypatch):
+    """FR-PIPE-11: a zero-clause result is a failure, not a treated
+    contract with nothing in it — the empty-findings anti-pattern NFR-01
+    already forbids elsewhere."""
+    class _EmptyResult:
+        clauses = []
+
+        class category:
+            value = "nda"
+
+    monkeypatch.setattr(jobs_service, "extract_clauses", lambda content: _EmptyResult())
+
+    contract = ContractDocument(file_name="empty.txt", file_id="f4", content="v1")
+    await contract.insert()
+    job = ProcessingJob(contract_id=str(contract.id), job_type=JobType.EXTRACT_CLAUSES)
+    await job.insert()
+
+    await jobs_service.run_extract_clauses_job(str(job.id), str(contract.id))
+
+    updated = await ContractDocument.get(contract.id)
+    assert updated.extraction.status == StageStatus.FAILED
+    assert "No clauses could be extracted" in updated.extraction.error
+    assert updated.status == ContractStatus.PROCESSING_FAILED
+    assert updated.clauses is None
+
+    finished_job = await ProcessingJob.get(job.id)
+    assert finished_job.status == JobStatus.FAILED
+
+
 async def test_extraction_job_runs_raw_text_extraction_when_content_missing(db, monkeypatch):
     """FR-PIPE-02/FR-EXT-05 (#53): a file upload no longer OCRs/parses the
     document synchronously inside the request — it's deferred here, as the

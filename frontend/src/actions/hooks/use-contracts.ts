@@ -116,11 +116,13 @@ export function useUpdateContractStatus() {
       id,
       status,
       expected_version,
+      signature_image,
     }: {
       id: string;
       status: ContractStatus;
       expected_version?: number;
-    }) => contractActions.updateContractStatus(id, status, expected_version),
+      signature_image?: string;
+    }) => contractActions.updateContractStatus(id, status, expected_version, signature_image),
     onSuccess: (data) => {
       // Invalidate the specific contract and related queries
       queryClient.invalidateQueries({
