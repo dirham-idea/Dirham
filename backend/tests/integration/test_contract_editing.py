@@ -31,7 +31,12 @@ async def test_stale_version_is_rejected_with_409(api):
     assert first.status_code == 200
     stale = await api.put(f"/contract/{contract.id}", json={"content": "v3", "expected_version": contract.version})
     assert stale.status_code == 409
-    assert stale.json()["error"]["extra_details"]["current_version"] == contract.version + 1
+    details = stale.json()["error"]["extra_details"]
+    assert details["current_version"] == contract.version + 1
+    # #81: the real conflicting content, not just a version number — the
+    # conflict-resolution dialog diffs against this instead of forcing a
+    # bare reload that discards the caller's own unsaved draft.
+    assert details["current_content"] == "v2"
 
 
 async def test_viewer_cannot_edit(api, make_client):

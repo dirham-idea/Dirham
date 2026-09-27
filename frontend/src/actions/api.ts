@@ -30,12 +30,28 @@ export function extractErrorMessage(error: unknown): string {
 // A stale-version save (see backend's ContractVersionConflict) needs its
 // own UI — a reload prompt, not a generic error toast — so callers need
 // to tell it apart from every other kind of failure.
-export function getVersionConflict(error: unknown): { currentVersion: number } | null {
+export interface VersionConflict {
+  currentVersion: number;
+  // #81: the actual conflicting state, not just the version number — lets
+  // the conflict-resolution dialog diff against real content instead of
+  // forcing a bare reload that discards the caller's unsaved draft.
+  currentContent: string | null;
+  currentName: string | null;
+  currentCategory: string | null;
+}
+
+export function getVersionConflict(error: unknown): VersionConflict | null {
   if (!(error instanceof Error)) return null;
   try {
     const parsed: ApiError = JSON.parse(error.message);
-    if (parsed.error?.code === 409 && "current_version" in (parsed.error.extra_details || {})) {
-      return { currentVersion: parsed.error.extra_details!.current_version as number };
+    const details = parsed.error?.extra_details;
+    if (parsed.error?.code === 409 && details && "current_version" in details) {
+      return {
+        currentVersion: details.current_version as number,
+        currentContent: (details.current_content as string) ?? null,
+        currentName: (details.current_name as string) ?? null,
+        currentCategory: (details.current_category as string) ?? null,
+      };
     }
   } catch {
     // Not a structured API error — can't be a version conflict.
