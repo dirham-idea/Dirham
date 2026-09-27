@@ -45,6 +45,7 @@ from app.models.user import User
 from app.services.jetstream import close_jetstream, get_jetstream
 from app.services.rule_engine import RuleEngineService
 from app.api.health import router as health_router
+from app.api.chat import router as chat_router
 from app.services.mcp_bridge import mcp as mcp_bridge
 
 
@@ -178,6 +179,7 @@ app.include_router(settings_router, dependencies=[Depends(get_current_user)])
 app.include_router(integrations_router, dependencies=[Depends(get_current_user)])
 app.include_router(contract_router, dependencies=[Depends(get_current_user)])
 app.include_router(jobs_router, dependencies=[Depends(get_current_user)])
+app.include_router(chat_router, dependencies=[Depends(get_current_user)])
 # app.include_router(coupons_router)
 # app.include_router(brands_router)
 # app.include_router(categorie_router)
