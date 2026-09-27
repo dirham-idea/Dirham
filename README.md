@@ -81,14 +81,24 @@ Every agent is built through `services/llm.py`'s `get_model(role, reasoning)` fa
 
 One GPU instance you control, serving **Qwen3.8-27B-FP8** through **vLLM** behind an OpenAI-compatible API — strict JSON-schema output, tool calling, and speculative decoding. Falls back to local Ollama automatically if the instance is unreachable (FR-AI-11).
 
+**Whoever starts the GPU for a work session:**
+
 ```bash
 brev login                      # once per machine
-make brev-env                   # fills in .env: LLM_PROVIDER=brev, generates BREV_LLM_API_KEY, never prints it
-make brev-up                    # provisions the shared instance (default profile: a100)
-make brev-tunnel                # opens host :8001 -> instance :8000
-make up                         # start the app stack — /health/llm shows active: "brev"
-# ... work ...
-make brev-down                  # deletes the instance when you're done (asks first)
+make brev-env                   # fills in the Brev keys in .env (never overwrites, never prints the key)
+make brev-use p=brev            # LLM_PROVIDER=brev, recreates backend + worker
+make brev-up                    # provisions the instance + tunnel + idle guard (BREV_PROFILE=a6000|a100|h100)
+make brev-smoke                 # optional: live API checks + the EN/AR accuracy eval (spends credits)
+make brev-down                  # deletes it when you're done (the idle guard does it after 30 min anyway)
+```
+
+**Teammates using that running instance** (you need to be in the Brev org — ask for a `brev invite` — and the session's `BREV_LLM_API_KEY` from whoever started it, shared out-of-band, never in git or chat):
+
+```bash
+brev login && make brev-env     # then paste the shared key over BREV_LLM_API_KEY in .env
+make brev-use p=brev
+make brev-tunnel                # host :8001 -> instance :8000
+make doctor                     # "Brev vLLM reachable" = you're on Brev; /health/llm shows active: "brev"
 ```
 
 GPU profiles (`BREV_PROFILE`, never a multi-GPU type or over $3.30/hr — NFR-11):
@@ -99,7 +109,7 @@ GPU profiles (`BREV_PROFILE`, never a multi-GPU type or over $3.30/hr — NFR-11
 | `a100` (default) | A100 80 GB | 1.62–1.80 | Daily demo prep, rehearsals |
 | `h100` | H100 80 GB | 3.00–3.28 | The live demo slot only |
 
-Budget guardrails: an idle instance (`BREV_IDLE_MINUTES`, default 30) or one past `BREV_MAX_HOURS` (default 12) is deleted automatically; `make brev-status` shows the running total against `BREV_BUDGET_USD` (default $100 — enough for a 4-day to 1-week demo push on the default profiles, NFR-11). `make brev-smoke` runs a reachability/auth smoke test against the running instance.
+Budget guardrails: an idle instance (`BREV_IDLE_MINUTES`, default 30) or one past `BREV_MAX_HOURS` (default 12) is deleted automatically; `make brev-status` shows the running total against `BREV_BUDGET_USD` (default $100 — enough for a 4-day to 1-week demo push on the default profiles, NFR-11). `make brev-smoke` runs the live API checks (auth, strict JSON schema, reasoning, tool calls) and the EN/AR accuracy eval (`backend/scripts/brev_eval.py`) against the running stack. If Brev is unreachable, every agent falls back to local Ollama; with no fallback models pulled you get a typed error, never a fake result.
 
 ### Local Ollama
 

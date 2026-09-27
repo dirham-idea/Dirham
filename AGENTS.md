@@ -45,13 +45,20 @@ docker-compose.yml  dev stack · docker-compose.prod.yml = prod overrides
 | **Checks CI runs (must pass before any PR)** | `make check` (or `make check-backend`, `make check-frontend`) |
 | Backend unit + integration tests (disposable MongoDB, no LLM) | `make test` |
 | Local LLM ready? | `make llm-check` (install/pull: `make llm-setup`) |
-| NVIDIA Brev (primary LLM): fill `.env` · provision · tunnel · status · smoke · logs · delete | `make brev-env` · `make brev-up [BREV_PROFILE=a6000\|a100\|h100]` · `make brev-tunnel` · `make brev-status` · `make brev-smoke` · `make brev-logs` · `make brev-down` |
+| NVIDIA Brev (primary LLM): fill `.env` · switch provider · provision · tunnel · status · smoke · logs · delete | `make brev-env` · `make brev-use p=brev\|ollama` · `make brev-up [BREV_PROFILE=a6000\|a100\|h100]` · `make brev-tunnel` · `make brev-status` · `make brev-smoke` · `make brev-logs` · `make brev-down` |
 | Seed starter policies | `make seed` |
 | Everything | `make help` |
 
 URLs: web http://localhost:3001 · API docs http://localhost:8000/docs · MinIO http://localhost:9003 · Qdrant http://localhost:6333/dashboard.
 
 ## Model layer (how the AI is wired today)
+
+**NVIDIA Brev is the team's primary LLM provider.** Build and verify every AI change against it (`LLM_PROVIDER=brev`, see README "NVIDIA Brev"); local Ollama and the hosted APIs are fallbacks. Rules for any new or changed AI code:
+- Build agents with `**agent_model_kwargs(role, reasoning)`, pick the call site's `LLM_REASONING_*` (add a new setting for a new call site), and read structured output through `structured_content(response, Schema, "AgentName")` — never trust `response.content` to be parsed.
+- Never call `asyncio.run(...)` from a thread to reach Mongo/Qdrant: resolve DB/vector data on the caller's event loop first, then hand plain values to the `asyncio.to_thread` LLM call (the shared async clients are bound to one loop).
+- A new Beanie model touched by a job must be added to `WORKER_DOCUMENT_MODELS` in `app/worker.py` (the test fixture initializes every model, so a gap only shows in the real worker).
+- Time-bound work with `llm_call_timeout()` (Brev gets `BREV_LLM_TIMEOUT`), not hard-coded seconds.
+- For a live check before a PR, `make brev-smoke` (or just the affected endpoint) against a running instance; delete it after (`make brev-down`).
 
 - Every agent is built via `services/llm.py`'s `get_model(role, reasoning)` factory (PRD FR-AI-02, #27) — never construct `Ollama(...)`/`OpenAIChat(...)`/etc. directly in an agent file. `role="primary"` (extraction, compliance) vs `role="fast"` (suggestions, classifier) only changes which Ollama/Brev model id is picked; hosted providers use one configured model for both. Embeddings call `ollama.Client.embeddings` directly (`services/embedding.py`, 768-dim, Qdrant collection `template_clauses_1`) — always Ollama, regardless of `LLM_PROVIDER`.
 - `LLM_PROVIDER ∈ {ollama, brev, openai-compatible, openai, anthropic, google}`. `openai-compatible` covers Groq/vLLM/LM Studio/OpenRouter via `GROQ_API_KEY`/`GROQ_MODEL`/`GROQ_BASE_URL` (both it and `brev` build `agno.models.openai.like.OpenAILike`, not `OpenAIChat` — `OpenAIChat` maps `system` to `developer`, which non-OpenAI chat templates don't expect).
