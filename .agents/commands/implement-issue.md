@@ -37,6 +37,11 @@ git fetch origin && git switch main && git pull --ff-only
    The **PRD wins**. If the issue asks for something the PRD excludes or contradicts, implement the PRD's version and record the conflict in the PR body. If a decision is unresolved and blocks you (an open `Q-*`), ask the user before building.
 4. **Read the code** named in the issue and PRD rows before planning. Confirm each "current state" claim yourself; issues go stale. Note the existing patterns you'll reuse.
 5. If the issue is **closed**, or has no actionable spec (e.g. a one-line title), report that and stop.
+6. **Check its blockers** (native GitHub "blocked by" links):
+   ```bash
+   gh api repos/{owner}/{repo}/issues/<N>/dependencies/blocked_by --jq '.[] | select(.state=="open") | "#\(.number) \(.title)"'
+   ```
+   If this prints anything, the issue isn't ready. Report the open blockers and stop, unless the user explicitly says to go ahead anyway. The dependency comment on the issue explains each link and what to coordinate with parallel issues.
 
 ## Phase 2: Branch
 
