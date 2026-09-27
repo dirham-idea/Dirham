@@ -36,8 +36,12 @@ if [ "$provider" = "brev" ]; then
     [ -n "$(env_get "$k")" ] && ok "$k set" || bad "$k not set in .env — run 'make brev-env'"
   done
   base_url=$(env_get BREV_LLM_BASE_URL)
-  key=$(env_get BREV_LLM_API_KEY)
-  if [ -n "$base_url" ] && curl -fsS --max-time 5 "$base_url/models" -H "Authorization: Bearer $key" >/dev/null 2>&1; then
+  # BREV_LLM_BASE_URL is what the containers use; host.docker.internal
+  # doesn't resolve on the host itself, so probe the tunnel via localhost.
+  host_url=${base_url/host.docker.internal/localhost}
+  # -K - reads the header from stdin, keeping the key out of `ps`.
+  if [ -n "$base_url" ] && printf 'header = "Authorization: Bearer %s"\n' "$(env_get BREV_LLM_API_KEY)" \
+      | curl -fsS --max-time 5 -K - "$host_url/models" >/dev/null 2>&1; then
     ok "Brev vLLM reachable at $base_url (tunnel open)"
   else
     warn "Brev vLLM not reachable at $base_url — run 'make brev-up && make brev-tunnel'"
