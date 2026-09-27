@@ -9,6 +9,7 @@ s ?=
 
 .PHONY: help setup setup-lite install doctor llm-setup llm-check \
         dev up up-ollama stop down restart build logs ps shell seed \
+        backfill-stage-state \
         prod prod-down prod-logs \
         check check-backend check-frontend lint format test \
         clean nuke setup-llm check-llm
@@ -80,6 +81,9 @@ shell: ## Shell into a service (default backend; s=worker)
 
 seed: ## Seed starter policies (stack must be up)
 	$(DC) exec backend uv run python scripts/seed_policies.py
+
+backfill-stage-state: ## One-time: backfill extraction/compliance state on pre-#50 contracts (stack must be up)
+	$(DC) exec backend uv run python scripts/backfill_stage_state.py
 
 ##@ Production
 prod: ## Build and start the production stack (no bind mounts, nginx frontend on :3001)
