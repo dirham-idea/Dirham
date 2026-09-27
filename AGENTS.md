@@ -106,7 +106,7 @@ Load the ones that match the task:
 - **Backend:** `fastapi`, `uv-package-manager`, `python-testing-patterns`, `mongodb-schema-design`, `mongodb-query-optimizer`, `qdrant-clients-sdk`
 - **Frontend:** `vercel-react-best-practices`, `vercel-composition-patterns`, `tanstack-query-best-practices`, `tanstack-router-best-practices`, `shadcn`, `tailwind-design-system`, `frontend-design`, `web-design-guidelines`
 - **Process:** `writing-plans`, `test-driven-development`, `systematic-debugging`, `verification-before-completion`, `conventional-commit`, `pr-writer`, `security-review`
-- **Infra:** `multi-stage-dockerfile`, `github-actions-templates`
+- **Infra:** `multi-stage-dockerfile`, `github-actions-templates`, `brev-cli` (NVIDIA Brev GPU instances: search, create, ports, stop)
 - **Meta:** `find-skills`, `skill-creator`
 
-Restore or refresh the skills with `npx skills experimental_install`, or `npx skills update -p`.
+Restore or refresh the skills with `npx skills experimental_install`, or `npx skills update -p`. `brev-cli` isn't in the registry: it's vendored from `brev agent-skill install`, so refresh it by re-running that and copying `~/.claude/skills/brev-cli` into `.agents/skills/`.
