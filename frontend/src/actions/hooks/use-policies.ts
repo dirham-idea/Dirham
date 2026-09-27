@@ -7,6 +7,7 @@ import {
   type PolicyUpdate,
   type PoliciesListParams,
   type PolicyImport,
+  type DiscoveredPolicy,
 } from "../policies";
 
 // Query keys
@@ -114,6 +115,23 @@ export function useImportPolicy() {
     },
     onError: (error) => {
       toast.error(extractErrorMessage(error) || "Failed to save policy");
+    },
+  });
+}
+
+// Hook to add web-discovered policy candidates to the library in one step
+export function useBulkCreatePolicies() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (policies: DiscoveredPolicy[]) =>
+      policyActions.bulkCreatePolicies(policies),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: policyKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: policyKeys.facets() });
+    },
+    onError: (error) => {
+      toast.error(extractErrorMessage(error) || "Failed to add policies");
     },
   });
 }

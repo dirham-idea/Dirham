@@ -5,6 +5,7 @@ import { useState } from "react";
 import { PlusIcon } from "@phosphor-icons/react";
 import { PoliciesList } from "@/components/policies/policies-list";
 import { PolicySearchDialog } from "@/components/policies/policy-search-dialog";
+import { PolicyFormDialog, type PolicyFormMode } from "@/components/policies/policy-form-dialog";
 
 export const Route = createFileRoute("/(app)/policies")({
   component: RouteComponent,
@@ -13,6 +14,7 @@ export const Route = createFileRoute("/(app)/policies")({
 function RouteComponent() {
   useHeader("Update and manage your policies");
   const [searchOpen, setSearchOpen] = useState(false);
+  const [formMode, setFormMode] = useState<PolicyFormMode>(null);
 
   return (
     <>
@@ -26,9 +28,18 @@ function RouteComponent() {
         </Button>
       </div>
 
-      <PoliciesList setActiveTab={() => {}} />
+      <PoliciesList onEdit={(policyId) => setFormMode({ edit: policyId })} />
 
-      <PolicySearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} />
+      <PolicySearchDialog
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        onStartFromScratch={() => {
+          setSearchOpen(false);
+          setFormMode("new");
+        }}
+      />
+
+      <PolicyFormDialog mode={formMode} onClose={() => setFormMode(null)} />
     </>
   );
 }
