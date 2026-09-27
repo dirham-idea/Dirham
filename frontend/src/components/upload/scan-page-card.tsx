@@ -1,7 +1,7 @@
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Combine, GripVertical, X } from "lucide-react";
+import { DotsSixVerticalIcon, StackIcon, XIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 
 export interface ScanPage {
@@ -93,7 +93,7 @@ export function ScanPageCard({
                 title="Split back into its own page"
                 className="absolute top-1 right-1 size-5 rounded-full bg-black/60 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
               >
-                <X className="size-3" />
+                <XIcon className="size-3" />
               </button>
             </div>
           ))}
@@ -122,7 +122,7 @@ export function ScanPageCard({
         onClick={() => onRemoveGroup(group.id)}
         className="absolute top-2 right-2 size-6 rounded-full bg-black/60 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
       >
-        <X className="size-3.5" />
+        <XIcon className="size-3.5" />
       </button>
 
       <div className="absolute bottom-2 inset-x-2 flex items-center justify-between gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -132,7 +132,7 @@ export function ScanPageCard({
           {...listeners}
           className="h-7 flex-1 rounded-full bg-black/60 text-white flex items-center justify-center gap-1 cursor-grab active:cursor-grabbing"
         >
-          <GripVertical className="size-3.5" />
+          <DotsSixVerticalIcon className="size-3.5" />
           <span className="text-[11px] font-medium">Reorder</span>
         </button>
         <button
@@ -142,7 +142,7 @@ export function ScanPageCard({
           title="Drag onto another page to combine them into one page"
           className="h-7 px-2.5 rounded-full bg-primary text-primary-foreground flex items-center justify-center gap-1 cursor-grab active:cursor-grabbing"
         >
-          <Combine className="size-3.5" />
+          <StackIcon className="size-3.5" />
           <span className="text-[11px] font-medium">Combine</span>
         </button>
       </div>

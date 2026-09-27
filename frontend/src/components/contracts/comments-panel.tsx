@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { MessageSquare, CheckCircle2, Trash2, Send } from "lucide-react";
+import { ChatIcon, CheckCircleIcon, PaperPlaneTiltIcon, TrashIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -57,7 +57,7 @@ export function CommentsPanel({ contractId }: CommentsPanelProps) {
   return (
     <div className="p-6 border rounded-xl shadow-island bg-card">
       <h3 className="text-lg font-semibold flex items-center gap-2 mb-4">
-        <MessageSquare className="size-5 text-primary" />
+        <ChatIcon className="size-5 text-primary" />
         Comments
         {comments && (
           <span className="text-sm font-normal text-muted-foreground">
@@ -74,7 +74,7 @@ export function CommentsPanel({ contractId }: CommentsPanelProps) {
           className="min-h-[44px]"
         />
         <Button type="submit" disabled={!text.trim() || createMutation.isPending}>
-          <Send className="size-4" />
+          <PaperPlaneTiltIcon className="size-4" />
         </Button>
       </form>
 
@@ -108,7 +108,7 @@ export function CommentsPanel({ contractId }: CommentsPanelProps) {
                     onClick={() => resolveMutation.mutate(comment.id)}
                     disabled={resolveMutation.isPending}
                   >
-                    <CheckCircle2 className="size-4" />
+                    <CheckCircleIcon className="size-4" />
                   </Button>
                 )}
                 {currentUser?.id === comment.author_id && (
@@ -120,7 +120,7 @@ export function CommentsPanel({ contractId }: CommentsPanelProps) {
                     onClick={() => deleteMutation.mutate(comment.id)}
                     disabled={deleteMutation.isPending}
                   >
-                    <Trash2 className="size-4" />
+                    <TrashIcon className="size-4" />
                   </Button>
                 )}
               </div>
@@ -129,7 +129,7 @@ export function CommentsPanel({ contractId }: CommentsPanelProps) {
               <span>{format(new Date(comment.created_at), "MMM d, yyyy 'at' h:mm a")}</span>
               {comment.resolved && (
                 <span className="text-green-600 flex items-center gap-1">
-                  <CheckCircle2 className="size-3" /> Resolved
+                  <CheckCircleIcon className="size-3" /> Resolved
                 </span>
               )}
             </div>

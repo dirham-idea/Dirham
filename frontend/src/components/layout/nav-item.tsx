@@ -1,10 +1,10 @@
 import { Link } from "@tanstack/react-router";
 import { motion } from "motion/react";
-import type { ComponentType } from "react";
+import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 
 interface NavItemProps {
-  icon: ComponentType<{ className?: string }>;
+  icon: PhosphorIcon;
   label: string;
   to: string;
   active?: boolean;
@@ -20,6 +20,7 @@ export function NavItem({
     <li className="relative">
       <Link to={to} title={label}>
         <Icon
+          weight={active ? "fill" : "regular"}
           className={cn(
             "size-6 transition-colors duration-300",
             active

@@ -4,7 +4,7 @@ import { StatsCard } from "@/components/dashboard/stats-card";
 import { UploadSection } from "@/components/dashboard/upload-section";
 import { RecentContracts } from "@/components/dashboard/recent-contracts";
 import { useDashboardStats } from "@/actions/hooks/use-contracts";
-import { Loader2 } from "lucide-react";
+import { CircleNotchIcon } from "@phosphor-icons/react";
 import { motion } from "motion/react";
 
 export const Route = createFileRoute("/(app)/dashboard")({
@@ -41,7 +41,7 @@ function RouteComponent() {
                 key={index}
                 className="p-4 pb-6 border rounded-xl shadow-island bg-card flex gap-4 items-center"
               >
-                <Loader2 className="size-6 animate-spin text-muted-foreground" />
+                <CircleNotchIcon className="size-6 animate-spin text-muted-foreground" />
                 <div className="flex-1">
                   <div className="h-4 bg-muted rounded w-3/4 mb-2" />
                   <div className="h-6 bg-muted rounded w-1/2" />

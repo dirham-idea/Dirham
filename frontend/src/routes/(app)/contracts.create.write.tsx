@@ -3,15 +3,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState, useRef, useEffect, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm";
-import {
-  ChevronRightIcon,
-  PenLineIcon,
-  ScanSearchIcon,
-  ShieldCheckIcon,
-  ListChecksIcon,
-  CheckCircle2Icon,
-  FileSearchIcon,
-} from "lucide-react";
+import { CaretRightIcon, CheckCircleIcon, FileMagnifyingGlassIcon, ListChecksIcon, MagnifyingGlassPlusIcon, PencilLineIcon, ShieldCheckIcon } from "@phosphor-icons/react";
 import { mockTemplates, getTemplateContent } from "@/lib/mocks";
 import type { ClauseSuggestion } from "@/lib/mocks";
 import { suggestionsActions } from "@/actions/suggestions";
@@ -60,13 +52,13 @@ const processingSteps = [
     id: "draft",
     label: "Draft",
     title: "Writing Contract",
-    icon: PenLineIcon,
+    icon: PencilLineIcon,
   },
   {
     id: "segmentation",
     label: "AI Segmentation",
     title: "Segmenting Contract and reading clauses",
-    icon: ScanSearchIcon,
+    icon: MagnifyingGlassPlusIcon,
   },
   {
     id: "select-policies",
@@ -84,7 +76,7 @@ const processingSteps = [
     id: "complete",
     label: "Completion",
     title: null,
-    icon: CheckCircle2Icon,
+    icon: CheckCircleIcon,
   },
 ];
 
@@ -591,7 +583,7 @@ function RouteComponent() {
           {currentStep === "segmentation" && (
             <ContractProcessingStage
               key="segmentation"
-              icon={ScanSearchIcon}
+              icon={MagnifyingGlassPlusIcon}
               title="Segmenting Contract and reading clauses"
               progress={progress}
               checklist={SEGMENTATION_CHECKLIST}
@@ -630,9 +622,8 @@ function RouteComponent() {
             >
               <div className="text-center max-w-lg p-6 w-full">
                 <div className="size-24 mx-auto mb-6 rounded-full bg-amber-500/10 flex items-center justify-center">
-                  <FileSearchIcon
+                  <FileMagnifyingGlassIcon
                     className="size-12 text-amber-600"
-                    strokeWidth={1.75}
                   />
                 </div>
                 <h2 className="text-2xl font-title font-bold mb-2">
@@ -664,7 +655,7 @@ function RouteComponent() {
                       });
                     }}
                   >
-                    <PenLineIcon className="size-4" />
+                    <PencilLineIcon className="size-4" />
                     Back to Editor
                   </Button>
                   <Button
@@ -758,7 +749,7 @@ function RouteComponent() {
             onClick={handleContinue}
             disabled={!content.trim()}
           >
-            Continue <ChevronRightIcon className="size-4" />
+            Continue <CaretRightIcon className="size-4" />
           </Button>
         </div>
       </motion.div>

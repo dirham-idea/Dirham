@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Users, X, Mail, Loader2, UserPlus } from "lucide-react";
+import { CircleNotchIcon, EnvelopeIcon, UserPlusIcon, UsersIcon, XIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -67,7 +67,7 @@ function InviteDialog({ onInvited }: { onInvited: () => void }) {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button>
-          <UserPlus className="size-4 mr-1.5" />
+          <UserPlusIcon className="size-4 mr-1.5" />
           Invite Member
         </Button>
       </DialogTrigger>
@@ -88,7 +88,7 @@ function InviteDialog({ onInvited }: { onInvited: () => void }) {
               <AuthField
                 id="invite_email"
                 label="Email"
-                icon={Mail}
+                icon={EnvelopeIcon}
                 type="email"
                 placeholder="teammate@company.com"
                 value={emailInput}
@@ -113,7 +113,7 @@ function InviteDialog({ onInvited }: { onInvited: () => void }) {
                     onClick={() => setEmails((prev) => prev.filter((e) => e !== email))}
                     className="text-muted-foreground hover:text-foreground"
                   >
-                    <X className="size-4" />
+                    <XIcon className="size-4" />
                   </button>
                 </li>
               ))}
@@ -140,7 +140,7 @@ function InviteDialog({ onInvited }: { onInvited: () => void }) {
             onClick={() => inviteMutation.mutate()}
             disabled={emails.length === 0 || inviteMutation.isPending}
           >
-            {inviteMutation.isPending && <Loader2 className="size-4 mr-1.5 animate-spin" />}
+            {inviteMutation.isPending && <CircleNotchIcon className="size-4 mr-1.5 animate-spin" />}
             Send invites
           </Button>
         </DialogFooter>
@@ -203,7 +203,7 @@ export function TeamTab() {
       <div className="p-6 border rounded-xl shadow-island bg-card">
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-3">
-            <Users className="size-5" />
+            <UsersIcon className="size-5" />
             <h3 className="text-lg font-semibold">
               {org?.name || "Team Members"}
             </h3>

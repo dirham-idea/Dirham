@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { motion } from "motion/react";
 import { Button } from "../ui/button";
-import { ArrowRight } from "lucide-react";
+import { ArrowRightIcon } from "@phosphor-icons/react";
 import { fadeUp, viewport } from "./motion-variants";
 
 function CTA() {
@@ -45,7 +45,7 @@ function CTA() {
             >
               <Link to="/dashboard">
                 Start Free Trial
-                <ArrowRight className="ml-2" size={20} />
+                <ArrowRightIcon className="ml-2" size={20} />
               </Link>
             </Button>
             <Button

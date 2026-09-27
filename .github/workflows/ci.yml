@@ -1,4 +1,4 @@
-# Minimal "did we break the project?" gate. Mirrors `make check` (scripts/check.sh).
+# Minimal "did we break the project?" gate. Mirrors `make check` (scripts/check.sh) + `make test` (scripts/test.sh).
 name: CI
 
 on:
@@ -34,6 +34,27 @@ jobs:
           set -a; . ../.env.example; set +a
           uv run --extra dev pytest -q
         working-directory: backend
+
+  backend-tests:
+    name: Backend tests (unit + integration)
+    runs-on: ubuntu-latest
+    services:
+      mongo:
+        image: mongo:7
+        ports: ["27017:27017"]
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ping:1}).ok'"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.2.0
+        with:
+          python-version: "3.11"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - run: ./scripts/test.sh
+        env:
+          TEST_MONGO_URI: mongodb://localhost:27017
 
   frontend:
     name: Frontend (typecheck, build)

@@ -7,14 +7,7 @@ import {
   InputGroupAddon,
   InputGroupTextarea,
 } from "@/components/ui/input-group";
-import {
-  Plus,
-  Loader2,
-  CheckCircle,
-  Circle,
-  Archive,
-  Trash2,
-} from "lucide-react";
+import { ArchiveIcon, CheckCircleIcon, CircleIcon, CircleNotchIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
 import { useConfirm } from "@/components/ui/confirm";
 import { toast } from "sonner";
 import {
@@ -370,7 +363,7 @@ export function PolicyForm({
                             : "border-border hover:border-primary/50"
                         }`}
                       >
-                        <Circle
+                        <CircleIcon
                           className={`size-5 ${
                             status === PolicyStatus.DRAFT
                               ? "text-primary"
@@ -389,7 +382,7 @@ export function PolicyForm({
                             : "border-border hover:border-green-500/50"
                         }`}
                       >
-                        <CheckCircle
+                        <CheckCircleIcon
                           className={`size-5 ${
                             status === PolicyStatus.ACTIVE
                               ? "text-green-500"
@@ -408,7 +401,7 @@ export function PolicyForm({
                             : "border-border hover:border-amber-500/50"
                         }`}
                       >
-                        <Archive
+                        <ArchiveIcon
                           className={`size-5 ${
                             status === PolicyStatus.ARCHIVED
                               ? "text-amber-500"
@@ -427,7 +420,7 @@ export function PolicyForm({
                             : "border-border hover:border-red-500/50"
                         }`}
                       >
-                        <Trash2
+                        <TrashIcon
                           className={`size-5 ${
                             status === PolicyStatus.DELETED
                               ? "text-red-500"
@@ -504,7 +497,7 @@ export function PolicyForm({
                 className="gap-2 w-full"
                 disabled={isLoading}
               >
-                <Plus className="size-4" />
+                <PlusIcon className="size-4" />
                 Add Clause
               </Button>
             </div>
@@ -523,7 +516,7 @@ export function PolicyForm({
         <Button size="lg" onClick={handleSave} disabled={isLoading}>
           {isLoading ? (
             <>
-              <Loader2 className="size-4 mr-2 animate-spin" />
+              <CircleNotchIcon className="size-4 mr-2 animate-spin" />
               Saving...
             </>
           ) : (

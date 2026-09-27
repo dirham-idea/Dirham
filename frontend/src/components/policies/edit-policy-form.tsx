@@ -1,7 +1,7 @@
 import { PolicyForm } from "./policy-form";
 import { usePolicy } from "@/actions/hooks/use-policies";
 import { useHeader } from "@/stores/header";
-import { Loader2 } from "lucide-react";
+import { CircleNotchIcon } from "@phosphor-icons/react";
 
 interface EditPolicyFormProps {
   policyId: string;
@@ -30,7 +30,7 @@ export function EditPolicyForm({
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-12">
-        <Loader2 className="size-6 animate-spin text-muted-foreground" />
+        <CircleNotchIcon className="size-6 animate-spin text-muted-foreground" />
       </div>
     );
   }

@@ -1,4 +1,4 @@
-import { Sparkles, AlertTriangle } from "lucide-react";
+import { SparkleIcon, WarningIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { motion } from "motion/react";
 import { analyzeClause } from "@/lib/ai-copilot-engine";
@@ -87,9 +87,9 @@ export function ClauseItem({ clause, index, onRegenerateClick }: ClauseItemProps
               initial={{ scale: 0 }}
               animate={{ scale: 1 }}
               transition={{ type: "spring", stiffness: 200, damping: 15 }}
-              className="flex items-center gap-1 text-xs font-medium px-2 py-1 rounded bg-yellow-500/10 text-yellow-600 dark:text-yellow-500"
+              className="flex items-center gap-1 text-xs font-medium px-2 py-1 rounded bg-yellow-500/10 text-yellow-600"
             >
-              <AlertTriangle className="size-3" />
+              <WarningIcon className="size-3" />
               Low Compliance
             </motion.div>
           )}
@@ -102,10 +102,10 @@ export function ClauseItem({ clause, index, onRegenerateClick }: ClauseItemProps
           )}
           <span className={`text-xs font-medium px-2 py-1 rounded ${
             complianceScore >= 80 
-              ? "bg-green-500/10 text-green-600 dark:text-green-500"
+              ? "bg-green-500/10 text-green-600"
               : complianceScore >= 70
-              ? "bg-yellow-500/10 text-yellow-600 dark:text-yellow-500"
-              : "bg-red-500/10 text-red-600 dark:text-red-500"
+              ? "bg-yellow-500/10 text-yellow-600"
+              : "bg-red-500/10 text-red-600"
           }`}>
             {complianceScore}% Compliant
           </span>
@@ -133,7 +133,7 @@ export function ClauseItem({ clause, index, onRegenerateClick }: ClauseItemProps
               animate={{ rotate: [0, 15, -15, 0] }}
               transition={{ duration: 1.5, repeat: Infinity, repeatDelay: 2 }}
             >
-              <Sparkles className="size-4 mr-2 text-primary" />
+              <SparkleIcon className="size-4 mr-2 text-primary" />
             </motion.div>
             <span>Regenerate with AI for Better Compliance</span>
           </Button>

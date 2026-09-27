@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { Activity } from "lucide-react";
+import { PulseIcon } from "@phosphor-icons/react";
 import { activityActions } from "@/actions/activity";
 
 const ACTION_LABELS: Record<string, string> = {
@@ -32,7 +32,7 @@ export function ContractActivity({ contractId }: ContractActivityProps) {
   return (
     <div className="p-6 border rounded-xl shadow-island bg-card">
       <h3 className="text-lg font-semibold flex items-center gap-2 mb-4">
-        <Activity className="size-5 text-primary" />
+        <PulseIcon className="size-5 text-primary" />
         Activity
       </h3>
 

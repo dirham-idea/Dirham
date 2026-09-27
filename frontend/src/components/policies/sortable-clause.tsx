@@ -1,4 +1,4 @@
-import { GripVertical, Trash2 } from "lucide-react";
+import { DotsSixVerticalIcon, TrashIcon } from "@phosphor-icons/react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Input } from "@/components/ui/input";
@@ -63,7 +63,7 @@ export function SortableClause({
               {...listeners}
               className="cursor-grab active:cursor-grabbing text-muted-foreground hover:text-foreground transition-colors"
             >
-              <GripVertical className="size-5" />
+              <DotsSixVerticalIcon className="size-5" />
             </button>
             <span className="text-sm font-bold font-title text-muted-foreground w-6">
               {index + 1}.
@@ -121,7 +121,7 @@ export function SortableClause({
             onClick={() => onDelete(clause.clause_id)}
             className="shrink-0 text-muted-foreground hover:text-destructive transition-colors"
           >
-            <Trash2 className="size-4" />
+            <TrashIcon className="size-4" />
           </button>
         </div>
       </div>

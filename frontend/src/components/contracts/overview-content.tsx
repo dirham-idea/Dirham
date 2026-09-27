@@ -1,20 +1,4 @@
-import {
-  Calendar,
-  Tag,
-  AlertCircle,
-  Clock,
-  Shield,
-  ShieldAlert,
-  ShieldCheck,
-  CheckCircle2,
-  AlertTriangle,
-  Info,
-  ListIcon,
-  Circle,
-  FileImage,
-  FileSearch,
-  ExternalLink,
-} from "lucide-react";
+import { ArrowSquareOutIcon, CalendarBlankIcon, CheckCircleIcon, CircleIcon, ClockIcon, FileImageIcon, FileMagnifyingGlassIcon, InfoIcon, ListBulletsIcon, ShieldCheckIcon, ShieldIcon, ShieldWarningIcon, TagIcon, WarningCircleIcon, WarningIcon } from "@phosphor-icons/react";
 import { contractActions } from "@/actions/contracts";
 import { formatDate } from "date-fns";
 import { useState, useEffect } from "react";
@@ -27,25 +11,25 @@ const STATUS_STYLES: Record<
   draft: {
     label: "Draft",
     dot: "bg-slate-400",
-    text: "text-slate-600 dark:text-slate-300",
+    text: "text-slate-600",
     bg: "bg-slate-500/10",
   },
   under_review: {
     label: "Under review",
     dot: "bg-amber-500",
-    text: "text-amber-700 dark:text-amber-400",
+    text: "text-amber-700",
     bg: "bg-amber-500/10",
   },
   approved: {
     label: "Approved",
     dot: "bg-emerald-500",
-    text: "text-emerald-700 dark:text-emerald-400",
+    text: "text-emerald-700",
     bg: "bg-emerald-500/10",
   },
   rejected: {
     label: "Rejected",
     dot: "bg-red-500",
-    text: "text-red-700 dark:text-red-400",
+    text: "text-red-700",
     bg: "bg-red-500/10",
   },
   signed: {
@@ -57,7 +41,7 @@ const STATUS_STYLES: Record<
   processing_failed: {
     label: "Processing failed",
     dot: "bg-orange-500",
-    text: "text-orange-700 dark:text-orange-400",
+    text: "text-orange-700",
     bg: "bg-orange-500/10",
   },
 };
@@ -151,15 +135,15 @@ export function OverviewContent({
   const getSeverityIcon = (severity: string) => {
     switch (severity?.toLowerCase()) {
       case "critical":
-        return <AlertCircle className="size-4" />;
+        return <WarningCircleIcon className="size-4" />;
       case "high":
-        return <AlertTriangle className="size-4" />;
+        return <WarningIcon className="size-4" />;
       case "medium":
-        return <AlertCircle className="size-4" />;
+        return <WarningCircleIcon className="size-4" />;
       case "low":
-        return <Circle className="size-4" />;
+        return <CircleIcon className="size-4" />;
       default:
-        return <Info className="size-4" />;
+        return <InfoIcon className="size-4" />;
     }
   };
 
@@ -224,18 +208,18 @@ export function OverviewContent({
             </h2>
             <div className="flex items-center gap-4 mt-2 text-sm text-muted-foreground">
               <span className="flex items-center gap-1.5">
-                <Tag className="size-3.5" />
+                <TagIcon className="size-3.5" />
                 {contract.category || "Uncategorized"}
               </span>
               <span className="flex items-center gap-1.5">
-                <Calendar className="size-3.5" />
+                <CalendarBlankIcon className="size-3.5" />
                 {formatDate(
                   new Date(contract.created_at || ""),
                   "MMM d, yyyy"
                 )}
               </span>
               <span className="flex items-center gap-1.5">
-                <Clock className="size-3.5" />
+                <ClockIcon className="size-3.5" />
                 Updated {formatDate(new Date(contract.last_updated || ""), "MMM d")}
               </span>
             </div>
@@ -279,7 +263,7 @@ export function OverviewContent({
                     } 97.4`}
                   />
                 </svg>
-                <Shield className="size-5 text-primary absolute inset-0 m-auto" />
+                <ShieldIcon className="size-5 text-primary absolute inset-0 m-auto" />
               </div>
             </div>
           )}
@@ -289,20 +273,20 @@ export function OverviewContent({
             when a contract has no risks or clauses yet. */}
         <div className="flex items-center gap-2 flex-wrap mt-4 pt-4 border-t border-border/60">
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-muted text-foreground/80">
-            <ListIcon className="size-3.5 text-muted-foreground" />
+            <ListBulletsIcon className="size-3.5 text-muted-foreground" />
             {hasClauses ? `${contract.clauses!.length} clauses` : "No clauses yet"}
           </span>
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-muted text-foreground/80">
-            <ShieldAlert className="size-3.5 text-muted-foreground" />
+            <ShieldWarningIcon className="size-3.5 text-muted-foreground" />
             {hasRisks ? `${contract.risks!.length} risk findings` : "No risks found"}
           </span>
           {hasRisks && riskStats.critical > 0 && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-red-500/10 text-red-700 dark:text-red-400">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-red-500/10 text-red-700">
               {riskStats.critical} critical
             </span>
           )}
           {hasRisks && riskStats.high > 0 && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-orange-500/10 text-orange-700 dark:text-orange-400">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-orange-500/10 text-orange-700">
               {riskStats.high} high
             </span>
           )}
@@ -325,7 +309,7 @@ export function OverviewContent({
       >
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-sm font-semibold flex items-center gap-2 text-foreground/80">
-            <ShieldAlert className="size-4 text-muted-foreground" />
+            <ShieldWarningIcon className="size-4 text-muted-foreground" />
             Risk Analysis
           </h3>
           {hasRisks && (
@@ -338,7 +322,7 @@ export function OverviewContent({
         {!hasRisks ? (
           <div className="flex items-center gap-3 py-6 text-muted-foreground">
             <div className="size-9 rounded-full bg-emerald-500/10 flex items-center justify-center shrink-0">
-              <ShieldCheck className="size-4 text-emerald-600 dark:text-emerald-400" />
+              <ShieldCheckIcon className="size-4 text-emerald-600" />
             </div>
             <p className="text-sm">
               No compliance risks found in this contract yet.
@@ -459,7 +443,7 @@ export function OverviewContent({
                                         key={idx}
                                         className="p-2 bg-yellow-500/10 rounded text-xs border border-yellow-500/20"
                                       >
-                                        <div className="font-medium text-yellow-700 dark:text-yellow-400">
+                                        <div className="font-medium text-yellow-700">
                                           {violation.policy_name}
                                         </div>
                                         <div className="text-muted-foreground mt-0.5">
@@ -487,9 +471,9 @@ export function OverviewContent({
                                         key={idx}
                                         className="flex items-start gap-2 p-2 bg-blue-500/10 rounded text-xs border border-blue-500/20"
                                       >
-                                        <CheckCircle2 className="size-3 text-blue-600 mt-0.5 shrink-0" />
+                                        <CheckCircleIcon className="size-3 text-blue-600 mt-0.5 shrink-0" />
                                         <div className="flex-1">
-                                          <div className="font-medium text-blue-700 dark:text-blue-400">
+                                          <div className="font-medium text-blue-700">
                                             {action.action_type.replace(
                                               /_/g,
                                               " "
@@ -510,7 +494,7 @@ export function OverviewContent({
                             <h5 className="text-xs font-semibold text-muted-foreground mb-1.5 uppercase">
                               Business Impact
                             </h5>
-                            <div className="p-2 bg-red-500/10 rounded text-xs border border-red-500/20 text-red-700 dark:text-red-400">
+                            <div className="p-2 bg-red-500/10 rounded text-xs border border-red-500/20 text-red-700">
                               {risk.business_consequence}
                             </div>
                           </div>
@@ -545,7 +529,7 @@ export function OverviewContent({
       >
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-sm font-semibold flex items-center gap-2 text-foreground/80">
-            <ListIcon className="size-4 text-muted-foreground" />
+            <ListBulletsIcon className="size-4 text-muted-foreground" />
             Contract Clauses
           </h3>
           {hasClauses && (
@@ -558,7 +542,7 @@ export function OverviewContent({
         {!hasClauses ? (
           <div className="flex items-center gap-3 py-6 text-muted-foreground">
             <div className="size-9 rounded-full bg-muted flex items-center justify-center shrink-0">
-              <FileSearch className="size-4 text-muted-foreground" />
+              <FileMagnifyingGlassIcon className="size-4 text-muted-foreground" />
             </div>
             <p className="text-sm">
               {contract.status === "draft"
@@ -646,7 +630,7 @@ function OriginalDocumentCard({
     >
       <div className="flex items-center justify-between mb-3">
         <h3 className="text-sm font-semibold flex items-center gap-2 text-foreground/80">
-          <FileImage className="size-4 text-muted-foreground" />
+          <FileImageIcon className="size-4 text-muted-foreground" />
           Original Document
         </h3>
         <a
@@ -655,7 +639,7 @@ function OriginalDocumentCard({
           rel="noreferrer"
           className="text-xs text-primary hover:text-primary/80 hover:underline flex items-center gap-1"
         >
-          Open <ExternalLink className="size-3" />
+          Open <ArrowSquareOutIcon className="size-3" />
         </a>
       </div>
       {isImage ? (

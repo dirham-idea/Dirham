@@ -17,7 +17,10 @@ This adds to the root [`AGENTS.md`](../AGENTS.md). Product rules live in [`docs/
 - **Config:** add settings to `Settings` in `app/config.py` **and** to the root `.env.example`, with a comment.
 
 ## Commands
-- `make check-backend`: `uv sync --locked`, ruff critical rules (E9, F63, F7, F82), and an import smoke test of `app.main` and `app.worker`.
+- `make check-backend`: `uv sync --locked --extra dev`, ruff critical rules (E9, F63, F7, F82), and an import smoke test of `app.main` and `app.worker`.
 - `uv add <pkg>` (commit `uv.lock`) · `uvx ruff check app` (full lint, informational) · `make shell` (shell in the container).
-- Tests go in `backend/tests/` (pytest + pytest-asyncio are in the `dev` extra) and run with `make test`. Mock the LLM at the agent boundary; don't call Ollama in tests.
+- **Tests are required for every backend change**, wherever the code is deterministic. `make test` runs them (CI job `backend-tests` runs the same thing).
+  - `tests/unit/`: pure logic, no I/O.
+  - `tests/integration/`: real MongoDB via the `db` fixture (fresh database per test); HTTP via `api` / `make_client` (the ASGI app without its lifespan, so no Qdrant, MinIO or NATS); `register(client)` gives you a logged-in user.
+  - Never test LLM-dependent behavior (agents, prompts, generated text, embeddings). Stub the agent at its boundary and test the deterministic handling around it.
 - Python 3.11. The container venv is at `/opt/venv` (`UV_PROJECT_ENVIRONMENT`), so the host's `backend/.venv` is untouched.

@@ -1,7 +1,7 @@
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { Briefcase, Building2 } from "lucide-react";
+import { BriefcaseIcon, BuildingsIcon } from "@phosphor-icons/react";
 
 const mockUser = {
   name: "Sarah Johnson",
@@ -30,14 +30,14 @@ export function ProfileInfo() {
           <div>
             <Label className="mb-2 block">Role</Label>
             <div className="flex items-center gap-2 px-3 py-2 border rounded-md bg-muted/50">
-              <Briefcase className="size-4 text-muted-foreground" />
+              <BriefcaseIcon className="size-4 text-muted-foreground" />
               <span>{mockUser.role}</span>
             </div>
           </div>
           <div>
             <Label className="mb-2 block">Department</Label>
             <div className="flex items-center gap-2 px-3 py-2 border rounded-md bg-muted/50">
-              <Building2 className="size-4 text-muted-foreground" />
+              <BuildingsIcon className="size-4 text-muted-foreground" />
               <span>{mockUser.department}</span>
             </div>
           </div>

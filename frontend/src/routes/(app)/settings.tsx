@@ -11,10 +11,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Palette, ClipboardList } from "lucide-react";
+import { ClipboardTextIcon, PaletteIcon } from "@phosphor-icons/react";
 import { SecuritySettings } from "@/components/settings/account/security-settings";
 import { TwoFactorAuth } from "@/components/settings/account/two-factor-auth";
-import { ThemeSelector } from "@/components/settings/preferences/theme-selector";
 import { TeamTab } from "@/components/settings/team/team-tab";
 import { ActivityTab } from "@/components/settings/activity/activity-tab";
 import { NotificationPreferencesPanel } from "@/components/settings/notifications/notification-preferences-panel";
@@ -56,11 +55,10 @@ function RouteComponent() {
           <div className="space-y-6">
             <div className="p-6 border rounded-xl shadow-island bg-card">
               <div className="flex items-center gap-3 mb-6">
-                <Palette className="size-5" />
+                <PaletteIcon className="size-5" />
                 <h3 className="text-lg font-semibold">Appearance & Display</h3>
               </div>
               <div className="space-y-6">
-                <ThemeSelector />
                 <div>
                   <Label className="mb-2 block">Language</Label>
                   <Select defaultValue="en">
@@ -101,7 +99,7 @@ function RouteComponent() {
           <div className="space-y-6">
             <div className="p-6 border rounded-xl shadow-island bg-card">
               <div className="flex items-center gap-3 mb-6">
-                <ClipboardList className="size-5" />
+                <ClipboardTextIcon className="size-5" />
                 <h3 className="text-lg font-semibold">Default Settings</h3>
               </div>
               <div className="space-y-6">

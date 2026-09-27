@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { CheckCircle2Icon, ClipboardList, UploadIcon } from "lucide-react";
+import { CheckCircleIcon, ClipboardTextIcon, UploadSimpleIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import type { Clause, ComplianceFinding as Risk } from "@/actions/contracts";
 
@@ -49,7 +49,7 @@ export default function UploadComplete({
           className="size-24 mx-auto mb-6"
         >
           <div className="size-24 rounded-full bg-linear-to-br from-green-500 to-green-600 flex items-center justify-center shadow-island">
-            <CheckCircle2Icon className="size-12 text-white" strokeWidth={3} />
+            <CheckCircleIcon className="size-12 text-white" weight="bold" />
           </div>
         </motion.div>
         <motion.h2
@@ -116,7 +116,7 @@ export default function UploadComplete({
         >
           {onViewContract && contractId && (
             <Button onClick={onViewContract} size="lg" className="w-full">
-              <ClipboardList className="size-4" />
+              <ClipboardTextIcon className="size-4" />
               View Contract Details
             </Button>
           )}
@@ -127,7 +127,7 @@ export default function UploadComplete({
               variant="outline"
               className="w-full"
             >
-              <UploadIcon className="size-4" />
+              <UploadSimpleIcon className="size-4" />
               Upload Another
             </Button>
           )}

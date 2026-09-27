@@ -1,6 +1,6 @@
 import { useCurrentHeader } from "@/stores/header";
 import { Link } from "@tanstack/react-router";
-import { ChevronLeft } from "lucide-react";
+import { CaretLeftIcon } from "@phosphor-icons/react";
 import { NotificationBell } from "@/components/layout/notification-bell";
 
 export function Header() {
@@ -15,7 +15,7 @@ export function Header() {
             to={title.backPath}
             className="flex items-center gap-1 mb-2 text-muted-foreground font-medium"
           >
-            <ChevronLeft className="size-4 translate-y-px" />
+            <CaretLeftIcon className="size-4 translate-y-px" />
             {title.back}
           </Link>
         ) : (

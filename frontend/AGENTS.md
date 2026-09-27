@@ -2,8 +2,10 @@
 
 This adds to the root [`AGENTS.md`](../AGENTS.md). Product rules live in [`docs/PRD.md`](../docs/PRD.md).
 
+**Design system: read [`DESIGN.md`](DESIGN.md) before any UI change.** It covers tokens and their roles, the island/pill visual language, component recipes, states, motion, accessibility (measured contrast), voice and known design debt. Light theme only.
+
 ## Stack
-React 19 · Vite 7 · TypeScript strict · TanStack Router (file-based) and TanStack Query v5 · Tailwind v4 · shadcn/ui (`src/components/ui`) · zustand (small UI stores) · sonner (toasts) · motion.
+React 19 · Vite 7 · TypeScript strict · TanStack Router (file-based) and TanStack Query v5 · Tailwind v4 · shadcn/ui (`src/components/ui`) · zustand (small UI stores) · sonner (toasts) · motion · **Phosphor icons only** (`@phosphor-icons/react`, `*Icon` exports).
 
 ## Layout & patterns
 - `src/routes/`: file-based routes. `(app)/` is the authenticated shell. `src/routeTree.gen.ts` is **generated** by the router plugin; never edit it.
@@ -20,4 +22,5 @@ React 19 · Vite 7 · TypeScript strict · TanStack Router (file-based) and TanS
 
 ## Commands
 - `make check-frontend`: `pnpm install --frozen-lockfile`, `tsc --noEmit`, `vite build`.
-- `pnpm dev` (port 3000 locally; `make up` serves it on :3001) · `pnpm exec vitest run` · `pnpm add <pkg>`.
+- `pnpm dev` (port 3000 locally; `make up` serves it on :3001) · `pnpm add <pkg>`.
+- **No frontend tests.** Don't add vitest, Playwright or testing-library files. Correctness is gated by `tsc` + `vite build` and by the backend's tests.

@@ -1,4 +1,4 @@
-import { Cpu, Database, Translate, Key, type Icon } from "@phosphor-icons/react";
+import { CpuIcon, DatabaseIcon, KeyIcon, TranslateIcon, type Icon } from "@phosphor-icons/react";
 import { motion } from "motion/react";
 import { fadeUp, slideIn, viewport } from "./motion-variants";
 
@@ -15,28 +15,28 @@ function TechStack() {
       title: "Advanced AI Models",
       description:
         "Powered by GPT-4 and specialized NLP models for contract analysis, clause extraction, and intelligent Q&A.",
-      icon: Cpu,
+      icon: CpuIcon,
       tags: ["GPT-4", "NLP", "RAG"],
     },
     {
       title: "Vector Database",
       description:
         "FAISS-powered semantic search enabling natural language queries across contract documents in real-time.",
-      icon: Database,
+      icon: DatabaseIcon,
       tags: ["FAISS", "Embeddings", "Search"],
     },
     {
       title: "Multilingual NLP",
       description:
         "Native support for English and Arabic with specialized models for accurate translation and analysis.",
-      icon: Translate,
+      icon: TranslateIcon,
       tags: ["Arabic", "English", "i18n"],
     },
     {
       title: "Secure Infrastructure",
       description:
         "Enterprise-grade security with immutable hash storage, version control, and transparent audit trails.",
-      icon: Key,
+      icon: KeyIcon,
       tags: ["Encryption", "Audit Trail", "Compliance"],
     },
   ];

@@ -1,0 +1,111 @@
+"""
+Shared test setup.
+
+- Settings are loaded from the repo's .env.example (never the real .env) so
+  tests are hermetic and CI needs no secrets.
+- Unit tests (tests/unit) need nothing running.
+- Integration tests (tests/integration) need a MongoDB at TEST_MONGO_URI
+  (`make test` starts a disposable one; CI uses a service container). Each
+  test gets its own throwaway database.
+- Nothing here talks to an LLM, Qdrant, MinIO or NATS — code that depends on
+  a model is out of scope for automated tests (see AGENTS.md).
+"""
+import os
+import uuid
+from pathlib import Path
+
+import pytest
+
+_ENV_EXAMPLE = Path(__file__).resolve().parents[2] / ".env.example"
+
+
+def _load_env_example() -> None:
+    for raw in _ENV_EXAMPLE.read_text().splitlines():
+        line = raw.split(" #", 1)[0].strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        os.environ.setdefault(key.strip(), value.strip())
+
+
+_load_env_example()
+TEST_MONGO_URI = os.environ.get("TEST_MONGO_URI", "mongodb://localhost:27018")
+os.environ["MONGO_URI"] = TEST_MONGO_URI
+
+
+@pytest.fixture
+async def db():
+    """Fresh Beanie-initialized database per test, dropped afterwards."""
+    from beanie import init_beanie
+    from pymongo import AsyncMongoClient
+    from pymongo.errors import PyMongoError
+
+    from app.models.activity import ActivityLog
+    from app.models.approval import Approval
+    from app.models.comment import Comment
+    from app.models.documentUploaded import ContractDocument
+    from app.models.job import ProcessingJob
+    from app.models.notification import Notification, NotificationPreferences
+    from app.models.organization import Invite, Membership, Organization
+    from app.models.policy import Template
+    from app.models.presence import ContractPresence
+    from app.models.user import User
+
+    client = AsyncMongoClient(TEST_MONGO_URI, serverSelectionTimeoutMS=2000)
+    try:
+        await client.admin.command("ping")
+    except PyMongoError:
+        await client.close()
+        if os.environ.get("REQUIRE_INTEGRATION") == "1":
+            raise
+        pytest.skip(f"MongoDB not reachable at {TEST_MONGO_URI} (run `make test`)")
+
+    name = f"derham_test_{uuid.uuid4().hex[:8]}"
+    await init_beanie(
+        database=client[name],
+        document_models=[
+            Notification, NotificationPreferences, Template, ContractDocument, User,
+            ProcessingJob, Organization, Membership, Invite, ActivityLog, Comment,
+            Approval, ContractPresence,
+        ],
+    )
+    yield client[name]
+    await client.drop_database(name)
+    await client.close()
+
+
+@pytest.fixture
+async def api(db):
+    """HTTP client against the real FastAPI app (lifespan skipped: no Qdrant/MinIO/NATS)."""
+    from httpx import ASGITransport, AsyncClient
+
+    from app.main import app
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        yield client
+
+
+@pytest.fixture
+async def make_client(db):
+    """Factory for extra, independently-authenticated clients (one per user)."""
+    from httpx import ASGITransport, AsyncClient
+
+    from app.main import app
+
+    clients: list[AsyncClient] = []
+
+    def _make() -> AsyncClient:
+        c = AsyncClient(transport=ASGITransport(app=app), base_url="http://test")
+        clients.append(c)
+        return c
+
+    yield _make
+    for c in clients:
+        await c.aclose()
+
+
+async def register(client, email: str | None = None, password: str = "password123", name: str = "Test User") -> dict:
+    email = email or f"user-{uuid.uuid4().hex[:8]}@example.com"
+    res = await client.post("/auth/register", json={"email": email, "password": password, "full_name": name})
+    assert res.status_code == 200, res.text
+    return res.json()

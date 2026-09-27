@@ -6,7 +6,7 @@ Instructions for AI coding agents. This file is read by Codex, Cursor and Copilo
 
 1. **[`docs/PRD.md`](docs/PRD.md) is the source of truth.** It holds every requirement with a stable ID (`FR-AI-04`, `NFR-01` …), its status (✅ 🟡 🔲 ⛔), acceptance criteria, non-goals (§4), verified defects (§13) and the roadmap (§14).
 2. **GitHub issues come second.** They elaborate a PRD requirement: `gh issue view <n> --comments`. If an issue conflicts with the PRD, follow the PRD, and say so in your PR.
-3. **Current priority:** M1 "Truthful AI" (#27), then M2 treatment status (#25), then M3 safe clause edits (#26). See PRD §14.
+3. **Current priority:** M1 "Truthful AI" (#27), then M2 tenancy + treatment status (#50 backend, then #51 UI), then M3 safe clause edits (#26). See PRD §14.
 4. **When you ship behavior**, update the matching PRD row (status plus issue/PR link) and add a PRD changelog line in the same PR.
 
 **To implement an issue end to end, run the `/implement-issue <n>` command.** It lives in `.agents/commands/implement-issue.md` (Claude Code reads it through the `.claude/commands` symlink). Agents without slash commands can open that file and follow it.
@@ -20,6 +20,7 @@ backend/            FastAPI + Beanie (MongoDB) + agno agents — see backend/AGE
   app/models/       Beanie documents   app/dto/  request/response schemas
   app/worker.py     NATS JetStream consumer: runs extraction/compliance jobs, 1 at a time
 frontend/           React 19 + Vite 7 + TanStack Router/Query + Tailwind v4 + shadcn/ui — see frontend/AGENTS.md
+  DESIGN.md         the design system (tokens, components, states, motion, a11y, voice): read before any UI work
 docs/PRD.md         product requirements (source of truth)
 scripts/            check.sh (CI), doctor.sh, llm.sh — called by the Makefile
 docker-compose.yml  dev stack · docker-compose.prod.yml = prod overrides
@@ -32,11 +33,12 @@ docker-compose.yml  dev stack · docker-compose.prod.yml = prod overrides
 | Task | Command |
 |---|---|
 | First-time setup (`.env`, deps, local models, doctor) | `make setup` |
+| Same, without a local LLM (light laptops; AI features off) | `make setup-lite` |
 | Start the dev stack (hot reload) · follow logs | `make up` · `make dev` / `make logs s=worker` |
 | Stop · remove containers (data kept) | `make stop` · `make down` |
 | Production stack | `make prod` / `make prod-down` |
 | **Checks CI runs (must pass before any PR)** | `make check` (or `make check-backend`, `make check-frontend`) |
-| Tests | `make test` |
+| Backend unit + integration tests (disposable MongoDB, no LLM) | `make test` |
 | Local LLM ready? | `make llm-check` (install/pull: `make llm-setup`) |
 | Seed starter policies | `make seed` |
 | Everything | `make help` |
@@ -72,7 +74,8 @@ URLs: web http://localhost:3001 · API docs http://localhost:8000/docs · MinIO 
 ## Boundaries
 
 **Always**
-- Run `make check` before every commit that touches code.
+- Run `make check` and `make test` before every commit that touches code.
+- Ship unit and/or integration tests (`backend/tests/`) with every backend change, wherever the code is deterministic. Never test LLM-dependent behavior (agent output, prompts, embeddings); stub agents at their boundary instead.
 - Keep business `status` (`draft/under_review/approved/rejected/signed`) separate from pipeline state (`processing_failed`, job status).
 - Scope every query by `org_id`, and enforce roles on the server (`require_contract_role`).
 - Put long AI work in a JetStream job (`services/jobs.py` + `worker.py`), never inline in a request.
@@ -88,6 +91,7 @@ URLs: web http://localhost:3001 · API docs http://localhost:8000/docs · MinIO 
 - Make an AI or infrastructure failure look like success: no `score=1.0`, empty findings or suggestions, or `rejected` on error (PRD NFR-01).
 - Show fake data as real (the fake blockchain history was removed in #46; keep it removed).
 - Build anything listed in PRD §4 Non-goals.
+- Add frontend tests (no vitest/Playwright files under `frontend/`).
 - Push directly to `main` from `implement-issue`, force-push shared branches, or hand-edit `frontend/src/routeTree.gen.ts`.
 
 ## Skills available (`.agents/skills/`)
@@ -95,7 +99,7 @@ URLs: web http://localhost:3001 · API docs http://localhost:8000/docs · MinIO 
 Load the ones that match the task:
 
 - **Backend:** `fastapi`, `uv-package-manager`, `python-testing-patterns`, `mongodb-schema-design`, `mongodb-query-optimizer`, `qdrant-clients-sdk`
-- **Frontend:** `vercel-react-best-practices`, `vercel-composition-patterns`, `tanstack-query-best-practices`, `tanstack-router-best-practices`, `shadcn`, `tailwind-design-system`, `frontend-design`, `web-design-guidelines`, `vitest`, `webapp-testing`
+- **Frontend:** `vercel-react-best-practices`, `vercel-composition-patterns`, `tanstack-query-best-practices`, `tanstack-router-best-practices`, `shadcn`, `tailwind-design-system`, `frontend-design`, `web-design-guidelines`
 - **Process:** `writing-plans`, `test-driven-development`, `systematic-debugging`, `verification-before-completion`, `conventional-commit`, `pr-writer`, `security-review`
 - **Infra:** `multi-stage-dockerfile`, `github-actions-templates`
 - **Meta:** `find-skills`, `skill-creator`

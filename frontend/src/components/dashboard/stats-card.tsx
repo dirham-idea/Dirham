@@ -1,4 +1,4 @@
-import { ChartNoAxesColumn } from "lucide-react";
+import { ChartBarIcon } from "@phosphor-icons/react";
 import { motion } from "motion/react";
 
 interface StatsCardProps {
@@ -19,7 +19,7 @@ export function StatsCard({ title, value }: StatsCardProps) {
         }}
         className="size-12 rounded-full shadow-island bg-card border flex items-center justify-center shrink-0 cursor-pointer hover:bg-muted/20 transition-colors"
       >
-        <ChartNoAxesColumn className="size-6 text-primary" strokeWidth={2.5} />
+        <ChartBarIcon className="size-6 text-primary" weight="bold" />
       </motion.div>
       <div>
         <p className="text-sm text-muted-foreground">{title}</p>

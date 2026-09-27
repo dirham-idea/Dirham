@@ -1,11 +1,11 @@
 import { motion } from "motion/react";
-import { CheckIcon, type LucideIcon } from "lucide-react";
+import { CheckIcon, type Icon as PhosphorIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 
 interface Step {
   id: string;
   label: string;
-  icon: LucideIcon;
+  icon: PhosphorIcon;
 }
 
 interface UploadProgressStepsProps {
@@ -77,7 +77,7 @@ export default function UploadProgressSteps({
                       animate={{ scale: 1 }}
                       transition={{ type: "spring", stiffness: 400, damping: 20 }}
                     >
-                      <CheckIcon className="size-5 text-primary-foreground" strokeWidth={3} />
+                      <CheckIcon className="size-5 text-primary-foreground" weight="bold" />
                     </motion.div>
                   ) : (
                     <StepIcon

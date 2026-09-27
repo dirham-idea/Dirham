@@ -8,16 +8,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  BoldIcon,
-  ItalicIcon,
-  UnderlineIcon,
-  ListIcon,
-  Pilcrow,
-  Code2,
-  Link,
-  QuoteIcon,
-} from "lucide-react";
+import { CodeIcon, LinkSimpleIcon, ListBulletsIcon, ParagraphIcon, QuotesIcon, TextBIcon, TextItalicIcon, TextUnderlineIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import { MarkdownPreview } from "@/components/editor/markdown-preview";
 
@@ -197,7 +188,7 @@ export function TextEditor({
               title="Bold"
               onClick={() => wrapSelection("**", "**", "bold text")}
             >
-              <BoldIcon className="size-4" />
+              <TextBIcon className="size-4" />
             </Button>
             <Button
               type="button"
@@ -206,7 +197,7 @@ export function TextEditor({
               title="Italic"
               onClick={() => wrapSelection("*", "*", "italic text")}
             >
-              <ItalicIcon className="size-4" />
+              <TextItalicIcon className="size-4" />
             </Button>
             <Button
               type="button"
@@ -215,7 +206,7 @@ export function TextEditor({
               title="Underline"
               onClick={() => wrapSelection("<u>", "</u>", "underlined text")}
             >
-              <UnderlineIcon className="size-4" />
+              <TextUnderlineIcon className="size-4" />
             </Button>
             <div className="w-px h-6 bg-border" />
             <Button
@@ -225,7 +216,7 @@ export function TextEditor({
               title="List"
               onClick={() => prefixLines("- ")}
             >
-              <ListIcon className="size-4" />
+              <ListBulletsIcon className="size-4" />
             </Button>
             <div className="w-px h-6 bg-border" />
             <Select value="paragraph" onValueChange={handleBlockTypeChange}>
@@ -235,16 +226,16 @@ export function TextEditor({
               <SelectContent>
                 <SelectItem value="title">Title</SelectItem>
                 <SelectItem value="paragraph">
-                  <Pilcrow /> Paragraph
+                  <ParagraphIcon /> Paragraph
                 </SelectItem>
                 <SelectItem value="blockquote">
-                  <QuoteIcon /> Blockquote
+                  <QuotesIcon /> Blockquote
                 </SelectItem>
                 <SelectItem value="code">
-                  <Code2 /> Code
+                  <CodeIcon /> Code
                 </SelectItem>
                 <SelectItem value="link">
-                  <Link /> Link
+                  <LinkSimpleIcon /> Link
                 </SelectItem>
               </SelectContent>
             </Select>

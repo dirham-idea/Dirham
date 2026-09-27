@@ -11,7 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Loader2, Search, Download } from "lucide-react";
+import { CircleNotchIcon, DownloadSimpleIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import {
@@ -130,7 +130,7 @@ export function PolicyDiscovery({ setActiveTab }: PolicyDiscoveryProps) {
           <div>
             <Label className="mb-2 block">Search</Label>
             <div className="relative">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+              <MagnifyingGlassIcon className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
               <Input
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
@@ -145,7 +145,7 @@ export function PolicyDiscovery({ setActiveTab }: PolicyDiscoveryProps) {
       <div className="p-6 border rounded-xl shadow-island bg-card min-h-[calc(60vh-6rem)]">
         {isLoading && (
           <div className="flex items-center justify-center py-12">
-            <Loader2 className="size-6 animate-spin text-muted-foreground" />
+            <CircleNotchIcon className="size-6 animate-spin text-muted-foreground" />
           </div>
         )}
 
@@ -231,9 +231,9 @@ export function PolicyDiscovery({ setActiveTab }: PolicyDiscoveryProps) {
             className="gap-2"
           >
             {importPolicy.isPending ? (
-              <Loader2 className="size-4 animate-spin" />
+              <CircleNotchIcon className="size-4 animate-spin" />
             ) : (
-              <Download className="size-4" />
+              <DownloadSimpleIcon className="size-4" />
             )}
             Save {selectedIds.length} selected to library
           </Button>

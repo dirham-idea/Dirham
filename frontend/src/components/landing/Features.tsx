@@ -1,5 +1,4 @@
-import { Brain, LockKey, MagnifyingGlass, GlobeHemisphereWest, type Icon } from "@phosphor-icons/react";
-import { ShieldCheck, KeyRound, Lock, Fingerprint } from "lucide-react";
+import { BrainIcon, FingerprintIcon, GlobeHemisphereWestIcon, KeyIcon, LockIcon, LockKeyIcon, MagnifyingGlassIcon, ShieldCheckIcon, type Icon } from "@phosphor-icons/react";
 import { motion } from "motion/react";
 import BackgroundMotifs, { type Motif } from "./BackgroundMotifs";
 import Coin3D from "./Coin3D";
@@ -13,20 +12,20 @@ type Feature = {
 
 const MOTIFS: Motif[] = [
   // left side
-  { icon: ShieldCheck, size: 60, top: "2%", left: "14%", rotate: -8, opacity: 0.16 },
+  { icon: ShieldCheckIcon, size: 60, top: "2%", left: "14%", rotate: -8, opacity: 0.16 },
   { logo: true, size: 24, top: "20%", left: "6%", rotate: 12, opacity: 0.22 },
-  { icon: Lock, size: 26, top: "12%", left: "26%", rotate: 10, opacity: 0.18 },
-  { icon: Fingerprint, size: 28, top: "40%", left: "20%", rotate: 6, opacity: 0.18 },
-  { icon: ShieldCheck, size: 34, top: "51%", left: "10%", rotate: -10, opacity: 0.16 },
+  { icon: LockIcon, size: 26, top: "12%", left: "26%", rotate: 10, opacity: 0.18 },
+  { icon: FingerprintIcon, size: 28, top: "40%", left: "20%", rotate: 6, opacity: 0.18 },
+  { icon: ShieldCheckIcon, size: 34, top: "51%", left: "10%", rotate: -10, opacity: 0.16 },
   { logo: true, size: 20, top: "59%", left: "23%", rotate: 15, opacity: 0.2 },
 
   // right side
   { logo: true, size: 56, top: "5%", right: "3%", rotate: -20, opacity: 0.14 },
-  { icon: KeyRound, size: 30, top: "8%", right: "16%", rotate: 18, opacity: 0.2 },
-  { icon: Lock, size: 38, top: "30%", right: "6%", rotate: -16, opacity: 0.18 },
-  { icon: Fingerprint, size: 22, top: "47%", right: "28%", rotate: -6, opacity: 0.2 },
-  { icon: KeyRound, size: 26, top: "46%", right: "18%", rotate: -14, opacity: 0.18 },
-  { icon: ShieldCheck, size: 44, top: "56%", right: "8%", rotate: 12, opacity: 0.16 },
+  { icon: KeyIcon, size: 30, top: "8%", right: "16%", rotate: 18, opacity: 0.2 },
+  { icon: LockIcon, size: 38, top: "30%", right: "6%", rotate: -16, opacity: 0.18 },
+  { icon: FingerprintIcon, size: 22, top: "47%", right: "28%", rotate: -6, opacity: 0.2 },
+  { icon: KeyIcon, size: 26, top: "46%", right: "18%", rotate: -14, opacity: 0.18 },
+  { icon: ShieldCheckIcon, size: 44, top: "56%", right: "8%", rotate: 12, opacity: 0.16 },
 ];
 
 function Features() {
@@ -35,25 +34,25 @@ function Features() {
       title: "AI Data Extraction",
       description:
         "Automatically extract parties, key dates, obligations, financials, and jurisdiction from any contract in seconds.",
-      icon: Brain,
+      icon: BrainIcon,
     },
     {
       title: "Secure Storage",
       description:
         "Contract hashes and version histories are stored as immutable records, giving you proof of authenticity on demand.",
-      icon: LockKey,
+      icon: LockKeyIcon,
     },
     {
       title: "Risk Analysis",
       description:
         "Explainable AI flags risky clauses and renders a visual risk map so compliance gaps are impossible to miss.",
-      icon: MagnifyingGlass,
+      icon: MagnifyingGlassIcon,
     },
     {
       title: "Multilingual Support",
       description:
         "Work in English and Arabic with AI-powered Q&A, summaries, and clause regeneration in both languages.",
-      icon: GlobeHemisphereWest,
+      icon: GlobeHemisphereWestIcon,
     },
   ];
 

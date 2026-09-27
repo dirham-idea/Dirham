@@ -19,7 +19,7 @@ git fetch origin && git switch main && git pull --ff-only
 
 ## Phase 1: Context (PRD first, issue second)
 
-1. **Read `AGENTS.md`**, plus `backend/AGENTS.md` and/or `frontend/AGENTS.md` for the areas you'll touch.
+1. **Read `AGENTS.md`**, plus `backend/AGENTS.md` and/or `frontend/AGENTS.md` for the areas you'll touch. For **any UI change**, also read `frontend/DESIGN.md` and follow its recipes; if the issue touches a file listed in its §12 design debt, fix that debt in the same direction.
 2. **Read the issue in full:**
    ```bash
    gh issue view <N> --comments
@@ -55,7 +55,7 @@ git switch -c <type>/<N>-<slug>       # e.g. fix/27-truthful-ai-agents
    | Beanie/Mongo models or queries | `mongodb-schema-design`, `mongodb-query-optimizer` |
    | Qdrant or embeddings | `qdrant-clients-sdk` |
    | React/TanStack/Tailwind/shadcn | `vercel-react-best-practices`, `tanstack-query-best-practices`, `tanstack-router-best-practices`, `shadcn`, `tailwind-design-system`, `frontend-design` |
-   | Tests | `python-testing-patterns`, `vitest`, `test-driven-development`, `webapp-testing` |
+   | Tests (backend only) | `python-testing-patterns`, `test-driven-development` |
    | Docker/CI | `multi-stage-dockerfile`, `github-actions-templates` |
    | Always | `writing-plans`, `verification-before-completion`, `conventional-commit` |
    | Bugs | `systematic-debugging` |
@@ -65,24 +65,29 @@ git switch -c <type>/<N>-<slug>       # e.g. fix/27-truthful-ai-agents
 
 ## Phase 4: Plan
 
-Write a short numbered plan in which **each step is one small, independently verifiable change, and one commit**. Order it so the tree stays green after every step (backend model → service → API → frontend client → UI → tests → docs). Map each step to the PRD acceptance criteria it satisfies. Show the plan to the user, then continue unless they object.
+Write a short numbered plan in which **each step is one small, independently verifiable change, and one commit**. Order it so the tree stays green after every step (backend model → service → API → frontend client → UI → docs; backend tests ship inside each backend step, not as a separate one at the end). Map each step to the PRD acceptance criteria it satisfies. Show the plan to the user, then continue unless they object.
 
 ## Phase 5: Implement, step by step
 
 For each step:
 
 1. Make the change, following the existing patterns and the `AGENTS.md` boundaries.
-2. Verify it:
+2. **Tests, backend only.** If the step touches `backend/`, it MUST come with unit and/or integration tests in the same commit:
+   - **Unit** (`backend/tests/unit/`): pure logic such as parsers, sanitizers, scoring or roll-up math, state transitions and permission checks. No database.
+   - **Integration** (`backend/tests/integration/`): endpoints and services against the real test MongoDB, through the `db`, `api` and `make_client` fixtures in `backend/tests/conftest.py`. Cover the happy path, authorization (403 for a non-member or wrong role, 404) and failure paths.
+   - **Only where possible.** Never test anything that needs or depends on an LLM's output (agents, prompts, generated text, embeddings). You may test the deterministic code *around* an agent by stubbing it at its boundary: for example, that a raised agent error marks the job `failed` and never produces `score=1.0`.
+   - **Never add frontend tests.** No vitest, Playwright or testing-library files under `frontend/`.
+3. Verify it:
+   - Run `make test` (backend unit and integration; it starts a disposable MongoDB).
    - Run `make check-backend` and/or `make check-frontend`.
-   - Run `make test` if there are tests.
-   - Add or extend tests where the change is testable (mock the LLM; never call Ollama in tests).
-3. Commit **one line**, conventional, with no body and no `Co-Authored-By` or other trailers:
+   - All of it must pass before you commit.
+4. Commit **one line**, conventional, with no body and no `Co-Authored-By` or other trailers:
    ```bash
    git add <files> && git commit -m "<type>(<scope>): <imperative subject> (#<N>)"
    ```
    Examples:
    - `fix(ai): fail compliance agent loudly instead of scoring 1.0 (#27)`
-   - `feat(pipeline): add treatment-status endpoint (#25)`
+   - `feat(pipeline): add treatment-status endpoint (#50)`
 
 Never commit `.env`, secrets or generated junk. If a check fails, fix it before moving on. Don't pile up broken steps.
 
@@ -99,7 +104,7 @@ Commit it: `docs(prd): mark FR-… as shipped (#<N>)`.
 
 ## Phase 7: Pull request (don't wait for CI)
 
-Run `make check` once more, then:
+Run `make check` and `make test` once more, then:
 
 ```bash
 git push -u origin HEAD
@@ -114,6 +119,7 @@ Implements: FR-…, FR-… (docs/PRD.md updated)
 
 ## Test plan
 - [x] make check
+- [x] make test (new tests: <list>)
 - [ ] <manual steps a reviewer can follow>
 
 ## Notes

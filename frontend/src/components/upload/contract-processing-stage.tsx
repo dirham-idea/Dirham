@@ -1,11 +1,11 @@
 import { motion, AnimatePresence } from "motion/react";
-import { type LucideIcon } from "lucide-react";
+import { type Icon as PhosphorIcon } from "@phosphor-icons/react";
 import { type ReactNode, useEffect, useState } from "react";
 import { ScanningDocument } from "./scanning-document";
 import { ProcessingChecklist, type ChecklistStep } from "./processing-checklist";
 
 interface UploadProcessingStageProps {
-  icon: LucideIcon;
+  icon: PhosphorIcon;
   title: string;
   progress: number;
   checklist: ChecklistStep[];

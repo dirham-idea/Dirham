@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { Activity, ShieldCheck, ShieldAlert, Loader2 } from "lucide-react";
+import { CircleNotchIcon, PulseIcon, ShieldCheckIcon, ShieldWarningIcon } from "@phosphor-icons/react";
 import { activityActions } from "@/actions/activity";
 import { organizationsActions } from "@/actions/organizations";
 
@@ -46,7 +46,7 @@ export function ActivityTab() {
     <div className="p-6 border rounded-xl shadow-island bg-card">
       <div className="flex items-center justify-between mb-6">
         <h3 className="text-lg font-semibold flex items-center gap-2">
-          <Activity className="size-5 text-primary" />
+          <PulseIcon className="size-5 text-primary" />
           Activity Feed
         </h3>
 
@@ -57,13 +57,13 @@ export function ActivityTab() {
             className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full border hover:bg-muted transition-colors"
           >
             {isVerifying ? (
-              <Loader2 className="size-3.5 animate-spin" />
+              <CircleNotchIcon className="size-3.5 animate-spin" />
             ) : verification?.valid === false ? (
-              <ShieldAlert className="size-3.5 text-destructive" />
+              <ShieldWarningIcon className="size-3.5 text-destructive" />
             ) : verification?.valid === true ? (
-              <ShieldCheck className="size-3.5 text-green-500" />
+              <ShieldCheckIcon className="size-3.5 text-green-500" />
             ) : (
-              <ShieldCheck className="size-3.5 text-muted-foreground" />
+              <ShieldCheckIcon className="size-3.5 text-muted-foreground" />
             )}
             Verify integrity
           </button>

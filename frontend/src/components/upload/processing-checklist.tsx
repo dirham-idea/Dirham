@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { CheckIcon, Loader2Icon } from "lucide-react";
+import { CheckIcon, CircleNotchIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 
 export interface ChecklistStep {
@@ -42,10 +42,10 @@ export function ProcessingChecklist({ steps, progress }: ProcessingChecklistProp
             >
               {isDone ? (
                 <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }}>
-                  <CheckIcon className="size-3 text-primary-foreground" strokeWidth={3} />
+                  <CheckIcon className="size-3 text-primary-foreground" weight="bold" />
                 </motion.div>
               ) : isActive ? (
-                <Loader2Icon className="size-3 text-primary animate-spin" />
+                <CircleNotchIcon className="size-3 text-primary animate-spin" />
               ) : null}
             </div>
             <span
