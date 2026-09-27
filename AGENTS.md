@@ -44,13 +44,16 @@ URLs: web http://localhost:3001 · API docs http://localhost:8000/docs · MinIO 
 
 ## Model layer (how the AI is wired today)
 
-- Every agent is an agno `Agent(model=Ollama(id=..., host=settings.OLLAMA_BASE_URL))`, built inline in `backend/app/services/*`. Embeddings call `ollama.Client.embeddings` directly (`services/embedding.py`, 768-dim, Qdrant collection `template_clauses_1`).
+- Every agent is built via `services/llm.py`'s `get_model(role)` factory (PRD FR-AI-02, #27) — never construct `Ollama(...)`/`OpenAIChat(...)`/etc. directly in an agent file. `role="primary"` (extraction, compliance) vs `role="fast"` (suggestions, classifier) only changes which Ollama model id is picked; hosted providers use one configured model for both. Embeddings call `ollama.Client.embeddings` directly (`services/embedding.py`, 768-dim, Qdrant collection `template_clauses_1`) — always Ollama, regardless of `LLM_PROVIDER`.
+- `LLM_PROVIDER ∈ {ollama, openai-compatible, openai, anthropic, google}`. `openai-compatible` covers Groq/vLLM/LM Studio/OpenRouter via `GROQ_API_KEY`/`GROQ_MODEL`/`GROQ_BASE_URL`.
 - Env settings:
   - `OLLAMA_MODEL`: extraction and compliance. Default `qwen3:14b`.
   - `SUGGESTIONS_OLLAMA_MODEL`: suggestions and the classifier. Default `qwen2.5:7b`.
   - `OLLAMA_EMBED_MODEL`: default `nomic-embed-text`.
   - `OLLAMA_BASE_URL`: default is the host's Ollama at `host.docker.internal:11434`. Point it at a remote GPU box, or at `https://ollama.com` plus `OLLAMA_API_KEY` for Ollama Cloud.
-- `LLM_PROVIDER`, `OPENAI_*`, `GROQ_*` and `ANTHROPIC_*` are **ignored today**. The planned fix is one `get_model(role)` factory (PRD FR-AI-02, #27). Do not add another direct `Ollama(...)` construction; route new agents through that factory once it exists.
+- A raw/failed/timed-out agent call raises `LLMUnavailable`/`LLMTimeout`/`LLMInvalidOutput` (`app/exceptions.py`, FR-AI-04) — use `services.llm.classify_llm_error(e)` to map a caught exception to one of these rather than swallowing it.
+- `GET /health/llm` (`api/health.py`) reports provider/model/embed-model reachability plus Qdrant (FR-AI-05).
+- Streaming suggestions (`/suggestions/generate/stream`) still requires `LLM_PROVIDER=ollama` — it talks to the raw `ollama` client directly for NDJSON, bypassing the factory.
 - OCR for scans is hosted NVIDIA NIM (`NVIDIA_NIM_API_KEY`).
 
 ## Conventions
