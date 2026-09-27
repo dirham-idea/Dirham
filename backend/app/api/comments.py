@@ -4,13 +4,14 @@ from beanie import PydanticObjectId
 from fastapi import APIRouter, Body, Depends, HTTPException
 
 from app.deps.deps import get_current_user
-from app.deps.roles import require_contract_role
+from app.deps.roles import check_contract_access, require_contract_role
 from app.models.comment import Comment
 from app.models.documentUploaded import ContractDocument
 from app.models.organization import Role
 from app.models.user import User
+from app.repositories.contract import ContractRepository
 from app.services.activity import log_activity
-from app.services.comments import add_comment, delete_comment, list_comments, resolve_comment
+from app.services.comments import add_comment, delete_comment, get_comment, list_comments, resolve_comment
 from app.services.notifications import notify_mentions
 
 router = APIRouter(tags=["Comments"])
@@ -74,9 +75,16 @@ async def resolve_comment_endpoint(
     comment_id: PydanticObjectId,
     user: User = Depends(get_current_user),
 ):
-    comment = await resolve_comment(str(comment_id))
-    if not comment:
+    existing = await get_comment(str(comment_id))
+    if not existing:
         raise HTTPException(status_code=404, detail="Comment not found")
+
+    contract = await ContractRepository.get_contract_by_id(PydanticObjectId(existing.contract_id))
+    if not contract:
+        raise HTTPException(status_code=404, detail="Contract not found")
+    await check_contract_access(contract, user, Role.EDITOR)
+
+    comment = await resolve_comment(str(comment_id))
     return _comment_response(comment)
 
 

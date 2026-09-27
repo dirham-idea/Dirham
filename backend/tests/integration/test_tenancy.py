@@ -1,5 +1,7 @@
 """Cross-org access and org-less contracts (D-8, FR-PIPE-10)."""
+from app.models.comment import Comment
 from app.models.documentUploaded import ContractDocument
+from app.models.job import JobType, ProcessingJob
 from app.models.organization import Membership, Organization, Role
 from tests.conftest import register
 
@@ -99,3 +101,47 @@ async def test_editor_cannot_approve_only_admin_can(api, make_client):
 
     admin_res = await api.put(f"/contract/{contract.id}/status", json={"new_status": "approved"})
     assert admin_res.status_code == 200
+
+
+async def test_job_endpoints_authorized_via_contract_org(api, make_client):
+    owner = await register(api)
+    contract = await _org_with_contract(owner["id"])
+    job = ProcessingJob(contract_id=str(contract.id), job_type=JobType.EXTRACT_CLAUSES)
+    await job.insert()
+
+    outsider_client = make_client()
+    await register(outsider_client)
+    assert (await outsider_client.get(f"/jobs/{job.id}")).status_code == 403
+
+    owner_res = await api.get(f"/jobs/{job.id}")
+    assert owner_res.status_code == 200
+
+
+async def test_presence_endpoints_authorized_via_contract_org(api, make_client):
+    owner = await register(api)
+    contract = await _org_with_contract(owner["id"])
+
+    outsider_client = make_client()
+    await register(outsider_client)
+    res = await outsider_client.post(f"/contract/{contract.id}/presence/heartbeat")
+    assert res.status_code == 403
+
+    owner_res = await api.post(f"/contract/{contract.id}/presence/heartbeat")
+    assert owner_res.status_code == 200
+
+
+async def test_resolve_comment_requires_editor_on_contract(api, make_client):
+    owner = await register(api)
+    contract = await _org_with_contract(owner["id"])
+    comment = Comment(contract_id=str(contract.id), author_id=owner["id"], text="fix this")
+    await comment.insert()
+
+    viewer_client = make_client()
+    viewer = await register(viewer_client)
+    await Membership(user_id=viewer["id"], org_id=contract.org_id, role=Role.VIEWER).insert()
+    res = await viewer_client.put(f"/comments/{comment.id}/resolve")
+    assert res.status_code == 403
+
+    owner_res = await api.put(f"/comments/{comment.id}/resolve")
+    assert owner_res.status_code == 200
+    assert owner_res.json()["resolved"] is True
