@@ -113,6 +113,20 @@ async def test_non_member_cannot_list_versions(api, make_client):
     assert res.status_code == 403
 
 
+async def test_contract_updated_activity_links_to_its_version(api):
+    """Follow-up to #47: the Activity tab's entry for this save should be
+    able to point at the real diff/hash instead of just naming which
+    fields changed."""
+    owner = await register(api)
+    contract = await _org_with_contract(owner["id"])
+
+    await api.put(f"/contract/{contract.id}", json={"content": "v2", "expected_version": contract.version})
+
+    entries = (await api.get(f"/contract/{contract.id}/activity")).json()
+    entry = next(e for e in entries if e["action_type"] == "contract.updated")
+    assert entry["metadata"]["version"] == contract.version + 1
+
+
 async def test_versions_are_paginated(api):
     owner = await register(api)
     contract = await _org_with_contract(owner["id"])

@@ -503,7 +503,10 @@ async def update_contract(
             action_type="contract.updated",
             target_type="contract",
             target_id=str(contract_id),
-            metadata={"fields": changed_fields},
+            # version links this entry to its ContractVersion snapshot
+            # (#47) so the Activity tab can point at the real diff/hash
+            # instead of just naming which fields changed.
+            metadata={"fields": changed_fields, "version": updated.version},
         )
     return updated
 
@@ -566,6 +569,7 @@ async def update_clause_endpoint(
                 "clause_id": clause_id,
                 "before_hash": hashlib.sha256((before.text if before else "").encode()).hexdigest(),
                 "after_hash": hashlib.sha256(text.encode()).hexdigest(),
+                "version": updated.version,
             },
         )
     return updated
