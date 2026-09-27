@@ -36,7 +36,7 @@ docker-compose.yml  dev stack · docker-compose.prod.yml = prod overrides
 | Stop · remove containers (data kept) | `make stop` · `make down` |
 | Production stack | `make prod` / `make prod-down` |
 | **Checks CI runs (must pass before any PR)** | `make check` (or `make check-backend`, `make check-frontend`) |
-| Tests | `make test` |
+| Backend unit + integration tests (disposable MongoDB, no LLM) | `make test` |
 | Local LLM ready? | `make llm-check` (install/pull: `make llm-setup`) |
 | Seed starter policies | `make seed` |
 | Everything | `make help` |
@@ -69,7 +69,8 @@ URLs: web http://localhost:3001 · API docs http://localhost:8000/docs · MinIO 
 ## Boundaries
 
 **Always**
-- Run `make check` before every commit that touches code.
+- Run `make check` and `make test` before every commit that touches code.
+- Ship unit and/or integration tests (`backend/tests/`) with every backend change, wherever the code is deterministic. Never test LLM-dependent behavior (agent output, prompts, embeddings); stub agents at their boundary instead.
 - Keep business `status` (`draft/under_review/approved/rejected/signed`) separate from pipeline state (`processing_failed`, job status).
 - Scope every query by `org_id`, and enforce roles on the server (`require_contract_role`).
 - Put long AI work in a JetStream job (`services/jobs.py` + `worker.py`), never inline in a request.
@@ -85,6 +86,7 @@ URLs: web http://localhost:3001 · API docs http://localhost:8000/docs · MinIO 
 - Make an AI or infrastructure failure look like success: no `score=1.0`, empty findings or suggestions, or `rejected` on error (PRD NFR-01).
 - Show fake data as real (the fake blockchain history was removed in #46; keep it removed).
 - Build anything listed in PRD §4 Non-goals.
+- Add frontend tests (no vitest/Playwright files under `frontend/`).
 - Push directly to `main` from `implement-issue`, force-push shared branches, or hand-edit `frontend/src/routeTree.gen.ts`.
 
 ## Skills available (`.agents/skills/`)
@@ -92,7 +94,7 @@ URLs: web http://localhost:3001 · API docs http://localhost:8000/docs · MinIO 
 Load the ones that match the task:
 
 - **Backend:** `fastapi`, `uv-package-manager`, `python-testing-patterns`, `mongodb-schema-design`, `mongodb-query-optimizer`, `qdrant-clients-sdk`
-- **Frontend:** `vercel-react-best-practices`, `vercel-composition-patterns`, `tanstack-query-best-practices`, `tanstack-router-best-practices`, `shadcn`, `tailwind-design-system`, `frontend-design`, `web-design-guidelines`, `vitest`, `webapp-testing`
+- **Frontend:** `vercel-react-best-practices`, `vercel-composition-patterns`, `tanstack-query-best-practices`, `tanstack-router-best-practices`, `shadcn`, `tailwind-design-system`, `frontend-design`, `web-design-guidelines`
 - **Process:** `writing-plans`, `test-driven-development`, `systematic-debugging`, `verification-before-completion`, `conventional-commit`, `pr-writer`, `security-review`
 - **Infra:** `multi-stage-dockerfile`, `github-actions-templates`
 - **Meta:** `find-skills`, `skill-creator`

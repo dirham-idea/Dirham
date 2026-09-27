@@ -20,4 +20,5 @@ React 19 · Vite 7 · TypeScript strict · TanStack Router (file-based) and TanS
 
 ## Commands
 - `make check-frontend`: `pnpm install --frozen-lockfile`, `tsc --noEmit`, `vite build`.
-- `pnpm dev` (port 3000 locally; `make up` serves it on :3001) · `pnpm exec vitest run` · `pnpm add <pkg>`.
+- `pnpm dev` (port 3000 locally; `make up` serves it on :3001) · `pnpm add <pkg>`.
+- **No frontend tests.** Don't add vitest, Playwright or testing-library files. Correctness is gated by `tsc` + `vite build` and by the backend's tests.
