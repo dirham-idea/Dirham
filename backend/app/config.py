@@ -177,7 +177,12 @@ class Settings(BaseSettings):
     NVIDIA_NIM_API_KEY: Optional[str] = None
     LLM_TEMPERATURE: float = 0.1
     LLM_MAX_TOKENS: int = 2000
-    LLM_TIMEOUT: int = 60
+    # Applied as the model-level request timeout in services/llm.py.
+    # 150s matches the compliance agents' measured worst case (~131s under
+    # normal load, see services/compliance_check.py) — the slowest agent in
+    # the fleet. Cheaper/faster calls (suggestions, classification) just get
+    # a generous ceiling instead of no timeout at all.
+    LLM_TIMEOUT: int = 150
     EMBEDDING_DIMENSION: int = 384
     MONGO_URI: str = Field(default=...)
     MONGO_DB: str = Field(default=...)

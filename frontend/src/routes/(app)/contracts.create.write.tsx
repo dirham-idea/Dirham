@@ -208,9 +208,13 @@ function RouteComponent() {
       for await (const item of suggestionsActions.streamSuggestions(content, query)) {
         if (item.type === "paragraph") {
           setSuggestionsParagraph(item.text);
-        } else {
+        } else if (item.type === "suggestion") {
           const suggestion = toUiSuggestion(item.suggestion, `${index++}-${item.suggestion.title}`);
           setSuggestions((prev) => [...prev, suggestion]);
+        } else {
+          // Provider-side failure (PRD FR-AI-04) — surface it instead of
+          // silently ending the stream or crashing on a missing `.suggestion`.
+          toast.error(item.message);
         }
       }
     } catch (error) {

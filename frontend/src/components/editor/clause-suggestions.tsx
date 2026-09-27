@@ -3,6 +3,7 @@ import { CheckIcon, CircleNotchIcon, PencilSimpleIcon, PlusIcon, TrashIcon } fro
 import { type ClauseSuggestion } from "@/lib/mocks";
 import { Input } from "../ui/input";
 import { useState } from "react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 interface ClauseSuggestionsProps {
   suggestions: ClauseSuggestion[];
@@ -11,6 +12,9 @@ interface ClauseSuggestionsProps {
   isLoading?: boolean;
   paragraph?: string;
   insertedIds?: Set<string>;
+  /** Set when the configured LLM is unreachable (PRD FR-AI-05) — disables
+   * asking for more suggestions instead of letting the request fail. */
+  disabledReason?: string;
 }
 
 export function ClauseSuggestions({
@@ -20,6 +24,7 @@ export function ClauseSuggestions({
   isLoading = false,
   paragraph,
   insertedIds,
+  disabledReason,
 }: ClauseSuggestionsProps) {
   const [query, setQuery] = useState("");
 
@@ -135,19 +140,25 @@ export function ClauseSuggestions({
         </div>
       </div>
 
-      <form
-        onSubmit={handleAskAI}
-        className="p-4 border rounded-xl shadow-island bg-card shrink-0 flex items-center gap-2"
-      >
-        <Input
-          placeholder="Ask AI for more"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-        <Button variant="default" type="submit">
-          Ask
-        </Button>
-      </form>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <form
+            onSubmit={handleAskAI}
+            className="p-4 border rounded-xl shadow-island bg-card shrink-0 flex items-center gap-2"
+          >
+            <Input
+              placeholder="Ask AI for more"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              disabled={!!disabledReason}
+            />
+            <Button variant="default" type="submit" disabled={!!disabledReason}>
+              Ask
+            </Button>
+          </form>
+        </TooltipTrigger>
+        {disabledReason && <TooltipContent>{disabledReason}</TooltipContent>}
+      </Tooltip>
     </div>
   );
 }

@@ -171,14 +171,14 @@ Agents must **not** build these unless this section is changed first:
 | ID | Requirement | Status | Issue/PR |
 |---|---|---|---|
 | FR-AI-01 | WHILE a user edits contract text THE SYSTEM SHALL stream 3–5 typed, scored clause suggestions (`add / modify / improve …`). | ✅ | #6 |
-| FR-AI-02 | THE SYSTEM SHALL build every model through one factory (`get_model(role)`) that honors `LLM_PROVIDER ∈ {ollama, openai-compatible (groq, vllm, lmstudio, openrouter), openai, anthropic, google}`. No agent constructs `Ollama(...)` directly. | 🔲 | #27 |
-| FR-AI-03 | THE SYSTEM SHALL remove the stub `gemini_pro_connector` and the unauthenticated `/agno` AgentOS mount from the production path. | 🔲 | #27 (D-4) |
-| FR-AI-04 | WHEN the model is unreachable, times out, or returns invalid output THE SYSTEM SHALL raise a typed error (`LLMUnavailable`, `LLMTimeout`, `LLMInvalidOutput`) that maps to 502/504 with a machine-readable code. Suggestions SHALL NOT silently return `[]`. | 🔲 | #27 |
-| FR-AI-05 | THE SYSTEM SHALL expose `GET /health/llm` (provider, model, embed model, reachability, Qdrant). The UI SHALL disable AI actions, with an explanation, while it is unhealthy. | 🔲 | #27 |
-| FR-AI-06 | THE SYSTEM SHALL apply the same timeout and `think: False` hardening to the segmenter as to the other agents. | 🔲 | #27 |
+| FR-AI-02 | THE SYSTEM SHALL build every model through one factory (`get_model(role)`) that honors `LLM_PROVIDER ∈ {ollama, openai-compatible (groq, vllm, lmstudio, openrouter), openai, anthropic, google}`. No agent constructs `Ollama(...)` directly. | ✅ | #27 |
+| FR-AI-03 | THE SYSTEM SHALL remove the stub `gemini_pro_connector` and the unauthenticated `/agno` AgentOS mount from the production path. | ✅ | #27 (D-4) |
+| FR-AI-04 | WHEN the model is unreachable, times out, or returns invalid output THE SYSTEM SHALL raise a typed error (`LLMUnavailable`, `LLMTimeout`, `LLMInvalidOutput`) that maps to 502/504 with a machine-readable code. Suggestions SHALL NOT silently return `[]`. | ✅ | #27 |
+| FR-AI-05 | THE SYSTEM SHALL expose `GET /health/llm` (provider, model, embed model, reachability, Qdrant). The UI SHALL disable AI actions, with an explanation, while it is unhealthy. | ✅ | #27 |
+| FR-AI-06 | THE SYSTEM SHALL apply the same timeout and `think: False` hardening to the segmenter as to the other agents. | ✅ | #27 |
 | FR-AI-07 | WHEN a user regenerates a clause THE SYSTEM SHALL show an old-vs-new diff with **Confirm & Save / Discard**, persist it only on confirm via `PATCH /contract/{id}/clauses/{clause_id}`, bump the version, log activity, and mark compliance stale. Discard SHALL NOT write anything. | 🔲 | #26 |
 | FR-AI-08 | The Copilot panel and the AI Chat page SHALL either call a real backend agent or be clearly labeled or hidden. They currently use local keyword heuristics with fake delays. | 🟡 | #26, Q-2 |
-| FR-AI-09 | THE SYSTEM SHALL log per-agent latency, model and errors with structured logging, not `print()`. | 🔲 | #27 |
+| FR-AI-09 | THE SYSTEM SHALL log per-agent latency, model and errors with structured logging, not `print()`. | ✅ | #27 |
 
 ### 8.6 Auth & onboarding — `FR-AUTH`
 
@@ -277,21 +277,21 @@ backend  (FastAPI · Beanie/Mongo · agno agents)                               
    └── NVIDIA NIM       hosted OCR for scans
 ```
 
-**Model layer, as currently implemented:**
+**Model layer:** every agent is built through `services/llm.py`'s `get_model(role)` factory (FR-AI-02, #27), which honors `LLM_PROVIDER`. `role="primary"` (extraction, compliance) vs `role="fast"` (suggestions, classifier) only changes which Ollama model id is picked today; hosted providers use one configured model for both.
 
 | Role | Setting | Default | Where |
 |---|---|---|---|
 | Extraction and compliance agents | `OLLAMA_MODEL` | `qwen3:14b` | `services/segmenter.py`, `services/compliance_check.py` |
 | Suggestions and classifier | `SUGGESTIONS_OLLAMA_MODEL` | `qwen2.5:7b` | `services/suggestions.py`, `segmenter.classify_category` |
-| Embeddings | `OLLAMA_EMBED_MODEL` | `nomic-embed-text` (must be 768-dim) | `services/embedding.py` |
-| Endpoint | `OLLAMA_BASE_URL` (+ optional `OLLAMA_API_KEY`) | `http://host.docker.internal:11434` | every agent |
+| Embeddings (always Ollama, regardless of `LLM_PROVIDER`) | `OLLAMA_EMBED_MODEL` | `nomic-embed-text` (must be 768-dim) | `services/embedding.py` |
+| Endpoint | `OLLAMA_BASE_URL` (+ optional `OLLAMA_API_KEY`) | `http://host.docker.internal:11434` | every Ollama agent |
 | OCR | `NVIDIA_NIM_API_KEY` | — | `services/extractor.py` |
 
-`LLM_PROVIDER`, `OPENAI_*`, `GROQ_*`, `ANTHROPIC_*` and `GOOGLE_*` exist in `config.py` but are **not honored yet**. FR-AI-02 covers wiring them up.
+`LLM_PROVIDER ∈ {ollama, openai-compatible, openai, anthropic, google}`; `openai-compatible` covers Groq/vLLM/LM Studio/OpenRouter via `GROQ_API_KEY`/`GROQ_MODEL`/`GROQ_BASE_URL`. Streaming suggestions (`/suggestions/generate/stream`) still requires `LLM_PROVIDER=ollama` — it talks to the raw `ollama` client directly for NDJSON, not through the factory.
 
 **Constraints**
 
-- **Python and backend:** Python 3.11 (`>=3.9,<3.12`), managed with `uv` only. Keep using Beanie ODM and agno 3.x; don't add a second agent framework.
+- **Python and backend:** Python 3.11 (`>=3.11,<3.12`), managed with `uv` only. Keep using Beanie ODM and agno 3.x; don't add a second agent framework.
 - **Frontend:** managed with `pnpm@9` only (no npm or yarn lockfiles). Routes are file-based TanStack routes under `src/routes`; `routeTree.gen.ts` is generated, never hand-edited.
 - **Jobs:** long AI work runs as a JetStream job, never inline in a request.
 - **Status handling:** business status and pipeline state are separate. Never write `rejected` on a pipeline error.

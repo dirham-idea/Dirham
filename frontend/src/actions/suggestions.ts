@@ -24,7 +24,8 @@ export interface SuggestionsRequest {
 
 export type SuggestionStreamItem =
   | { type: "paragraph"; text: string }
-  | { type: "suggestion"; suggestion: ClauseSuggestion };
+  | { type: "suggestion"; suggestion: ClauseSuggestion }
+  | { type: "error"; message: string };
 
 export const suggestionsActions = {
   /**

@@ -7,6 +7,7 @@ import TanStackQueryDevtools from "../integrations/tanstack-query/devtools";
 import { NotFound } from "./not-found";
 import { RouteError } from "./error";
 import { Toaster } from "@/components/ui/sonner";
+import { TooltipProvider } from "@/components/ui/tooltip";
 
 import type { QueryClient } from "@tanstack/react-query";
 
@@ -22,6 +23,7 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
     <IconContext.Provider
       value={{ size: 24, weight: "regular", mirrored: false, "aria-hidden": true }}
     >
+      <TooltipProvider>
       <Outlet />
       <Toaster />
       <TanStackDevtools
@@ -37,6 +39,7 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
           TanStackQueryDevtools,
         ]}
       />
+      </TooltipProvider>
     </IconContext.Provider>
   ),
   notFoundComponent: NotFound,

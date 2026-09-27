@@ -15,23 +15,25 @@ SUGGESTION = {
 
 
 def test_valid_suggestion_line_parses():
-    item = _parse_stream_line(json.dumps(SUGGESTION))
+    item, dropped = _parse_stream_line(json.dumps(SUGGESTION))
     assert item is not None and item.type == "suggestion"
+    assert dropped == 0
 
 
 def test_paragraph_line_parses():
-    item = _parse_stream_line(json.dumps({"type": "paragraph", "text": "Overview"}))
+    item, dropped = _parse_stream_line(json.dumps({"type": "paragraph", "text": "Overview"}))
     assert item is not None and item.type == "paragraph"
+    assert dropped == 0
 
 
-def test_non_json_line_is_dropped():
-    assert _parse_stream_line("Sure! Here are some suggestions:") is None
+def test_non_json_line_is_dropped_and_counted():
+    assert _parse_stream_line("Sure! Here are some suggestions:") == (None, 1)
 
 
-def test_unknown_type_is_dropped():
-    assert _parse_stream_line(json.dumps({"type": "other"})) is None
+def test_unknown_type_is_ignored_without_counting():
+    assert _parse_stream_line(json.dumps({"type": "other"})) == (None, 0)
 
 
-def test_schema_invalid_suggestion_is_dropped():
+def test_schema_invalid_suggestion_is_dropped_and_counted():
     bad = {"type": "suggestion", "suggestion": {"title": "missing fields"}}
-    assert _parse_stream_line(json.dumps(bad)) is None
+    assert _parse_stream_line(json.dumps(bad)) == (None, 1)

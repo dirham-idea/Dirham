@@ -1,10 +1,11 @@
 
+import time
 from enum import Enum
 from typing import List, Optional
 from pydantic import BaseModel, Field
 from agno.agent import Agent
-from agno.models.ollama import Ollama
-from app.config import settings
+from app.services.llm import classify_llm_error, get_model
+from app.logger import logger
 
 
 class ExtractedClause(BaseModel):
@@ -37,14 +38,9 @@ class ClauseExtractionResult(BaseModel):
 
 
 def extract_clauses(contract_text: str) -> ClauseExtractionResult:
-    print("---------------------------------")
-    print(contract_text)
     agent = Agent(
         name="ClauseExtractor",
-        model=Ollama(
-            id=settings.OLLAMA_MODEL,
-            host=settings.OLLAMA_BASE_URL,
-        ),
+        model=get_model("primary"),
         instructions=[
             "Given a legal contract Extract ALL its clauses with hierarchical structure, regardless of language (English or Arabic).",
             "Things such as titles, headers, footers, signatures, and other non-content elements should be ignored.",
@@ -79,7 +75,13 @@ def extract_clauses(contract_text: str) -> ClauseExtractionResult:
     {contract_text}
     """
 
-    response = agent.run(prompt)
+    started = time.monotonic()
+    try:
+        response = agent.run(prompt)
+    except Exception as e:
+        logger.error(f"[ClauseExtractor] model={agent.model.id} failed after {time.monotonic() - started:.1f}s: {e}")
+        raise classify_llm_error(e) from e
+    logger.info(f"[ClauseExtractor] model={agent.model.id} completed in {time.monotonic() - started:.1f}s")
     return response.content
 
 
@@ -111,14 +113,16 @@ def classify_category(contract_text: str) -> ContractCategory:
     """
     agent = Agent(
         name="ContractCategorizer",
-        model=Ollama(
-            id=settings.SUGGESTIONS_OLLAMA_MODEL,
-            host=settings.OLLAMA_BASE_URL,
-            request_params={"think": False},
-        ),
+        model=get_model("fast"),
         instructions=CATEGORY_INSTRUCTIONS,
         stream=False,
         output_schema=CategoryResult,
     )
-    response = agent.run(contract_text[:4000])
+    started = time.monotonic()
+    try:
+        response = agent.run(contract_text[:4000])
+    except Exception as e:
+        logger.error(f"[ContractCategorizer] model={agent.model.id} failed after {time.monotonic() - started:.1f}s: {e}")
+        raise classify_llm_error(e) from e
+    logger.info(f"[ContractCategorizer] model={agent.model.id} completed in {time.monotonic() - started:.1f}s")
     return response.content.category
