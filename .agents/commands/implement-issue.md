@@ -26,12 +26,13 @@ git fetch origin && git switch main && git pull --ff-only
    gh issue view <N> --json title,labels,body,state
    ```
    Also read any issues it references (`#nn`), and its parent epic or sub-issues.
-3. **Map it to the PRD.** Open `docs/PRD.md` and find, using §17 Traceability:
-   - the requirement rows (`FR-…`, `NFR-…`) this issue covers
-   - their acceptance criteria
-   - related defects (§13)
+3. **Map it to the PRD.** The issue cites requirement IDs (`FR-…`, `NFR-…`). Open `docs/PRD.md` and read:
+   - those requirements and their acceptance criteria
    - non-goals (§4)
-   - open questions (§16)
+   - constraints (§10)
+   - open questions (§15)
+
+   The PRD holds requirements only. Whether something is done is known only from GitHub issues and the code.
 
    The **PRD wins**. If the issue asks for something the PRD excludes or contradicts, implement the PRD's version and record the conflict in the PR body. If a decision is unresolved and blocks you (an open `Q-*`), ask the user before building.
 4. **Read the code** named in the issue and PRD rows before planning. Confirm each "current state" claim yourself; issues go stale. Note the existing patterns you'll reuse.
@@ -91,16 +92,9 @@ For each step:
 
 Never commit `.env`, secrets or generated junk. If a check fails, fix it before moving on. Don't pile up broken steps.
 
-## Phase 6: Update the PRD
+## Phase 6: PRD (only if a requirement changed)
 
-In `docs/PRD.md`, for every requirement you completed:
-
-- set its status (✅, or 🟡 if only partly done)
-- add the PR or issue link
-- update §13 if you fixed a defect
-- add one line to the §18 Changelog
-
-Commit it: `docs(prd): mark FR-… as shipped (#<N>)`.
+**Don't update the PRD just because you finished the issue.** It tracks no status. Edit `docs/PRD.md` only if the work changed a requirement itself (you added, reworded or dropped one, or a user-approved scope decision changed it). In that case, update the requirement text, add one line to the §16 Changelog, and commit it as `docs(prd): <what changed> (#<N>)`.
 
 ## Phase 7: Pull request (don't wait for CI)
 
@@ -112,7 +106,7 @@ gh pr create --base main --title "<type>(<scope>): <summary> (#<N>)" --body "$(c
 Closes #<N>
 
 ## PRD
-Implements: FR-…, FR-… (docs/PRD.md updated)
+Implements: FR-…, FR-…
 
 ## Summary
 - …
@@ -128,4 +122,4 @@ EOF
 )"
 ```
 
-Report the PR URL and a 3–5 line summary to the user, then **stop**. Don't wait for, poll or re-run CI; don't merge; don't push to `main`.
+Report the PR URL and a 3–5 line summary to the user, then **stop**. Merging and cleanup happen through `/review-pr <PR>`. Don't wait for, poll or re-run CI; don't merge; don't push to `main`.

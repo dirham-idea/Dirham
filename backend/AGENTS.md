@@ -6,7 +6,7 @@ This adds to the root [`AGENTS.md`](../AGENTS.md). Product rules live in [`docs/
 - `app/main.py`: the app, lifespan (Mongo/Beanie, MinIO, Qdrant, JetStream) and router mounting. **Register every new Beanie model in `init_beanie` here, AND in `app/worker.py` if the worker touches it.**
 - Request path: `app/api/<domain>.py` (router, auth and role deps) → `app/services/<domain>.py` (logic) → `app/repositories/*` or the Beanie model directly.
 - Background work: create a `ProcessingJob`, publish it with `services/jetstream.py`, and handle it in `services/jobs.py` (`JOB_HANDLERS` in `worker.py`). Report progress via `_mark(job, progress=…, stage_message=…)`. Blocking LLM calls go through `asyncio.to_thread`.
-- The worker is a **separate process**. Anything initialized in `main.py`'s lifespan (e.g. `TextDocumentProcessor.init` for Qdrant) does NOT exist in the worker unless `worker.py` initializes it too (see PRD D-1).
+- The worker is a **separate process**. Anything initialized in `main.py`'s lifespan (e.g. `TextDocumentProcessor.init` for Qdrant) does NOT exist in the worker unless `worker.py` initializes it too (this was a real bug: policy-scoped compliance ran with no policies).
 
 ## Patterns to follow
 - **Auth:** routers are mounted with `Depends(get_current_user)`. For contract access use `require_contract_role(Role.EDITOR)` from `app/deps/roles.py`. Never trust `created_by` or `org_id` from the client.

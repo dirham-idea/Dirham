@@ -4,12 +4,14 @@ Instructions for AI coding agents. This file is read by Codex, Cursor and Copilo
 
 ## Where we are headed (read first)
 
-1. **[`docs/PRD.md`](docs/PRD.md) is the source of truth.** It holds every requirement with a stable ID (`FR-AI-04`, `NFR-01` …), its status (✅ 🟡 🔲 ⛔), acceptance criteria, non-goals (§4), verified defects (§13) and the roadmap (§14).
-2. **GitHub issues come second.** They elaborate a PRD requirement: `gh issue view <n> --comments`. If an issue conflicts with the PRD, follow the PRD, and say so in your PR.
-3. **Current priority:** M1 "Truthful AI" (#27), then M2 tenancy + treatment status (#50 backend, then #51 UI), then M3 safe clause edits (#26). See PRD §14.
-4. **When you ship behavior**, update the matching PRD row (status plus issue/PR link) and add a PRD changelog line in the same PR.
+1. **[`docs/PRD.md`](docs/PRD.md) is the source of truth for *what* to build.** It holds every requirement with a stable ID (`FR-AI-04`, `NFR-01` …), acceptance criteria, non-goals (§4), constraints (§10) and the milestone order (§13). It has **no statuses and no issue links**.
+2. **GitHub issues are the only progress tracker** (open = to do, closed = done). They elaborate PRD requirements and cite their IDs: `gh issue view <n> --comments`. If an issue conflicts with the PRD, follow the PRD, and say so in your PR.
+3. **Priority** follows the PRD milestone order (§13, M1 → M7). To see what's left, run `gh issue list --state open`.
+4. **Don't touch the PRD when you finish an issue.** Edit it only when a requirement itself changes (new, reworded or dropped), and add a changelog line when you do.
 
-**To implement an issue end to end, run the `/implement-issue <n>` command.** It lives in `.agents/commands/implement-issue.md` (Claude Code reads it through the `.claude/commands` symlink). Agents without slash commands can open that file and follow it.
+**Two shared commands** live in `.agents/commands/` (Claude Code reads them through the `.claude/commands` symlink; agents without slash commands can open the file and follow it):
+- `/implement-issue <n>`: issue → branch → implementation → PR.
+- `/review-pr <n>`: review a PR against its issue and the PRD. If it does the job and CI is green, merge it, close the issue and delete the branches.
 
 ## Project map
 
@@ -25,7 +27,7 @@ docs/PRD.md         product requirements (source of truth)
 scripts/            check.sh (CI), doctor.sh, llm.sh — called by the Makefile
 docker-compose.yml  dev stack · docker-compose.prod.yml = prod overrides
 .agents/skills/     shared agent skills (installed via `npx skills`, pinned in skills-lock.json)
-.agents/commands/   shared slash commands (implement-issue); .claude/{skills,commands} are symlinks here
+.agents/commands/   shared slash commands (implement-issue, review-pr); .claude/{skills,commands} are symlinks here
 ```
 
 ## Commands (run from the repo root)
@@ -84,7 +86,7 @@ URLs: web http://localhost:3001 · API docs http://localhost:8000/docs · MinIO 
 - New runtime dependencies.
 - Schema changes that need a migration of existing Mongo documents.
 - Changing the embedding model or dimension (that means recreating the Qdrant collection).
-- Deleting modules listed as dead code in PRD D-7.
+- Deleting the dead-code modules listed in PRD open question Q-4.
 
 **Never**
 - Commit `.env` or any secret. Only `.env.example` is tracked. Never print resolved env or config values.

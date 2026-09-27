@@ -96,17 +96,17 @@ frontend/       React SPA (src/routes, src/actions, src/components)             
 docs/PRD.md     Product requirements: the source of truth
 scripts/        check.sh (CI), doctor.sh, llm.sh
 .agents/skills/   Shared AI-agent skills (Claude via .claude/skills, Codex, Cursor, Copilot)
-.agents/commands/ Shared slash commands (/implement-issue), exposed to Claude via .claude/commands
+.agents/commands/ Shared slash commands (/implement-issue, /review-pr), exposed to Claude via .claude/commands
 .github/        CI workflow
 ```
 
 ## Contributing
 
-1. Pick an issue that maps to a PRD requirement (PRD §14 roadmap: **M1 Truthful AI, #27**, comes first).
+1. Pick an open issue (`gh issue list --state open`). Issues are the only progress tracker; the PRD (§13) sets the milestone order.
 2. Branch `<type>/<issue>-<slug>`. Commit one-line [Conventional Commits](https://www.conventionalcommits.org/), e.g. `fix(ai): … (#27)`.
 3. Run `make check` before pushing. Open a PR to `main` with `Closes #n` and the PRD IDs you implement.
 
-**With an AI agent:** any agent that reads `AGENTS.md` works. Run `/implement-issue <n>` in Claude Code. Other agents can follow `.agents/commands/implement-issue.md` directly ("follow .agents/commands/implement-issue.md for issue 27"). It reads the PRD and the issue, branches, implements in small commits, updates the PRD, and opens the PR. To restore or refresh the shared skills, run `npx skills experimental_install`.
+**With an AI agent:** any agent that reads `AGENTS.md` works. Run `/implement-issue <n>` in Claude Code. Other agents can follow `.agents/commands/implement-issue.md` directly ("follow .agents/commands/implement-issue.md for issue 27"). It reads the PRD and the issue, branches, implements in small commits, and opens the PR. Then `/review-pr <pr>` checks it against the issue and, if it does the job with green CI, merges it and cleans up the PR, issue and branches. To restore or refresh the shared skills, run `npx skills experimental_install`.
 
 ## Security
 
