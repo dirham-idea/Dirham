@@ -8,6 +8,9 @@ interface ClauseItemProps {
   index: number;
   findings: ComplianceFinding[];
   onRegenerateClick?: (clause: Clause) => void;
+  // True when this is the clause a risk finding deep-linked to (FR-UI-03) —
+  // rings it briefly so the jump is visible, not just a silent scroll.
+  highlighted?: boolean;
 }
 
 const SEVERITY_ORDER = ["critical", "high", "medium", "low", "info"];
@@ -26,16 +29,27 @@ const SEVERITY_BADGE: Record<string, string> = {
   low: "bg-blue-500/10 text-blue-600",
 };
 
-export function ClauseItem({ clause, index, findings, onRegenerateClick }: ClauseItemProps) {
+export function ClauseItem({
+  clause,
+  index,
+  findings,
+  onRegenerateClick,
+  highlighted,
+}: ClauseItemProps) {
   const clauseFindings = findingsForClause(findings, clause.clause_id);
   const severity = worstSeverity(clauseFindings);
 
   return (
     <motion.div
+      id={clause.clause_id ? `clause-${clause.clause_id}` : undefined}
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3, delay: index * 0.05 }}
-      className="group p-4 bg-muted/50 rounded-lg border border-border/50 hover:border-primary/30 transition-all relative"
+      className={`group p-4 bg-muted/50 rounded-lg border transition-all relative ${
+        highlighted
+          ? "border-primary ring-2 ring-primary/40"
+          : "border-border/50 hover:border-primary/30"
+      }`}
     >
       <div className="flex items-start justify-between mb-2">
         <div className="flex items-center gap-2 flex-1">
