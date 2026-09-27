@@ -56,6 +56,10 @@ class NotificationNotFound(HTTPBaseException):
     code = status.HTTP_404_NOT_FOUND
     message = "Notification not found"
 
+class ClauseNotFound(HTTPBaseException):
+    code = status.HTTP_404_NOT_FOUND
+    message = "Clause not found"
+
 # ==================== VALIDATION ERRORS ====================
 class BadRequest(HTTPBaseException):
     code = status.HTTP_400_BAD_REQUEST

@@ -1,8 +1,10 @@
 
+import asyncio
+import hashlib
 import tempfile
 from typing import Generator, List, Optional
 import uuid
-from pathlib import Path 
+from pathlib import Path
 from beanie import PydanticObjectId
 from fastapi import APIRouter, Body, Depends, File, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import HTMLResponse, StreamingResponse
@@ -23,6 +25,7 @@ from app.services.organizations import get_or_create_personal_org, get_user_role
 from app.services.activity import log_activity
 from app.services.notifications import create_notification
 from app.models.notification import NotificationType
+from app.services.clause_regeneration import regenerate_clause
 
 
 router = APIRouter(prefix="/contract", tags=["Contract"])
@@ -487,6 +490,59 @@ async def update_contract(
             metadata={"fields": [k for k, v in {"content": content, "name": name, "category": category}.items() if v is not None]},
         )
     return updated
+
+
+@router.post("/{contract_id}/clauses/{clause_id}/regenerate")
+async def regenerate_clause_endpoint(
+    contract_id: PydanticObjectId,
+    clause_id: str,
+    contract: ContractDocument = Depends(require_contract_role(Role.EDITOR)),
+):
+    """FR-AI-07: proposes a rewrite for one clause. Nothing is saved here —
+    the caller confirms via PATCH /{contract_id}/clauses/{clause_id}."""
+    if not any(c.clause_id == clause_id for c in (contract.clauses or [])):
+        raise HTTPException(status_code=404, detail=f"Clause '{clause_id}' not found on this contract")
+
+    # regenerate_clause is a blocking LLM call — off the event loop, same
+    # pattern as /suggestions/generate.
+    result = await asyncio.to_thread(regenerate_clause, contract, clause_id)
+    return result.model_dump()
+
+
+@router.patch("/{contract_id}/clauses/{clause_id}", response_model=ContractDocument)
+async def update_clause_endpoint(
+    contract_id: PydanticObjectId,
+    clause_id: str,
+    text: str = Body(...),
+    heading: Optional[str] = Body(None),
+    expected_version: Optional[int] = Body(None),
+    user: User = Depends(get_current_user),
+    contract: ContractDocument = Depends(require_contract_role(Role.EDITOR)),
+):
+    """FR-AI-07: persists a confirmed clause rewrite (or a manual edit).
+    Only runs on explicit confirm — see the frontend's diff dialog."""
+    before = next((c for c in (contract.clauses or []) if c.clause_id == clause_id), None)
+
+    updated = await ContractRepository.update_clause(
+        contract_id, clause_id, text, heading, expected_version
+    )
+
+    org_id = getattr(updated, "org_id", None)
+    if org_id:
+        await log_activity(
+            org_id=org_id,
+            actor_id=str(user.id),
+            action_type="contract.clause_updated",
+            target_type="contract",
+            target_id=str(contract_id),
+            metadata={
+                "clause_id": clause_id,
+                "before_hash": hashlib.sha256((before.text if before else "").encode()).hexdigest(),
+                "after_hash": hashlib.sha256(text.encode()).hexdigest(),
+            },
+        )
+    return updated
+
 
 @router.delete("/{contract_id}", response_model=dict)
 async def delete_contract(

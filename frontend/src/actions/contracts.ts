@@ -128,6 +128,14 @@ export interface ComplianceFinding {
   source: AnalysisSource;
 }
 
+// FR-AI-07: a proposed clause rewrite, returned by /clauses/{id}/regenerate
+// and never saved until the user confirms via updateClause.
+export interface ClauseRegenerationResult {
+  text: string;
+  rationale: string;
+  addressed_finding_ids: string[];
+}
+
 export interface ComplianceMetrics {
   overall_score: number;
   completeness_score: number;
@@ -170,6 +178,18 @@ export interface ContractDocument {
     result: unknown;
     error: string | null;
   } | null;
+}
+
+// FR-AI-08: the Copilot and clause list must only show findings the
+// backend actually produced for this clause — never an invented score.
+export function findingsForClause(
+  findings: ComplianceFinding[] | undefined,
+  clauseId: string | undefined
+): ComplianceFinding[] {
+  if (!findings || !clauseId) return [];
+  return findings.filter((f) =>
+    f.affected_clauses.some((a) => a.clause_id === clauseId)
+  );
 }
 
 export interface ContractsListParams {
@@ -274,6 +294,30 @@ export const contractActions = {
     await this.extractClauses(id);
     await this.complianceCheck(id);
     return this.getContract(id);
+  },
+
+  // FR-AI-07: proposes a rewrite for one clause. Saves nothing — the
+  // caller confirms via updateClause below.
+  async regenerateClause(
+    contractId: string,
+    clauseId: string
+  ): Promise<ClauseRegenerationResult> {
+    return api.post<ClauseRegenerationResult>(
+      `/contract/${contractId}/clauses/${clauseId}/regenerate`
+    );
+  },
+
+  // Persists a confirmed clause rewrite (or a manual edit). Marks
+  // compliance stale server-side; does not re-run it automatically.
+  async updateClause(
+    contractId: string,
+    clauseId: string,
+    data: { text: string; heading?: string; expected_version?: number }
+  ): Promise<ContractDocument> {
+    return api.patch<ContractDocument>(
+      `/contract/${contractId}/clauses/${clauseId}`,
+      data
+    );
   },
 
   // Delete a contract

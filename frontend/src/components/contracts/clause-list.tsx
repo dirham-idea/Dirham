@@ -1,18 +1,10 @@
 import { FileMagnifyingGlassIcon, ListBulletsIcon } from "@phosphor-icons/react";
 import { ClauseItem } from "./clause-item";
-
-interface Clause {
-  clause_id?: string;
-  text?: string;
-  content?: string;
-  heading?: string;
-  level?: number;
-  type?: string;
-  confidence?: number;
-}
+import type { Clause, ComplianceFinding } from "@/actions/contracts";
 
 interface ClauseListProps {
   clauses: Clause[];
+  findings: ComplianceFinding[];
   onRegenerateClick?: (clause: Clause) => void;
   // Whether clause extraction has actually run for this contract — lets us
   // tell "hasn't been processed yet" apart from "was processed and
@@ -23,6 +15,7 @@ interface ClauseListProps {
 
 export function ClauseList({
   clauses,
+  findings,
   onRegenerateClick,
   hasBeenProcessed = true,
 }: ClauseListProps) {
@@ -59,6 +52,7 @@ export function ClauseList({
           key={clause.clause_id || index}
           clause={clause}
           index={index}
+          findings={findings}
           onRegenerateClick={onRegenerateClick}
         />
       ))}

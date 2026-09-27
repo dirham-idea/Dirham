@@ -1,7 +1,7 @@
 import { useHeader } from "@/stores/header";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { contractActions, ContractStatus } from "@/actions/contracts";
+import { contractActions, ContractStatus, findingsForClause } from "@/actions/contracts";
 import { getVersionConflict } from "@/actions/api";
 import { useUpdateContract } from "@/actions/hooks/use-contracts";
 import { jobsActions } from "@/actions/jobs";
@@ -304,22 +304,6 @@ function RouteComponent() {
     setIsCopilotOpen(true);
   };
 
-  const handleClauseUpdate = async (clauseId: string, newContent: string) => {
-    // In a real implementation, this would update the specific clause in the backend
-    console.log(`Updating clause ${clauseId} with new content:`, newContent);
-    
-    // For demo purposes, we'll just close the copilot and show success
-    // In production, you'd want to:
-    // 1. Call an API to update the clause
-    // 2. Re-fetch the contract
-    // 3. Show a success toast
-    
-    setTimeout(() => {
-      setIsCopilotOpen(false);
-      setSelectedClause(null);
-    }, 2000);
-  };
-
   useHeader(contract?.file_name || "Contract Details");
 
   if (isLoading) {
@@ -438,6 +422,7 @@ function RouteComponent() {
             </h3>
             <ClauseList
               clauses={contract.clauses || []}
+              findings={contract.risks || []}
               // DRAFT = extraction never ran (fresh upload, job not started
               // yet) — show "not processed yet". Anything past DRAFT ran
               // extraction, so an empty list genuinely means the AI read the
@@ -566,16 +551,20 @@ function RouteComponent() {
       />
 
       {/* Copilot Assistant */}
-      <CopilotAssistant
-        isOpen={isCopilotOpen}
-        onClose={() => {
-          setIsCopilotOpen(false);
-          setSelectedClause(null);
-        }}
-        onRegenerateClause={handleClauseUpdate}
-        initialClauseId={selectedClause?.clause_id}
-        initialClauseText={selectedClause?.content || selectedClause?.text}
-      />
+      {selectedClause && (
+        <CopilotAssistant
+          isOpen={isCopilotOpen}
+          onClose={() => {
+            setIsCopilotOpen(false);
+            setSelectedClause(null);
+          }}
+          contractId={id}
+          contractVersion={contract.version}
+          clause={selectedClause}
+          findings={findingsForClause(contract.risks, selectedClause.clause_id)}
+          hasBeenAnalyzed={!!contract.risks}
+        />
+      )}
     </div>
   );
 }

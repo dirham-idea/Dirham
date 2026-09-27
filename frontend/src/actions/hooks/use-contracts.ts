@@ -218,3 +218,41 @@ export function useUpdateContract() {
     },
   });
 }
+
+// FR-AI-07: proposes a clause rewrite. Nothing is cached or invalidated —
+// it saves nothing until the user confirms via useUpdateClause.
+export function useRegenerateClause() {
+  return useMutation({
+    mutationFn: ({ contractId, clauseId }: { contractId: string; clauseId: string }) =>
+      contractActions.regenerateClause(contractId, clauseId),
+    onError: (error) => {
+      toast.error(extractErrorMessage(error) || "Couldn't regenerate this clause");
+    },
+  });
+}
+
+// Persists a confirmed clause rewrite. A stale version surfaces as a
+// conflict banner in the confirm dialog (see copilot-assistant.tsx), not a
+// generic toast — same pattern as useUpdateContract's 409 handling.
+export function useUpdateClause() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      contractId,
+      clauseId,
+      data,
+    }: {
+      contractId: string;
+      clauseId: string;
+      data: { text: string; heading?: string; expected_version?: number };
+    }) => contractActions.updateClause(contractId, clauseId, data),
+    onSuccess: (_, { contractId }) => {
+      queryClient.invalidateQueries({ queryKey: contractKeys.detail(contractId) });
+    },
+    onError: (error) => {
+      if (getVersionConflict(error)) return;
+      toast.error(extractErrorMessage(error) || "Couldn't save the clause");
+    },
+  });
+}
