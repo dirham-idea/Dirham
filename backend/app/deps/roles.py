@@ -75,6 +75,13 @@ def require_job_contract_role(min_role: Role):
         if not job:
             raise HTTPException(status_code=404, detail="Job not found")
 
+        if job.contract_id is None:
+            # Contract-less jobs (policy discovery) belong to whoever started
+            # them; 404 rather than 403 so job ids can't be probed.
+            if job.created_by != user.email:
+                raise HTTPException(status_code=404, detail="Job not found")
+            return job
+
         contract = await ContractRepository.get_contract_by_id(PydanticObjectId(job.contract_id))
         if not contract:
             raise HTTPException(status_code=404, detail="Contract not found")

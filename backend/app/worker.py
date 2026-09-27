@@ -27,7 +27,11 @@ from app.models.policy import Template
 from app.models.user import User
 from app.services.embedding import TextDocumentProcessor
 from app.services.jetstream import STREAM_NAME, SUBJECT_PREFIX, ensure_stream
-from app.services.jobs import run_compliance_check_job, run_extract_clauses_job
+from app.services.jobs import (
+    run_compliance_check_job,
+    run_discover_policies_job,
+    run_extract_clauses_job,
+)
 
 CONSUMER_NAME = "contract-pipeline-worker"
 
@@ -53,6 +57,7 @@ MAX_DELIVER = 3
 JOB_HANDLERS = {
     "extract_clauses": run_extract_clauses_job,
     "compliance_check": run_compliance_check_job,
+    "discover_policies": run_discover_policies_job,
 }
 
 
@@ -96,8 +101,9 @@ async def handle_message(msg, semaphore: asyncio.Semaphore) -> None:
                 await msg.ack()
                 return
 
-            print(f"Processing {job_type} job {data['job_id']} for contract {data['contract_id']}")
-            await handler(data["job_id"], data["contract_id"])
+            contract_id = data.get("contract_id")
+            print(f"Processing {job_type} job {data['job_id']}" + (f" for contract {contract_id}" if contract_id else ""))
+            await handler(data["job_id"], contract_id)
             await msg.ack()
         except Exception as e:
             # The job's own try/except already records failure onto the

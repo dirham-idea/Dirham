@@ -79,6 +79,11 @@ class TemplateBulkCreateResponse(BaseModel):
     skipped: List[str]
 
 
+class TemplateDiscoverSchema(BaseModel):
+    country: str = Field(min_length=1, max_length=100)
+    policy_type: str = Field(min_length=1, max_length=100)
+
+
 class TemplateCatalogSchema(BaseModel):
     countries: List[str]
     policy_types: List[str]

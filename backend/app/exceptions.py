@@ -214,6 +214,10 @@ class LLMInvalidOutput(HTTPBaseException):
     code = status.HTTP_502_BAD_GATEWAY
     message = "The LLM returned output that could not be parsed"
 
+class WebSearchUnavailable(HTTPBaseException):
+    code = status.HTTP_502_BAD_GATEWAY
+    message = "Web search is unavailable right now"
+
 # ==================== MISC ERRORS ====================
 class NotImplemented(HTTPBaseException):
     code = status.HTTP_501_NOT_IMPLEMENTED

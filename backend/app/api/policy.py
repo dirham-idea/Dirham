@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 from typing import List, Optional
+from app.models.job import JobType, ProcessingJob
 from app.models.policy import Template, PoStatus
 from app.models.user import User
 from app.deps.deps import get_current_user
@@ -12,8 +13,10 @@ from app.dto.policy import (
     TemplateBulkCreateSchema,
     TemplateBulkCreateResponse,
     TemplateCatalogSchema,
+    TemplateDiscoverSchema,
 )
 from app.repositories.policy import TemplateRepository
+from app.services.jetstream import publish_job
 from app.services.policy_catalog import build_catalog
 
 router = APIRouter(prefix="/templates", tags=["Templates"])
@@ -53,6 +56,22 @@ async def bulk_create_templates(
         template = await TemplateRepository.create(Template(**data, created_by=user.email))
         created.append(TemplateReadSchema(**template.dict()))
     return TemplateBulkCreateResponse(created=created, skipped=skipped)
+
+@router.post("/discover", status_code=202)
+async def discover_templates(
+    payload: TemplateDiscoverSchema,
+    user: User = Depends(get_current_user),
+):
+    # Search + fetch + LLM takes tens of seconds, so it runs as a worker job
+    # (PRD §10); the dialog follows it on /jobs/{id}/stream.
+    job = ProcessingJob(
+        job_type=JobType.DISCOVER_POLICIES,
+        created_by=user.email,
+        params={"country": payload.country, "policy_type": payload.policy_type},
+    )
+    await job.insert()
+    await publish_job(JobType.DISCOVER_POLICIES.value, str(job.id))
+    return {"job_id": str(job.id)}
 
 @router.get("/facets", response_model=TemplateFacetsSchema)
 async def get_template_facets():
