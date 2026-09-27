@@ -11,6 +11,8 @@ from app.dto.policy import (
     TemplateFacetsSchema,
 )
 from app.repositories.policy import TemplateRepository
+from app.services.activity import log_activity
+from app.services.organizations import get_or_create_personal_org
 
 router = APIRouter(prefix="/templates", tags=["Templates"])
 
@@ -24,6 +26,16 @@ async def create_template(
     # "my library" filters trust.
     template = Template(**template_create.dict(), created_by=user.email)
     created = await TemplateRepository.create(template)
+
+    org = await get_or_create_personal_org(str(user.id), user.full_name)
+    await log_activity(
+        org_id=str(org.id),
+        actor_id=str(user.id),
+        action_type="policy.created",
+        target_type="policy",
+        target_id=str(created.id),
+        metadata={"name": created.name},
+    )
     return TemplateReadSchema(**created.dict())
 
 @router.get("/facets", response_model=TemplateFacetsSchema)
@@ -84,6 +96,16 @@ async def update_template(
         raise HTTPException(status_code=403, detail="You don't own this policy")
 
     updated = await TemplateRepository.update(template_id, update_data)
+
+    org = await get_or_create_personal_org(str(user.id), user.full_name)
+    await log_activity(
+        org_id=str(org.id),
+        actor_id=str(user.id),
+        action_type="policy.updated",
+        target_type="policy",
+        target_id=str(updated.id),
+        metadata={"fields": list(update_data.dict(exclude_unset=True).keys())},
+    )
     return TemplateReadSchema(**updated.dict())
 
 @router.delete("/{template_id}")
@@ -98,4 +120,14 @@ async def delete_template(
         raise HTTPException(status_code=403, detail="You don't own this policy")
 
     await TemplateRepository.soft_delete(template_id)
+
+    org = await get_or_create_personal_org(str(user.id), user.full_name)
+    await log_activity(
+        org_id=str(org.id),
+        actor_id=str(user.id),
+        action_type="policy.deleted",
+        target_type="policy",
+        target_id=template_id,
+        metadata={"name": existing.name},
+    )
     return {"detail": "Template deleted successfully"}

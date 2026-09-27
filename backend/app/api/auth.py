@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Request, Response
 
 from app.config import settings
 from app.deps.deps import get_current_user
-from app.dto.auth import LoginRequest, RegisterRequest, UserResponse
+from app.dto.auth import LoginRequest, RegisterRequest, UpdateProfileRequest, UserResponse
 from app.exceptions import EmailAlreadyInUse, InvalidCredentials, Unauthorized, UserNotFound
 from app.models.user import User
 from app.services.auth_service import (
@@ -14,7 +14,8 @@ from app.services.auth_service import (
     hash_password,
     verify_password,
 )
-from app.services.organizations import accept_pending_invites_for_email
+from app.services.activity import log_activity
+from app.services.organizations import accept_pending_invites_for_email, get_or_create_personal_org
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
 
@@ -88,6 +89,16 @@ async def login(payload: LoginRequest, response: Response):
         raise InvalidCredentials()
 
     _set_auth_cookies(response, str(user.id))
+
+    org = await get_or_create_personal_org(str(user.id), user.full_name)
+    await log_activity(
+        org_id=str(org.id),
+        actor_id=str(user.id),
+        action_type="auth.login",
+        target_type="user",
+        target_id=str(user.id),
+        metadata={},
+    )
     return _to_user_response(user)
 
 
@@ -115,4 +126,13 @@ async def logout(response: Response):
 
 @router.get("/me", response_model=UserResponse)
 async def me(user: User = Depends(get_current_user)):
+    return _to_user_response(user)
+
+
+@router.patch("/me", response_model=UserResponse)
+async def update_me(payload: UpdateProfileRequest, user: User = Depends(get_current_user)):
+    # Email is intentionally not editable here — it's the unique login
+    # identifier, so changing it needs re-verification we don't have yet.
+    user.full_name = payload.full_name
+    await user.save()
     return _to_user_response(user)

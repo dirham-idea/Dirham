@@ -1,4 +1,3 @@
-import { Button } from "@/components/ui/button";
 import { CalendarBlankIcon, EnvelopeIcon, UserIcon } from "@phosphor-icons/react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
@@ -28,7 +27,6 @@ export function ProfileHeader() {
             </div>
           </div>
         </div>
-        <Button variant="outline">Edit Profile</Button>
       </div>
     </div>
   );

@@ -30,4 +30,9 @@ export const approvalsActions = {
       comment: comment ?? null,
     });
   },
+
+  // Real data for the profile page's "Pending Approvals" stat.
+  getMinePendingCount(): Promise<{ count: number }> {
+    return api.get<{ count: number }>("/approvals/mine/pending-count");
+  },
 };

@@ -1,10 +1,8 @@
 
 import asyncio
 import hashlib
-import tempfile
 from typing import Generator, List, Optional
 import uuid
-from pathlib import Path
 from beanie import PydanticObjectId
 from fastapi import APIRouter, Body, Depends, File, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import HTMLResponse, StreamingResponse
@@ -12,7 +10,6 @@ from app import exceptions
 from app.minio import DocumentBucket
 from app.models.documentUploaded import ContractDocument, ContractStatus, StageStatus
 from app.models.policy import Template
-from app.services.extractor import DocumentExtractor, document_extraction_worker
 from app.repositories.contract import ContractRepository
 from app.models.job import JobType, ProcessingJob
 from app.services.jetstream import publish_job
@@ -26,6 +23,7 @@ from app.services.activity import log_activity
 from app.services.notifications import create_notification
 from app.models.notification import NotificationType
 from app.services.clause_regeneration import regenerate_clause
+from app.services.versioning import get_contract_versions, record_contract_version
 
 
 router = APIRouter(prefix="/contract", tags=["Contract"])
@@ -149,7 +147,6 @@ async def upload_contract(
     - For text content: send as multipart/form-data with 'content', 'name', and 'category' fields
     """
     org = await get_or_create_personal_org(str(user.id), user.full_name)
-    document_extract: DocumentExtractor = request.app.state.document_extract
     doc_bucket = DocumentBucket(file_prefix="contracts")
 
     # Get form data to extract all fields
@@ -162,22 +159,21 @@ async def upload_contract(
     file_id = str(uuid.uuid4())
     extracted_data = None
     final_file_name = None
-    
+
     if file and hasattr(file, 'filename'):
-        # Handle file upload (multipart/form-data)
-        with tempfile.NamedTemporaryFile(delete=False, suffix=file.filename) as tmp_file:
-            tmp_file.write(await file.read())
-            tmp_file_path = tmp_file.name
-        path_obj = Path(tmp_file_path)
-        # Key the stored object by the generated uuid, NOT the raw upload
-        # filename — two uploads named "contract.pdf" would otherwise
-        # overwrite each other in MinIO and the older contract's "Original
-        # Document" view would silently show the newer file. The human
-        # filename is preserved in file_name + the object's metadata.
+        # Handle file upload (multipart/form-data). Key the stored object by
+        # the generated uuid, NOT the raw upload filename — two uploads named
+        # "contract.pdf" would otherwise overwrite each other in MinIO and the
+        # older contract's "Original Document" view would silently show the
+        # newer file. The human filename is preserved in file_name + the
+        # object's metadata.
         file_id = await doc_bucket.put(file=file, object_name=file_id)
-        extracted_data = document_extract.extract(path_obj)
-        path_obj.unlink()
         final_file_name = name if name else file.filename
+        # Text extraction (OCR/parsing) is deferred to the extraction job
+        # (FR-PIPE-02, FR-EXT-05/D-3) instead of running here: it used to
+        # block this request for the full OCR round-trip, and a failure
+        # string from it was saved straight into `content` as if it were the
+        # real contract text. `content` stays None until that job runs.
     elif content:
         # Handle text content upload
         final_file_name = name if name else f"draft_contract_{file_id}.txt"
@@ -473,11 +469,26 @@ async def update_contract(
     _contract: ContractDocument = Depends(require_contract_role(Role.EDITOR)),
 ):
     """Update contract content, name, and/or category"""
+    changed_fields = [k for k, v in {"content": content, "name": name, "category": category}.items() if v is not None]
+
     updated = await ContractRepository.update_contract(
         contract_id, content, name, category, expected_version
     )
     if not updated:
         raise HTTPException(status_code=404, detail="Contract not found")
+
+    # #47: a version snapshot for every save, regardless of org_id — unlike
+    # the activity feed (org-scoped), a contract's own version history has
+    # nowhere else to live even for the org-less "creator only" contracts
+    # handled by require_contract_role.
+    await record_contract_version(
+        contract_id=str(contract_id),
+        version=updated.version,
+        author_id=str(user.id),
+        old_content=_contract.content,
+        new_content=updated.content,
+        changed_fields=changed_fields,
+    )
 
     org_id = getattr(updated, "org_id", None)
     if org_id:
@@ -487,7 +498,10 @@ async def update_contract(
             action_type="contract.updated",
             target_type="contract",
             target_id=str(contract_id),
-            metadata={"fields": [k for k, v in {"content": content, "name": name, "category": category}.items() if v is not None]},
+            # version links this entry to its ContractVersion snapshot
+            # (#47) so the Activity tab can point at the real diff/hash
+            # instead of just naming which fields changed.
+            metadata={"fields": changed_fields, "version": updated.version},
         )
     return updated
 
@@ -527,6 +541,17 @@ async def update_clause_endpoint(
         contract_id, clause_id, text, heading, expected_version
     )
 
+    # #47: a clause save (#26) is still a contract-content save, diffed on
+    # just that clause's text rather than the whole document.
+    await record_contract_version(
+        contract_id=str(contract_id),
+        version=updated.version,
+        author_id=str(user.id),
+        old_content=before.text if before else None,
+        new_content=text,
+        changed_fields=["clauses"],
+    )
+
     org_id = getattr(updated, "org_id", None)
     if org_id:
         await log_activity(
@@ -539,9 +564,34 @@ async def update_clause_endpoint(
                 "clause_id": clause_id,
                 "before_hash": hashlib.sha256((before.text if before else "").encode()).hexdigest(),
                 "after_hash": hashlib.sha256(text.encode()).hexdigest(),
+                "version": updated.version,
             },
         )
     return updated
+
+
+@router.get("/{contract_id}/versions")
+async def list_contract_versions(
+    contract_id: PydanticObjectId,
+    skip: int = Query(0),
+    limit: int = Query(50),
+    _contract: ContractDocument = Depends(require_contract_role(Role.VIEWER)),
+):
+    """FR-AUD-02: real per-version records — content hash, author, diff
+    summary — backed by ContractVersion, never generated client-side."""
+    versions = await get_contract_versions(str(contract_id), skip=skip, limit=limit)
+    return [
+        {
+            "id": str(v.id),
+            "version": v.version,
+            "content_hash": v.content_hash,
+            "author_id": v.author_id,
+            "diff_summary": v.diff_summary,
+            "changed_fields": v.changed_fields,
+            "created_at": v.created_at.isoformat(),
+        }
+        for v in versions
+    ]
 
 
 @router.delete("/{contract_id}", response_model=dict)

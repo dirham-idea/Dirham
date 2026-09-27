@@ -31,6 +31,7 @@ import { CopilotAssistant } from "@/components/contracts/copilot-assistant";
 import { CommentsPanel } from "@/components/contracts/comments-panel";
 import { ApprovalPanel } from "@/components/contracts/approval-panel";
 import { ContractActivity } from "@/components/contracts/contract-activity";
+import { ContractVersions } from "@/components/contracts/contract-versions";
 import { PresenceBanner } from "@/components/contracts/presence-banner";
 import { TreatmentBanner } from "@/components/contracts/treatment-banner";
 import type { Clause } from "@/actions/contracts";
@@ -157,6 +158,9 @@ function RouteComponent() {
   // Set when a risk finding's "Affected Clauses" is clicked from the
   // Overview tab (FR-UI-03) — jumps to and rings the target clause.
   const [highlightClauseId, setHighlightClauseId] = useState<string | null>(null);
+  // Set when an Activity entry's "v{N}" link is clicked (#47 follow-up) —
+  // jumps to and rings that version's row in the Versions tab.
+  const [highlightVersion, setHighlightVersion] = useState<number | null>(null);
 
   const { activeTab, setActiveTab } = useTabs({
     tabs: [
@@ -288,6 +292,19 @@ function RouteComponent() {
     const timer = setTimeout(() => setHighlightClauseId(null), 2500);
     return () => clearTimeout(timer);
   }, [activeTab, highlightClauseId]);
+
+  const handleViewVersion = (version: number) => {
+    setActiveTab("versions");
+    setHighlightVersion(version);
+  };
+
+  useEffect(() => {
+    if (activeTab !== "versions" || highlightVersion === null) return;
+    const el = document.getElementById(`version-${highlightVersion}`);
+    el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    const timer = setTimeout(() => setHighlightVersion(null), 2500);
+    return () => clearTimeout(timer);
+  }, [activeTab, highlightVersion]);
 
   const handleAskAI = (query: string) => {
     suggestionsMutation.mutate({ content, query });
@@ -439,6 +456,7 @@ function RouteComponent() {
           { id: "clauses", label: "Clauses" },
               { id: "comments", label: "Comments" },
           { id: "activity", label: "Activity" },
+          { id: "versions", label: "Versions" },
           { id: "edit", label: "Edit" },
         ]}
         activeTab={activeTab}
@@ -521,7 +539,12 @@ function RouteComponent() {
 
         {/* Activity Tab */}
         <TabContent value="activity" activeTab={activeTab}>
-          <ContractActivity contractId={id} />
+          <ContractActivity contractId={id} onViewVersion={handleViewVersion} />
+        </TabContent>
+
+        {/* Versions Tab */}
+        <TabContent value="versions" activeTab={activeTab}>
+          <ContractVersions contractId={id} highlightedVersion={highlightVersion} />
         </TabContent>
 
         {/* Edit Tab */}

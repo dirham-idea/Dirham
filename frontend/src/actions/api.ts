@@ -99,6 +99,22 @@ export const api = {
     return response.json();
   },
 
+  // For an export/download endpoint — same auth/refresh handling as
+  // request(), but the response body is a file, not JSON.
+  async getBlob(endpoint: string): Promise<Blob> {
+    const url = `${API_BASE_URL}${endpoint}`;
+    const doFetch = () => fetch(url, { credentials: "include" });
+
+    let response = await doFetch();
+    if (response.status === 401 && (await refreshSession())) {
+      response = await doFetch();
+    }
+    if (!response.ok) {
+      throw new Error(`Export failed (${response.status})`);
+    }
+    return response.blob();
+  },
+
   get<T>(endpoint: string, options?: RequestInit): Promise<T> {
     return this.request<T>(endpoint, { ...options, method: "GET" });
   },
