@@ -18,6 +18,7 @@ import { SecuritySettings } from "@/components/settings/account/security-setting
 import { TwoFactorAuth } from "@/components/settings/account/two-factor-auth";
 import { TeamTab } from "@/components/settings/team/team-tab";
 import { ActivityTab } from "@/components/settings/activity/activity-tab";
+import { IntegrationsTab } from "@/components/settings/integrations/integrations-tab";
 import { NotificationPreferencesPanel } from "@/components/settings/notifications/notification-preferences-panel";
 import {
   useOrgSettings,
@@ -41,6 +42,7 @@ const tabs = [
   { id: "contracts", label: "Contract Defaults" },
   { id: "team", label: "Team" },
   { id: "activity", label: "Activity" },
+  { id: "integrations", label: "Integrations" },
 ];
 
 function RouteComponent() {
@@ -259,6 +261,10 @@ function RouteComponent() {
 
         <TabContent value="activity" activeTab={activeTab}>
           <ActivityTab />
+        </TabContent>
+
+        <TabContent value="integrations" activeTab={activeTab}>
+          <IntegrationsTab />
         </TabContent>
       </Tabs>
     </>

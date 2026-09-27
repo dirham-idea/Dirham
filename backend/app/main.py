@@ -29,6 +29,7 @@ from app.models.organization import Invite, Membership, Organization
 from app.api.organizations import router as organizations_router
 from app.models.activity import ActivityLog
 from app.models.contract_version import ContractVersion
+from app.models.integrations import Integration, IntegrationSyncLog
 from app.api.activity import router as activity_router, contract_activity_router
 from app.models.comment import Comment
 from app.api.comments import router as comments_router
@@ -39,6 +40,7 @@ from app.models.presence import ContractPresence
 from app.api.presence import router as presence_router
 from app.models.settings import OrgSettings, UserSettings
 from app.api.settings import router as settings_router
+from app.api.integrations import router as integrations_router
 from app.models.user import User
 from app.services.jetstream import close_jetstream, get_jetstream
 from app.services.rule_engine import RuleEngineService
@@ -52,7 +54,7 @@ mongo_db = mongo_client[settings.MONGO_DB]
 
 
 async def init_mongo():
-    await init_beanie(database=mongo_db, document_models=[ Notification,NotificationPreferences,Template,ContractDocument,User,ProcessingJob,Organization,Membership,Invite,ActivityLog,ContractVersion,Comment,Approval,ContractPresence,UserSettings,OrgSettings])
+    await init_beanie(database=mongo_db, document_models=[ Notification,NotificationPreferences,Template,ContractDocument,User,ProcessingJob,Organization,Membership,Invite,ActivityLog,ContractVersion,Comment,Approval,ContractPresence,UserSettings,OrgSettings,Integration,IntegrationSyncLog])
 
 async def init_qdrant():
     client =AsyncQdrantClient(url=settings.QDRANT_URL, port=6333)
@@ -150,6 +152,7 @@ app.include_router(approvals_router, dependencies=[Depends(get_current_user)])
 app.include_router(my_approvals_router, dependencies=[Depends(get_current_user)])
 app.include_router(presence_router, dependencies=[Depends(get_current_user)])
 app.include_router(settings_router, dependencies=[Depends(get_current_user)])
+app.include_router(integrations_router, dependencies=[Depends(get_current_user)])
 app.include_router(contract_router, dependencies=[Depends(get_current_user)])
 app.include_router(jobs_router, dependencies=[Depends(get_current_user)])
 # app.include_router(coupons_router)

@@ -20,6 +20,7 @@ from app.services.segmenter import extract_clauses
 from app.models.notification import NotificationType
 from app.models.organization import Membership, Role
 from app.services.notifications import create_notification
+from app.services.integrations.webhook import deliver_event
 
 
 async def _set_stage(
@@ -307,6 +308,19 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
             }
         })
         await _set_stage(contract, "compliance", StageStatus.DONE, policy_ids=job.policy_ids)
+
+        org_id = getattr(contract, "org_id", None)
+        if org_id:
+            await deliver_event(
+                org_id,
+                "compliance.completed",
+                {
+                    "contract_id": contract_id,
+                    "file_name": contract.file_name,
+                    "compliance_score": compliance_score,
+                    "required_actions": result.required_actions,
+                },
+            )
 
         await _mark(
             job,

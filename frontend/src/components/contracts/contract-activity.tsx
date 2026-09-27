@@ -1,7 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { ClockCounterClockwiseIcon, PulseIcon } from "@phosphor-icons/react";
+import { CircleNotchIcon, ClockCounterClockwiseIcon, CloudArrowUpIcon, PulseIcon } from "@phosphor-icons/react";
 import { activityActions, type ActivityEntry } from "@/actions/activity";
+import { Button } from "@/components/ui/button";
+import { useSyncContract } from "@/actions/hooks/use-integrations";
 
 const ACTION_LABELS: Record<string, string> = {
   "contract.created": "created this contract",
@@ -38,13 +40,30 @@ export function ContractActivity({ contractId, onViewVersion }: ContractActivity
     queryKey: ["activity", "contract", contractId],
     queryFn: () => activityActions.getContractFeed(contractId),
   });
+  const syncContract = useSyncContract();
 
   return (
     <div className="p-6 border rounded-xl shadow-island bg-card">
-      <h3 className="text-lg font-semibold flex items-center gap-2 mb-4">
-        <PulseIcon className="size-5 text-primary" />
-        Activity
-      </h3>
+      <div className="flex items-center justify-between mb-4">
+        <h3 className="text-lg font-semibold flex items-center gap-2">
+          <PulseIcon className="size-5 text-primary" />
+          Activity
+        </h3>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={syncContract.isPending}
+          onClick={() => syncContract.mutate(contractId)}
+          title="Push this contract's latest status and compliance summary to connected integrations"
+        >
+          {syncContract.isPending ? (
+            <CircleNotchIcon className="size-4 animate-spin" />
+          ) : (
+            <CloudArrowUpIcon className="size-4" />
+          )}
+          Sync now
+        </Button>
+      </div>
 
       {isLoading && <p className="text-sm text-muted-foreground">Loading activity...</p>}
 
