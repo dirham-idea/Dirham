@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | Derham: AI-assisted contract lifecycle management (CLM) |
-| **Version** | 3.2 |
+| **Version** | 3.3 |
 | **Last updated** | 2026-09-27 |
 | **Source of truth** | This file defines **what** Derham must do. **Progress lives only in GitHub issues** (open = to do, closed = done). This PRD never tracks issue or implementation status. If an issue and this PRD disagree, this PRD wins until someone updates it. |
 | **Repo** | `wailbentafat/Contract-Lifecycle-Management` |
@@ -70,7 +70,7 @@ Derham exists to make each review **fast** (automatic extraction and checking), 
 
 Agents must **not** build these unless this section is changed first:
 
-- **N-1 Real-time co-editing** (character-level merge, CRDT or OT). FR-COL-07 covers conflict detection and presence only.
+- ~~N-1 Real-time co-editing (character-level merge, CRDT or OT)~~ **Superseded (v3.3, FR-COL-08..10).** Product direction changed: Derham now supports live CRDT-based co-editing of contract content with real collaborator cursors, replacing the plain-text editor. FR-COL-07's stale-version conflict prompt (#81) remains for the reconnect/offline-edit case, which CRDT sync alone doesn't cover. Still out of scope: office-suite-grade rich-text OT (tables, images, complex formatting) — the collaborative editor covers the existing plain-text/lightweight-markdown contract body only.
 - ~~N-2 E-signature capture~~ **Superseded (v3.2, FR-SIGN).** Product direction changed: Derham now captures a real signature (drawn or typed) as part of the `signed` transition. See §8.13.
 - **N-3 Legal advice.** Findings are decision support, and the UI must not present them as legal opinion.
 - **N-4 Blockchain anchoring as a shipped claim.** Never show a "Blockchain Verified" claim that isn't real. Anchoring is optional future work (FR-AUD-05) and must never be shown unless it has actually been verified.
@@ -197,7 +197,10 @@ Agents must **not** build these unless this section is changed first:
 |  FR-COL-04 | THE SYSTEM SHALL keep a per-contract activity feed in which every entry stores `SHA-256(prev_hash + fields)`. `GET /activity/verify` (Admin) SHALL report the first broken entry. |
 |  FR-COL-05 | THE SYSTEM SHALL deliver in-app notifications for @mentions (only to users with access), status changes, role changes, reviewer assignment and decisions. It SHALL check stored preferences *before* creating a notification. |
 |  FR-COL-06 | An Editor SHALL assign a reviewer. Only that reviewer SHALL decide (approve / request changes, with an optional note), and only once. This decision is separate from the AI status. |
-|  FR-COL-07 | WHEN a save carries a stale `version` THE SYSTEM SHALL reject it with 409 (`current_version`). THE SYSTEM SHALL show live edit presence over SSE. |
+|  FR-COL-07 | WHEN a save carries a stale `version` THE SYSTEM SHALL reject it with 409 (`current_version`, plus the current content so the caller can resolve without reloading blind). THE SYSTEM SHALL show live edit presence over SSE. This covers the reconnect/offline-edit case; while a session is live in the collaborative editor (FR-COL-08), concurrent edits merge automatically and this conflict path does not fire. |
+|  FR-COL-08 | THE SYSTEM SHALL support real-time collaborative editing of a contract's content: multiple connected editors' changes SHALL merge automatically (CRDT) without a conflict prompt, replacing the plain-text editor with a CRDT-bound editor. |
+|  FR-COL-09 | THE SYSTEM SHALL show each connected collaborator's live cursor position and selection (name and a distinct color) via the CRDT awareness protocol. |
+|  FR-COL-10 | A live collaborative session SHALL still produce a `ContractVersion` snapshot (FR-AUD-02) at each save checkpoint (autosave or explicit save), preserving version history and the real content hash/diff/author — collaborative editing changes *when* a save happens, not what a save records. |
 
 ### 8.8 Contract detail page — `FR-UI`
 
@@ -365,6 +368,7 @@ These are measured after launch; they are not release gates.
 
 | Date | Version | Change |
 |---|---|---|
+| 2026-09-27 | 3.3 | Product direction change: N-1 (no real-time co-editing) is superseded — user explicitly requested live collaborator cursors after seeing #81's conflict-resolution UI, and confirmed the full CRDT build (not a scoped-down cursor-only approximation) after a feasibility review flagged the real cost (editor replacement, new WebSocket/broadcast infra, largely retiring FR-COL-07's conflict path for live sessions). New FR-COL-08 (CRDT merge, replacing the plain-text editor), FR-COL-09 (live cursor/selection via CRDT awareness), FR-COL-10 (save checkpoints still produce a `ContractVersion`, FR-AUD-02). FR-COL-07 reworded: still covers the reconnect/offline-edit conflict case, no longer the common concurrent-editing case. |
 | 2026-09-27 | 3.2 | Product direction change: N-2 (no e-signature capture) is superseded — new §8.13 `FR-SIGN` adds real signature capture on the `signed` transition (FR-SIGN-01) and paginated signed-PDF export (FR-SIGN-02). Also added FR-PIPE-11: zero-clause extraction results must fail loudly (`failed`, not `done`), not silently advance the contract as if it were treated — a real NFR-01 violation found in production. |
 | 2026-09-27 | 3.1 | Q-4 partially resolved: `services/fabric.py` (unwired blockchain stub) deleted rather than wired up (#48). No real anchoring built — FR-AUD-05 stays optional/future work. The activity hash chain's internal-only guarantee is now user-visible (`/activity/verify` response, Activity tab), not just a code comment. |
 | 2026-09-27 | 3.0 | The PRD is now requirements-only. Removed every status marker and Issue/PR column, the known-defects list and the issue ↔ requirement traceability. Progress is tracked only in GitHub issues, which cite requirement IDs. Finishing an issue no longer requires a PRD edit. Sections renumbered. |
