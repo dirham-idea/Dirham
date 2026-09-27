@@ -79,9 +79,9 @@ def extract_clauses(contract_text: str) -> ClauseExtractionResult:
     try:
         response = agent.run(prompt)
     except Exception as e:
-        logger.error(f"[ClauseExtractor] failed after {time.monotonic() - started:.1f}s: {e}")
+        logger.error(f"[ClauseExtractor] model={agent.model.id} failed after {time.monotonic() - started:.1f}s: {e}")
         raise classify_llm_error(e) from e
-    logger.info(f"[ClauseExtractor] completed in {time.monotonic() - started:.1f}s")
+    logger.info(f"[ClauseExtractor] model={agent.model.id} completed in {time.monotonic() - started:.1f}s")
     return response.content
 
 
@@ -122,7 +122,7 @@ def classify_category(contract_text: str) -> ContractCategory:
     try:
         response = agent.run(contract_text[:4000])
     except Exception as e:
-        logger.error(f"[ContractCategorizer] failed after {time.monotonic() - started:.1f}s: {e}")
+        logger.error(f"[ContractCategorizer] model={agent.model.id} failed after {time.monotonic() - started:.1f}s: {e}")
         raise classify_llm_error(e) from e
-    logger.info(f"[ContractCategorizer] completed in {time.monotonic() - started:.1f}s")
+    logger.info(f"[ContractCategorizer] model={agent.model.id} completed in {time.monotonic() - started:.1f}s")
     return response.content.category

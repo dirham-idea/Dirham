@@ -58,12 +58,12 @@ def get_model(role: Role = "primary") -> Model:
     if provider == "anthropic":
         if not settings.ANTHROPIC_API_KEY:
             raise LLMUnavailable("LLM_PROVIDER=anthropic but ANTHROPIC_API_KEY is not configured")
-        return Claude(id=settings.ANTHROPIC_MODEL, api_key=settings.ANTHROPIC_API_KEY)
+        return Claude(id=settings.ANTHROPIC_MODEL, api_key=settings.ANTHROPIC_API_KEY, timeout=settings.LLM_TIMEOUT)
 
     if provider == "google":
         if not settings.GOOGLE_API_KEY:
             raise LLMUnavailable("LLM_PROVIDER=google but GOOGLE_API_KEY is not configured")
-        return Gemini(id=settings.GOOGLE_MODEL, api_key=settings.GOOGLE_API_KEY)
+        return Gemini(id=settings.GOOGLE_MODEL, api_key=settings.GOOGLE_API_KEY, timeout=settings.LLM_TIMEOUT)
 
     raise LLMUnavailable(f"Unsupported LLM_PROVIDER '{provider}'")
 

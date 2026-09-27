@@ -162,10 +162,10 @@ def generate_suggestions(content: str, query: Optional[str] = None) -> Suggestio
     try:
         response = agent.run(prompt)
     except Exception as e:
-        logger.error(f"[ClauseSuggestionsAgent] failed after {time.monotonic() - started:.1f}s: {e}")
+        logger.error(f"[ClauseSuggestionsAgent] model={agent.model.id} failed after {time.monotonic() - started:.1f}s: {e}")
         # NFR-01: a broken agent must not look like "no suggestions found".
         raise classify_llm_error(e) from e
-    logger.info(f"[ClauseSuggestionsAgent] completed in {time.monotonic() - started:.1f}s")
+    logger.info(f"[ClauseSuggestionsAgent] model={agent.model.id} completed in {time.monotonic() - started:.1f}s")
 
     # output_schema=SuggestionsResponse means agno already validated and
     # parsed this via schema-constrained generation — no manual
@@ -260,11 +260,11 @@ Emit 3-5 suggestion lines with variety in `action` values.
                 yield item
 
         if dropped_lines:
-            logger.warning(f"[ClauseSuggestionsAgent] stream dropped {dropped_lines} malformed line(s)")
-        logger.info(f"[ClauseSuggestionsAgent] stream completed in {time.monotonic() - started:.1f}s")
+            logger.warning(f"[ClauseSuggestionsAgent] model={settings.SUGGESTIONS_OLLAMA_MODEL} stream dropped {dropped_lines} malformed line(s)")
+        logger.info(f"[ClauseSuggestionsAgent] model={settings.SUGGESTIONS_OLLAMA_MODEL} stream completed in {time.monotonic() - started:.1f}s")
 
     except Exception as e:
-        logger.error(f"[ClauseSuggestionsAgent] stream failed after {time.monotonic() - started:.1f}s: {e}")
+        logger.error(f"[ClauseSuggestionsAgent] model={settings.SUGGESTIONS_OLLAMA_MODEL} stream failed after {time.monotonic() - started:.1f}s: {e}")
         yield StreamedError(message=classify_llm_error(e).message)
 
 
