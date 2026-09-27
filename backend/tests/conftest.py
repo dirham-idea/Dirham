@@ -45,6 +45,7 @@ async def db():
     from app.models.comment import Comment
     from app.models.contract_version import ContractVersion
     from app.models.documentUploaded import ContractDocument
+    from app.models.integrations import Integration, IntegrationSyncLog
     from app.models.job import ProcessingJob
     from app.models.notification import Notification, NotificationPreferences
     from app.models.organization import Invite, Membership, Organization
@@ -67,7 +68,7 @@ async def db():
         document_models=[
             Notification, NotificationPreferences, Template, ContractDocument, User,
             ProcessingJob, Organization, Membership, Invite, ActivityLog, ContractVersion,
-            Comment, Approval, ContractPresence,
+            Comment, Approval, ContractPresence, Integration, IntegrationSyncLog,
         ],
     )
     yield client[name]
