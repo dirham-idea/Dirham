@@ -23,13 +23,39 @@ if [ -f .env ]; then
   done
 fi
 
+env_get() { [ -f .env ] && grep -E "^$1=" .env | tail -1 | cut -d= -f2- | sed 's/[[:space:]]*#.*//' || true; }
+provider=$(env_get LLM_PROVIDER); provider=${provider:-ollama}
+
 echo "LLM"
-if [ "${SKIP_LLM:-0}" = "1" ]; then
+if [ "$provider" = "brev" ]; then
+  command -v brev >/dev/null 2>&1 && ok "brev CLI installed" || bad "brev CLI missing — see AGENTS.md 'Model layer'"
+  if command -v brev >/dev/null 2>&1; then
+    brev ls >/dev/null 2>&1 && ok "brev logged in" || bad "brev not logged in — run 'brev login'"
+  fi
+  for k in BREV_LLM_BASE_URL BREV_LLM_API_KEY BREV_LLM_MODEL; do
+    [ -n "$(env_get "$k")" ] && ok "$k set" || bad "$k not set in .env — run 'make brev-env'"
+  done
+  base_url=$(env_get BREV_LLM_BASE_URL)
+  # BREV_LLM_BASE_URL is what the containers use; host.docker.internal
+  # doesn't resolve on the host itself, so probe the tunnel via localhost.
+  host_url=${base_url/host.docker.internal/localhost}
+  # -K - reads the header from stdin, keeping the key out of `ps`.
+  if [ -n "$base_url" ] && printf 'header = "Authorization: Bearer %s"\n' "$(env_get BREV_LLM_API_KEY)" \
+      | curl -fsS --max-time 5 -K - "$host_url/models" >/dev/null 2>&1; then
+    ok "Brev vLLM reachable at $base_url (tunnel open)"
+  else
+    warn "Brev vLLM not reachable at $base_url — run 'make brev-up && make brev-tunnel'"
+  fi
+  fallback=$(env_get LLM_FALLBACK_PROVIDER); fallback=${fallback:-ollama}
+  if [ "$fallback" = "ollama" ]; then
+    ./scripts/llm.sh check || warn "fallback Ollama models not pulled — falling back to Brev-down would fail too (run 'make llm-setup')"
+  fi
+elif [ "${SKIP_LLM:-0}" = "1" ]; then
   # Lite mode: no local Ollama expected. Only check a remote one if .env points at it.
-  url=$( [ -f .env ] && grep -E '^OLLAMA_BASE_URL=' .env | tail -1 | cut -d= -f2- | sed 's/[[:space:]]*#.*//' )
+  url=$(env_get OLLAMA_BASE_URL)
   case "$url" in
     ""|*host.docker.internal*|*localhost*|*127.0.0.1*|*ollama:11434*)
-      warn "lite mode: no LLM configured — AI features (treatment, compliance, suggestions) are disabled" ;;
+      warn "lite mode: no LLM configured — AI features (treatment, compliance, suggestions) are disabled. Run 'make brev-env && make brev-tunnel' for AI features" ;;
     *)
       curl -fsS --max-time 5 "$url/api/tags" >/dev/null 2>&1 \
         && ok "remote Ollama reachable at $url" \

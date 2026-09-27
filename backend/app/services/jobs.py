@@ -14,7 +14,7 @@ from app.models.documentUploaded import ContractStatus, StageStatus
 from app.models.job import JobStatus, JobType, ProcessingJob
 from app.repositories.contract import ContractRepository
 from app.services.activity import log_activity
-from app.services.compliance_check import check_compliance, convert_clauses_for_compliance
+from app.services.compliance_check import check_compliance, convert_clauses_for_compliance, resolve_policy_context
 from app.services.extractor import DocumentExtractor
 from app.services.segmenter import extract_clauses
 from app.models.notification import NotificationType
@@ -288,12 +288,17 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
             progress=30,
             stage_message="Running compliance and tariff risk agents",
         )
+        # Resolve the selected policies here, on the worker's event loop —
+        # the shared Mongo/Qdrant clients can't be used from check_compliance's
+        # thread (see resolve_policy_context).
+        policy_context = await resolve_policy_context(job.policy_ids, clauses) if job.policy_ids else None
         result = await asyncio.to_thread(
             check_compliance,
             clauses=clauses,
             contract_id=contract_id,
             collection_name="company_policies",
             policy_ids=job.policy_ids,
+            policy_context=policy_context,
         )
 
         findings = [finding.model_dump() for finding in result.findings]

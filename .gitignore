@@ -24,3 +24,10 @@ frontend/dist/
 
 # Agent-local state (shared config lives in .agents/, .claude/)
 .claude/settings.local.json
+
+# NVIDIA Brev local state (scripts/brev.sh) — per-machine, never shared.
+.brev-ledger.json
+.brev-session.json
+.brev-*.pid
+.brev-*.log
+.brev-eval-report.json

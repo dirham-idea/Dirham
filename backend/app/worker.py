@@ -21,9 +21,10 @@ from qdrant_client import AsyncQdrantClient
 
 from app.config import settings
 from app.minio import init_minio_client
+from app.models.activity import ActivityLog
 from app.models.documentUploaded import ContractDocument
 from app.models.integrations import Integration, IntegrationSyncLog
-from app.models.job import ProcessingJob
+from app.models.job import JobStatus, ProcessingJob
 from app.models.notification import Notification, NotificationPreferences
 from app.models.organization import Invite, Membership, Organization
 from app.models.policy import Template
@@ -59,25 +60,32 @@ JOB_HANDLERS = {
 }
 
 
+# Every Beanie document a job handler reads or writes, directly or through a
+# service (services/jobs.py -> log_activity, notifications, webhooks). The
+# worker is a separate process, so a model missing here is uninitialized in
+# it: ActivityLog was, and every org contract's extraction/compliance job
+# crashed on its final log_activity with "AttributeError: org_id" and was
+# redelivered forever. Covered by tests/unit/test_worker_models.py.
+WORKER_DOCUMENT_MODELS = [
+    ActivityLog,
+    Notification,
+    NotificationPreferences,
+    Template,
+    ContractDocument,
+    User,
+    ProcessingJob,
+    Organization,
+    Membership,
+    Invite,
+    Integration,
+    IntegrationSyncLog,
+]
+
+
 async def init_db() -> None:
     mongo_client: AsyncMongoClient = AsyncMongoClient(settings.MONGO_URI)
     mongo_db = mongo_client[settings.MONGO_DB]
-    await init_beanie(
-        database=mongo_db,
-        document_models=[
-            Notification,
-            NotificationPreferences,
-            Template,
-            ContractDocument,
-            User,
-            ProcessingJob,
-            Organization,
-            Membership,
-            Invite,
-            Integration,
-            IntegrationSyncLog,
-        ],
-    )
+    await init_beanie(database=mongo_db, document_models=WORKER_DOCUMENT_MODELS)
 
 
 async def _heartbeat_in_progress(msg) -> None:
@@ -101,6 +109,16 @@ async def handle_message(msg, semaphore: asyncio.Semaphore) -> None:
             handler = JOB_HANDLERS.get(job_type)
             if not handler:
                 print(f"Unknown job type on subject {msg.subject}, dropping")
+                await msg.ack()
+                return
+
+            # The worker pre-fetches a batch and keeps every message "in
+            # progress" while they wait their turn, so a restart hands the
+            # whole batch back — including jobs that already finished. Re-running
+            # one repeats a paid LLM call and can overwrite newer results.
+            existing = await ProcessingJob.get(data["job_id"])
+            if existing and existing.status in (JobStatus.COMPLETED, JobStatus.FAILED):
+                print(f"Skipping redelivered {job_type} job {data['job_id']}: already {existing.status.value}")
                 await msg.ack()
                 return
 

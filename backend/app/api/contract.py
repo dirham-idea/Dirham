@@ -24,7 +24,7 @@ from app.services.organizations import get_or_create_personal_org, get_user_role
 from app.services.activity import log_activity
 from app.services.notifications import create_notification
 from app.models.notification import NotificationType
-from app.services.clause_regeneration import regenerate_clause
+from app.services.clause_regeneration import regenerate_clause, regeneration_policy_context
 from app.services.pdf_export import generate_contract_pdf
 from app.services.versioning import get_contract_versions, record_contract_version
 from app.services.integrations import hubspot
@@ -600,7 +600,8 @@ async def regenerate_clause_endpoint(
 
     # regenerate_clause is a blocking LLM call — off the event loop, same
     # pattern as /suggestions/generate.
-    result = await asyncio.to_thread(regenerate_clause, contract, clause_id)
+    policy_context = await regeneration_policy_context(contract, clause_id)
+    result = await asyncio.to_thread(regenerate_clause, contract, clause_id, policy_context)
     return result.model_dump()
 
 

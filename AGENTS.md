@@ -45,6 +45,7 @@ docker-compose.yml  dev stack · docker-compose.prod.yml = prod overrides
 | **Checks CI runs (must pass before any PR)** | `make check` (or `make check-backend`, `make check-frontend`) |
 | Backend unit + integration tests (disposable MongoDB, no LLM) | `make test` |
 | Local LLM ready? | `make llm-check` (install/pull: `make llm-setup`) |
+| NVIDIA Brev (primary LLM): fill `.env` · switch provider · provision · tunnel · status · smoke · logs · delete | `make brev-env` · `make brev-use p=brev\|ollama` · `make brev-up [BREV_PROFILE=a6000\|a100\|h100]` · `make brev-tunnel` · `make brev-status` · `make brev-smoke` · `make brev-logs` · `make brev-down` |
 | Seed starter policies | `make seed` |
 | Everything | `make help` |
 
@@ -52,16 +53,27 @@ URLs: web http://localhost:3001 · API docs http://localhost:8000/docs · MinIO 
 
 ## Model layer (how the AI is wired today)
 
-- Every agent is built via `services/llm.py`'s `get_model(role)` factory (PRD FR-AI-02, #27) — never construct `Ollama(...)`/`OpenAIChat(...)`/etc. directly in an agent file. `role="primary"` (extraction, compliance) vs `role="fast"` (suggestions, classifier) only changes which Ollama model id is picked; hosted providers use one configured model for both. Embeddings call `ollama.Client.embeddings` directly (`services/embedding.py`, 768-dim, Qdrant collection `template_clauses_1`) — always Ollama, regardless of `LLM_PROVIDER`.
-- `LLM_PROVIDER ∈ {ollama, openai-compatible, openai, anthropic, google}`. `openai-compatible` covers Groq/vLLM/LM Studio/OpenRouter via `GROQ_API_KEY`/`GROQ_MODEL`/`GROQ_BASE_URL`.
+**NVIDIA Brev is the team's primary LLM provider.** Build and verify every AI change against it (`LLM_PROVIDER=brev`, see README "NVIDIA Brev"); local Ollama and the hosted APIs are fallbacks. Rules for any new or changed AI code:
+- Build agents with `**agent_model_kwargs(role, reasoning)`, pick the call site's `LLM_REASONING_*` (add a new setting for a new call site), and read structured output through `structured_content(response, Schema, "AgentName")` — never trust `response.content` to be parsed.
+- Never call `asyncio.run(...)` from a thread to reach Mongo/Qdrant: resolve DB/vector data on the caller's event loop first, then hand plain values to the `asyncio.to_thread` LLM call (the shared async clients are bound to one loop).
+- A new Beanie model touched by a job must be added to `WORKER_DOCUMENT_MODELS` in `app/worker.py` (the test fixture initializes every model, so a gap only shows in the real worker).
+- Time-bound work with `llm_call_timeout()` (Brev gets `BREV_LLM_TIMEOUT`), not hard-coded seconds.
+- For a live check before a PR, `make brev-smoke` (or just the affected endpoint) against a running instance; delete it after (`make brev-down`).
+
+- Every agent is built via `services/llm.py`'s `get_model(role, reasoning)` factory (PRD FR-AI-02, #27) — never construct `Ollama(...)`/`OpenAIChat(...)`/etc. directly in an agent file. `role="primary"` (extraction, compliance) vs `role="fast"` (suggestions, classifier) only changes which Ollama/Brev model id is picked; hosted providers use one configured model for both. Embeddings call `ollama.Client.embeddings` directly (`services/embedding.py`, 768-dim, Qdrant collection `template_clauses_1`) — always Ollama, regardless of `LLM_PROVIDER`.
+- `LLM_PROVIDER ∈ {ollama, brev, openai-compatible, openai, anthropic, google}`. `openai-compatible` covers Groq/vLLM/LM Studio/OpenRouter via `GROQ_API_KEY`/`GROQ_MODEL`/`GROQ_BASE_URL` (both it and `brev` build `agno.models.openai.like.OpenAILike`, not `OpenAIChat` — `OpenAIChat` maps `system` to `developer`, which non-OpenAI chat templates don't expect).
+- **NVIDIA Brev (recommended primary backend, FR-AI-11/12):** one GPU instance we control, serving Qwen3.8-27B-FP8 through vLLM behind an OpenAI-compatible API, reached via `brev port-forward` (`BREV_LLM_BASE_URL`, default the tunnel at `host.docker.internal:8001/v1`). Every `Agent(...)` call site spreads `services.llm.agent_model_kwargs(role, reasoning)` instead of passing `model=` directly — this wires agno's native `FallbackConfig` so a Brev failure automatically retries on local Ollama (`LLM_FALLBACK_PROVIDER`, default `ollama`; `none` disables it) and logs the switch. A cached, TTL'd `GET /v1/models` probe skips straight to Ollama when Brev is already known down, instead of paying a connect timeout per call.
+  - **Per-call reasoning:** each call site passes its own `LLM_REASONING_{EXTRACTION,CLASSIFIER,SUGGESTIONS,COMPLIANCE,REGENERATION}` (`off|low|medium|xhigh`) — sent as `chat_template_kwargs` to Qwen3.8. Ignored by Ollama (always `think: False`). Reasoning content (`reasoning_content`) is never stored or shown as a finding — only its presence is logged.
+  - **Lifecycle:** `make brev-env/-up/-tunnel/-status/-smoke/-logs/-down` (`scripts/brev.sh`, `scripts/brev/startup.sh`) — GPU profiles `a6000`/`a100`/`h100` (`BREV_PROFILE`, never multi-GPU or >$3.30/hr, NFR-11), an idle/max-uptime watchdog on the instance (`BREV_IDLE_MINUTES`/`BREV_MAX_HOURS`), and a local spend ledger (`.brev-ledger.json`, gitignored) checked against `BREV_BUDGET_USD`.
 - Env settings:
-  - `OLLAMA_MODEL`: extraction and compliance. Default `qwen3:14b`.
-  - `SUGGESTIONS_OLLAMA_MODEL`: suggestions and the classifier. Default `qwen2.5:7b`.
+  - `OLLAMA_MODEL`: extraction and compliance (Ollama). Default `qwen3:14b`.
+  - `SUGGESTIONS_OLLAMA_MODEL`: suggestions and the classifier (Ollama). Default `qwen2.5:7b`.
   - `OLLAMA_EMBED_MODEL`: default `nomic-embed-text`.
   - `OLLAMA_BASE_URL`: default is the host's Ollama at `host.docker.internal:11434`. Point it at a remote GPU box, or at `https://ollama.com` plus `OLLAMA_API_KEY` for Ollama Cloud.
+  - `BREV_LLM_MODEL`/`BREV_LLM_BASE_URL`/`BREV_LLM_API_KEY`/`BREV_LLM_TIMEOUT`: the Brev vLLM endpoint. Never log or print `BREV_LLM_API_KEY`.
 - A raw/failed/timed-out agent call raises `LLMUnavailable`/`LLMTimeout`/`LLMInvalidOutput` (`app/exceptions.py`, FR-AI-04) — use `services.llm.classify_llm_error(e)` to map a caught exception to one of these rather than swallowing it.
-- `GET /health/llm` (`api/health.py`) reports provider/model/embed-model reachability plus Qdrant (FR-AI-05).
-- Streaming suggestions (`/suggestions/generate/stream`) still requires `LLM_PROVIDER=ollama` — it talks to the raw `ollama` client directly for NDJSON, bypassing the factory.
+- `GET /health/llm` (`api/health.py`) reports `provider`, `primary`/`fallback`/`active` reachability (never a key), plus the legacy `model`/`embed_model`/`llm`/`qdrant` fields (FR-AI-05).
+- Streaming suggestions (`/suggestions/generate/stream`) works with `LLM_PROVIDER ∈ {ollama, brev, openai-compatible}` — Ollama via the raw `ollama` client, the other two via `openai.AsyncOpenAI(stream=True)`, both feeding the same NDJSON line parser. A connection failure before the first token falls back to Ollama; a failure after tokens were already sent yields a `StreamedError` instead.
 - OCR for scans is hosted NVIDIA NIM (`NVIDIA_NIM_API_KEY`).
 
 ## Conventions

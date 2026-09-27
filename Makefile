@@ -12,7 +12,8 @@ s ?=
         backfill-stage-state \
         prod prod-down prod-logs \
         check check-backend check-frontend lint format test \
-        clean nuke setup-llm check-llm
+        clean nuke setup-llm check-llm \
+        brev-env brev-use brev-up brev-tunnel brev-status brev-smoke brev-logs brev-down
 
 help: ## Show this help
 	@awk 'BEGIN{FS=":.*## "} /^##@/{printf "\n\033[1m%s\033[0m\n",substr($$0,5)} /^[a-zA-Z_-]+:.*## /{printf "  \033[36m%-15s\033[0m %s\n",$$1,$$2}' $(MAKEFILE_LIST)
@@ -29,10 +30,12 @@ setup-lite: ## First-time setup WITHOUT a local LLM (light laptops): .env, deps,
 	@$(MAKE) --no-print-directory install
 	$(DC) pull --ignore-buildable --quiet
 	$(DC) build
+	@EMBED_ONLY=1 ./scripts/llm.sh setup
 	@SKIP_LLM=1 ./scripts/doctor.sh
 	@echo ""
 	@echo "Lite setup done — run 'make up'. Everything works except AI features (treatment, compliance, suggestions, policy indexing)."
 	@echo "To enable them without a local model, set OLLAMA_BASE_URL in .env to a teammate's/GPU host Ollama (http://<ip>:11434)."
+	@echo "Or run 'make brev-env && make brev-tunnel' for AI features via the shared NVIDIA Brev instance."
 
 install: ## Install backend (uv) + frontend (pnpm) deps on the host (editor/CI parity)
 	cd backend && uv sync --extra dev
@@ -113,6 +116,31 @@ format: ## Format backend with ruff
 
 test: ## Backend unit + integration tests (starts a disposable MongoDB; no LLM needed)
 	@./scripts/test.sh -q
+
+##@ NVIDIA Brev (primary LLM backend — see AGENTS.md "Model layer" and README)
+brev-env: ## Fill in local .env with the Brev keys (idempotent, never overwrites, never prints secrets)
+	@./scripts/brev.sh env
+
+brev-use: ## Switch LLM_PROVIDER in .env and recreate backend/worker: make brev-use p=brev|ollama
+	@./scripts/brev.sh use $(p)
+
+brev-up: ## Provision (or reuse) the vLLM GPU instance + tunnel + idle guard. BREV_PROFILE=a6000|a100|h100
+	@./scripts/brev.sh up
+
+brev-tunnel: ## Open the SSH tunnel to the instance (host :8001 -> instance :8000)
+	@./scripts/brev.sh tunnel
+
+brev-status: ## Instance, uptime, $/hr, ledger total vs budget, /v1/models + /metrics
+	@./scripts/brev.sh status
+
+brev-smoke: ## Live API checks + feature/accuracy eval against the running stack (spends credits; not CI)
+	@./scripts/brev.sh smoke
+
+brev-logs: ## Tail the vLLM container logs on the instance
+	@./scripts/brev.sh logs
+
+brev-down: ## Delete the instance (asks first), stop tunnel + guard, record cost in the local ledger
+	@./scripts/brev.sh down
 
 ##@ Cleanup
 clean: ## Remove build artifacts and caches (keeps containers and data)
