@@ -106,7 +106,7 @@ scripts/        check.sh (CI), doctor.sh, llm.sh
 2. Branch `<type>/<issue>-<slug>`. Commit one-line [Conventional Commits](https://www.conventionalcommits.org/), e.g. `fix(ai): … (#27)`.
 3. Run `make check` before pushing. Open a PR to `main` with `Closes #n` and the PRD IDs you implement.
 
-**With an AI agent:** any agent that reads `AGENTS.md` works. Run `/implement-issue <n>` in Claude Code. Other agents can follow `.agents/commands/implement-issue.md` directly ("follow .agents/commands/implement-issue.md for issue 27"). It reads the PRD and the issue, branches, implements in small commits, and opens the PR. Then `/review-pr <pr>` checks it against the issue, pushes one-line fix commits for any small gaps to the PR branch, and stops. Once you've checked CI is green, `/review-pr <pr> merge` merges it and cleans up the PR, issue and branches. To restore or refresh the shared skills, run `npx skills experimental_install`.
+**With an AI agent:** any agent that reads `AGENTS.md` works. Run `/implement-issue <n>` in Claude Code. Other agents can follow `.agents/commands/implement-issue.md` directly ("follow .agents/commands/implement-issue.md for issue 27"). It reads the PRD and the issue, branches, implements in small commits, and opens the PR. Then `/review-pr <pr>` checks it against the issue, pushes one-line fix commits for any small gaps to the PR branch, and waits for CI. Once CI is green, it merges and cleans up the PR, issue and branches. To restore or refresh the shared skills, run `npx skills experimental_install`.
 
 ## Security
 
