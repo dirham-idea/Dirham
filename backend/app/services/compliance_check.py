@@ -343,7 +343,7 @@ Return JSON strictly in the format defined by your instructions.
         if not raw_output or "unable to check" in raw_output.lower():
             # The model explicitly declined to answer — that's not the same
             # as "fully compliant" (NFR-01): no analysis actually happened.
-            logger.warning(f"[{agent.name}] returned no usable output for contract {contract_id}")
+            logger.warning(f"[{agent.name}] model={agent.model.id} returned no usable output for contract {contract_id}")
             return {"findings": [], "compliance_score": None, "error": "Agent returned no usable output"}
 
         if raw_output.startswith("```"):
@@ -352,11 +352,11 @@ Return JSON strictly in the format defined by your instructions.
             raw_output = raw_output.strip()
 
         data = json.loads(raw_output)
-        logger.info(f"[{agent.name}] completed in {time.monotonic() - started:.1f}s for contract {contract_id}")
+        logger.info(f"[{agent.name}] model={agent.model.id} completed in {time.monotonic() - started:.1f}s for contract {contract_id}")
         return data
 
     except Exception as e:
-        logger.error(f"[{agent.name}] failed after {time.monotonic() - started:.1f}s for contract {contract_id}: {e}")
+        logger.error(f"[{agent.name}] model={agent.model.id} failed after {time.monotonic() - started:.1f}s for contract {contract_id}: {e}")
         # NFR-01: a broken/timed-out agent must never look like a passing
         # (compliance_score=1.0) or empty-but-clean check. compliance_score
         # is None here specifically so check_compliance() can tell "ran and
@@ -440,6 +440,16 @@ def check_compliance(
     scores = []
 
     policy_context = _resolve_policy_context(policy_ids, clauses) if policy_ids else None
+    if policy_ids and not policy_context:
+        # The user explicitly scoped this check to specific policies, but
+        # retrieval came back with nothing (either those policies have no
+        # indexed clauses, or Qdrant/the embedding lookup failed). Silently
+        # falling through would run the agents with with_knowledge=False and
+        # no policy context injected — i.e. checking against nothing while
+        # claiming to check against the selected policies (D-1).
+        raise LLMUnavailable(
+            f"No policy clauses found for the {len(policy_ids)} selected polic{'y' if len(policy_ids) == 1 else 'ies'} — cannot run a policy-scoped compliance check."
+        )
 
     # External review agent (live DuckDuckGo web search) is temporarily
     # disabled — it's the slowest and least reliable of the three (network
@@ -564,9 +574,13 @@ def check_compliance(
         recommendation = "REVIEW_REQUIRED"
 
     if failed_checks:
-        # NFR-01: a partial result must say so, not present a clean score as
-        # if every check ran. Full "mark stale / re-run on demand" UX is #25.
+        # NFR-01: a partial result must say so, and must not be eligible for
+        # approval — a clean score from the agents that DID run must never
+        # let a check that never actually ran on some agents' turf get
+        # waved through as APPROVE. Full "mark stale / re-run on demand" UX
+        # is #25; this just keeps the recommendation honest in the meantime.
         summary += f" NOTE: {len(failed_checks)} check(s) failed to run and are excluded from this score: {'; '.join(failed_checks)}."
+        recommendation = "REVIEW_REQUIRED"
 
     # Required actions only
     required_actions = [f.title for f in findings_objects if f.severity in [Severity.CRITICAL, Severity.HIGH]]

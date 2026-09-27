@@ -4,6 +4,9 @@ the agent boundary — no Ollama call, per AGENTS.md."""
 
 from unittest.mock import MagicMock
 
+import pytest
+
+from app.exceptions import LLMUnavailable
 from app.services import compliance_check as cc
 
 
@@ -67,3 +70,16 @@ def test_check_compliance_excludes_failed_agent_from_score(monkeypatch):
     assert result.agents_used == [cc.AnalysisSource.COMPLIANCE_AGENT]
     assert len(result.failed_checks) == 1
     assert "boom" in result.failed_checks[0]
+    # A partial result must never be eligible for approval, even though the
+    # successful agent alone scored well above the 0.9 APPROVE threshold.
+    assert result.recommendation == "REVIEW_REQUIRED"
+
+
+def test_check_compliance_raises_when_selected_policy_context_is_empty(monkeypatch):
+    # policy_ids given, but retrieval found nothing — running the agents
+    # anyway would silently check against no policies at all (D-1).
+    monkeypatch.setattr(cc, "_resolve_policy_context", lambda policy_ids, clauses: "")
+
+    clauses = [cc.ClauseWithCompliance(clause_id="1", text="Some clause text", level=0)]
+    with pytest.raises(LLMUnavailable):
+        cc.check_compliance(clauses=clauses, contract_id="c1", policy_ids=["policy-1"])
