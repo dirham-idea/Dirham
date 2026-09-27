@@ -20,6 +20,7 @@ brev_scripts() {
   echo "▶ brev scripts: syntax only (CI never creates instances or calls an LLM)"
   bash -n "$ROOT/scripts/brev.sh"
   bash -n "$ROOT/scripts/brev/startup.sh"
+  python3 -m py_compile "$ROOT/scripts/brev/api_smoke.py"
   echo "  syntax OK"
 }
 

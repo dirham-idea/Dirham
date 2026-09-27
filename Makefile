@@ -13,7 +13,7 @@ s ?=
         prod prod-down prod-logs \
         check check-backend check-frontend lint format test \
         clean nuke setup-llm check-llm \
-        brev-env brev-up brev-tunnel brev-status brev-smoke brev-logs brev-down
+        brev-env brev-use brev-up brev-tunnel brev-status brev-smoke brev-logs brev-down
 
 help: ## Show this help
 	@awk 'BEGIN{FS=":.*## "} /^##@/{printf "\n\033[1m%s\033[0m\n",substr($$0,5)} /^[a-zA-Z_-]+:.*## /{printf "  \033[36m%-15s\033[0m %s\n",$$1,$$2}' $(MAKEFILE_LIST)
@@ -121,7 +121,10 @@ test: ## Backend unit + integration tests (starts a disposable MongoDB; no LLM n
 brev-env: ## Fill in local .env with the Brev keys (idempotent, never overwrites, never prints secrets)
 	@./scripts/brev.sh env
 
-brev-up: ## Provision (or reuse) the shared vLLM GPU instance. BREV_PROFILE=a6000|a100|h100
+brev-use: ## Switch LLM_PROVIDER in .env and recreate backend/worker: make brev-use p=brev|ollama
+	@./scripts/brev.sh use $(p)
+
+brev-up: ## Provision (or reuse) the vLLM GPU instance + tunnel + idle guard. BREV_PROFILE=a6000|a100|h100
 	@./scripts/brev.sh up
 
 brev-tunnel: ## Open the SSH tunnel to the instance (host :8001 -> instance :8000)
@@ -130,13 +133,13 @@ brev-tunnel: ## Open the SSH tunnel to the instance (host :8001 -> instance :800
 brev-status: ## Instance, uptime, $/hr, ledger total vs budget, /v1/models + /metrics
 	@./scripts/brev.sh status
 
-brev-smoke: ## Reachability/auth smoke test against the running instance (not part of CI)
+brev-smoke: ## Live API checks + feature/accuracy eval against the running stack (spends credits; not CI)
 	@./scripts/brev.sh smoke
 
 brev-logs: ## Tail the vLLM container logs on the instance
 	@./scripts/brev.sh logs
 
-brev-down: ## Delete the instance (asks first) and record cost in the local ledger
+brev-down: ## Delete the instance (asks first), stop tunnel + guard, record cost in the local ledger
 	@./scripts/brev.sh down
 
 ##@ Cleanup
