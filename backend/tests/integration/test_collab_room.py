@@ -32,6 +32,20 @@ from app.api.collab import router as collab_router
 from app.models.documentUploaded import ContractDocument
 from app.models.organization import Membership, Organization, Role
 from app.services.collab import ContractCollabServer, _store_for, get_collab_server
+from app.services.collab_broadcast import NullBroadcaster
+
+
+@pytest.fixture(autouse=True)
+def _no_real_nats(monkeypatch):
+    """This suite is about single-room management logic, not cross-replica
+    broadcast (#86, tests/integration/test_collab_broadcast.py) — and per
+    AGENTS.md, nothing here talks to NATS. `ContractCollabServer`'s default
+    broadcaster is real NATS, so every construction below (including via
+    the module-level get_collab_server() singleton) is redirected to a
+    no-op one, and the singleton is reset so each test gets a fresh server
+    built against it, not a real-NATS one some earlier test constructed."""
+    monkeypatch.setattr("app.services.collab.NatsBroadcaster", NullBroadcaster)
+    monkeypatch.setattr("app.services.collab._collab_server", None)
 
 
 class FakeChannel:
