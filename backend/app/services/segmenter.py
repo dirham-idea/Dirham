@@ -5,7 +5,7 @@ from typing import List, Optional
 from pydantic import BaseModel, Field
 from agno.agent import Agent
 from app.config import settings
-from app.services.llm import agent_model_kwargs, classify_llm_error
+from app.services.llm import agent_model_kwargs, classify_llm_error, structured_content
 from app.logger import logger
 
 
@@ -83,7 +83,7 @@ def extract_clauses(contract_text: str) -> ClauseExtractionResult:
         logger.error(f"[ClauseExtractor] model={agent.model.id} failed after {time.monotonic() - started:.1f}s: {e}")
         raise classify_llm_error(e) from e
     logger.info(f"[ClauseExtractor] model={agent.model.id} completed in {time.monotonic() - started:.1f}s")
-    return response.content
+    return structured_content(response, ClauseExtractionResult, "ClauseExtractor")
 
 
 class CategoryResult(BaseModel):
@@ -126,4 +126,4 @@ def classify_category(contract_text: str) -> ContractCategory:
         logger.error(f"[ContractCategorizer] model={agent.model.id} failed after {time.monotonic() - started:.1f}s: {e}")
         raise classify_llm_error(e) from e
     logger.info(f"[ContractCategorizer] model={agent.model.id} completed in {time.monotonic() - started:.1f}s")
-    return response.content.category
+    return structured_content(response, CategoryResult, "ContractCategorizer").category

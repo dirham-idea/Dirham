@@ -157,3 +157,37 @@ class TestAgentModelKwargs:
         clock["t"] = 31
         assert llm_service._probe_brev_reachable() is True
         assert calls["n"] == 2  # TTL expired, probed again
+
+
+def test_structured_content_returns_the_parsed_schema():
+    from types import SimpleNamespace
+
+    from pydantic import BaseModel
+
+    from app.services.llm import structured_content
+
+    class Result(BaseModel):
+        value: int
+
+    parsed = Result(value=1)
+    assert structured_content(SimpleNamespace(content=parsed), Result, "Agent") is parsed
+
+
+def test_structured_content_raises_typed_error_on_unparsed_text():
+    # agno returns the raw string when output doesn't parse into the schema;
+    # it used to crash later as "'str' object has no attribute 'clauses'".
+    from types import SimpleNamespace
+
+    import pytest
+    from pydantic import BaseModel
+
+    from app.exceptions import LLMInvalidOutput
+    from app.services.llm import structured_content
+
+    class Result(BaseModel):
+        value: int
+
+    with pytest.raises(LLMInvalidOutput):
+        structured_content(SimpleNamespace(content='{"value": '), Result, "Agent")
+    with pytest.raises(LLMInvalidOutput):
+        structured_content(SimpleNamespace(content=None), Result, "Agent")

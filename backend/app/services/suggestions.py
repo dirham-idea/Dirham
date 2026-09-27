@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field, ValidationError
 from app.config import settings
 from app.exceptions import LLMUnavailable
 from app.logger import logger
-from app.services.llm import agent_model_kwargs, classify_llm_error, reasoning_sampling
+from app.services.llm import agent_model_kwargs, classify_llm_error, reasoning_sampling, structured_content
 
 
 class SuggestionTag(BaseModel):
@@ -169,10 +169,9 @@ def generate_suggestions(content: str, query: Optional[str] = None) -> Suggestio
         raise classify_llm_error(e) from e
     logger.info(f"[ClauseSuggestionsAgent] model={agent.model.id} completed in {time.monotonic() - started:.1f}s")
 
-    # output_schema=SuggestionsResponse means agno already validated and
-    # parsed this via schema-constrained generation — no manual
-    # json.loads/markdown-stripping needed.
-    result: SuggestionsResponse = response.content
+    # output_schema=SuggestionsResponse: agno parses schema-constrained
+    # output, but hands back raw text if it doesn't parse — never trust it.
+    result: SuggestionsResponse = structured_content(response, SuggestionsResponse, "ClauseSuggestionsAgent")
     if not query and result.paragraph:
         # The model sometimes fills `paragraph` unprompted even when no
         # query was asked — observed as outright hallucinated, off-topic

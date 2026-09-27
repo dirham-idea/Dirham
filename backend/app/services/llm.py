@@ -186,6 +186,19 @@ def agent_model_kwargs(role: Role = "primary", reasoning: Reasoning = "off") -> 
     return {"model": model}
 
 
+def structured_content(response: Any, schema: type, agent_name: str) -> Any:
+    """agno returns the raw text instead of a `schema` instance when the
+    model's output doesn't parse into `output_schema` (truncated or
+    malformed JSON). Callers used to pass that string on, and it crashed
+    later as "'str' object has no attribute 'clauses'" — raise the typed
+    error here instead (FR-AI-04, NFR-01)."""
+    content = getattr(response, "content", None)
+    if isinstance(content, schema):
+        return content
+    logger.error(f"[{agent_name}] output did not match {schema.__name__} (got {type(content).__name__})")
+    raise LLMInvalidOutput(f"{agent_name} returned output that doesn't match {schema.__name__}")
+
+
 def classify_llm_error(exc: Exception) -> HTTPBaseException:
     """Map a raw exception from an agent/client call to a typed LLM error
     (FR-AI-04) instead of letting callers swallow it into a fake result."""

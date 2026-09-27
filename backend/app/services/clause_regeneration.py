@@ -12,7 +12,7 @@ from app.config import settings
 from app.logger import logger
 from app.models.documentUploaded import ContractDocument
 from app.services.compliance_check import ClauseWithCompliance, _resolve_policy_context
-from app.services.llm import agent_model_kwargs, classify_llm_error
+from app.services.llm import agent_model_kwargs, classify_llm_error, structured_content
 
 
 class ClauseRegenerationResult(BaseModel):
@@ -114,7 +114,7 @@ def regenerate_clause(contract: ContractDocument, clause_id: str) -> ClauseRegen
         raise classify_llm_error(e) from e
     logger.info(f"[ClauseRegenerationAgent] model={agent.model.id} completed in {time.monotonic() - started:.1f}s")
 
-    result: ClauseRegenerationResult = response.content
+    result: ClauseRegenerationResult = structured_content(response, ClauseRegenerationResult, "ClauseRegenerationAgent")
 
     # Only echo back finding IDs that were actually given to the model —
     # never trust it not to invent one (FR-AI-07's "return only finding IDs
