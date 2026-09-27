@@ -186,6 +186,12 @@ def agent_model_kwargs(role: Role = "primary", reasoning: Reasoning = "off") -> 
     return {"model": model}
 
 
+def llm_call_timeout() -> int:
+    """Per-call ceiling for the active provider — Brev's thinking calls get
+    their own, longer BREV_LLM_TIMEOUT; everything else uses LLM_TIMEOUT."""
+    return settings.BREV_LLM_TIMEOUT if settings.LLM_PROVIDER.lower() == "brev" else settings.LLM_TIMEOUT
+
+
 def structured_content(response: Any, schema: type, agent_name: str) -> Any:
     """agno returns the raw text instead of a `schema` instance when the
     model's output doesn't parse into `output_schema` (truncated or

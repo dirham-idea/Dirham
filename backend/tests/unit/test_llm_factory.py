@@ -191,3 +191,15 @@ def test_structured_content_raises_typed_error_on_unparsed_text():
         structured_content(SimpleNamespace(content='{"value": '), Result, "Agent")
     with pytest.raises(LLMInvalidOutput):
         structured_content(SimpleNamespace(content=None), Result, "Agent")
+
+
+def test_llm_call_timeout_uses_brev_ceiling_only_for_brev(monkeypatch):
+    from app.config import settings
+    from app.services.llm import llm_call_timeout
+
+    monkeypatch.setattr(settings, "BREV_LLM_TIMEOUT", 300)
+    monkeypatch.setattr(settings, "LLM_TIMEOUT", 150)
+    monkeypatch.setattr(settings, "LLM_PROVIDER", "brev")
+    assert llm_call_timeout() == 300
+    monkeypatch.setattr(settings, "LLM_PROVIDER", "ollama")
+    assert llm_call_timeout() == 150
