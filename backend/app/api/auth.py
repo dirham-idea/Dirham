@@ -14,7 +14,8 @@ from app.services.auth_service import (
     hash_password,
     verify_password,
 )
-from app.services.organizations import accept_pending_invites_for_email
+from app.services.activity import log_activity
+from app.services.organizations import accept_pending_invites_for_email, get_or_create_personal_org
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
 
@@ -88,6 +89,16 @@ async def login(payload: LoginRequest, response: Response):
         raise InvalidCredentials()
 
     _set_auth_cookies(response, str(user.id))
+
+    org = await get_or_create_personal_org(str(user.id), user.full_name)
+    await log_activity(
+        org_id=str(org.id),
+        actor_id=str(user.id),
+        action_type="auth.login",
+        target_type="user",
+        target_id=str(user.id),
+        metadata={},
+    )
     return _to_user_response(user)
 
 

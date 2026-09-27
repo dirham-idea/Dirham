@@ -6,6 +6,7 @@ from pydantic import BaseModel
 from app.deps.deps import get_current_user
 from app.models.organization import Role
 from app.models.user import User
+from app.services.activity import log_activity
 from app.services.organizations import get_or_create_personal_org, get_user_role_in_org
 from app.services.settings import (
     UNSET,
@@ -54,6 +55,16 @@ async def patch_my_settings(
     settings = await update_user_settings(
         str(user.id), language=payload.language, timezone=payload.timezone
     )
+
+    org = await get_or_create_personal_org(str(user.id), user.full_name)
+    await log_activity(
+        org_id=str(org.id),
+        actor_id=str(user.id),
+        action_type="settings.user_updated",
+        target_type="user",
+        target_id=str(user.id),
+        metadata=payload.model_dump(exclude_unset=True),
+    )
     return _user_settings_response(settings)
 
 
@@ -82,5 +93,14 @@ async def patch_my_org_settings(
         default_policy_id=fields.get("default_policy_id", UNSET),
         approval_workflow=fields.get("approval_workflow"),
         retention_days=fields.get("retention_days"),
+    )
+
+    await log_activity(
+        org_id=str(org.id),
+        actor_id=str(user.id),
+        action_type="settings.org_updated",
+        target_type="organization",
+        target_id=str(org.id),
+        metadata=fields,
     )
     return _org_settings_response(settings)
