@@ -192,6 +192,17 @@ class Settings(BaseSettings):
     ZR_EXPRESS_KEY: Optional[str] = None
     GOOGLE_EMBEDDING_API_KEY: Optional[str] = None
     EMBEDDING_MODEL:str="gemini-embedding-001"
+    # --- Integrations (FR-INT, #20) --------------------------------------
+    # Fernet key encrypting integration secrets (webhook signing secrets,
+    # HubSpot OAuth tokens) at rest. If unset, a random key is generated at
+    # process startup (services/integrations/crypto.py) — fine for dev, but
+    # it means stored credentials become undecryptable after a restart, so
+    # production must set a real one: `python -c "from cryptography.fernet
+    # import Fernet; print(Fernet.generate_key().decode())"`.
+    INTEGRATION_ENCRYPTION_KEY: Optional[str] = None
+    HUBSPOT_CLIENT_ID: Optional[str] = None
+    HUBSPOT_CLIENT_SECRET: Optional[str] = None
+    HUBSPOT_REDIRECT_URI: str = "http://localhost:8000/integrations/hubspot/callback"
     model_config = SettingsConfigDict(
         case_sensitive=True,
         extra="allow",

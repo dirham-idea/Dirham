@@ -92,8 +92,16 @@ class ContractRepository:
         # send a version (e.g. older/other callers of this method), rather
         # than treating "no version" as itself a conflict.
         if expected_version is not None and contract.version != expected_version:
+            # #81: carries the actual current content (not just the version
+            # number) so the frontend can offer a real Keep mine/Keep theirs
+            # choice instead of a bare "reload and lose your draft" banner.
             raise ContractVersionConflict(
-                extra_details={"current_version": contract.version}
+                extra_details={
+                    "current_version": contract.version,
+                    "current_content": contract.content,
+                    "current_name": contract.file_name,
+                    "current_category": contract.category,
+                }
             )
 
         # FR-COMP-06: a raw content edit can change what clauses even exist,

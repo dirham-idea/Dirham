@@ -160,12 +160,21 @@ export interface StageState {
   policy_ids?: string[] | null;
 }
 
+// FR-SIGN-01: only present once the contract is `signed`; immutable once set.
+export interface ContractSignature {
+  image_key: string;
+  signer_id: string;
+  signer_name: string;
+  signed_at: string;
+}
+
 export interface ContractDocument {
   _id: string;
   file_name: string;
   file_id: string;
   created_by?: string;
   category?: string;
+  signature?: ContractSignature | null;
   content?: string;
   status: ContractStatus;
   created_at: string;
@@ -341,12 +350,20 @@ export const contractActions = {
   async updateContractStatus(
     id: string,
     status: ContractStatus,
-    expected_version?: number
+    expected_version?: number,
+    signature_image?: string
   ): Promise<ContractDocument> {
     return api.put<ContractDocument>(`/contract/${id}/status`, {
       new_status: status,
       expected_version,
+      signature_image,
     });
+  },
+
+  // FR-SIGN-02: a real, paginated PDF — the signature block is included
+  // automatically server-side once the contract is signed.
+  async exportPdf(id: string): Promise<Blob> {
+    return api.getBlob(`/contract/${id}/export.pdf`);
   },
 
   // Update contract (content, name, and/or category)

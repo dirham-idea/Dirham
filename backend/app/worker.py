@@ -22,6 +22,7 @@ from qdrant_client import AsyncQdrantClient
 from app.config import settings
 from app.minio import init_minio_client
 from app.models.documentUploaded import ContractDocument
+from app.models.integrations import Integration, IntegrationSyncLog
 from app.models.job import ProcessingJob
 from app.models.notification import Notification, NotificationPreferences
 from app.models.organization import Invite, Membership, Organization
@@ -73,6 +74,8 @@ async def init_db() -> None:
             Organization,
             Membership,
             Invite,
+            Integration,
+            IntegrationSyncLog,
         ],
     )
 
