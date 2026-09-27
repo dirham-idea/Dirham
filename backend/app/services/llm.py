@@ -3,11 +3,13 @@ Ollama(...)/OpenAIChat(...)/etc. directly — route through get_model()
 so LLM_PROVIDER is actually honored (PRD FR-AI-02, #27)."""
 
 import asyncio
-from typing import Literal
+import time
+from typing import Any, Literal
 
 import httpx
 from agno.models.anthropic import Claude
 from agno.models.base import Model
+from agno.models.fallback import FallbackConfig
 from agno.models.google import Gemini
 from agno.models.ollama import Ollama
 from agno.models.openai.like import OpenAILike
@@ -15,6 +17,11 @@ from agno.models.openai import OpenAIChat
 
 from app.config import settings
 from app.exceptions import HTTPBaseException, LLMInvalidOutput, LLMTimeout, LLMUnavailable
+from app.logger import logger
+
+# Swapped out in tests so the probe TTL can be exercised without real time
+# passing.
+_now = time.monotonic
 
 # "primary" = heavier model (extraction, compliance); "fast" = lighter,
 # latency-sensitive model (suggestions, classification). Only Ollama
@@ -116,6 +123,67 @@ def get_model(role: Role = "primary", reasoning: Reasoning = "off") -> Model:
         return Gemini(id=settings.GOOGLE_MODEL, api_key=settings.GOOGLE_API_KEY, timeout=settings.LLM_TIMEOUT)
 
     raise LLMUnavailable(f"Unsupported LLM_PROVIDER '{provider}'")
+
+
+# Cached across calls so a known-down Brev doesn't pay a fresh connect
+# timeout on every single agent call — refreshed every BREV_HEALTH_PROBE_TTL
+# seconds (FR-AI-11).
+_brev_probe_cache: dict[str, Any] = {"reachable": None, "checked_at": 0.0}
+
+
+def _probe_brev_reachable() -> bool:
+    cached, checked_at = _brev_probe_cache["reachable"], _brev_probe_cache["checked_at"]
+    if cached is not None and _now() - checked_at < settings.BREV_HEALTH_PROBE_TTL:
+        return cached
+
+    reachable = False
+    if settings.BREV_LLM_BASE_URL:
+        try:
+            resp = httpx.get(f"{settings.BREV_LLM_BASE_URL}/models", timeout=2.0)
+            # Any HTTP response (even 401 with no/bad key) means the server
+            # itself is up — only a connection failure means "unreachable".
+            reachable = resp.status_code < 500
+        except Exception:
+            reachable = False
+
+    _brev_probe_cache["reachable"] = reachable
+    _brev_probe_cache["checked_at"] = _now()
+    return reachable
+
+
+def _log_fallback_switch(primary_model_id: str, fallback_model_id: str, error: Exception) -> None:
+    logger.warning(
+        f"[llm] falling back from '{primary_model_id}' to '{fallback_model_id}' after error: {error}"
+    )
+
+
+def agent_model_kwargs(role: Role = "primary", reasoning: Reasoning = "off") -> dict:
+    """
+    Every Agent(...) call site spreads this in (`**agent_model_kwargs(...)`)
+    instead of passing `model=get_model(...)` directly, so automatic
+    fallback (FR-AI-11) is applied uniformly rather than per call site.
+
+    When LLM_PROVIDER=brev and a cached probe already knows Brev is down,
+    skips straight to Ollama as the primary model (no fallback_config
+    needed — there's nothing left to fall back from) instead of paying a
+    per-call connect timeout against a Brev that's already known dead.
+    """
+    provider = settings.LLM_PROVIDER.lower()
+    fallback_provider = settings.LLM_FALLBACK_PROVIDER.lower()
+
+    if provider == "brev" and fallback_provider == "ollama" and not _probe_brev_reachable():
+        logger.warning("[llm] Brev reachability probe failed — using Ollama directly for this call")
+        return {"model": _ollama_model(role)}
+
+    model = get_model(role, reasoning)
+
+    if fallback_provider == "ollama" and provider != "ollama":
+        return {
+            "model": model,
+            "fallback_config": FallbackConfig(on_error=[_ollama_model(role)], callback=_log_fallback_switch),
+        }
+
+    return {"model": model}
 
 
 def classify_llm_error(exc: Exception) -> HTTPBaseException:
