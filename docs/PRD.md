@@ -177,8 +177,9 @@ Agents must **not** build these unless this section is changed first:
 | FR-AI-05 | THE SYSTEM SHALL expose `GET /health/llm` (provider, model, embed model, reachability, Qdrant). The UI SHALL disable AI actions, with an explanation, while it is unhealthy. | ✅ | #27 |
 | FR-AI-06 | THE SYSTEM SHALL apply the same timeout and `think: False` hardening to the segmenter as to the other agents. | ✅ | #27 |
 | FR-AI-07 | WHEN a user regenerates a clause THE SYSTEM SHALL show an old-vs-new diff with **Confirm & Save / Discard**, persist it only on confirm via `PATCH /contract/{id}/clauses/{clause_id}`, bump the version, log activity, and mark compliance stale. Discard SHALL NOT write anything. | 🔲 | #26 |
-| FR-AI-08 | The Copilot panel and the AI Chat page SHALL either call a real backend agent or be clearly labeled or hidden. They currently use local keyword heuristics with fake delays. | 🟡 | #26, Q-2 |
+| FR-AI-08 | The Copilot panel SHALL show only backend data: the clause's real findings (from `risks[].affected_clauses`) and backend-generated rewrites. No local heuristics, invented risk levels or fake progress delays (`lib/ai-copilot-engine.ts` removed). | 🔲 | #26 (D-12) |
 | FR-AI-09 | THE SYSTEM SHALL log per-agent latency, model and errors with structured logging, not `print()`. | ✅ | #27 |
+| FR-AI-10 | WHEN a user asks the AI Chat a question THE SYSTEM SHALL answer only from retrieved context (the selected contract's clauses, findings and selected policies, or else the caller's own policy library), stream the answer, and return server-built sources limited to clauses and policies that were actually retrieved and cited. WHEN the context doesn't cover the question THE SYSTEM SHALL say so. It SHALL NOT show invented sources or confidence scores, and SHALL enforce contract access (Viewer or higher). | 🔲 | #56 (D-12) |
 
 ### 8.6 Auth & onboarding — `FR-AUTH`
 
@@ -333,6 +334,7 @@ backend  (FastAPI · Beanie/Mongo · agno agents)                               
 | **D-9** | `run_compliance_check_job` (`services/jobs.py`) sets the business status to `APPROVED` when `recommendation == "APPROVE"` and score ≥ 0.9, so the AI alone approves contracts with no human decision. Since #27 a partial result (any agent failed) is forced to `REVIEW_REQUIRED`, so failed agents can no longer trigger it. | FR-PIPE-09, FR-COL-06, NFR-01 | #50 |
 | **D-10** | `PUT /contract/{id}` with new `content` keeps the old `clauses`, `risks` and `compliance_score`, so the UI shows analysis of text that no longer exists. | FR-COMP-06 | #26 |
 | **D-11** | Metrics, executive summary, recommendation and required actions are stored only in `ProcessingJob.result`, so after a reload the contract has just a score and findings. | FR-COMP-03 | #50 |
+| **D-12** | Fake AI surfaces. The AI Chat page (`routes/(app)/ai-chat.tsx`, `components/ai-chat/constants.ts`) returns canned keyword-matched answers after a fake 1.5 s delay, with **fabricated sources** ("AAOIFI Standard FAS 28", "Internal Shariah Policy") and **fabricated confidence** (95%, 98%). The Copilot panel's `analyzeClause()` (`lib/ai-copilot-engine.ts`) invents issues, risk levels and compliance gaps locally. | G-2, G-3, NFR-01, FR-AI-08, FR-AI-10 | #26 (Copilot), #56 (AI Chat) |
 | **D-7** | Dead code: `services/{classifier,compliance_with_prompt,consistency_checker,fabric}.py`, `repositories/{risk_repo,templates_repo}.py`, `api/risk.py` (not mounted), an empty `api/analytics.py`, and ~1000 vendored `backend/blockchain/fabric-samples` files. | Maintainability | Cleanup issue (Q-4) |
 
 ## 14. Roadmap & milestones
@@ -343,7 +345,7 @@ Order matters. Derham's value is *trustworthy* review, so the AI has to stop lyi
 |---|---|---|---|
 | **M1 Truthful AI** (P0) | FR-AI-02..06, FR-AI-09, FR-COMP-02 (D-1), FR-COMP-05, FR-EXT-05 | #27 ✅ · #53 | AI agents shipped in #27. Remaining: OCR failures must not become contract text (D-3, #53). |
 | **M2 Treatment lifecycle & tenancy** (P0) | FR-PIPE-06..10, FR-COMP-03 (D-8, D-9, D-11) | #50 (backend) → #51 (UI) | Cross-org access and AI auto-approval are critical. The detail page and dashboard need one truthful state. |
-| **M3 Safe clause edits** (P1) | FR-AI-07, FR-COMP-06 (D-10), FR-AI-08 | #26 | Mutating legal text without confirmation is a trust risk. |
+| **M3 Real AI assistance** (P1) | FR-AI-07, FR-AI-08, FR-COMP-06 (D-10), FR-AI-10 (D-12) | #26 → #56 | Both assistant surfaces show fake AI today (D-12), and legal text is changed without confirmation. #26 first: its grounding (findings plus policy retrieval, citation checks) is reused by #56. |
 | **M4 Detail page & settings** (P1) | FR-UI-*, FR-SET-03..04 | #24, #21 | Polish on top of truthful data. |
 | **M5 Audit trail** (P2) | FR-AUD-* | #47, #49, #48 | Builds on the activity hash chain (FR-COL-04). |
 | **M6 Integrations** (P3) | FR-INT-* | #20 | Webhooks first, since they unblock every CRM through Zapier or Make. |
@@ -366,7 +368,7 @@ These are measured after launch; they are not release gates.
 | ID | Question | Owner | Status |
 |---|---|---|---|
 | Q-1 | Which hosted provider do we support first behind `LLM_PROVIDER`: Groq (already in config) or an OpenAI-compatible endpoint in general? | Team | Open |
-| Q-2 | Copilot panel and AI Chat: wire them to the backend suggestions agent, or hide them until then? | Team | Open |
+| Q-2 | Copilot panel and AI Chat: wire them to the backend suggestions agent, or hide them until then? | Team | Resolved 2026-09-27: **option B**, make both real. The Copilot shows real findings and backend rewrites (#26); AI Chat becomes a contract- and policy-grounded assistant with verified citations (#56). |
 | Q-3 | Rule engine: wire it in as a deterministic pre-check that complements the LLM, or delete it? | Team | Open |
 | Q-4 | Delete the vendored `fabric-samples` and the dead services (D-7)? | Team | Open |
 | Q-5 | #28 had no written spec. Resolved: it is the UI rework of the contract detail and treatment flow, run on top of #50/#51 and tracked against FR-UI-*. | Issue author | Resolved 2026-09-27 |
@@ -389,7 +391,8 @@ These are measured after launch; they are not release gates.
 | #25 | closed, split into #50/#51 | FR-PIPE-05 |
 | #50 | open | FR-PIPE-06, FR-PIPE-09, FR-PIPE-10, FR-COMP-03, NFR-02, D-8, D-9, D-11 |
 | #51 | open | FR-PIPE-07, FR-PIPE-08 |
-| #26 | open | FR-AI-07, FR-COMP-06, FR-AI-08, D-10 |
+| #26 | open | FR-AI-07, FR-AI-08, FR-COMP-06, D-10, D-12 (Copilot) |
+| #56 | open | FR-AI-10, D-12 (AI Chat) |
 | #27 | closed (PR #52, #54) | FR-AI-02..06, FR-AI-09, FR-COMP-02/05, D-1, D-2, D-4, D-5 |
 | #53 | open | FR-EXT-05, NFR-01 (OCR path), D-3 |
 | #28 | closed | FR-UI-* (covered by #24) |
@@ -398,7 +401,7 @@ These are measured after launch; they are not release gates.
 
 | Date | Version | Change |
 |---|---|---|
-| 2026-09-27 | 2.3 | Synced with shipped work: #27 closed. M1 shipped for the AI agents: `get_model(role)` factory (FR-AI-02), stub connector and `/agno` removed (FR-AI-03), typed LLM errors (FR-AI-04), `GET /health/llm` and UI gating (FR-AI-05), segmenter hardening (FR-AI-06), structured logging (FR-AI-09). FR-COMP-02 (D-1) and FR-COMP-05 (D-2) marked shipped. OCR remainder (FR-EXT-05, D-3) moved to new issue #53. NFR-01 stays partial until #53 lands. D-9 reworded: partial results can't auto-approve anymore, but the AI still approves on its own (#50). |
+| 2026-09-27 | 2.3 | Synced with shipped work: #27 closed. M1 shipped for the AI agents: `get_model(role)` factory (FR-AI-02), stub connector and `/agno` removed (FR-AI-03), typed LLM errors (FR-AI-04), `GET /health/llm` and UI gating (FR-AI-05), segmenter hardening (FR-AI-06), structured logging (FR-AI-09). FR-COMP-02 (D-1) and FR-COMP-05 (D-2) marked shipped. OCR remainder (FR-EXT-05, D-3) moved to new issue #53. NFR-01 stays partial until #53 lands. D-9 reworded: partial results can't auto-approve anymore, but the AI still approves on its own (#50). Q-2 resolved (option B: make both AI surfaces real): FR-AI-08 rewritten for the Copilot (#26), new FR-AI-10 for AI Chat (#56), new defect D-12 (fabricated sources and confidence), M3 renamed "Real AI assistance". |
 | 2026-09-27 | 2.2 | Synced with the reorganized tracker: #25 → #50 (backend) and #51 (UI); #23 → #47/#48/#49; #19 and #28 closed. Critical issue bodies rewritten against this PRD. |
 | 2026-09-27 | 2.1 | Added verified defects D-8 (tenancy holes), D-9 (AI auto-approval), D-10 (stale analysis after a content edit) and D-11 (compliance summary not persisted). Added FR-PIPE-09/10 and NFR-10 (backend tests required, no LLM tests, no frontend tests). Marked NFR-02 and FR-COMP-03 partial. Resolved Q-5. |
 | 2026-09-27 | 2.0 | Restructured into an agent-ready PRD: stable requirement IDs, EARS acceptance criteria, status per requirement, traceability. Added verified defects D-1..D-7 and the roadmap M1–M7. Removed the claim that compliance currently uses the Qdrant policy library end to end (see D-1). |
