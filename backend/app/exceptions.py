@@ -201,6 +201,19 @@ class RateLimitExceeded(HTTPBaseException):
     code = status.HTTP_429_TOO_MANY_REQUESTS
     message = "Rate limit exceeded"
 
+# ==================== AI / LLM ERRORS ====================
+class LLMUnavailable(HTTPBaseException):
+    code = status.HTTP_502_BAD_GATEWAY
+    message = "The configured LLM provider is unreachable or misconfigured"
+
+class LLMTimeout(HTTPBaseException):
+    code = status.HTTP_504_GATEWAY_TIMEOUT
+    message = "The LLM did not respond in time"
+
+class LLMInvalidOutput(HTTPBaseException):
+    code = status.HTTP_502_BAD_GATEWAY
+    message = "The LLM returned output that could not be parsed"
+
 # ==================== MISC ERRORS ====================
 class NotImplemented(HTTPBaseException):
     code = status.HTTP_501_NOT_IMPLEMENTED
