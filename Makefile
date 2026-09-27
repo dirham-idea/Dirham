@@ -13,7 +13,8 @@ s ?=
         prod prod-down prod-logs \
         check check-backend check-frontend lint format test \
         clean nuke setup-llm check-llm \
-        brev-env brev-use brev-up brev-tunnel brev-status brev-smoke brev-logs brev-down
+        brev-env brev-use brev-up brev-tunnel brev-status brev-smoke brev-logs brev-down \
+        hermes-env hermes-up hermes-status hermes-logs hermes-down
 
 help: ## Show this help
 	@awk 'BEGIN{FS=":.*## "} /^##@/{printf "\n\033[1m%s\033[0m\n",substr($$0,5)} /^[a-zA-Z_-]+:.*## /{printf "  \033[36m%-15s\033[0m %s\n",$$1,$$2}' $(MAKEFILE_LIST)
@@ -141,6 +142,22 @@ brev-logs: ## Tail the vLLM container logs on the instance
 
 brev-down: ## Delete the instance (asks first), stop tunnel + guard, record cost in the local ledger
 	@./scripts/brev.sh down
+
+##@ Real AI Legal Assistant (Hermes Agent + MCP bridge — see AGENTS.md "AI Chat")
+hermes-env: ## Fill in local .env with the Hermes keys (idempotent, never overwrites, never prints secrets)
+	@./scripts/hermes.sh env
+
+hermes-up: ## Render Hermes's config.yaml (matching this repo's LLM_PROVIDER) and start the hermes service
+	@./scripts/hermes.sh up
+
+hermes-status: ## Container status + /v1/models reachability
+	@./scripts/hermes.sh status
+
+hermes-logs: ## Tail the Hermes container logs
+	@./scripts/hermes.sh logs
+
+hermes-down: ## Stop the hermes service
+	@./scripts/hermes.sh down
 
 ##@ Cleanup
 clean: ## Remove build artifacts and caches (keeps containers and data)

@@ -47,6 +47,8 @@ from app.models.user import User
 from app.services.jetstream import close_jetstream, get_jetstream
 from app.services.rule_engine import RuleEngineService
 from app.api.health import router as health_router
+from app.api.chat import router as chat_router
+from app.services.mcp_bridge import mcp as mcp_bridge
 
 
 
@@ -61,6 +63,13 @@ async def init_mongo():
 async def init_qdrant():
     client =AsyncQdrantClient(url=settings.QDRANT_URL, port=6333)
     return client
+
+
+# Built once here (not inline at mount time) so `mcp_bridge.session_manager`
+# below refers to the same session manager the mounted ASGI app actually
+# uses — the SDK creates it lazily on this call and errors if accessed
+# before it.
+mcp_bridge_asgi = mcp_bridge.streamable_http_app(stateless_http=True)
 
 
 @asynccontextmanager
@@ -79,11 +88,13 @@ async def lifespan(app: FastAPI):
     # setup cost (and so a misconfigured NATS_URL fails fast at startup
     # instead of on the first job a user submits).
     await get_jetstream()
-    # FR-COL-08: the collaborative-editing room server needs its own
-    # long-lived background task group for the app's whole lifetime —
-    # `async with` (not a bare `.start()` call, which blocks until stopped)
-    # is this library's documented pattern for exactly that.
-    async with get_collab_server():
+    # Two long-lived task groups share the app's lifetime:
+    # - the MCP bridge's ASGI app (mounted below) needs its session manager
+    #   running, which `app.mount()` alone doesn't start;
+    # - FR-COL-08's collaborative-editing room server — `async with` (not a
+    #   bare `.start()`, which blocks until stopped) is that library's
+    #   documented pattern.
+    async with mcp_bridge.session_manager.run(), get_collab_server():
         yield
     await close_jetstream()
 
@@ -155,6 +166,10 @@ async def general_exception_handler(request: Request, exc: Exception):
     )
 
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
+# Not gated by Depends(get_current_user) — Hermes calls this directly (never
+# through the user's browser cookie), authorized per-tool-call by its own
+# identity-token header instead (see services/mcp_bridge.py, FR-AI-10).
+app.mount("/mcp-bridge", mcp_bridge_asgi)
 
 app.include_router(auth_router)
 app.include_router(organizations_router, dependencies=[Depends(get_current_user)])
@@ -173,6 +188,7 @@ app.include_router(integrations_router, dependencies=[Depends(get_current_user)]
 app.include_router(collab_router)
 app.include_router(contract_router, dependencies=[Depends(get_current_user)])
 app.include_router(jobs_router, dependencies=[Depends(get_current_user)])
+app.include_router(chat_router, dependencies=[Depends(get_current_user)])
 # app.include_router(coupons_router)
 # app.include_router(brands_router)
 # app.include_router(categorie_router)

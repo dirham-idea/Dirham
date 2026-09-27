@@ -44,3 +44,21 @@ export function useAiActionsDisabled(): { disabled: boolean; reason?: string } {
 
   return { disabled: false };
 }
+
+/**
+ * Whether AI Chat (Hermes Agent) should be disabled right now, and why
+ * (FR-AI-10). Same fail-open behavior as useAiActionsDisabled — only an
+ * explicit `reachable: false` for Hermes disables the input.
+ */
+export function useAiChatDisabled(): { disabled: boolean; reason?: string } {
+  const { data } = useLlmHealth();
+
+  if (data && !data.hermes.reachable) {
+    return {
+      disabled: true,
+      reason: data.hermes.error || "The AI assistant is unreachable right now.",
+    };
+  }
+
+  return { disabled: false };
+}

@@ -24,6 +24,12 @@ brev_scripts() {
   echo "  syntax OK"
 }
 
+hermes_scripts() {
+  echo "▶ hermes scripts: syntax only (CI never starts Hermes or calls an LLM)"
+  bash -n "$ROOT/scripts/hermes.sh"
+  echo "  syntax OK"
+}
+
 frontend() {
   echo "▶ frontend: frozen install, typecheck, build"
   cd "$ROOT/frontend"
@@ -45,6 +51,6 @@ case "${1:-all}" in
   backend) backend ;;
   frontend) frontend ;;
   compose) compose ;;
-  all) backend; frontend; compose; brev_scripts ;;
+  all) backend; frontend; compose; brev_scripts; hermes_scripts ;;
   *) echo "usage: $0 [backend|frontend|compose|all]" >&2; exit 2 ;;
 esac

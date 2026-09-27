@@ -1,9 +1,20 @@
-import { UserIcon } from "@phosphor-icons/react";
+import { UserIcon, WrenchIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { motion } from "motion/react";
+import { RichBlockView } from "./rich-block";
 import type { Message } from "./types";
 
 interface MessageProps {
   message: Message;
+}
+
+function toolCallLabel(name: string): string {
+  const labels: Record<string, string> = {
+    list_my_contracts: "Looking at your contracts",
+    get_contract: "Reading the contract",
+    search_clauses: "Searching the clauses",
+    search_policies: "Searching your policies",
+  };
+  return labels[name] || `Calling ${name}`;
 }
 
 export function ChatMessage({ message }: MessageProps) {
@@ -34,27 +45,35 @@ export function ChatMessage({ message }: MessageProps) {
               : "bg-card border shadow-island"
           }`}
         >
-          <div className="text-sm whitespace-pre-wrap">{message.content}</div>
-          {message.sources && message.sources.length > 0 && (
-            <div className="mt-3 pt-3 border-t border-border/50">
-              <div className="text-xs text-muted-foreground mb-1">Sources:</div>
-              <div className="flex flex-wrap gap-1">
-                {message.sources.map((source, index) => (
-                  <span
-                    key={index}
-                    className="text-xs bg-muted/50 px-2 py-0.5 rounded"
-                  >
-                    {source}
-                  </span>
-                ))}
-              </div>
+          {!!message.toolCalls?.length && (
+            <div className="mb-2 flex flex-col gap-1" aria-live="polite">
+              {message.toolCalls.map((call, index) => (
+                <div
+                  key={index}
+                  className="flex items-center gap-1.5 text-xs text-muted-foreground"
+                >
+                  <WrenchIcon className="size-3" />
+                  {toolCallLabel(call.name)}
+                </div>
+              ))}
             </div>
           )}
-          {message.confidence !== undefined && (
-            <div className="mt-2 text-xs text-muted-foreground">
-              Confidence: {message.confidence}%
+
+          <div className="text-sm whitespace-pre-wrap" aria-live={message.isStreaming ? "polite" : undefined}>
+            {message.content}
+            {message.isStreaming && (
+              <span className="inline-block w-1.5 h-3.5 ml-0.5 -mb-0.5 bg-current animate-pulse" />
+            )}
+          </div>
+
+          {message.error && (
+            <div className="mt-2 flex items-center gap-1.5 text-xs text-destructive">
+              <WarningCircleIcon className="size-3.5" />
+              {message.error}
             </div>
           )}
+
+          {message.richBlock && <RichBlockView block={message.richBlock} />}
         </motion.div>
         <div className="text-xs text-muted-foreground mt-1 px-1">
           {message.timestamp.toLocaleTimeString([], {

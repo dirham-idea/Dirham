@@ -129,6 +129,20 @@ Budget guardrails: an idle instance (`BREV_IDLE_MINUTES`, default 30) or one pas
 
 OpenAI, Groq (`openai-compatible`), Anthropic and Google are wired through the same factory — set `LLM_PROVIDER` and that provider's `*_API_KEY`/`*_MODEL` in `.env`. `LLM_FALLBACK_PROVIDER=ollama` (default) applies to every non-Ollama provider, not just Brev.
 
+## AI Chat: a real agent, not another agno pipeline
+
+The `/ai-chat` page is backed by [Hermes Agent](https://hermes-agent.nousresearch.com/) (self-hosted, MIT-licensed), run as its own optional service and reached only through the backend's own permission-enforcing MCP bridge — Hermes itself never has unscoped access to your data, and nothing it "remembers" carries between chat sessions.
+
+```bash
+make hermes-env     # fills in .env: generates HERMES_API_KEY, never prints it
+make hermes-up       # renders Hermes's config.yaml (matching your LLM_PROVIDER) and starts it
+make up               # start the app stack — /health/llm reports Hermes reachability
+# ... chat away at /ai-chat ...
+make hermes-down     # stop it when you're done
+```
+
+Out of scope: Hermes's messaging-platform gateways (Telegram/Discord/Slack/…), image generation/TTS, and persisting chat history beyond the current session.
+
 ## Repository layout
 
 ```

@@ -33,3 +33,7 @@ frontend/package-lock.json
 .brev-*.pid
 .brev-*.log
 .brev-eval-report.json
+
+# Hermes Agent's own data dir (scripts/hermes.sh) — rendered config.yaml
+# (carries the Hermes API-server bearer token) plus its local memory/state.
+hermes-data/

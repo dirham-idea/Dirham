@@ -178,6 +178,22 @@ class Settings(BaseSettings):
     BREV_IDLE_MINUTES: int = 30
     BREV_MAX_HOURS: int = 12
     BREV_BUDGET_USD: int = 100
+
+    # --- AI Chat: Hermes Agent + MCP bridge (FR-AI-10, #62) -----------------
+    # Hermes runs as its own service (docker-compose `hermes`, optional
+    # profile) and is reached over its OpenAI-compatible API server. It is
+    # never trusted with unscoped data: every request carries a short-lived
+    # identity token (services/mcp_identity.py) that our MCP bridge
+    # (services/mcp_bridge.py, mounted at /mcp-bridge) re-verifies on every
+    # tool call, exactly like require_contract_role does for the REST API.
+    HERMES_BASE_URL: str = "http://hermes:8642/v1"
+    HERMES_API_KEY: Optional[str] = None
+    HERMES_MODEL: str = "hermes"
+    HERMES_TIMEOUT: int = 120
+    # Header name Hermes is configured (its own config.yaml, see
+    # scripts/hermes/config.yaml.template) to copy from our inbound request
+    # onto its outbound MCP tool calls to our bridge.
+    MCP_IDENTITY_HEADER: str = "X-Derham-Identity"
     LLM_TEMPERATURE: float = 0.1
     LLM_MAX_TOKENS: int = 2000
     # Applied as the model-level request timeout in services/llm.py.

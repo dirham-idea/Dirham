@@ -46,6 +46,7 @@ docker-compose.yml  dev stack · docker-compose.prod.yml = prod overrides
 | Backend unit + integration tests (disposable MongoDB, no LLM) | `make test` |
 | Local LLM ready? | `make llm-check` (install/pull: `make llm-setup`) |
 | NVIDIA Brev (primary LLM): fill `.env` · switch provider · provision · tunnel · status · smoke · logs · delete | `make brev-env` · `make brev-use p=brev\|ollama` · `make brev-up [BREV_PROFILE=a6000\|a100\|h100]` · `make brev-tunnel` · `make brev-status` · `make brev-smoke` · `make brev-logs` · `make brev-down` |
+| AI Chat (Hermes Agent): fill `.env` · render config + start · status · logs · stop | `make hermes-env` · `make hermes-up` · `make hermes-status` · `make hermes-logs` · `make hermes-down` |
 | Seed starter policies | `make seed` |
 | Everything | `make help` |
 
@@ -75,6 +76,7 @@ URLs: web http://localhost:3001 · API docs http://localhost:8000/docs · MinIO 
 - `GET /health/llm` (`api/health.py`) reports `provider`, `primary`/`fallback`/`active` reachability (never a key), plus the legacy `model`/`embed_model`/`llm`/`qdrant` fields (FR-AI-05).
 - Streaming suggestions (`/suggestions/generate/stream`) works with `LLM_PROVIDER ∈ {ollama, brev, openai-compatible}` — Ollama via the raw `ollama` client, the other two via `openai.AsyncOpenAI(stream=True)`, both feeding the same NDJSON line parser. A connection failure before the first token falls back to Ollama; a failure after tokens were already sent yields a `StreamedError` instead.
 - OCR for scans is hosted NVIDIA NIM (`NVIDIA_NIM_API_KEY`).
+- **AI Chat (FR-AI-10, #62):** a real agent, not the app's own agno pipeline — [Hermes Agent](https://hermes-agent.nousresearch.com/) (self-hosted, `docker-compose --profile hermes`) driven by `POST /chat/stream` (`app/api/chat.py`), which mints a short-lived identity token (`services/mcp_identity.py`) and forwards it to Hermes as a header. Hermes is never trusted with unscoped data: its own config (`scripts/hermes/config.yaml.template`, rendered by `scripts/hermes.sh`) points its MCP-client at our backend's MCP bridge (`services/mcp_bridge.py`, mounted at `/mcp-bridge`) with `identity_header` set, so every tool call it makes (`get_contract`, `search_clauses`, `search_policies`, `list_my_contracts`) carries that same token — the bridge re-verifies it and re-derives the caller's real access (`app/services/mcp_tools.py`) exactly like `require_contract_role` does for the REST API. Hermes's persistent cross-session memory and skill-authoring are disabled — nothing about one chat should ever be visible in another's. `make hermes-env/-up/-status/-logs/-down`.
 
 ## Conventions
 
