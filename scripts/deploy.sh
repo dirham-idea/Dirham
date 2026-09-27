@@ -8,6 +8,12 @@ cd "$(dirname "$0")/.."
 
 TAG="${1:?usage: deploy.sh <IMAGE_TAG>}"
 export IMAGE_TAG="$TAG"
+DOMAIN=derham.serveirc.com
+
+# One deploy at a time: two overlapping `up -d` runs race on recreating the
+# same containers ("container name ... is already in use").
+exec 9>/tmp/derham-deploy.lock
+flock -w 600 9 || { echo "ERROR: another deploy still holds the lock" >&2; exit 1; }
 
 echo "==> pulling images for tag $TAG"
 docker compose -f docker-compose.yml -f docker-compose.prod.yml \
@@ -36,6 +42,15 @@ echo "==> frontend check"
 curl -sf -m 5 http://127.0.0.1:3001/ >/dev/null \
   && echo "frontend is up" \
   || { echo "ERROR: frontend not answering" >&2; exit 1; }
+
+# Through host nginx + the real cert, pinned to loopback so it doesn't
+# depend on public DNS: catches a broken vhost, proxy or expired cert.
+echo "==> public vhost check (https://$DOMAIN via local nginx)"
+for path in / /api/openapi.json; do
+  curl -sf -m 10 --resolve "$DOMAIN:443:127.0.0.1" -o /dev/null "https://$DOMAIN$path" \
+    || { echo "ERROR: https://$DOMAIN$path not served by nginx" >&2; exit 1; }
+done
+echo "vhost is up"
 
 echo "==> deploy $TAG complete"
 docker compose -f docker-compose.yml -f docker-compose.prod.yml \
