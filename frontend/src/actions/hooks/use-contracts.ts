@@ -21,6 +21,7 @@ export const contractKeys = {
   details: () => [...contractKeys.all, "detail"] as const,
   detail: (id: string) => [...contractKeys.details(), id] as const,
   stats: () => [...contractKeys.all, "stats"] as const,
+  versions: (id: string) => [...contractKeys.detail(id), "versions"] as const,
 };
 
 // Hook to get list of contracts
@@ -59,6 +60,15 @@ export function useContract(id: string) {
   return useQuery({
     queryKey: contractKeys.detail(id),
     queryFn: () => contractActions.getContract(id),
+    enabled: !!id,
+  });
+}
+
+// Hook to get a contract's real version history (FR-AUD-02, #47)
+export function useContractVersions(id: string) {
+  return useQuery({
+    queryKey: contractKeys.versions(id),
+    queryFn: () => contractActions.getVersions(id),
     enabled: !!id,
   });
 }
