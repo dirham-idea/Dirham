@@ -8,7 +8,7 @@ from fastapi import APIRouter, Body, Depends, File, HTTPException, Query, Reques
 from fastapi.responses import HTMLResponse, StreamingResponse
 from app import exceptions
 from app.minio import DocumentBucket
-from app.models.documentUploaded import ContractDocument, ContractStatus
+from app.models.documentUploaded import ContractDocument, ContractStatus, StageStatus
 from app.models.policy import Template
 from app.services.extractor import DocumentExtractor, document_extraction_worker
 from app.repositories.contract import ContractRepository
@@ -17,15 +17,28 @@ from app.services.jetstream import publish_job
 from app.services.jobs import get_active_job_for_contract, job_payload
 from app.deps.deps import get_current_user
 from app.deps.roles import require_contract_role
-from app.models.organization import Role
+from app.models.organization import Membership, Role, role_at_least
 from app.models.user import User
-from app.services.organizations import get_or_create_personal_org
+from app.services.organizations import get_or_create_personal_org, get_user_role_in_org
 from app.services.activity import log_activity
 from app.services.notifications import create_notification
 from app.models.notification import NotificationType
 
 
 router = APIRouter(prefix="/contract", tags=["Contract"])
+
+# FR-PIPE-09: `approved`, `rejected` and `signed` only ever come from a
+# human via this endpoint (or the approval workflow, out of scope here) —
+# never from a pipeline job completing. This also blocks nonsensical jumps
+# like draft -> signed.
+_ALLOWED_STATUS_TRANSITIONS: dict[ContractStatus, set[ContractStatus]] = {
+    ContractStatus.DRAFT: {ContractStatus.UNDER_REVIEW},
+    ContractStatus.UNDER_REVIEW: {ContractStatus.APPROVED, ContractStatus.REJECTED},
+    ContractStatus.APPROVED: {ContractStatus.SIGNED},
+    ContractStatus.REJECTED: {ContractStatus.UNDER_REVIEW},
+    ContractStatus.PROCESSING_FAILED: set(),
+    ContractStatus.SIGNED: set(),
+}
 @router.get("/upload-page", response_class=HTMLResponse)
 async def get_signed_url():
     file_id = str(uuid.uuid4())
@@ -194,16 +207,18 @@ async def upload_contract(
 
 
 @router.post("/{contract_id}/extract-clauses", status_code=202)
-async def extract_clauses_endpoint(contract_id: PydanticObjectId):
+async def extract_clauses_endpoint(
+    contract_id: PydanticObjectId,
+    _contract: ContractDocument = Depends(require_contract_role(Role.EDITOR)),
+):
     """
     Enqueues clause extraction as a durable background job instead of
     blocking the request for the full LLM call. Returns immediately with a
     job_id — poll/stream GET /jobs/{job_id}(/stream) for progress and the
     final result.
     """
-    contract = await ContractRepository.get_contract_by_id(contract_id)
-    if not contract:
-        raise HTTPException(status_code=404, detail="Contract not found")
+    if await get_active_job_for_contract(str(contract_id)):
+        raise HTTPException(status_code=409, detail="A job is already running for this contract")
 
     job = ProcessingJob(contract_id=str(contract_id), job_type=JobType.EXTRACT_CLAUSES)
     await job.insert()
@@ -217,15 +232,15 @@ async def compliance_check_endpoint(
     contract_id: PydanticObjectId,
     policy_ids: Optional[List[str]] = Body(default=None, embed=True),
     user: User = Depends(get_current_user),
+    contract: ContractDocument = Depends(require_contract_role(Role.EDITOR)),
 ):
     """
     Enqueues the compliance check as a durable background job. See
     extract_clauses_endpoint's docstring — same enqueue-and-return-job_id
     pattern.
     """
-    contract = await ContractRepository.get_contract_by_id(contract_id)
-    if not contract:
-        raise HTTPException(status_code=404, detail="Contract not found")
+    if await get_active_job_for_contract(str(contract_id)):
+        raise HTTPException(status_code=409, detail="A job is already running for this contract")
 
     if not contract.clauses or len(contract.clauses) == 0:
         raise HTTPException(
@@ -262,7 +277,10 @@ async def compliance_check_endpoint(
 
 
 @router.post("/{contract_id}/retry", status_code=202)
-async def retry_processing_endpoint(contract_id: PydanticObjectId):
+async def retry_processing_endpoint(
+    contract_id: PydanticObjectId,
+    contract: ContractDocument = Depends(require_contract_role(Role.EDITOR)),
+):
     """
     Re-enqueues whichever stage crashed for a contract stuck in
     PROCESSING_FAILED (see run_extract_clauses_job/run_compliance_check_job's
@@ -270,9 +288,8 @@ async def retry_processing_endpoint(contract_id: PydanticObjectId):
     check otherwise. Lets the UI offer a plain "Retry" action instead of the
     contract being stuck looking permanently rejected.
     """
-    contract = await ContractRepository.get_contract_by_id(contract_id)
-    if not contract:
-        raise HTTPException(status_code=404, detail="Contract not found")
+    if await get_active_job_for_contract(str(contract_id)):
+        raise HTTPException(status_code=409, detail="A job is already running for this contract")
 
     if not contract.clauses:
         job = ProcessingJob(contract_id=str(contract_id), job_type=JobType.EXTRACT_CLAUSES)
@@ -287,7 +304,10 @@ async def retry_processing_endpoint(contract_id: PydanticObjectId):
 
 
 @router.get("/{contract_id}/file")
-async def get_contract_file(contract_id: PydanticObjectId):
+async def get_contract_file(
+    contract_id: PydanticObjectId,
+    contract: ContractDocument = Depends(require_contract_role(Role.VIEWER)),
+):
     """
     Streams back the original uploaded/scanned file (not the OCR'd text) so
     the UI can show the real document instead of just the extracted
@@ -296,9 +316,6 @@ async def get_contract_file(contract_id: PydanticObjectId):
     404s for those — the frontend should treat that as "no source file",
     not an error.
     """
-    contract = await ContractRepository.get_contract_by_id(contract_id)
-    if not contract:
-        raise HTTPException(status_code=404, detail="Contract not found")
     if not contract.file_id:
         raise HTTPException(status_code=404, detail="No file attached to this contract")
 
@@ -315,8 +332,50 @@ async def get_contract_file(contract_id: PydanticObjectId):
     )
 
 
+@router.get("/{contract_id}/treatment-status")
+async def get_treatment_status(
+    contract: ContractDocument = Depends(require_contract_role(Role.VIEWER)),
+):
+    """
+    FR-PIPE-06: one consolidated treatment state, so the UI never has to
+    infer "treated" from null clauses/risks. `next_action` names the single
+    pipeline action that would move the contract forward, or None once
+    both stages are done — or while a job is queued/running, since starting
+    another one would only 409. `active_job` carries that job's progress so
+    a queued job (stage still `pending`) reads as "treating", not "not
+    treated".
+    """
+    extraction = contract.extraction
+    compliance = contract.compliance
+    active_job = await get_active_job_for_contract(str(contract.id))
+
+    if active_job:
+        next_action = None
+    elif extraction.status == StageStatus.FAILED:
+        next_action = "retry_extraction"
+    elif compliance.status == StageStatus.FAILED:
+        next_action = "retry_compliance"
+    elif extraction.status != StageStatus.DONE:
+        next_action = "extract_clauses"
+    elif compliance.status != StageStatus.DONE:
+        next_action = "compliance_check"
+    else:
+        next_action = None
+
+    return {
+        "extraction": extraction.model_dump(mode="json"),
+        "compliance": compliance.model_dump(mode="json"),
+        "treated": extraction.status == StageStatus.DONE and compliance.status == StageStatus.DONE,
+        "next_action": next_action,
+        "active_job": job_payload(active_job) if active_job else None,
+    }
+
+
 @router.get("/{contract_id}")
-async def get_contract(contract_id: PydanticObjectId):
+async def get_contract(
+    contract_id: PydanticObjectId,
+    contract: ContractDocument = Depends(require_contract_role(Role.VIEWER)),
+):
     """
     Retrieve a contract by its ID. If clause extraction or the compliance
     check is still running for this contract, `active_job` carries that
@@ -324,10 +383,6 @@ async def get_contract(contract_id: PydanticObjectId):
     screen instead of details that don't fully exist yet, without a
     separate request to figure out whether anything is in flight.
     """
-    contract = await ContractRepository.get_contract_by_id(contract_id)
-    if not contract:
-        raise HTTPException(status_code=404, detail="Contract not found")
-
     active_job = await get_active_job_for_contract(str(contract_id))
 
     # by_alias=True so this matches every other contract endpoint's shape
@@ -346,9 +401,14 @@ async def list_contracts(
     skip: int = Query(0),
     limit: int = Query(20),
     sort_by: Optional[str] = Query(None),
-    sort_order: Optional[str] = Query("desc")
+    sort_order: Optional[str] = Query("desc"),
+    user: User = Depends(get_current_user),
 ):
-    contracts = await ContractRepository.list_contracts(status, skip, limit, sort_by, sort_order)
+    memberships = await Membership.find(Membership.user_id == str(user.id)).to_list()
+    org_ids = [m.org_id for m in memberships]
+    contracts = await ContractRepository.list_contracts(
+        status, skip, limit, sort_by, sort_order, org_ids=org_ids, user_id=str(user.id)
+    )
     return contracts
 
 @router.put("/{contract_id}/status", response_model=ContractDocument)
@@ -357,7 +417,21 @@ async def update_contract_status(
     new_status: ContractStatus = Body(...),
     expected_version: Optional[int] = Body(None),
     user: User = Depends(get_current_user),
+    contract: ContractDocument = Depends(require_contract_role(Role.EDITOR)),
 ):
+    if new_status not in _ALLOWED_STATUS_TRANSITIONS.get(contract.status, set()):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cannot move a contract from {contract.status.value} to {new_status.value}",
+        )
+
+    if new_status == ContractStatus.APPROVED:
+        org_id = getattr(contract, "org_id", None)
+        if org_id:
+            role = await get_user_role_in_org(str(user.id), org_id)
+            if not role or not role_at_least(role, Role.ADMIN):
+                raise HTTPException(status_code=403, detail="Approving a contract requires the Admin role")
+
     updated = await ContractRepository.update_contract_status(
         contract_id, new_status, expected_version
     )

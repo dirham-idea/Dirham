@@ -7,6 +7,9 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 
 from app.deps.deps import get_current_user
+from app.deps.roles import require_contract_role
+from app.models.documentUploaded import ContractDocument
+from app.models.organization import Role
 from app.models.user import User
 from app.services.presence import get_active_viewers, heartbeat
 
@@ -19,14 +22,21 @@ POLL_INTERVAL_SECONDS = 2
 
 
 @router.post("/{contract_id}/presence/heartbeat")
-async def send_heartbeat(contract_id: PydanticObjectId, user: User = Depends(get_current_user)):
+async def send_heartbeat(
+    contract_id: PydanticObjectId,
+    user: User = Depends(get_current_user),
+    _contract: ContractDocument = Depends(require_contract_role(Role.VIEWER)),
+):
     await heartbeat(str(contract_id), str(user.id))
     return {"status": "ok"}
 
 
 @router.get("/{contract_id}/presence/stream")
 async def stream_presence(
-    contract_id: PydanticObjectId, request: Request, user: User = Depends(get_current_user)
+    contract_id: PydanticObjectId,
+    request: Request,
+    user: User = Depends(get_current_user),
+    _contract: ContractDocument = Depends(require_contract_role(Role.VIEWER)),
 ):
     async def event_stream():
         while True:

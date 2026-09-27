@@ -24,16 +24,21 @@ class ContractRepository:
 
     @staticmethod
     async def list_contracts(
-        status: Optional[ContractStatus] = None, 
-        skip: int = 0, 
+        status: Optional[ContractStatus] = None,
+        skip: int = 0,
         limit: int = 20,
         sort_by: Optional[str] = None,
-        sort_order: Optional[str] = "desc"
+        sort_order: Optional[str] = "desc",
+        org_ids: Optional[List[str]] = None,
+        user_id: Optional[str] = None,
     ) -> List[ContractDocument]:
-        query = {}
+        # NFR-02/FR-PIPE-10: scope to the caller's orgs, plus any org-less
+        # contract they created (require_contract_role's "creator only"
+        # fallback for contracts with no org_id — see app/deps/roles.py).
+        query = {"$or": [{"org_id": {"$in": org_ids or []}}, {"org_id": None, "created_by": user_id}]}
         if status:
             query["status"] = status
-        
+
         # Build the query
         find_query = ContractDocument.find(query)
         

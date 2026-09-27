@@ -5,13 +5,48 @@ from typing import Optional
 from beanie import PydanticObjectId
 from beanie.operators import In
 
-from app.models.documentUploaded import ContractStatus
+from app.models.documentUploaded import ContractStatus, StageStatus
 from app.models.job import JobStatus, ProcessingJob
 from app.repositories.contract import ContractRepository
+from app.services.activity import log_activity
 from app.services.compliance_check import check_compliance, convert_clauses_for_compliance
 from app.services.segmenter import extract_clauses
 from app.models.notification import NotificationType
 from app.services.notifications import create_notification
+
+
+async def _set_stage(
+    contract,
+    field: str,
+    status: StageStatus,
+    error: Optional[str] = None,
+    policy_ids: Optional[list[str]] = None,
+) -> None:
+    """Updates one of the contract's stage sub-documents (`extraction` or
+    `compliance`) in place — kept separate from business `status` so the UI
+    never has to infer "treated" from null clauses/risks (FR-PIPE-06)."""
+    stage = {
+        "status": status,
+        "error": error,
+        "updated_at": datetime.now(timezone.utc),
+    }
+    if policy_ids is not None:
+        stage["policy_ids"] = policy_ids
+    await contract.update({"$set": {field: stage}})
+
+    # Only DONE/FAILED are meaningful transitions worth an audit entry —
+    # RUNNING is just "still going". Org-less contracts have no chain to
+    # append to (log_activity is scoped by org_id).
+    org_id = getattr(contract, "org_id", None)
+    if org_id and status in (StageStatus.DONE, StageStatus.FAILED):
+        await log_activity(
+            org_id=org_id,
+            actor_id="system",
+            action_type=f"contract.{field}_{status.value}",
+            target_type="contract",
+            target_id=str(contract.id),
+            metadata={"error": error} if error else {},
+        )
 
 
 async def _notify_creator(contract, body: str) -> None:
@@ -92,6 +127,8 @@ async def run_extract_clauses_job(job_id: str, contract_id: str) -> None:
         await _mark(job, status=JobStatus.FAILED, error="Contract not found")
         return
 
+    await _set_stage(contract, "extraction", StageStatus.RUNNING)
+
     try:
         await _mark(job, progress=30, stage_message="Segmenting contract into clauses")
         # extract_clauses is a blocking LLM call — run off the event loop so
@@ -112,6 +149,7 @@ async def run_extract_clauses_job(job_id: str, contract_id: str) -> None:
         if not contract.category:
             update_fields["category"] = result.category.value
         await contract.update({"$set": update_fields})
+        await _set_stage(contract, "extraction", StageStatus.DONE)
 
         await _mark(
             job,
@@ -122,6 +160,7 @@ async def run_extract_clauses_job(job_id: str, contract_id: str) -> None:
         )
     except Exception as e:
         await contract.update({"$set": {"status": ContractStatus.PROCESSING_FAILED}})
+        await _set_stage(contract, "extraction", StageStatus.FAILED, error=str(e))
         await _mark(job, status=JobStatus.FAILED, error=f"Clause extraction failed: {e}")
         await _notify_creator(contract, f'Clause extraction failed for "{contract.file_name}"')
 
@@ -142,6 +181,8 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
         await _mark(job, status=JobStatus.FAILED, error="No clauses found. Run extraction first.")
         return
 
+    await _set_stage(contract, "compliance", StageStatus.RUNNING, policy_ids=job.policy_ids)
+
     try:
         clauses = convert_clauses_for_compliance(contract.clauses)
 
@@ -161,20 +202,23 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
         findings = [finding.model_dump() for finding in result.findings]
         compliance_score = result.metrics.overall_score
 
-        if result.recommendation == "APPROVE" and compliance_score >= 0.9:
-            new_status = ContractStatus.APPROVED
-        else:
-            new_status = ContractStatus.UNDER_REVIEW
-
+        # FR-PIPE-09/D-9: compliance completing never moves the contract
+        # past under_review on its own — approved/rejected/signed come only
+        # from a human (the status endpoint or the approval workflow).
         await _mark(job, progress=85, stage_message="Saving findings")
         await contract.update({
             "$set": {
                 "risks": findings,
                 "compliance_score": compliance_score,
-                "status": new_status,
+                "status": ContractStatus.UNDER_REVIEW,
                 "policy_ids": job.policy_ids or [],
+                "executive_summary": result.executive_summary,
+                "recommendation": result.recommendation,
+                "required_actions": result.required_actions,
+                "failed_checks": result.failed_checks,
             }
         })
+        await _set_stage(contract, "compliance", StageStatus.DONE, policy_ids=job.policy_ids)
 
         await _mark(
             job,
@@ -193,9 +237,10 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
             },
         )
         await _notify_creator(
-            contract, f'Compliance check finished for "{contract.file_name}": {new_status.value}'
+            contract, f'Compliance check finished for "{contract.file_name}": under_review'
         )
     except Exception as e:
         await contract.update({"$set": {"status": ContractStatus.PROCESSING_FAILED}})
+        await _set_stage(contract, "compliance", StageStatus.FAILED, error=str(e), policy_ids=job.policy_ids)
         await _mark(job, status=JobStatus.FAILED, error=f"Compliance check failed: {e}")
         await _notify_creator(contract, f'Compliance check failed for "{contract.file_name}"')

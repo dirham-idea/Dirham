@@ -2,10 +2,12 @@ import asyncio
 import json
 
 from beanie import PydanticObjectId
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 
+from app.deps.roles import require_job_contract_role
 from app.models.job import ProcessingJob
+from app.models.organization import Role
 from app.services.jobs import job_payload
 
 router = APIRouter(prefix="/jobs", tags=["Jobs"])
@@ -18,15 +20,12 @@ POLL_INTERVAL_SECONDS = 0.75
 
 
 @router.get("/{job_id}")
-async def get_job(job_id: PydanticObjectId):
-    job = await ProcessingJob.get(job_id)
-    if not job:
-        raise HTTPException(status_code=404, detail="Job not found")
+async def get_job(job: ProcessingJob = Depends(require_job_contract_role(Role.VIEWER))):
     return job_payload(job)
 
 
 @router.get("/{job_id}/stream")
-async def stream_job(job_id: PydanticObjectId):
+async def stream_job(job_id: PydanticObjectId, _job: ProcessingJob = Depends(require_job_contract_role(Role.VIEWER))):
     async def event_stream():
         while True:
             job = await ProcessingJob.get(job_id)
