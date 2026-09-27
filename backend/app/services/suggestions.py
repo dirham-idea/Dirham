@@ -1,12 +1,14 @@
 import json
+import time
 from typing import AsyncIterator, List, Literal, Optional, Union
 
 import ollama
 from agno.agent import Agent
-from agno.models.ollama import Ollama
 from pydantic import BaseModel, Field, ValidationError
 
 from app.config import settings
+from app.logger import logger
+from app.services.llm import classify_llm_error, get_model
 
 
 class SuggestionTag(BaseModel):
@@ -41,7 +43,12 @@ class StreamedSuggestion(BaseModel):
     suggestion: ClauseSuggestion
 
 
-StreamItem = Union[StreamedParagraph, StreamedSuggestion]
+class StreamedError(BaseModel):
+    type: Literal["error"] = "error"
+    message: str
+
+
+StreamItem = Union[StreamedParagraph, StreamedSuggestion, StreamedError]
 
 
 SUGGESTION_GUIDELINES: List[str] = [
@@ -94,16 +101,7 @@ def create_suggestions_agent() -> Agent:
     """Create an AI agent for generating contract clause suggestions"""
     return Agent(
         name="ClauseSuggestionsAgent",
-        model=Ollama(
-            id=settings.SUGGESTIONS_OLLAMA_MODEL,
-            host=settings.OLLAMA_BASE_URL,
-            # Qwen3 defaults to an extended "thinking" pass before answering,
-            # which alone accounted for ~60s of a ~78s suggestion request in
-            # testing (measured: 588 hidden reasoning tokens to answer a
-            # one-word prompt). Suggestions don't need chain-of-thought
-            # reasoning surfaced, only the structured output.
-            request_params={"think": False},
-        ),
+        model=get_model("fast"),
         instructions=SUGGESTION_GUIDELINES,
         stream=False,
         output_schema=SuggestionsResponse,
@@ -160,22 +158,26 @@ def generate_suggestions(content: str, query: Optional[str] = None) -> Suggestio
     prompt = _build_prompt(content, query)
     prompt += '\nProvide your suggestions as a JSON object matching the specified format with variety in suggestion types.'
 
+    started = time.monotonic()
     try:
         response = agent.run(prompt)
-        # output_schema=SuggestionsResponse means agno already validated and
-        # parsed this via schema-constrained generation — no manual
-        # json.loads/markdown-stripping needed.
-        result: SuggestionsResponse = response.content
-        if not query and result.paragraph:
-            # The model sometimes fills `paragraph` unprompted even when no
-            # query was asked — observed as outright hallucinated, off-topic
-            # text with nothing to do with the contract. Nothing should be
-            # shown unless the writer actually asked something.
-            result.paragraph = None
-        return result
     except Exception as e:
-        print(f"Error generating suggestions: {e}")
-        return SuggestionsResponse(suggestions=[])
+        logger.error(f"[ClauseSuggestionsAgent] failed after {time.monotonic() - started:.1f}s: {e}")
+        # NFR-01: a broken agent must not look like "no suggestions found".
+        raise classify_llm_error(e) from e
+    logger.info(f"[ClauseSuggestionsAgent] completed in {time.monotonic() - started:.1f}s")
+
+    # output_schema=SuggestionsResponse means agno already validated and
+    # parsed this via schema-constrained generation — no manual
+    # json.loads/markdown-stripping needed.
+    result: SuggestionsResponse = response.content
+    if not query and result.paragraph:
+        # The model sometimes fills `paragraph` unprompted even when no
+        # query was asked — observed as outright hallucinated, off-topic
+        # text with nothing to do with the contract. Nothing should be
+        # shown unless the writer actually asked something.
+        result.paragraph = None
+    return result
 
 
 async def stream_suggestions(
@@ -212,8 +214,17 @@ Emit 3-5 suggestion lines with variety in `action` values.
     if not query:
         prompt += "\nDo not output a paragraph line — output ONLY suggestion lines.\n"
 
-    client = ollama.AsyncClient(host=settings.OLLAMA_BASE_URL)
+    # This path talks to the ollama package's raw client directly (for NDJSON
+    # streaming, which agno's output_schema doesn't support) rather than
+    # through get_model(), so it only works for LLM_PROVIDER=ollama today.
+    if settings.LLM_PROVIDER.lower() != "ollama":
+        yield StreamedError(message=f"Streaming suggestions requires LLM_PROVIDER=ollama (currently '{settings.LLM_PROVIDER}')")
+        return
+
+    client = ollama.AsyncClient(host=settings.OLLAMA_BASE_URL, timeout=settings.LLM_TIMEOUT)
     buffer = ""
+    started = time.monotonic()
+    dropped_lines = 0
 
     try:
         stream = await client.chat(
@@ -235,34 +246,43 @@ Emit 3-5 suggestion lines with variety in `action` values.
                 if not line:
                     continue
 
-                item = _parse_stream_line(line)
+                item, dropped = _parse_stream_line(line)
+                dropped_lines += dropped
                 if item and (query or item.type != "paragraph"):
                     yield item
 
         # Flush a trailing line with no final newline.
         tail = buffer.strip()
         if tail:
-            item = _parse_stream_line(tail)
+            item, dropped = _parse_stream_line(tail)
+            dropped_lines += dropped
             if item and (query or item.type != "paragraph"):
                 yield item
 
+        if dropped_lines:
+            logger.warning(f"[ClauseSuggestionsAgent] stream dropped {dropped_lines} malformed line(s)")
+        logger.info(f"[ClauseSuggestionsAgent] stream completed in {time.monotonic() - started:.1f}s")
+
     except Exception as e:
-        print(f"Error streaming suggestions: {e}")
+        logger.error(f"[ClauseSuggestionsAgent] stream failed after {time.monotonic() - started:.1f}s: {e}")
+        yield StreamedError(message=classify_llm_error(e).message)
 
 
-def _parse_stream_line(line: str) -> Optional[StreamItem]:
+def _parse_stream_line(line: str) -> tuple[Optional[StreamItem], int]:
+    """Returns (parsed item or None, 1 if the line was dropped as malformed else 0)."""
     try:
         data = json.loads(line)
-    except json.JSONDecodeError:
-        return None
+    except json.JSONDecodeError as e:
+        logger.warning(f"[ClauseSuggestionsAgent] dropping unparseable stream line: {e}")
+        return None, 1
 
     try:
         if data.get("type") == "paragraph":
-            return StreamedParagraph(**data)
+            return StreamedParagraph(**data), 0
         if data.get("type") == "suggestion":
-            return StreamedSuggestion(**data)
+            return StreamedSuggestion(**data), 0
     except ValidationError as e:
-        print(f"Dropping malformed suggestion line: {e}")
-        return None
+        logger.warning(f"[ClauseSuggestionsAgent] dropping malformed suggestion line: {e}")
+        return None, 1
 
-    return None
+    return None, 0
