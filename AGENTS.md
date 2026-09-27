@@ -6,7 +6,10 @@ Instructions for AI coding agents. This file is read by Codex, Cursor and Copilo
 
 1. **[`docs/PRD.md`](docs/PRD.md) is the source of truth for *what* to build.** It holds every requirement with a stable ID (`FR-AI-04`, `NFR-01` …), acceptance criteria, non-goals (§4), constraints (§10) and the milestone order (§13). It has **no statuses and no issue links**.
 2. **GitHub issues are the only progress tracker** (open = to do, closed = done). They elaborate PRD requirements and cite their IDs: `gh issue view <n> --comments`. If an issue conflicts with the PRD, follow the PRD, and say so in your PR.
-3. **Priority** follows the PRD milestone order (§13, M1 → M7). To see what's left, run `gh issue list --state open`.
+3. **Priority** follows the PRD milestone order (§13, M1 → M7). Issues carry native GitHub **"blocked by"** links:
+   - Pick from the ready ones: `gh issue list --state open --search "-is:blocked"`.
+   - See what's waiting: `--search "is:blocked"`.
+   - Anything ready at the same time can be built in parallel. Each issue's dependency comment says what to coordinate.
 4. **Don't touch the PRD when you finish an issue.** Edit it only when a requirement itself changes (new, reworded or dropped), and add a changelog line when you do.
 
 **Two shared commands** live in `.agents/commands/` (Claude Code reads them through the `.claude/commands` symlink; agents without slash commands can open the file and follow it):

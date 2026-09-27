@@ -102,7 +102,7 @@ scripts/        check.sh (CI), doctor.sh, llm.sh
 
 ## Contributing
 
-1. Pick an open issue (`gh issue list --state open`). Issues are the only progress tracker; the PRD (§13) sets the milestone order.
+1. Pick a **ready** issue: `gh issue list --state open --search "-is:blocked"`. Blocked issues show their blockers on GitHub. Issues are the only progress tracker; the PRD (§13) sets the milestone order.
 2. Branch `<type>/<issue>-<slug>`. Commit one-line [Conventional Commits](https://www.conventionalcommits.org/), e.g. `fix(ai): … (#27)`.
 3. Run `make check` before pushing. Open a PR to `main` with `Closes #n` and the PRD IDs you implement.
 
