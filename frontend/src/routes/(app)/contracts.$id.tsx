@@ -2,7 +2,8 @@ import { useHeader } from "@/stores/header";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { contractActions, ContractStatus, findingsForClause } from "@/actions/contracts";
-import { getVersionConflict } from "@/actions/api";
+import { getVersionConflict, type VersionConflict } from "@/actions/api";
+import { ConflictResolutionPanel } from "@/components/editor/conflict-resolution-panel";
 import { useUpdateContract } from "@/actions/hooks/use-contracts";
 import { jobsActions } from "@/actions/jobs";
 import {
@@ -150,9 +151,7 @@ function RouteComponent() {
   // Copilot Assistant State
   const [isCopilotOpen, setIsCopilotOpen] = useState(false);
   const [selectedClause, setSelectedClause] = useState<Clause | null>(null);
-  const [versionConflict, setVersionConflict] = useState<{ currentVersion: number } | null>(
-    null
-  );
+  const [versionConflict, setVersionConflict] = useState<VersionConflict | null>(null);
   const [insertedSuggestionIds, setInsertedSuggestionIds] = useState<Set<string>>(new Set());
   const [clauseSearch, setClauseSearch] = useState("");
   // Set when a risk finding's "Affected Clauses" is clicked from the
@@ -310,25 +309,27 @@ function RouteComponent() {
     suggestionsMutation.mutate({ content, query });
   };
 
-  const handleSaveChanges = async () => {
-    if (!id || !content.trim()) return;
+  const saveContent = async (expectedVersion?: number) => {
+    if (!id) return;
 
     try {
-      // Update content and metadata in a single call
       await updateContractMutation.mutateAsync({
         id,
         data: {
           content,
           name: metadata.title,
           category: metadata.category,
-          expected_version: contract?.version,
+          expected_version: expectedVersion,
         },
       });
 
       toast.success("Contract updated successfully");
-      // Switch to overview tab after successful save
+      setVersionConflict(null);
       setActiveTab("overview");
     } catch (error) {
+      // #81: a save can hit a fresh conflict even on retry (someone saved
+      // again in the meantime) — re-show the panel with the newer state
+      // rather than assuming one retry always resolves it.
       const conflict = getVersionConflict(error);
       if (conflict) {
         setVersionConflict(conflict);
@@ -339,12 +340,25 @@ function RouteComponent() {
     }
   };
 
-  const handleReloadLatestVersion = () => {
+  const handleSaveChanges = () => {
+    if (!content.trim()) return;
+    return saveContent(contract?.version);
+  };
+
+  // #81: overwrite the other person's save with this tab's draft, now that
+  // the conflict panel has surfaced what it would be overwriting — saves
+  // against the version the server told us is current in the 409.
+  const handleKeepMine = () => {
+    if (!versionConflict) return;
+    return saveContent(versionConflict.currentVersion);
+  };
+
+  // #81: discard this tab's unsaved draft and load the server's current
+  // content instead. The contract-refresh effect (see the useEffect
+  // syncing metadata/content from `contract`) re-syncs local state once
+  // this refetch lands.
+  const handleKeepTheirs = () => {
     setVersionConflict(null);
-    // The contract-refresh effect (see the useEffect syncing metadata/
-    // content from `contract`) re-syncs the editor's local state once
-    // this refetch lands — discarding this tab's unsaved edits, which is
-    // the point: they were made against a version that's no longer current.
     queryClient.invalidateQueries({ queryKey: ["contract", id] });
   };
 
@@ -562,16 +576,13 @@ function RouteComponent() {
               <PresenceBanner contractId={id} />
 
               {versionConflict && (
-                <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-lg bg-destructive/10 text-destructive text-sm">
-                  <span>
-                    Someone else saved changes to this contract while you were editing (it's
-                    now at version {versionConflict.currentVersion}). Reload to see the latest
-                    version before continuing — your current edits will be discarded.
-                  </span>
-                  <Button size="sm" variant="outline" onClick={handleReloadLatestVersion}>
-                    Reload
-                  </Button>
-                </div>
+                <ConflictResolutionPanel
+                  conflict={versionConflict}
+                  myContent={content}
+                  onKeepMine={handleKeepMine}
+                  onKeepTheirs={handleKeepTheirs}
+                  isSaving={updateContractMutation.isPending}
+                />
               )}
 
               <MetadataForm
