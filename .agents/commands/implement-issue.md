@@ -87,7 +87,7 @@ For each step:
    ```
    Examples:
    - `fix(ai): fail compliance agent loudly instead of scoring 1.0 (#27)`
-   - `feat(pipeline): add treatment-status endpoint (#25)`
+   - `feat(pipeline): add treatment-status endpoint (#50)`
 
 Never commit `.env`, secrets or generated junk. If a check fails, fix it before moving on. Don't pile up broken steps.
 

@@ -6,7 +6,7 @@ Instructions for AI coding agents. This file is read by Codex, Cursor and Copilo
 
 1. **[`docs/PRD.md`](docs/PRD.md) is the source of truth.** It holds every requirement with a stable ID (`FR-AI-04`, `NFR-01` …), its status (✅ 🟡 🔲 ⛔), acceptance criteria, non-goals (§4), verified defects (§13) and the roadmap (§14).
 2. **GitHub issues come second.** They elaborate a PRD requirement: `gh issue view <n> --comments`. If an issue conflicts with the PRD, follow the PRD, and say so in your PR.
-3. **Current priority:** M1 "Truthful AI" (#27), then M2 treatment status (#25), then M3 safe clause edits (#26). See PRD §14.
+3. **Current priority:** M1 "Truthful AI" (#27), then M2 tenancy + treatment status (#50 backend, then #51 UI), then M3 safe clause edits (#26). See PRD §14.
 4. **When you ship behavior**, update the matching PRD row (status plus issue/PR link) and add a PRD changelog line in the same PR.
 
 **To implement an issue end to end, run the `/implement-issue <n>` command.** It lives in `.agents/commands/implement-issue.md` (Claude Code reads it through the `.claude/commands` symlink). Agents without slash commands can open that file and follow it.
