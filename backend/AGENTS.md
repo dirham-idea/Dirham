@@ -10,6 +10,7 @@ This adds to the root [`AGENTS.md`](../AGENTS.md). Product rules live in [`docs/
 
 ## Patterns to follow
 - **Auth:** routers are mounted with `Depends(get_current_user)`. For contract access use `require_contract_role(Role.EDITOR)` from `app/deps/roles.py`. Never trust `created_by` or `org_id` from the client.
+- **MCP bridge tools** (`app/services/mcp_bridge.py`, `/mcp-bridge`, called only by Hermes — never gated by `Depends(get_current_user)`, which is cookie auth): every tool re-verifies its own identity token (`services/mcp_identity.verify_identity_token`) and re-derives access the same way the REST API does (`check_contract_access` for a contract, `created_by=` for a policy). Keep the actual authorization + lookup logic in `app/services/mcp_tools.py` (plain, directly testable functions) — `mcp_bridge.py` itself should stay thin protocol glue.
 - **Errors:** raise `HTTPBaseException` subclasses from `app/exceptions.py`. They serialize as `{"error": {"message", "code", "extra_details"}}`, and the frontend parses that shape. Concurrency conflicts return 409 with `extra_details.current_version`.
 - **Activity:** call `services.activity.log_activity(...)` for user-visible actions. It maintains the hash chain, so don't write `ActivityLog` directly.
 - **Notifications:** use `services.notifications.create_notification(...)`, which checks preferences itself.
