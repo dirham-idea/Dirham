@@ -282,6 +282,10 @@ cmd_tunnel() {
 }
 
 start_guard() {
+  if [ -n "${BREV_KEEP_ON:-}" ]; then
+    warn "BREV_KEEP_ON set — no idle guard; the instance bills until 'make brev-down'"
+    return 0
+  fi
   if pid_alive "$GUARD_PID"; then
     ok "idle guard already running (pid $(cat "$GUARD_PID"))"
     return 0
