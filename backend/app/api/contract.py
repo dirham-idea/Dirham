@@ -340,12 +340,18 @@ async def get_treatment_status(
     FR-PIPE-06: one consolidated treatment state, so the UI never has to
     infer "treated" from null clauses/risks. `next_action` names the single
     pipeline action that would move the contract forward, or None once
-    both stages are done.
+    both stages are done — or while a job is queued/running, since starting
+    another one would only 409. `active_job` carries that job's progress so
+    a queued job (stage still `pending`) reads as "treating", not "not
+    treated".
     """
     extraction = contract.extraction
     compliance = contract.compliance
+    active_job = await get_active_job_for_contract(str(contract.id))
 
-    if extraction.status == StageStatus.FAILED:
+    if active_job:
+        next_action = None
+    elif extraction.status == StageStatus.FAILED:
         next_action = "retry_extraction"
     elif compliance.status == StageStatus.FAILED:
         next_action = "retry_compliance"
@@ -361,6 +367,7 @@ async def get_treatment_status(
         "compliance": compliance.model_dump(mode="json"),
         "treated": extraction.status == StageStatus.DONE and compliance.status == StageStatus.DONE,
         "next_action": next_action,
+        "active_job": job_payload(active_job) if active_job else None,
     }
 
 

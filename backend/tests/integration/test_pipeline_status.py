@@ -158,3 +158,19 @@ async def test_duplicate_job_is_rejected_with_409(api, monkeypatch):
     assert first.status_code == 202, first.text
     second = await api.post(f"/contract/{contract.id}/extract-clauses")
     assert second.status_code == 409
+
+
+async def test_treatment_status_reports_queued_job_as_treating(api):
+    owner = await register(api)
+    org = Organization(name="Acme", created_by=owner["id"])
+    await org.insert()
+    await Membership(user_id=owner["id"], org_id=str(org.id), role=Role.ADMIN).insert()
+    contract = ContractDocument(file_name="nda.txt", file_id="f6", content="v1", org_id=str(org.id), created_by=owner["id"])
+    await contract.insert()
+    job = ProcessingJob(contract_id=str(contract.id), job_type=JobType.EXTRACT_CLAUSES)
+    await job.insert()
+
+    body = (await api.get(f"/contract/{contract.id}/treatment-status")).json()
+    assert body["extraction"]["status"] == "pending"
+    assert body["next_action"] is None
+    assert body["active_job"]["job_id"] == str(job.id)
