@@ -53,8 +53,13 @@ async def test_patch_clause_logs_activity(api):
 
     activity = await api.get(f"/contract/{contract.id}/activity")
     assert activity.status_code == 200, activity.text
-    action_types = [e["action_type"] for e in activity.json()]
+    entries = activity.json()
+    action_types = [e["action_type"] for e in entries]
     assert "contract.clause_updated" in action_types
+    # Links this entry to its ContractVersion snapshot (#47 follow-up) so
+    # the Activity tab can point at the real diff/hash for this save.
+    entry = next(e for e in entries if e["action_type"] == "contract.clause_updated")
+    assert entry["metadata"]["version"] == contract.version + 1
 
 
 async def test_patch_clause_stale_version_returns_409(api):
