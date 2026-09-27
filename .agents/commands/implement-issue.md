@@ -1,13 +1,11 @@
 ---
-name: implement-issue
-description: Implement a GitHub issue of this repo end to end. Map it onto docs/PRD.md (the source of truth), create an issue branch, gather full context, load the relevant skills, research current docs if needed, implement in small verified steps with one-line conventional commits, update the PRD, then open a PR to main without waiting for CI. Use when asked to "implement issue N", "work on #N" or "/implement-issue N".
+description: Implement a GitHub issue end to end (PRD-first), then open a PR to main without waiting for CI
 argument-hint: <issue-number>
-disable-model-invocation: true
 ---
 
-# implement-issue
+# /implement-issue
 
-**Input:** the issue number. It arrives as `$ARGUMENTS`, or in the user's message (for example `42` or `#42`). If you have no number, ask for one and stop.
+**Issue:** `$ARGUMENTS`. This is the issue number, e.g. `42` or `#42`. Agents that don't substitute `$ARGUMENTS` take it from the user's message instead. If you have no number, ask for one and stop.
 
 Work through the phases **in order**. Don't skip the context or planning phases, even when the issue looks small.
 
@@ -49,7 +47,7 @@ git switch -c <type>/<N>-<slug>       # e.g. fix/27-truthful-ai-agents
 
 ## Phase 3: Skills & research
 
-1. Load the skills from `.agents/skills/` that match the areas you're touching (list in `AGENTS.md` → "Skills available"). Typical mapping:
+1. Load the skills from `.agents/skills/` (`.claude/skills/` in Claude Code) that match the areas you're touching (list in `AGENTS.md` → "Skills available"). Typical mapping:
 
    | Area | Skills |
    |---|---|

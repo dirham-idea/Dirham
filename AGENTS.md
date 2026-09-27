@@ -1,6 +1,6 @@
 # AGENTS.md — Derham (Contract Lifecycle Management)
 
-Instructions for AI coding agents. This file is read by Codex, Cursor, Copilot and OpenCode directly, and by Claude Code (`CLAUDE.md`) and Gemini CLI (`GEMINI.md`) through a pointer file. The nearest nested file adds to it: [`backend/AGENTS.md`](backend/AGENTS.md) and [`frontend/AGENTS.md`](frontend/AGENTS.md).
+Instructions for AI coding agents. This file is read by Codex, Cursor and Copilot directly, and by Claude Code through the `CLAUDE.md` pointer file. The nearest nested file adds to it: [`backend/AGENTS.md`](backend/AGENTS.md) and [`frontend/AGENTS.md`](frontend/AGENTS.md).
 
 ## Where we are headed (read first)
 
@@ -9,7 +9,7 @@ Instructions for AI coding agents. This file is read by Codex, Cursor, Copilot a
 3. **Current priority:** M1 "Truthful AI" (#27), then M2 treatment status (#25), then M3 safe clause edits (#26). See PRD §14.
 4. **When you ship behavior**, update the matching PRD row (status plus issue/PR link) and add a PRD changelog line in the same PR.
 
-**To implement an issue end to end, use the `implement-issue` skill:** `/implement-issue <n>`. It lives in `.agents/skills/implement-issue/`.
+**To implement an issue end to end, run the `/implement-issue <n>` command.** It lives in `.agents/commands/implement-issue.md` (Claude Code reads it through the `.claude/commands` symlink). Agents without slash commands can open that file and follow it.
 
 ## Project map
 
@@ -24,6 +24,7 @@ docs/PRD.md         product requirements (source of truth)
 scripts/            check.sh (CI), doctor.sh, llm.sh — called by the Makefile
 docker-compose.yml  dev stack · docker-compose.prod.yml = prod overrides
 .agents/skills/     shared agent skills (installed via `npx skills`, pinned in skills-lock.json)
+.agents/commands/   shared slash commands (implement-issue); .claude/{skills,commands} are symlinks here
 ```
 
 ## Commands (run from the repo root)
@@ -92,7 +93,7 @@ Load the ones that match the task:
 
 - **Backend:** `fastapi`, `uv-package-manager`, `python-testing-patterns`, `mongodb-schema-design`, `mongodb-query-optimizer`, `qdrant-clients-sdk`
 - **Frontend:** `vercel-react-best-practices`, `vercel-composition-patterns`, `tanstack-query-best-practices`, `tanstack-router-best-practices`, `shadcn`, `tailwind-design-system`, `frontend-design`, `web-design-guidelines`, `vitest`, `webapp-testing`
-- **Process:** `implement-issue`, `writing-plans`, `test-driven-development`, `systematic-debugging`, `verification-before-completion`, `conventional-commit`, `pr-writer`, `security-review`
+- **Process:** `writing-plans`, `test-driven-development`, `systematic-debugging`, `verification-before-completion`, `conventional-commit`, `pr-writer`, `security-review`
 - **Infra:** `multi-stage-dockerfile`, `github-actions-templates`
 - **Meta:** `find-skills`, `skill-creator`
 
