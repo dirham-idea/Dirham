@@ -29,3 +29,73 @@ async def test_non_creator_cannot_access_org_less_contract(api, make_client):
     await register(other_client)
     res = await other_client.put(f"/contract/{contract.id}", json={"content": "hacked"})
     assert res.status_code == 403
+
+
+async def test_list_contracts_scoped_to_caller_org(api, make_client):
+    owner = await register(api)
+    await _org_with_contract(owner["id"])
+
+    outsider_client = make_client()
+    await register(outsider_client)
+    res = await outsider_client.get("/contract/")
+    assert res.status_code == 200
+    assert res.json() == []
+
+    owner_res = await api.get("/contract/")
+    assert owner_res.status_code == 200
+    assert len(owner_res.json()) == 1
+
+
+async def test_outsider_gets_403_on_contract_endpoints(api, make_client):
+    owner = await register(api)
+    contract = await _org_with_contract(owner["id"])
+
+    outsider_client = make_client()
+    await register(outsider_client)
+
+    assert (await outsider_client.get(f"/contract/{contract.id}")).status_code == 403
+    assert (await outsider_client.get(f"/contract/{contract.id}/file")).status_code == 403
+    assert (await outsider_client.post(f"/contract/{contract.id}/extract-clauses")).status_code == 403
+    assert (await outsider_client.post(f"/contract/{contract.id}/compliance-check")).status_code == 403
+    assert (await outsider_client.post(f"/contract/{contract.id}/retry")).status_code == 403
+    assert (await outsider_client.put(f"/contract/{contract.id}/status", json={"new_status": "approved"})).status_code == 403
+
+
+async def test_viewer_can_read_but_not_run_pipeline(api, make_client):
+    owner = await register(api)
+    contract = await _org_with_contract(owner["id"])
+
+    viewer_client = make_client()
+    viewer = await register(viewer_client)
+    await Membership(user_id=viewer["id"], org_id=contract.org_id, role=Role.VIEWER).insert()
+
+    assert (await viewer_client.get(f"/contract/{contract.id}")).status_code == 200
+    assert (await viewer_client.post(f"/contract/{contract.id}/extract-clauses")).status_code == 403
+
+
+async def test_status_transitions_are_validated(api):
+    owner = await register(api)
+    contract = await _org_with_contract(owner["id"])
+
+    # draft -> approved is not a valid direct transition
+    res = await api.put(f"/contract/{contract.id}/status", json={"new_status": "approved"})
+    assert res.status_code == 400
+
+    res = await api.put(f"/contract/{contract.id}/status", json={"new_status": "under_review"})
+    assert res.status_code == 200
+
+
+async def test_editor_cannot_approve_only_admin_can(api, make_client):
+    owner = await register(api)
+    contract = await _org_with_contract(owner["id"])
+    await api.put(f"/contract/{contract.id}/status", json={"new_status": "under_review"})
+
+    editor_client = make_client()
+    editor = await register(editor_client)
+    await Membership(user_id=editor["id"], org_id=contract.org_id, role=Role.EDITOR).insert()
+
+    res = await editor_client.put(f"/contract/{contract.id}/status", json={"new_status": "approved"})
+    assert res.status_code == 403
+
+    admin_res = await api.put(f"/contract/{contract.id}/status", json={"new_status": "approved"})
+    assert admin_res.status_code == 200
