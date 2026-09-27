@@ -83,7 +83,7 @@ export function ActivityTab() {
               ? `Chain intact — ${verification.checked} entries checked.`
               : `Tampering detected — entry ${verification.broken_at} doesn't match the chain.`}
           </p>
-          <p className="mt-1 text-xs opacity-80">{verification.guarantee}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{verification.guarantee}</p>
         </div>
       )}
 
