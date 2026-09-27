@@ -4,7 +4,8 @@ from enum import Enum
 from typing import List, Optional
 from pydantic import BaseModel, Field
 from agno.agent import Agent
-from app.services.llm import classify_llm_error, get_model
+from app.config import settings
+from app.services.llm import agent_model_kwargs, classify_llm_error
 from app.logger import logger
 
 
@@ -40,7 +41,7 @@ class ClauseExtractionResult(BaseModel):
 def extract_clauses(contract_text: str) -> ClauseExtractionResult:
     agent = Agent(
         name="ClauseExtractor",
-        model=get_model("primary"),
+        **agent_model_kwargs("primary", settings.LLM_REASONING_EXTRACTION),
         instructions=[
             "Given a legal contract Extract ALL its clauses with hierarchical structure, regardless of language (English or Arabic).",
             "Things such as titles, headers, footers, signatures, and other non-content elements should be ignored.",
@@ -113,7 +114,7 @@ def classify_category(contract_text: str) -> ContractCategory:
     """
     agent = Agent(
         name="ContractCategorizer",
-        model=get_model("fast"),
+        **agent_model_kwargs("fast", settings.LLM_REASONING_CLASSIFIER),
         instructions=CATEGORY_INSTRUCTIONS,
         stream=False,
         output_schema=CategoryResult,

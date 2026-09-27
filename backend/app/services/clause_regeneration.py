@@ -8,10 +8,11 @@ from typing import List, Optional
 from agno.agent import Agent
 from pydantic import BaseModel, Field
 
+from app.config import settings
 from app.logger import logger
 from app.models.documentUploaded import ContractDocument
 from app.services.compliance_check import ClauseWithCompliance, _resolve_policy_context
-from app.services.llm import classify_llm_error, get_model
+from app.services.llm import agent_model_kwargs, classify_llm_error
 
 
 class ClauseRegenerationResult(BaseModel):
@@ -38,7 +39,7 @@ REGENERATION_GUIDELINES: List[str] = [
 def create_regeneration_agent() -> Agent:
     return Agent(
         name="ClauseRegenerationAgent",
-        model=get_model("primary"),
+        **agent_model_kwargs("primary", settings.LLM_REASONING_REGENERATION),
         instructions=REGENERATION_GUIDELINES,
         stream=False,
         output_schema=ClauseRegenerationResult,

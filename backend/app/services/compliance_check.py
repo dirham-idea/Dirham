@@ -11,7 +11,7 @@ from app.config import settings
 from app.exceptions import LLMUnavailable
 from app.logger import logger
 from app.services.embedding import TextDocumentProcessor
-from app.services.llm import classify_llm_error, get_model
+from app.services.llm import agent_model_kwargs, classify_llm_error
 from app.models.policy import Template
 from duckduckgo_search import DDGS
 from datetime import datetime
@@ -151,7 +151,7 @@ def create_compliance_agent(collection_name: str = "company_policies", with_know
     knowledge_base = create_base_knowledge(collection_name) if with_knowledge else None
     return Agent(
         name="ComplianceChecker",
-        model=get_model("primary"),
+        **agent_model_kwargs("primary", settings.LLM_REASONING_COMPLIANCE),
         instructions=[
             "You are a contract compliance expert checking against company policies.",
             "Review each clause against the company policies provided to you (either retrieved from the knowledge base or supplied directly in the prompt).",
@@ -187,7 +187,7 @@ def create_tariff_agent(collection_name: str = "company_policies", with_knowledg
     knowledge_base = create_base_knowledge(collection_name) if with_knowledge else None
     return Agent(
         name="TariffManagementAgent",
-        model=get_model("primary"),
+        **agent_model_kwargs("primary", settings.LLM_REASONING_COMPLIANCE),
         instructions=[
             "You are a Tariff and Financial Risk expert checking against company policies.",
             "Review each clause for financial risks, missing tariff classifications, and cost-protection issues.",
@@ -222,7 +222,7 @@ def create_tariff_agent(collection_name: str = "company_policies", with_knowledg
 def create_risk_review_agent() -> Agent:
     return Agent(
         name="ExternalRiskReviewAgent",
-        model=get_model("primary"),
+        **agent_model_kwargs("primary", settings.LLM_REASONING_COMPLIANCE),
         instructions=[
             "You are an independent risk auditor identifying risks and missing provisions BEYOND company policies.",
             "Focus on market standards, legal gaps, missing clauses, and commercially unfavorable terms.",

@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from app.config import settings
 from app.logger import logger
-from app.services.llm import classify_llm_error, get_model
+from app.services.llm import agent_model_kwargs, classify_llm_error
 
 
 class SuggestionTag(BaseModel):
@@ -101,7 +101,7 @@ def create_suggestions_agent() -> Agent:
     """Create an AI agent for generating contract clause suggestions"""
     return Agent(
         name="ClauseSuggestionsAgent",
-        model=get_model("fast"),
+        **agent_model_kwargs("fast", settings.LLM_REASONING_SUGGESTIONS),
         instructions=SUGGESTION_GUIDELINES,
         stream=False,
         output_schema=SuggestionsResponse,
