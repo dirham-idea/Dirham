@@ -8,7 +8,7 @@ from fastapi import APIRouter, Body, Depends, File, HTTPException, Query, Reques
 from fastapi.responses import HTMLResponse, StreamingResponse
 from app import exceptions
 from app.minio import DocumentBucket
-from app.models.documentUploaded import ContractDocument, ContractStatus
+from app.models.documentUploaded import ContractDocument, ContractStatus, StageStatus
 from app.models.policy import Template
 from app.services.extractor import DocumentExtractor, document_extraction_worker
 from app.repositories.contract import ContractRepository
@@ -330,6 +330,38 @@ async def get_contract_file(
         media_type=content_type,
         headers={"Content-Disposition": f'inline; filename="{filename}"'},
     )
+
+
+@router.get("/{contract_id}/treatment-status")
+async def get_treatment_status(
+    contract: ContractDocument = Depends(require_contract_role(Role.VIEWER)),
+):
+    """
+    FR-PIPE-06: one consolidated treatment state, so the UI never has to
+    infer "treated" from null clauses/risks. `next_action` names the single
+    pipeline action that would move the contract forward, or None once
+    both stages are done.
+    """
+    extraction = contract.extraction
+    compliance = contract.compliance
+
+    if extraction.status == StageStatus.FAILED:
+        next_action = "retry_extraction"
+    elif compliance.status == StageStatus.FAILED:
+        next_action = "retry_compliance"
+    elif extraction.status != StageStatus.DONE:
+        next_action = "extract_clauses"
+    elif compliance.status != StageStatus.DONE:
+        next_action = "compliance_check"
+    else:
+        next_action = None
+
+    return {
+        "extraction": extraction.model_dump(mode="json"),
+        "compliance": compliance.model_dump(mode="json"),
+        "treated": extraction.status == StageStatus.DONE and compliance.status == StageStatus.DONE,
+        "next_action": next_action,
+    }
 
 
 @router.get("/{contract_id}")

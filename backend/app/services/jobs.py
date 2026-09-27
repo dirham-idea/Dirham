@@ -8,6 +8,7 @@ from beanie.operators import In
 from app.models.documentUploaded import ContractStatus, StageStatus
 from app.models.job import JobStatus, ProcessingJob
 from app.repositories.contract import ContractRepository
+from app.services.activity import log_activity
 from app.services.compliance_check import check_compliance, convert_clauses_for_compliance
 from app.services.segmenter import extract_clauses
 from app.models.notification import NotificationType
@@ -32,6 +33,20 @@ async def _set_stage(
     if policy_ids is not None:
         stage["policy_ids"] = policy_ids
     await contract.update({"$set": {field: stage}})
+
+    # Only DONE/FAILED are meaningful transitions worth an audit entry —
+    # RUNNING is just "still going". Org-less contracts have no chain to
+    # append to (log_activity is scoped by org_id).
+    org_id = getattr(contract, "org_id", None)
+    if org_id and status in (StageStatus.DONE, StageStatus.FAILED):
+        await log_activity(
+            org_id=org_id,
+            actor_id="system",
+            action_type=f"contract.{field}_{status.value}",
+            target_type="contract",
+            target_id=str(contract.id),
+            metadata={"error": error} if error else {},
+        )
 
 
 async def _notify_creator(contract, body: str) -> None:

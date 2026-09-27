@@ -1,8 +1,10 @@
 """Stage state and the AI-can-never-approve rule (FR-PIPE-06/09, D-9, D-11)."""
 from app.models.documentUploaded import ContractDocument, ContractStatus, StageStatus
 from app.models.job import JobStatus, JobType, ProcessingJob
+from app.models.organization import Membership, Organization, Role
 from app.services import jobs as jobs_service
 from app.services.compliance_check import ComplianceCheckResult, ComplianceMetrics
+from tests.conftest import register
 
 
 def _perfect_result() -> ComplianceCheckResult:
@@ -103,3 +105,56 @@ async def test_extraction_marks_stage_done(db, monkeypatch):
     updated = await ContractDocument.get(contract.id)
     assert updated.extraction.status == StageStatus.DONE
     assert updated.status == ContractStatus.UNDER_REVIEW
+
+
+async def test_treatment_status_reports_next_action(api):
+    owner = await register(api)
+    org = Organization(name="Acme", created_by=owner["id"])
+    await org.insert()
+    await Membership(user_id=owner["id"], org_id=str(org.id), role=Role.ADMIN).insert()
+    contract = ContractDocument(file_name="nda.txt", file_id="f4", content="v1", org_id=str(org.id), created_by=owner["id"])
+    await contract.insert()
+
+    res = await api.get(f"/contract/{contract.id}/treatment-status")
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["treated"] is False
+    assert body["next_action"] == "extract_clauses"
+
+    contract.extraction.status = StageStatus.DONE
+    await contract.save()
+    res = await api.get(f"/contract/{contract.id}/treatment-status")
+    assert res.json()["next_action"] == "compliance_check"
+
+    contract.compliance.status = StageStatus.DONE
+    await contract.save()
+    res = await api.get(f"/contract/{contract.id}/treatment-status")
+    body = res.json()
+    assert body["treated"] is True
+    assert body["next_action"] is None
+
+    contract.compliance.status = StageStatus.FAILED
+    await contract.save()
+    res = await api.get(f"/contract/{contract.id}/treatment-status")
+    assert res.json()["next_action"] == "retry_compliance"
+
+
+async def test_duplicate_job_is_rejected_with_409(api, monkeypatch):
+    from app.api import contract as contract_api
+
+    async def _fake_publish(*args, **kwargs):
+        return None
+
+    monkeypatch.setattr(contract_api, "publish_job", _fake_publish)
+
+    owner = await register(api)
+    org = Organization(name="Acme", created_by=owner["id"])
+    await org.insert()
+    await Membership(user_id=owner["id"], org_id=str(org.id), role=Role.ADMIN).insert()
+    contract = ContractDocument(file_name="nda.txt", file_id="f5", content="v1", org_id=str(org.id), created_by=owner["id"])
+    await contract.insert()
+
+    first = await api.post(f"/contract/{contract.id}/extract-clauses")
+    assert first.status_code == 202, first.text
+    second = await api.post(f"/contract/{contract.id}/extract-clauses")
+    assert second.status_code == 409
