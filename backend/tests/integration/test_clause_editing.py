@@ -130,7 +130,7 @@ async def test_regenerate_returns_backend_proposal_without_saving(api, monkeypat
         rationale="Caps liability per policy.",
         addressed_finding_ids=["COMP-001"],
     )
-    monkeypatch.setattr(api_contract_module(), "regenerate_clause", lambda contract, clause_id: stub_result)
+    monkeypatch.setattr(api_contract_module(), "regenerate_clause", lambda contract, clause_id, policy_context=None: stub_result)
 
     res = await api.post(f"/contract/{contract.id}/clauses/1/regenerate")
     assert res.status_code == 200, res.text
@@ -158,7 +158,7 @@ async def test_regenerate_llm_failure_maps_to_502(api, monkeypatch):
     owner = await register(api)
     contract = await _org_with_contract(owner["id"])
 
-    def _raise(contract, clause_id):
+    def _raise(contract, clause_id, policy_context=None):
         raise LLMUnavailable("ollama is down")
 
     monkeypatch.setattr(api_contract_module(), "regenerate_clause", _raise)

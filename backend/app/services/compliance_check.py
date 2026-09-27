@@ -11,7 +11,7 @@ from app.config import settings
 from app.exceptions import LLMUnavailable
 from app.logger import logger
 from app.services.embedding import TextDocumentProcessor
-from app.services.llm import agent_model_kwargs, classify_llm_error
+from app.services.llm import agent_model_kwargs, classify_llm_error, llm_call_timeout
 from app.models.policy import Template
 from duckduckgo_search import DDGS
 from datetime import datetime
@@ -407,17 +407,20 @@ async def _fetch_policy_context(policy_ids: List[str], query_text: str, top_k: i
     )
 
 
-def _resolve_policy_context(policy_ids: List[str], clauses: List[ClauseWithCompliance], top_k: int = 20) -> str:
+async def resolve_policy_context(policy_ids: List[str], clauses: List[ClauseWithCompliance], top_k: int = 20) -> str:
     """
-    Fetch clauses from the selected policy templates (Qdrant, filtered by template_id) and format as agent context.
+    Fetch clauses from the selected policy templates (Qdrant, filtered by
+    template_id) and format them as agent context.
 
-    Sync on purpose: check_compliance (the only caller) is itself always invoked
-    via asyncio.to_thread from a worker job (see app/services/jobs.py), never
-    directly from a request coroutine — so this runs on a plain thread with no
-    event loop of its own, and asyncio.run() here is safe rather than nested.
+    Must run on the caller's event loop (the worker job awaits it before
+    handing check_compliance to a thread). It used to run via asyncio.run()
+    inside that thread — a second event loop — and the shared AsyncMongoClient
+    / AsyncQdrantClient, bound to the worker's loop, failed there ("Cannot use
+    AsyncMongoClient in different event loop", or an empty result), so every
+    policy-scoped compliance check failed.
     """
     query_text = "\n".join(c.text for c in clauses)[:4000]
-    return asyncio.run(_fetch_policy_context(policy_ids, query_text, top_k))
+    return await _fetch_policy_context(policy_ids, query_text, top_k)
 
 
 def check_compliance(
@@ -425,6 +428,7 @@ def check_compliance(
     contract_id: str,
     collection_name: str = "company_policies",
     policy_ids: Optional[List[str]] = None,
+    policy_context: Optional[str] = None,
 ) -> ComplianceCheckResult:
     """
     Main compliance checking function that orchestrates multiple specialist agents,
@@ -439,7 +443,8 @@ def check_compliance(
     all_findings = []
     scores = []
 
-    policy_context = _resolve_policy_context(policy_ids, clauses) if policy_ids else None
+    # policy_context is resolved by the caller on its own event loop (see
+    # resolve_policy_context) — never fetched from this worker thread.
     if policy_ids and not policy_context:
         # The user explicitly scoped this check to specific policies, but
         # retrieval came back with nothing (either those policies have no
@@ -471,12 +476,18 @@ def check_compliance(
         # then 90s. A real measured run took ~131s under normal load, so 90s
         # was still too tight even without contention; this leaves headroom
         # above that measured figure.
-        for future, source, name in [
+        # The agents run one after the other (max_workers=1), so the Nth
+        # agent's wait must cover the ones queued ahead of it — a flat
+        # per-future timeout expired the tariff agent while it was still
+        # waiting its turn. Sized from the active provider's per-call
+        # ceiling (Brev thinking calls get BREV_LLM_TIMEOUT) plus headroom.
+        agent_timeout = llm_call_timeout() + 30
+        for position, (future, source, name) in enumerate([
             (compliance_future, AnalysisSource.COMPLIANCE_AGENT, "Compliance"),
             (tariff_future, AnalysisSource.TARIFF_AGENT, "Tariff"),
-        ]:
+        ], start=1):
             try:
-                result = future.result(timeout=150)
+                result = future.result(timeout=agent_timeout * position)
                 if result.get("error") or result.get("compliance_score") is None:
                     # The agent ran but failed internally (see
                     # _run_specialist_agent) — exclude it from the score
@@ -498,8 +509,8 @@ def check_compliance(
                 scores.append(result["compliance_score"])
                 agents_used.append(source)
             except FutureTimeoutError:
-                logger.error(f"{name} agent timed out after 150 seconds")
-                failed_checks.append(f"{name}: timed out after 150 seconds")
+                logger.error(f"{name} agent timed out after {agent_timeout} seconds")
+                failed_checks.append(f"{name}: timed out after {agent_timeout} seconds")
             except Exception as e:
                 logger.error(f"{name} agent error: {e}")
                 failed_checks.append(f"{name}: {e}")

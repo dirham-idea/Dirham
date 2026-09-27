@@ -376,3 +376,38 @@ async def test_treatment_status_reports_queued_job_as_treating(api):
     assert body["extraction"]["status"] == "pending"
     assert body["next_action"] is None
     assert body["active_job"]["job_id"] == str(job.id)
+
+
+async def test_policy_context_is_resolved_on_the_job_loop_and_passed_in(db, monkeypatch):
+    # Resolving policies inside check_compliance's thread (asyncio.run on a
+    # second loop) failed with "Cannot use AsyncMongoClient in different
+    # event loop" — the job must resolve it itself and hand it over.
+    import asyncio
+
+    job_loop = asyncio.get_running_loop()
+    seen = {}
+
+    async def _fake_resolve(policy_ids, clauses):
+        seen["loop"] = asyncio.get_running_loop()
+        return "[Policy: Payment Terms Policy | Finance - Global] Max term: 30 days"
+
+    def _fake_check(**kwargs):
+        seen["policy_context"] = kwargs.get("policy_context")
+        return _perfect_result()
+
+    monkeypatch.setattr(jobs_service, "resolve_policy_context", _fake_resolve)
+    monkeypatch.setattr(jobs_service, "check_compliance", _fake_check)
+
+    contract = ContractDocument(
+        file_name="nda.txt", file_id="fpc", content="v1",
+        clauses=[{"clause_id": "c1", "text": "...", "level": 1}],
+    )
+    await contract.insert()
+    job = ProcessingJob(contract_id=str(contract.id), job_type=JobType.COMPLIANCE_CHECK, policy_ids=["p1"])
+    await job.insert()
+
+    await jobs_service.run_compliance_check_job(str(job.id), str(contract.id))
+
+    assert seen["loop"] is job_loop
+    assert seen["policy_context"].startswith("[Policy: Payment Terms Policy")
+    assert (await ProcessingJob.get(job.id)).status == JobStatus.COMPLETED

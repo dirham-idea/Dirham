@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from app.config import settings
 from app.logger import logger
 from app.models.documentUploaded import ContractDocument
-from app.services.compliance_check import ClauseWithCompliance, _resolve_policy_context
+from app.services.compliance_check import ClauseWithCompliance, resolve_policy_context
 from app.services.llm import agent_model_kwargs, classify_llm_error, structured_content
 
 
@@ -84,24 +84,34 @@ Rewrite this clause per your instructions.
 """
 
 
-def regenerate_clause(contract: ContractDocument, clause_id: str) -> ClauseRegenerationResult:
+async def regeneration_policy_context(contract: ContractDocument, clause_id: str) -> Optional[str]:
+    """The contract's selected-policy text for one clause, resolved on the
+    request's own event loop — before regenerate_clause is handed to a
+    thread, since the shared Mongo/Qdrant clients can't be used from there
+    (see compliance_check.resolve_policy_context)."""
+    target = next((c for c in (contract.clauses or []) if c.clause_id == clause_id), None)
+    if target is None or not contract.policy_ids:
+        return None
+    cwc = [
+        ClauseWithCompliance(
+            clause_id=target.clause_id,
+            text=target.text,
+            heading=target.heading,
+            level=target.level,
+        )
+    ]
+    return await resolve_policy_context(contract.policy_ids, cwc)
+
+
+def regenerate_clause(
+    contract: ContractDocument, clause_id: str, policy_context: Optional[str] = None
+) -> ClauseRegenerationResult:
     target = next((c for c in (contract.clauses or []) if c.clause_id == clause_id), None)
     if target is None:
         raise ValueError(f"Clause '{clause_id}' not found on this contract")
 
     findings = _clause_findings(contract, clause_id)
 
-    policy_context = None
-    if contract.policy_ids:
-        cwc = [
-            ClauseWithCompliance(
-                clause_id=target.clause_id,
-                text=target.text,
-                heading=target.heading,
-                level=target.level,
-            )
-        ]
-        policy_context = _resolve_policy_context(contract.policy_ids, cwc)
 
     prompt = _build_prompt(target.text, target.heading, findings, policy_context)
 
