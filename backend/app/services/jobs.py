@@ -204,8 +204,19 @@ async def run_extract_clauses_job(job_id: str, contract_id: str) -> None:
         content = contract.content
         if content is None:
             await _mark(job, progress=15, stage_message="Extracting document text")
-            content = await _extract_raw_text(contract)
-            await contract.update({"$set": {"content": content}})
+            ocr_text = await _extract_raw_text(contract)
+
+            # The OCR call above can run long enough for a manual edit
+            # (PUT /contract/{id}) to have set real content in the
+            # meantime — re-check before persisting so a now-stale OCR
+            # result can never clobber content someone already saved.
+            current = await ContractRepository.get_contract_by_id(contract.id)
+            if current and current.content is not None:
+                contract = current
+                content = current.content
+            else:
+                await contract.update({"$set": {"content": ocr_text}})
+                content = ocr_text
 
         await _mark(job, progress=30, stage_message="Segmenting contract into clauses")
         # extract_clauses is a blocking LLM call — run off the event loop so

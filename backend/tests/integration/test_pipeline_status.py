@@ -212,6 +212,48 @@ async def test_extraction_job_runs_raw_text_extraction_when_content_missing(db, 
     assert updated.status == ContractStatus.UNDER_REVIEW
 
 
+async def test_extraction_job_never_overwrites_content_set_during_ocr(db, monkeypatch):
+    """A slow OCR call must never clobber a manual content edit
+    (PUT /contract/{id}) that lands while it's still in flight — flagged in
+    PR review as a stale-write race introduced by deferring extraction."""
+    class _FakeClause:
+        def model_dump(self):
+            return {"clause_id": "c1", "text": "x", "level": 1}
+
+    class _FakeResult:
+        clauses = [_FakeClause()]
+
+        class category:
+            value = "nda"
+
+    async def _fake_extract_raw_text(contract):
+        # Simulates a concurrent PUT /contract/{id} landing while the OCR
+        # call (this stand-in for it) is still in flight.
+        concurrent = await ContractDocument.get(contract.id)
+        await concurrent.update({"$set": {"content": "manually typed content"}})
+        return "stale ocr text"
+
+    segmented_with = []
+
+    def _fake_extract_clauses(content):
+        segmented_with.append(content)
+        return _FakeResult()
+
+    monkeypatch.setattr(jobs_service, "_extract_raw_text", _fake_extract_raw_text)
+    monkeypatch.setattr(jobs_service, "extract_clauses", _fake_extract_clauses)
+
+    contract = ContractDocument(file_name="scan.pdf", file_id="f9", content=None)
+    await contract.insert()
+    job = ProcessingJob(contract_id=str(contract.id), job_type=JobType.EXTRACT_CLAUSES)
+    await job.insert()
+
+    await jobs_service.run_extract_clauses_job(str(job.id), str(contract.id))
+
+    updated = await ContractDocument.get(contract.id)
+    assert updated.content == "manually typed content"
+    assert segmented_with == ["manually typed content"]
+
+
 async def test_raw_text_extraction_failure_never_saves_error_as_content(db, monkeypatch):
     """The core FR-EXT-05/D-3 bug: an OCR/parsing failure must never be
     stored as if it were the contract's real content."""
