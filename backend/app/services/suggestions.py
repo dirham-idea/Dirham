@@ -3,12 +3,14 @@ import time
 from typing import AsyncIterator, List, Literal, Optional, Union
 
 import ollama
+import openai
 from agno.agent import Agent
 from pydantic import BaseModel, Field, ValidationError
 
 from app.config import settings
+from app.exceptions import LLMUnavailable
 from app.logger import logger
-from app.services.llm import agent_model_kwargs, classify_llm_error
+from app.services.llm import agent_model_kwargs, classify_llm_error, reasoning_sampling
 
 
 class SuggestionTag(BaseModel):
@@ -180,21 +182,15 @@ def generate_suggestions(content: str, query: Optional[str] = None) -> Suggestio
     return result
 
 
-async def stream_suggestions(
-    content: str, query: Optional[str] = None
-) -> AsyncIterator[StreamItem]:
-    """
-    Generate AI-powered contract clause suggestions, yielding each one as soon
-    as it's ready instead of waiting for the entire batch.
+class _StreamNotStarted(Exception):
+    """Raised by an OpenAI-compatible content stream that failed before it
+    ever produced a token — the caller can safely retry on Ollama since
+    nothing has reached the client yet. A failure that happens after tokens
+    were already yielded instead surfaces as a StreamedError item, never a
+    silent retry (which would duplicate output the caller already has)."""
 
-    Rather than parsing a single large JSON object mid-stream (fragile —
-    it's invalid JSON until the final closing brace arrives), the model is
-    asked to emit newline-delimited JSON: one complete, independently
-    parseable object per line. Each line is validated against the same
-    schema as the non-streaming path (StreamedParagraph | StreamedSuggestion,
-    wrapping the same Literal-constrained ClauseSuggestion), so one malformed
-    line only drops that one suggestion rather than the whole response.
-    """
+
+def _build_ndjson_prompt(content: str, query: Optional[str]) -> str:
     prompt = _build_prompt(content, query)
     prompt += """
 Output ONE JSON object per line (newline-delimited JSON / NDJSON) — nothing
@@ -213,22 +209,39 @@ Emit 3-5 suggestion lines with variety in `action` values.
 """
     if not query:
         prompt += "\nDo not output a paragraph line — output ONLY suggestion lines.\n"
+    return prompt
 
-    # This path talks to the ollama package's raw client directly (for NDJSON
-    # streaming, which agno's output_schema doesn't support) rather than
-    # through get_model(), so it only works for LLM_PROVIDER=ollama today.
-    if settings.LLM_PROVIDER.lower() != "ollama":
-        yield StreamedError(message=f"Streaming suggestions requires LLM_PROVIDER=ollama (currently '{settings.LLM_PROVIDER}')")
-        return
 
+def _consume_line(buffer: str, query: Optional[str]) -> tuple[str, list[StreamItem], int]:
+    """Splits every complete line out of `buffer`, parsing each one.
+    Returns (remaining buffer, items to yield, dropped-line count)."""
+    items: list[StreamItem] = []
+    dropped_lines = 0
+    while "\n" in buffer:
+        line, buffer = buffer.split("\n", 1)
+        line = line.strip()
+        if not line:
+            continue
+        item, dropped = _parse_stream_line(line)
+        dropped_lines += dropped
+        if item and (query or item.type != "paragraph"):
+            items.append(item)
+    return buffer, items, dropped_lines
+
+
+async def _stream_from_ollama(prompt: str, query: Optional[str]) -> AsyncIterator[StreamItem]:
+    """Talks to the ollama package's raw client directly (for NDJSON
+    streaming, which agno's output_schema doesn't support) rather than
+    through get_model()."""
     client = ollama.AsyncClient(host=settings.OLLAMA_BASE_URL, timeout=settings.LLM_TIMEOUT)
     buffer = ""
     started = time.monotonic()
     dropped_lines = 0
+    model_id = settings.SUGGESTIONS_OLLAMA_MODEL
 
     try:
         stream = await client.chat(
-            model=settings.SUGGESTIONS_OLLAMA_MODEL,
+            model=model_id,
             messages=[
                 {"role": "system", "content": "\n".join(SUGGESTION_GUIDELINES)},
                 {"role": "user", "content": prompt},
@@ -238,20 +251,11 @@ Emit 3-5 suggestion lines with variety in `action` values.
         )
 
         async for chunk in stream:
-            buffer += chunk["message"]["content"]
+            buffer, items, dropped = _consume_line(buffer + chunk["message"]["content"], query)
+            dropped_lines += dropped
+            for item in items:
+                yield item
 
-            while "\n" in buffer:
-                line, buffer = buffer.split("\n", 1)
-                line = line.strip()
-                if not line:
-                    continue
-
-                item, dropped = _parse_stream_line(line)
-                dropped_lines += dropped
-                if item and (query or item.type != "paragraph"):
-                    yield item
-
-        # Flush a trailing line with no final newline.
         tail = buffer.strip()
         if tail:
             item, dropped = _parse_stream_line(tail)
@@ -260,12 +264,141 @@ Emit 3-5 suggestion lines with variety in `action` values.
                 yield item
 
         if dropped_lines:
-            logger.warning(f"[ClauseSuggestionsAgent] model={settings.SUGGESTIONS_OLLAMA_MODEL} stream dropped {dropped_lines} malformed line(s)")
-        logger.info(f"[ClauseSuggestionsAgent] model={settings.SUGGESTIONS_OLLAMA_MODEL} stream completed in {time.monotonic() - started:.1f}s")
+            logger.warning(f"[ClauseSuggestionsAgent] model={model_id} stream dropped {dropped_lines} malformed line(s)")
+        logger.info(f"[ClauseSuggestionsAgent] model={model_id} stream completed in {time.monotonic() - started:.1f}s")
 
     except Exception as e:
-        logger.error(f"[ClauseSuggestionsAgent] model={settings.SUGGESTIONS_OLLAMA_MODEL} stream failed after {time.monotonic() - started:.1f}s: {e}")
+        logger.error(f"[ClauseSuggestionsAgent] model={model_id} stream failed after {time.monotonic() - started:.1f}s: {e}")
         yield StreamedError(message=classify_llm_error(e).message)
+
+
+def _openai_compatible_client_config(provider: str) -> tuple[str, str, str, int, dict]:
+    """(base_url, api_key, model_id, timeout, sampling_kwargs) for the given
+    provider — brev (Qwen3.8, per-call reasoning) or openai-compatible
+    (Groq/vLLM/LM Studio/OpenRouter, plain temperature)."""
+    if provider == "brev":
+        if not settings.BREV_LLM_BASE_URL or not settings.BREV_LLM_API_KEY:
+            raise LLMUnavailable("LLM_PROVIDER=brev but BREV_LLM_BASE_URL/BREV_LLM_API_KEY are not configured")
+        return (
+            settings.BREV_LLM_BASE_URL,
+            settings.BREV_LLM_API_KEY,
+            settings.BREV_LLM_MODEL,
+            settings.BREV_LLM_TIMEOUT,
+            reasoning_sampling(settings.LLM_REASONING_SUGGESTIONS),
+        )
+    if not settings.GROQ_API_KEY:
+        raise LLMUnavailable("LLM_PROVIDER=openai-compatible but GROQ_API_KEY is not configured")
+    return (
+        settings.GROQ_BASE_URL,
+        settings.GROQ_API_KEY,
+        settings.GROQ_MODEL,
+        settings.LLM_TIMEOUT,
+        {"temperature": settings.LLM_TEMPERATURE},
+    )
+
+
+async def _stream_from_openai_compatible(
+    prompt: str, query: Optional[str], provider: str
+) -> AsyncIterator[StreamItem]:
+    try:
+        base_url, api_key, model_id, timeout, sampling = _openai_compatible_client_config(provider)
+    except LLMUnavailable as e:
+        raise _StreamNotStarted() from e
+
+    extra_body = sampling.pop("extra_body", None)
+    client = openai.AsyncOpenAI(base_url=base_url, api_key=api_key, timeout=timeout)
+    buffer = ""
+    dropped_lines = 0
+    started = time.monotonic()
+    yielded_any = False
+
+    try:
+        stream = await client.chat.completions.create(
+            model=model_id,
+            messages=[
+                {"role": "system", "content": "\n".join(SUGGESTION_GUIDELINES)},
+                {"role": "user", "content": prompt},
+            ],
+            stream=True,
+            extra_body=extra_body,
+            **sampling,
+        )
+
+        async for chunk in stream:
+            delta = chunk.choices[0].delta.content or ""
+            if not delta:
+                continue
+            buffer, items, dropped = _consume_line(buffer + delta, query)
+            dropped_lines += dropped
+            for item in items:
+                yielded_any = True
+                yield item
+
+        tail = buffer.strip()
+        if tail:
+            item, dropped = _parse_stream_line(tail)
+            dropped_lines += dropped
+            if item and (query or item.type != "paragraph"):
+                yielded_any = True
+                yield item
+
+        if dropped_lines:
+            logger.warning(f"[ClauseSuggestionsAgent] model={model_id} stream dropped {dropped_lines} malformed line(s)")
+        logger.info(f"[ClauseSuggestionsAgent] model={model_id} stream completed in {time.monotonic() - started:.1f}s")
+
+    except Exception as e:
+        logger.error(f"[ClauseSuggestionsAgent] model={model_id} stream failed after {time.monotonic() - started:.1f}s: {e}")
+        if not yielded_any:
+            raise _StreamNotStarted() from e
+        yield StreamedError(message=classify_llm_error(e).message)
+
+
+async def stream_suggestions(
+    content: str, query: Optional[str] = None
+) -> AsyncIterator[StreamItem]:
+    """
+    Generate AI-powered contract clause suggestions, yielding each one as soon
+    as it's ready instead of waiting for the entire batch.
+
+    Rather than parsing a single large JSON object mid-stream (fragile —
+    it's invalid JSON until the final closing brace arrives), the model is
+    asked to emit newline-delimited JSON: one complete, independently
+    parseable object per line. Each line is validated against the same
+    schema as the non-streaming path (StreamedParagraph | StreamedSuggestion,
+    wrapping the same Literal-constrained ClauseSuggestion), so one malformed
+    line only drops that one suggestion rather than the whole response.
+
+    LLM_PROVIDER=ollama streams via the ollama package directly. brev and
+    openai-compatible stream via openai.AsyncOpenAI — a failure before any
+    item was yielded falls back to the Ollama stream (FR-AI-11); a failure
+    after tokens were already sent to the caller yields a StreamedError
+    instead, since silently restarting would duplicate what the caller
+    already has.
+    """
+    prompt = _build_ndjson_prompt(content, query)
+    provider = settings.LLM_PROVIDER.lower()
+
+    if provider == "ollama":
+        async for item in _stream_from_ollama(prompt, query):
+            yield item
+        return
+
+    if provider not in ("brev", "openai-compatible"):
+        yield StreamedError(
+            message=f"Streaming suggestions requires LLM_PROVIDER in ollama|brev|openai-compatible (currently '{provider}')"
+        )
+        return
+
+    try:
+        async for item in _stream_from_openai_compatible(prompt, query, provider):
+            yield item
+    except _StreamNotStarted as e:
+        logger.warning(f"[ClauseSuggestionsAgent] {provider} stream failed before any token: {e.__cause__}")
+        if settings.LLM_FALLBACK_PROVIDER.lower() != "ollama":
+            yield StreamedError(message=classify_llm_error(e.__cause__).message)
+            return
+        async for item in _stream_from_ollama(prompt, query):
+            yield item
 
 
 def _parse_stream_line(line: str) -> tuple[Optional[StreamItem], int]:

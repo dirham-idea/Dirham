@@ -49,7 +49,7 @@ def _ollama_model(role: Role) -> Ollama:
     )
 
 
-def _reasoning_sampling(reasoning: Reasoning) -> dict:
+def reasoning_sampling(reasoning: Reasoning) -> dict:
     """Qwen3.8's own recommended sampling per mode (vLLM recipe) — thinking
     calls need a much higher temperature/top_p than non-thinking ones, and
     Qwen's suggested presence_penalty (1.5) hurts our verbatim clause
@@ -79,7 +79,7 @@ def _brev_model(reasoning: Reasoning) -> OpenAILike:
         api_key=settings.BREV_LLM_API_KEY,
         base_url=settings.BREV_LLM_BASE_URL,
         timeout=settings.BREV_LLM_TIMEOUT,
-        **_reasoning_sampling(reasoning),
+        **reasoning_sampling(reasoning),
     )
 
 
