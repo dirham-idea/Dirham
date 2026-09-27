@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/wailbentafat/Contract-Lifecycle-Management/actions/workflows/ci.yml/badge.svg)](https://github.com/wailbentafat/Contract-Lifecycle-Management/actions/workflows/ci.yml)
 
+**🌐 Live demo: [derham.serveirc.com](https://derham.serveirc.com/)**
+
 Derham takes a contract from **upload to decision**:
 
 - It reads the document: DOCX, PDF, a scan, or pasted text.
