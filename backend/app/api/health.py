@@ -6,6 +6,13 @@ from app.config import settings
 
 router = APIRouter(prefix="/health", tags=["Health"])
 
+_HOSTED_MODEL_BY_PROVIDER = {
+    "openai-compatible": lambda: settings.GROQ_MODEL,
+    "openai": lambda: settings.OPENAI_MODEL,
+    "anthropic": lambda: settings.ANTHROPIC_MODEL,
+    "google": lambda: settings.GOOGLE_MODEL,
+}
+
 
 async def _check_ollama() -> dict:
     try:
@@ -25,19 +32,42 @@ async def _check_ollama() -> dict:
 
 
 async def _check_hosted_provider(provider: str) -> dict:
-    # No live call for hosted providers here — just whether a key is
-    # configured. A real call would cost money/quota on every health poll.
+    """A bounded, cheap reachability call per hosted provider (listing
+    models — no completion tokens spent) so `reachable` reflects the
+    provider actually answering, not just that a key string is set (a
+    configured-but-expired/revoked key must not be reported as healthy)."""
     key_field = {
         "openai-compatible": "GROQ_API_KEY",
         "openai": "OPENAI_API_KEY",
         "anthropic": "ANTHROPIC_API_KEY",
         "google": "GOOGLE_API_KEY",
     }.get(provider)
-    key_present = bool(getattr(settings, key_field, None)) if key_field else False
-    return {
-        "reachable": key_present,
-        "note": "reachability inferred from API key presence, not a live call",
-    }
+    api_key = getattr(settings, key_field, None) if key_field else None
+    if not api_key:
+        return {"reachable": False, "error": f"{key_field} is not configured"}
+
+    try:
+        async with httpx.AsyncClient(timeout=5) as client:
+            if provider == "openai-compatible":
+                resp = await client.get(f"{settings.GROQ_BASE_URL}/models", headers={"Authorization": f"Bearer {api_key}"})
+            elif provider == "openai":
+                resp = await client.get("https://api.openai.com/v1/models", headers={"Authorization": f"Bearer {api_key}"})
+            elif provider == "anthropic":
+                resp = await client.get(
+                    "https://api.anthropic.com/v1/models",
+                    headers={"x-api-key": api_key, "anthropic-version": "2023-06-01"},
+                )
+            elif provider == "google":
+                resp = await client.get(
+                    "https://generativelanguage.googleapis.com/v1beta/models", params={"key": api_key}
+                )
+            else:
+                return {"reachable": False, "error": f"No reachability check implemented for '{provider}'"}
+            resp.raise_for_status()
+    except Exception as e:
+        return {"reachable": False, "error": str(e)}
+
+    return {"reachable": True}
 
 
 async def _check_qdrant() -> dict:
@@ -64,9 +94,13 @@ async def llm_health():
     llm_status = await (_check_ollama() if provider == "ollama" else _check_hosted_provider(provider))
     qdrant_status = await _check_qdrant()
 
+    model = settings.OLLAMA_MODEL if provider == "ollama" else None
+    if provider in _HOSTED_MODEL_BY_PROVIDER:
+        model = _HOSTED_MODEL_BY_PROVIDER[provider]()
+
     return {
         "provider": provider,
-        "model": settings.OLLAMA_MODEL if provider == "ollama" else None,
+        "model": model,
         "embed_model": settings.OLLAMA_EMBED_MODEL,
         "llm": llm_status,
         "qdrant": qdrant_status,
