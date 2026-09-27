@@ -14,6 +14,7 @@ export interface VerifyResult {
   valid: boolean;
   broken_at: string | null;
   checked: number;
+  guarantee: string;
 }
 
 export const activityActions = {
