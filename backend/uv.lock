@@ -1819,6 +1819,7 @@ dev = [
     { name = "mypy" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
+    { name = "websockets" },
 ]
 
 [package.metadata]
@@ -1860,6 +1861,7 @@ requires-dist = [
     { name = "qdrant-client", specifier = ">=1.12.1" },
     { name = "reportlab", specifier = ">=5.0.1" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.24.0" },
+    { name = "websockets", marker = "extra == 'dev'", specifier = ">=15.0.1" },
 ]
 provides-extras = ["dev"]
 

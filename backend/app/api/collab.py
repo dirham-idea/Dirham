@@ -63,7 +63,20 @@ async def collab_endpoint(websocket: WebSocket, contract_id: str):
     content. Every connected client's CRDT updates and awareness (cursor/
     selection) messages are relayed by the room server (services/collab.py)
     to every other connected client — see YRoom.serve for the wire
-    protocol, which this endpoint never touches directly."""
+    protocol, which this endpoint never touches directly.
+
+    `.accept()` runs before any of the auth/role checks below, even though
+    none of them need it to run: a WebSocket closed with a code before the
+    handshake completes never delivers that code to a real client — the
+    browser (and any other well-behaved client) only sees an opaque 1006
+    "abnormal closure", never 4401/4403/4404. Accepting first, then closing
+    with the specific code, is the only way `collab-ws.ts`'s `onclose`
+    handler can actually tell "not logged in" apart from "no permission"
+    apart from "contract doesn't exist" and react accordingly (denied vs.
+    reconnect-with-backoff).
+    """
+    await websocket.accept()
+
     user = await _authenticate(websocket)
     if not user:
         await websocket.close(code=4401)
@@ -86,7 +99,6 @@ async def collab_endpoint(websocket: WebSocket, contract_id: str):
         await websocket.close(code=4403)
         return
 
-    await websocket.accept()
     channel = StarletteChannel(websocket, contract_id)
     server = get_collab_server()
     try:
