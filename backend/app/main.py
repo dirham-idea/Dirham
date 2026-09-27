@@ -40,8 +40,7 @@ from app.models.user import User
 from app.services.jetstream import close_jetstream, get_jetstream
 from app.services.extractor import DocumentExtractor
 from app.services.rule_engine import RuleEngineService
-from agno.os import AgentOS
-from app.services.agent  import agent
+from app.api.health import router as health_router
 
 
 
@@ -87,12 +86,6 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan)
-agent_os = AgentOS(
-    agents=[agent],
-)
-
-app.mount("/agno", agent_os.get_app())
-
 
 app.add_middleware(
     CORSMiddleware,
@@ -168,4 +161,5 @@ app.include_router(jobs_router, dependencies=[Depends(get_current_user)])
 app.include_router(analytics_router, dependencies=[Depends(get_current_user)])
 app.include_router(policy_router, dependencies=[Depends(get_current_user)])
 app.include_router(suggestions_router, dependencies=[Depends(get_current_user)])
+app.include_router(health_router)
 
