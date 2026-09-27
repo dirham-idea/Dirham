@@ -8,7 +8,7 @@ cd "$ROOT"
 backend() {
   echo "▶ backend: lockfile, critical lint, import smoke test"
   cd "$ROOT/backend"
-  uv sync --locked --quiet
+  uv sync --locked --extra dev --quiet
   # Syntax errors, undefined names, broken comparisons — never style.
   uvx ruff check app scripts --select E9,F63,F7,F82 --output-format "${RUFF_FORMAT:-concise}"
   # Import every entrypoint with template env: catches bad imports / settings.
