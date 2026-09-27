@@ -40,10 +40,18 @@ case "$BREV_PROFILE" in
   h100)  EXTRA_FLAGS+=(--kv-cache-dtype fp8) ;;
 esac
 
+# The key goes in through an env file (vLLM reads VLLM_API_KEY), never as a
+# command-line flag — `--api-key <key>` would sit in every `ps`/`systemctl
+# status` on the instance.
+KEY_FILE=$(mktemp)
+chmod 600 "$KEY_FILE"
+printf 'VLLM_API_KEY=%s\n' "$BREV_LLM_API_KEY" >"$KEY_FILE"
+
 # --language-model-only: Qwen3.8 ships a vision encoder we never use — skipping
 # it frees VRAM for KV cache (tightest on the 48 GB a6000 tier).
 $SUDO docker run -d --name vllm --gpus all --ipc=host --restart unless-stopped \
   -p 8000:8000 \
+  --env-file "$KEY_FILE" \
   -v "$CACHE_DIR:/root/.cache/huggingface" \
   "$BREV_VLLM_IMAGE" \
   --model "$BREV_HF_MODEL" --revision "$BREV_HF_REVISION" --served-model-name qwen3.8-27b \
@@ -52,8 +60,8 @@ $SUDO docker run -d --name vllm --gpus all --ipc=host --restart unless-stopped \
   --reasoning-parser qwen3 --enable-auto-tool-choice --tool-call-parser qwen3_xml \
   --speculative-config '{"method":"mtp","num_speculative_tokens":3}' \
   --default-chat-template-kwargs '{"enable_thinking": false}' \
-  --api-key "$BREV_LLM_API_KEY" \
   ${EXTRA_FLAGS[@]+"${EXTRA_FLAGS[@]}"}
+rm -f "$KEY_FILE"
 
 # Self-delete needs the Brev CLI on the instance and BREV_API_KEY (a
 # read-write Brev API key, created in the Brev console). Without them the
