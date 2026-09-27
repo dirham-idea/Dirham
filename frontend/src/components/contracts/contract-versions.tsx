@@ -30,9 +30,13 @@ function DiffBadge({ diff }: { diff: ContractVersionEntry["diff_summary"] }) {
 
 interface ContractVersionsProps {
   contractId: string;
+  // Set when an Activity entry's "v{N}" link is clicked (#47 follow-up) —
+  // rings that row so the jump from Activity is visible, not just a
+  // silent scroll.
+  highlightedVersion?: number | null;
 }
 
-export function ContractVersions({ contractId }: ContractVersionsProps) {
+export function ContractVersions({ contractId, highlightedVersion }: ContractVersionsProps) {
   const { data: versions, isLoading, error, refetch } = useContractVersions(contractId);
 
   return (
@@ -83,7 +87,15 @@ export function ContractVersions({ contractId }: ContractVersionsProps) {
             </thead>
             <tbody>
               {versions.map((entry) => (
-                <tr key={entry.id} className="border-t border-border/50">
+                <tr
+                  key={entry.id}
+                  id={`version-${entry.version}`}
+                  className={`border-t transition-colors ${
+                    entry.version === highlightedVersion
+                      ? "border-primary bg-primary/5 ring-2 ring-primary/40 ring-inset"
+                      : "border-border/50"
+                  }`}
+                >
                   <td className="p-4 font-medium">v{entry.version}</td>
                   <td className="p-4">{describeChange(entry)}</td>
                   <td className="p-4">
