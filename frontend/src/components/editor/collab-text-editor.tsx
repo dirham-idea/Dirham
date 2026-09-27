@@ -292,25 +292,41 @@ export const CollabTextEditor = forwardRef<CollabEditorHandle, CollabTextEditorP
           view.focus();
         },
         appendText(text) {
+          // Falls back to editing the Y.Text directly (instead of going
+          // through the CodeMirror view) when there's no mounted view to
+          // dispatch a transaction against — e.g. called from Preview mode,
+          // where the view is intentionally unmounted. yCollab's own sync
+          // plugin picks up the change the next time Write mode mounts.
           const view = viewRef.current;
-          if (!view) return;
-          const end = view.state.doc.length;
-          const needsGap = end > 0;
-          const insert = (needsGap ? "\n\n" : "") + text;
-          view.dispatch({
-            changes: { from: end, to: end, insert },
-            selection: EditorSelection.cursor(end + insert.length),
-            scrollIntoView: true,
-          });
-          view.focus();
+          if (view) {
+            const end = view.state.doc.length;
+            const insert = (end > 0 ? "\n\n" : "") + text;
+            view.dispatch({
+              changes: { from: end, to: end, insert },
+              selection: EditorSelection.cursor(end + insert.length),
+              scrollIntoView: true,
+            });
+            view.focus();
+            return;
+          }
+          const ytext = connectionRef.current?.doc.getText("content");
+          if (!ytext) return;
+          const end = ytext.length;
+          ytext.insert(end, (end > 0 ? "\n\n" : "") + text);
         },
         setContent(text) {
           const view = viewRef.current;
-          if (!view) return;
-          view.dispatch({
-            changes: { from: 0, to: view.state.doc.length, insert: text },
-          });
-          view.focus();
+          if (view) {
+            view.dispatch({
+              changes: { from: 0, to: view.state.doc.length, insert: text },
+            });
+            view.focus();
+            return;
+          }
+          const ytext = connectionRef.current?.doc.getText("content");
+          if (!ytext) return;
+          ytext.delete(0, ytext.length);
+          ytext.insert(0, text);
         },
         focus() {
           viewRef.current?.focus();
