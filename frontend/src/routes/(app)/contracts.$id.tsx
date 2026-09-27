@@ -219,6 +219,35 @@ function RouteComponent() {
   }, [content, debouncedFetchSuggestions, suggestionsMutation.mutate, aiDisabled]);
 
   const handleInsertClause = (clause: ClauseSuggestion) => {
+    const el = textareaRef.current;
+    const start = el?.selectionStart ?? 0;
+    const end = el?.selectionEnd ?? 0;
+    const hasSelection = !!el && end > start;
+
+    // Remove has no body to insert — it only makes sense against a
+    // selected clause, so without one there's nothing to act on.
+    if (clause.type === "remove") {
+      if (!hasSelection) {
+        toast.error("Select the clause you want to remove first");
+        return;
+      }
+      setContent(content.slice(0, start) + content.slice(end));
+      return;
+    }
+
+    // Modify/clarify/strengthen replace whatever's selected. With nothing
+    // selected (and for "add") it falls back to inserting as new text —
+    // matching the hint shown under each suggestion in the AI panel.
+    if (hasSelection && clause.type !== "add") {
+      const newContent = content.slice(0, start) + clause.content + content.slice(end);
+      setContent(newContent);
+      requestAnimationFrame(() => {
+        el.focus();
+        el.setSelectionRange(start, start + clause.content.length);
+      });
+      return;
+    }
+
     const newContent = content + (content ? "\n\n" : "") + clause.content;
     setContent(newContent);
     setTimeout(() => {
