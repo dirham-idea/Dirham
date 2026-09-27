@@ -8,6 +8,17 @@ from pydantic import Field
 
 GENESIS_HASH = "0"
 
+# User-facing wording for what this chain actually guarantees. Shown by
+# GET /activity/verify (never just left in a code comment) so nothing here
+# is ever mistaken for a "blockchain verified" claim (PRD N-4) — kept as a
+# single constant so #49's Audit Trail page can reuse the exact wording.
+CHAIN_GUARANTEE = (
+    "Tamper-evident within this database only: editing or deleting an entry "
+    "directly in the database breaks the chain and is detected here. This is "
+    "not anchored outside this database, so it cannot prove anything to a "
+    "party who has full database access."
+)
+
 
 class ActivityLog(Document):
     """

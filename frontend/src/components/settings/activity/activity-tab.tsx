@@ -78,9 +78,12 @@ export function ActivityTab() {
               : "bg-destructive/10 text-destructive"
           }`}
         >
-          {verification.valid
-            ? `Chain intact — ${verification.checked} entries checked.`
-            : `Tampering detected — entry ${verification.broken_at} doesn't match the chain.`}
+          <p>
+            {verification.valid
+              ? `Chain intact — ${verification.checked} entries checked.`
+              : `Tampering detected — entry ${verification.broken_at} doesn't match the chain.`}
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">{verification.guarantee}</p>
         </div>
       )}
 

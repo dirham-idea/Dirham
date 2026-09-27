@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | Derham: AI-assisted contract lifecycle management (CLM) |
-| **Version** | 3.0 |
+| **Version** | 3.1 |
 | **Last updated** | 2026-09-27 |
 | **Source of truth** | This file defines **what** Derham must do. **Progress lives only in GitHub issues** (open = to do, closed = done). This PRD never tracks issue or implementation status. If an issue and this PRD disagree, this PRD wins until someone updates it. |
 | **Repo** | `wailbentafat/Contract-Lifecycle-Management` |
@@ -350,12 +350,13 @@ These are measured after launch; they are not release gates.
 | Q-1 | Which hosted provider do we support first behind `LLM_PROVIDER`: Groq (already in config) or an OpenAI-compatible endpoint in general? | Team | Open |
 | Q-2 | Copilot panel and AI Chat: wire them to the backend suggestions agent, or hide them until then? | Team | Resolved 2026-09-27: **option B**, make both real. The Copilot shows real findings and backend rewrites (FR-AI-08); AI Chat becomes a contract- and policy-grounded assistant with verified citations (FR-AI-10). |
 | Q-3 | Rule engine: wire it in as a deterministic pre-check that complements the LLM, or delete it? | Team | Open |
-| Q-4 | Delete the vendored `backend/blockchain/fabric-samples` and the dead services (`services/{classifier,compliance_with_prompt,consistency_checker,fabric}.py`, `repositories/{risk_repo,templates_repo}.py`, `api/risk.py`, empty `api/analytics.py`)? | Team | Open |
+| Q-4 | Delete the vendored `backend/blockchain/fabric-samples` and the dead services (`services/{classifier,compliance_with_prompt,consistency_checker}.py`, `repositories/{risk_repo,templates_repo}.py`, `api/risk.py`, empty `api/analytics.py`)? | Team | Open. `services/fabric.py` resolved 2026-09-27 (#48): deleted, no real anchoring built (FR-AUD-05 stays optional/future); the hash chain's internal-only guarantee is now shown in the `/activity/verify` response and the Activity tab, not just a code comment. |
 
 ## 16. Changelog
 
 | Date | Version | Change |
 |---|---|---|
+| 2026-09-27 | 3.1 | Q-4 partially resolved: `services/fabric.py` (unwired blockchain stub) deleted rather than wired up (#48). No real anchoring built — FR-AUD-05 stays optional/future work. The activity hash chain's internal-only guarantee is now user-visible (`/activity/verify` response, Activity tab), not just a code comment. |
 | 2026-09-27 | 3.0 | The PRD is now requirements-only. Removed every status marker and Issue/PR column, the known-defects list and the issue ↔ requirement traceability. Progress is tracked only in GitHub issues, which cite requirement IDs. Finishing an issue no longer requires a PRD edit. Sections renumbered. |
 | 2026-09-27 | 2.3 | Synced with shipped work: #27 closed. M1 shipped for the AI agents: `get_model(role)` factory (FR-AI-02), stub connector and `/agno` removed (FR-AI-03), typed LLM errors (FR-AI-04), `GET /health/llm` and UI gating (FR-AI-05), segmenter hardening (FR-AI-06), structured logging (FR-AI-09). FR-COMP-02 (D-1) and FR-COMP-05 (D-2) marked shipped. OCR remainder (FR-EXT-05, D-3) moved to new issue #53. NFR-01 stays partial until #53 lands. D-9 reworded: partial results can't auto-approve anymore, but the AI still approves on its own (#50). Q-2 resolved (option B: make both AI surfaces real): FR-AI-08 rewritten for the Copilot (#26), new FR-AI-10 for AI Chat (#56), new defect D-12 (fabricated sources and confidence), M3 renamed "Real AI assistance". |
 | 2026-09-27 | 2.2 | Synced with the reorganized tracker: #25 → #50 (backend) and #51 (UI); #23 → #47/#48/#49; #19 and #28 closed. Critical issue bodies rewritten against this PRD. |

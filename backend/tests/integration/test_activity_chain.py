@@ -1,4 +1,4 @@
-from app.models.activity import ActivityLog
+from app.models.activity import CHAIN_GUARANTEE, ActivityLog
 from app.services.activity import log_activity, verify_org_chain
 
 
@@ -12,7 +12,12 @@ async def _seed(org_id: str, n: int = 3) -> list[ActivityLog]:
 async def test_untampered_chain_verifies(db):
     await _seed("org-a")
     result = await verify_org_chain("org-a")
-    assert result == {"valid": True, "broken_at": None, "checked": 3}
+    assert result == {
+        "valid": True,
+        "broken_at": None,
+        "checked": 3,
+        "guarantee": CHAIN_GUARANTEE,
+    }
 
 
 async def test_entries_link_to_previous_hash(db):
@@ -28,6 +33,7 @@ async def test_tampered_entry_is_detected(db):
     result = await verify_org_chain("org-a")
     assert result["valid"] is False
     assert result["broken_at"] == str(tampered.id)
+    assert result["guarantee"] == CHAIN_GUARANTEE
 
 
 async def test_chains_are_isolated_per_org(db):

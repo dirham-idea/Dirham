@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from typing import Any, Optional
 
-from app.models.activity import GENESIS_HASH, ActivityLog, compute_hash
+from app.models.activity import CHAIN_GUARANTEE, GENESIS_HASH, ActivityLog, compute_hash
 
 
 async def log_activity(
@@ -100,7 +100,13 @@ async def verify_org_chain(org_id: str) -> dict:
                 "valid": False,
                 "broken_at": str(entry.id),
                 "checked": len(entries),
+                "guarantee": CHAIN_GUARANTEE,
             }
         expected_prev = entry.hash
 
-    return {"valid": True, "broken_at": None, "checked": len(entries)}
+    return {
+        "valid": True,
+        "broken_at": None,
+        "checked": len(entries),
+        "guarantee": CHAIN_GUARANTEE,
+    }
