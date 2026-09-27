@@ -23,6 +23,7 @@ from app.config import settings
 from app.models.documentUploaded import ContractDocument
 from app.models.job import ProcessingJob
 from app.models.notification import Notification, NotificationPreferences
+from app.models.organization import Invite, Membership, Organization
 from app.models.policy import Template
 from app.models.user import User
 from app.services.embedding import TextDocumentProcessor
@@ -68,6 +69,9 @@ async def init_db() -> None:
             ContractDocument,
             User,
             ProcessingJob,
+            Organization,
+            Membership,
+            Invite,
         ],
     )
 

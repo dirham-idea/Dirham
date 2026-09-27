@@ -102,8 +102,15 @@ export function useUpdateContractStatus() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ id, status }: { id: string; status: ContractStatus }) =>
-      contractActions.updateContractStatus(id, status),
+    mutationFn: ({
+      id,
+      status,
+      expected_version,
+    }: {
+      id: string;
+      status: ContractStatus;
+      expected_version?: number;
+    }) => contractActions.updateContractStatus(id, status, expected_version),
     onSuccess: (data) => {
       // Invalidate the specific contract and related queries
       queryClient.invalidateQueries({
@@ -113,10 +120,24 @@ export function useUpdateContractStatus() {
       queryClient.invalidateQueries({ queryKey: contractKeys.stats() });
     },
     onError: (error) => {
+      if (getVersionConflict(error)) return;
       toast.error(
         extractErrorMessage(error) || "Failed to update contract status"
       );
     },
+  });
+}
+
+// FR-PIPE-06: the consolidated treatment state driving the Run-treatment
+// banner. Polled while a job could plausibly be active, since SSE alone
+// (see contracts.$id.tsx's job stream) doesn't cover the moment right
+// after a job is enqueued but before the page has picked up active_job.
+export function useTreatmentStatus(id: string, options?: { refetchInterval?: number | false }) {
+  return useQuery({
+    queryKey: [...contractKeys.detail(id), "treatment-status"],
+    queryFn: () => contractActions.getTreatmentStatus(id),
+    enabled: !!id,
+    refetchInterval: options?.refetchInterval,
   });
 }
 

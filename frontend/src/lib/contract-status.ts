@@ -1,4 +1,4 @@
-import { ContractStatus } from "@/actions/contracts";
+import { ContractStatus, type ContractDocument } from "@/actions/contracts";
 
 export const getStatusColor = (status: ContractStatus): string => {
   switch (status) {
@@ -48,4 +48,11 @@ export const isCompletedStatus = (status: ContractStatus): boolean => {
 
 export const isDiscardedStatus = (status: ContractStatus): boolean => {
   return status === ContractStatus.REJECTED;
+};
+
+// FR-PIPE-08: treated means both pipeline stages actually finished — never
+// inferred from null clauses/risks (mirrors the backend's treatment-status
+// `treated` field, computed from the same two StageState values).
+export const isTreated = (contract: Pick<ContractDocument, "extraction" | "compliance">): boolean => {
+  return contract.extraction?.status === "done" && contract.compliance?.status === "done";
 };

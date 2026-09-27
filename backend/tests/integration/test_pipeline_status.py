@@ -58,6 +58,45 @@ async def test_compliance_completion_never_auto_approves(db, monkeypatch):
     assert finished_job.status == JobStatus.COMPLETED
 
 
+async def test_compliance_completion_notifies_org_admins(db, monkeypatch):
+    """The creator alone can't approve (approving needs Admin) — every
+    Admin in the contract's org must be told it's ready for review."""
+    from app.models.notification import Notification
+
+    monkeypatch.setattr(jobs_service, "check_compliance", lambda **kwargs: _perfect_result())
+
+    org = Organization(name="Acme", created_by="creator-1")
+    await org.insert()
+    await Membership(user_id="creator-1", org_id=str(org.id), role=Role.EDITOR).insert()
+    await Membership(user_id="admin-1", org_id=str(org.id), role=Role.ADMIN).insert()
+    await Membership(user_id="admin-2", org_id=str(org.id), role=Role.ADMIN).insert()
+    await Membership(user_id="viewer-1", org_id=str(org.id), role=Role.VIEWER).insert()
+
+    contract = ContractDocument(
+        file_name="nda.txt",
+        file_id="f3",
+        content="v1",
+        org_id=str(org.id),
+        created_by="creator-1",
+        clauses=[{"clause_id": "c1", "text": "...", "level": 1}],
+    )
+    await contract.insert()
+    job = ProcessingJob(contract_id=str(contract.id), job_type=JobType.COMPLIANCE_CHECK)
+    await job.insert()
+
+    await jobs_service.run_compliance_check_job(str(job.id), str(contract.id))
+
+    admin_notifications = await Notification.find(Notification.user_id == "admin-1").to_list()
+    assert len(admin_notifications) == 1
+    assert "ready for review" in admin_notifications[0].body
+
+    admin2_notifications = await Notification.find(Notification.user_id == "admin-2").to_list()
+    assert len(admin2_notifications) == 1
+
+    viewer_notifications = await Notification.find(Notification.user_id == "viewer-1").to_list()
+    assert viewer_notifications == []
+
+
 async def test_compliance_failure_marks_stage_failed(db, monkeypatch):
     def _boom(**kwargs):
         raise RuntimeError("agent exploded")

@@ -148,6 +148,18 @@ export interface ComplianceMetrics {
   missing_critical_clauses: string[];
 }
 
+// FR-PIPE-06: per-stage pipeline state, kept separate from the contract's
+// business `status` — a stage can be `stale` after an edit even when the
+// business status hasn't changed.
+export type StageStatusValue = "pending" | "running" | "done" | "failed" | "stale";
+
+export interface StageState {
+  status: StageStatusValue;
+  error: string | null;
+  updated_at: string;
+  policy_ids?: string[] | null;
+}
+
 export interface ContractDocument {
   _id: string;
   file_name: string;
@@ -166,6 +178,8 @@ export interface ContractDocument {
   metrics?: ComplianceMetrics;
   executive_summary?: string;
   recommendation?: string;
+  extraction: StageState;
+  compliance: StageState;
   // Present only while clause extraction or the compliance check is still
   // running for this contract — the detail page renders a live processing
   // screen off this instead of details that don't fully exist yet.
@@ -178,6 +192,23 @@ export interface ContractDocument {
     result: unknown;
     error: string | null;
   } | null;
+}
+
+// FR-PIPE-06: the one consolidated treatment state — the UI reads this
+// instead of inferring "treated" from null clauses/risks.
+export type TreatmentAction =
+  | "extract_clauses"
+  | "compliance_check"
+  | "retry_extraction"
+  | "retry_compliance"
+  | null;
+
+export interface TreatmentStatus {
+  extraction: StageState;
+  compliance: StageState;
+  treated: boolean;
+  next_action: TreatmentAction;
+  active_job: ContractDocument["active_job"];
 }
 
 // FR-AI-08: the Copilot and clause list must only show findings the
@@ -205,6 +236,7 @@ export interface DashboardStats {
   pendingContracts: number;
   completedContracts: number;
   discardedContracts: number;
+  untreatedContracts: number;
 }
 
 export const contractActions = {
@@ -228,6 +260,11 @@ export const contractActions = {
   // Get a single contract by ID
   async getContract(id: string): Promise<ContractDocument> {
     return api.get<ContractDocument>(`/contract/${id}`);
+  },
+
+  // FR-PIPE-06: the one consolidated treatment state.
+  async getTreatmentStatus(id: string): Promise<TreatmentStatus> {
+    return api.get<TreatmentStatus>(`/contract/${id}/treatment-status`);
   },
 
   // URL of the original uploaded/scanned file (see GET /contract/{id}/file)
@@ -273,10 +310,12 @@ export const contractActions = {
   // Update contract status
   async updateContractStatus(
     id: string,
-    status: ContractStatus
+    status: ContractStatus,
+    expected_version?: number
   ): Promise<ContractDocument> {
     return api.put<ContractDocument>(`/contract/${id}/status`, {
       new_status: status,
+      expected_version,
     });
   },
 
@@ -323,6 +362,21 @@ export const contractActions = {
   // Delete a contract
   async deleteContract(id: string): Promise<{ message: string }> {
     return api.delete<{ message: string }>(`/contract/${id}`);
+  },
+
+  // FR-PIPE-07: enqueues extraction and returns immediately — the caller
+  // (the detail page's Run-treatment banner) invalidates the contract
+  // query and lets the existing active_job mechanism take over the live
+  // progress screen, rather than this method streaming it itself.
+  async startExtraction(id: string): Promise<{ job_id: string }> {
+    return api.post<{ job_id: string }>(`/contract/${id}/extract-clauses`);
+  },
+
+  // Same as startExtraction, for the compliance stage.
+  async startComplianceCheck(id: string, policyIds?: string[]): Promise<{ job_id: string }> {
+    return api.post<{ job_id: string }>(`/contract/${id}/compliance-check`, {
+      policy_ids: policyIds,
+    });
   },
 
   // Extract clauses from a contract — enqueues a background job and drives
@@ -394,12 +448,19 @@ export const contractActions = {
     const discardedContracts = contracts.filter(
       (c) => c.status === ContractStatus.REJECTED
     ).length;
+    // FR-PIPE-08: derived from the real per-stage state, not a null check
+    // (kept inline — lib/contract-status.ts's isTreated already imports
+    // ContractDocument from this file, so importing back would cycle).
+    const untreatedContracts = contracts.filter(
+      (c) => !(c.extraction?.status === "done" && c.compliance?.status === "done")
+    ).length;
 
     return {
       totalContracts,
       pendingContracts,
       completedContracts,
       discardedContracts,
+      untreatedContracts,
     };
   },
 };

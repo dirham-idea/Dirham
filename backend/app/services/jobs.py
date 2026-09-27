@@ -12,6 +12,7 @@ from app.services.activity import log_activity
 from app.services.compliance_check import check_compliance, convert_clauses_for_compliance
 from app.services.segmenter import extract_clauses
 from app.models.notification import NotificationType
+from app.models.organization import Membership, Role
 from app.services.notifications import create_notification
 
 
@@ -58,6 +59,24 @@ async def _notify_creator(contract, body: str) -> None:
             user_id=creator_id,
             type=NotificationType.CONTRACT_STATUS_CHANGED,
             body=body,
+            link=f"/contracts/{contract.id}",
+        )
+
+
+async def _notify_org_admins_ready_for_review(contract) -> None:
+    """The creator alone can't act on a contract that reaches
+    under_review — approving requires the Admin role (FR-PIPE-09). Without
+    this, nobody who *can* decide is ever told a decision is needed."""
+    org_id = getattr(contract, "org_id", None)
+    if not org_id:
+        return
+
+    admins = await Membership.find(Membership.org_id == org_id, Membership.role == Role.ADMIN).to_list()
+    for admin in admins:
+        await create_notification(
+            user_id=admin.user_id,
+            type=NotificationType.CONTRACT_STATUS_CHANGED,
+            body=f'"{contract.file_name}" is ready for review',
             link=f"/contracts/{contract.id}",
         )
 
@@ -239,6 +258,7 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
         await _notify_creator(
             contract, f'Compliance check finished for "{contract.file_name}": under_review'
         )
+        await _notify_org_admins_ready_for_review(contract)
     except Exception as e:
         await contract.update({"$set": {"status": ContractStatus.PROCESSING_FAILED}})
         await _set_stage(contract, "compliance", StageStatus.FAILED, error=str(e), policy_ids=job.policy_ids)

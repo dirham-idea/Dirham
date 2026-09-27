@@ -32,6 +32,7 @@ import { CommentsPanel } from "@/components/contracts/comments-panel";
 import { ApprovalPanel } from "@/components/contracts/approval-panel";
 import { ContractActivity } from "@/components/contracts/contract-activity";
 import { PresenceBanner } from "@/components/contracts/presence-banner";
+import { TreatmentBanner } from "@/components/contracts/treatment-banner";
 import type { Clause } from "@/actions/contracts";
 import {
   suggestionsActions,
@@ -429,6 +430,8 @@ function RouteComponent() {
 
   return (
     <div className="space-y-4">
+      <TreatmentBanner contractId={id} contract={contract} />
+
       {/* Tabs */}
       <Tabs
         tabs={[
