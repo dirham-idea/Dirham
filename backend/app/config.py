@@ -154,6 +154,11 @@ class Settings(BaseSettings):
     ALLOWED_EXTENSIONS: list = [".pdf", ".docx", ".doc", ".jpg", ".jpeg", ".png", ".webp", ".heic", ".bmp", ".tiff"]
     UPLOAD_TEMP_DIR: str = "/tmp/contract_uploads"
     CHROMA_PERSIST_DIR: str = "./data/chroma"
+    # FR-COL-08: SQLite-per-contract Yjs update log (pycrdt-websocket's
+    # SQLiteYStore) — durable persistence for live collaborative sessions
+    # so a backend restart doesn't lose edits made since the last checkpoint
+    # save. Single-process only; cross-replica room broadcast is #86.
+    COLLAB_STORE_DIR: str = "./data/collab"
     CHROMA_COLLECTION_NAME: str = "contract_templates"
     LLM_PROVIDER: str = "ollama"
     OPENAI_API_KEY: Optional[str] = None

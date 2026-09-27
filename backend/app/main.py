@@ -41,6 +41,8 @@ from app.api.presence import router as presence_router
 from app.models.settings import OrgSettings, UserSettings
 from app.api.settings import router as settings_router
 from app.api.integrations import router as integrations_router
+from app.api.collab import router as collab_router
+from app.services.collab import get_collab_server
 from app.models.user import User
 from app.services.jetstream import close_jetstream, get_jetstream
 from app.services.rule_engine import RuleEngineService
@@ -77,7 +79,12 @@ async def lifespan(app: FastAPI):
     # setup cost (and so a misconfigured NATS_URL fails fast at startup
     # instead of on the first job a user submits).
     await get_jetstream()
-    yield
+    # FR-COL-08: the collaborative-editing room server needs its own
+    # long-lived background task group for the app's whole lifetime —
+    # `async with` (not a bare `.start()` call, which blocks until stopped)
+    # is this library's documented pattern for exactly that.
+    async with get_collab_server():
+        yield
     await close_jetstream()
 
 
@@ -153,6 +160,10 @@ app.include_router(my_approvals_router, dependencies=[Depends(get_current_user)]
 app.include_router(presence_router, dependencies=[Depends(get_current_user)])
 app.include_router(settings_router, dependencies=[Depends(get_current_user)])
 app.include_router(integrations_router, dependencies=[Depends(get_current_user)])
+# No shared `Depends(get_current_user)` here — that dependency is typed for
+# an HTTP `Request`, which doesn't exist in a WebSocket connection's scope.
+# collab_endpoint authenticates the same session cookie manually instead.
+app.include_router(collab_router)
 app.include_router(contract_router, dependencies=[Depends(get_current_user)])
 app.include_router(jobs_router, dependencies=[Depends(get_current_user)])
 # app.include_router(coupons_router)
