@@ -162,7 +162,7 @@ class Eval:
 
     async def run(self, expected: dict) -> bool:
         c = self.client
-        email = f"brev-eval-{secrets.token_hex(4)}@example.test"
+        email = f"brev-eval-{secrets.token_hex(4)}@example.com"
         res = await c.post("/auth/register", json={"email": email, "password": secrets.token_urlsafe(16), "full_name": "Brev Eval"})
         res.raise_for_status()
 
