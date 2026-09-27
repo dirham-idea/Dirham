@@ -201,6 +201,13 @@ def structured_content(response: Any, schema: type, agent_name: str) -> Any:
     content = getattr(response, "content", None)
     if isinstance(content, schema):
         return content
+    # agno doesn't raise when the provider itself fails (e.g. Ollama's
+    # "model 'qwen3:14b' not found (status code: 404)"): it marks the run
+    # ERROR and puts the provider's message in `content`. Surface that real
+    # cause instead of a misleading "doesn't match the schema".
+    if str(getattr(getattr(response, "status", None), "value", "")).upper() == "ERROR":
+        logger.error(f"[{agent_name}] model call failed: {content}")
+        raise LLMUnavailable(f"{agent_name}: {content or 'the model call failed'}")
     logger.error(f"[{agent_name}] output did not match {schema.__name__} (got {type(content).__name__})")
     raise LLMInvalidOutput(f"{agent_name} returned output that doesn't match {schema.__name__}")
 

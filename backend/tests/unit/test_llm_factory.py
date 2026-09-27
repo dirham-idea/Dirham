@@ -203,3 +203,23 @@ def test_llm_call_timeout_uses_brev_ceiling_only_for_brev(monkeypatch):
     assert llm_call_timeout() == 300
     monkeypatch.setattr(settings, "LLM_PROVIDER", "ollama")
     assert llm_call_timeout() == 150
+
+
+def test_structured_content_surfaces_the_provider_error_on_errored_runs():
+    # agno returns the provider's error text as content with status=ERROR
+    # (seen live: Brev down, fallback Ollama model not pulled).
+    from types import SimpleNamespace
+
+    import pytest
+    from agno.run.base import RunStatus
+    from pydantic import BaseModel
+
+    from app.exceptions import LLMUnavailable
+    from app.services.llm import structured_content
+
+    class Result(BaseModel):
+        value: int
+
+    errored = SimpleNamespace(content="model 'qwen3:14b' not found (status code: 404)", status=RunStatus.error)
+    with pytest.raises(LLMUnavailable, match="qwen3:14b"):
+        structured_content(errored, Result, "ClauseExtractor")
