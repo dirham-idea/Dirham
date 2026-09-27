@@ -1,6 +1,0 @@
-description = "Implement a GitHub issue end to end (PRD-first) and open a PR to main"
-prompt = """
-Follow the implement-issue skill exactly: read and execute @{.agents/skills/implement-issue/SKILL.md}
-
-The issue number is: {{args}}
-"""
