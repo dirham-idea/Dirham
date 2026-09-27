@@ -164,6 +164,7 @@ export interface ContractDocument {
   _id: string;
   file_name: string;
   file_id: string;
+  created_by?: string;
   category?: string;
   content?: string;
   status: ContractStatus;

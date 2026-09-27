@@ -33,9 +33,11 @@ from app.models.comment import Comment
 from app.api.comments import router as comments_router
 from app.api.notifications import router as notifications_router
 from app.models.approval import Approval
-from app.api.approvals import router as approvals_router
+from app.api.approvals import router as approvals_router, my_approvals_router
 from app.models.presence import ContractPresence
 from app.api.presence import router as presence_router
+from app.models.settings import OrgSettings, UserSettings
+from app.api.settings import router as settings_router
 from app.models.user import User
 from app.services.jetstream import close_jetstream, get_jetstream
 from app.services.extractor import DocumentExtractor
@@ -50,7 +52,7 @@ mongo_db = mongo_client[settings.MONGO_DB]
 
 
 async def init_mongo():
-    await init_beanie(database=mongo_db, document_models=[ Notification,NotificationPreferences,Template,ContractDocument,User,ProcessingJob,Organization,Membership,Invite,ActivityLog,Comment,Approval,ContractPresence])
+    await init_beanie(database=mongo_db, document_models=[ Notification,NotificationPreferences,Template,ContractDocument,User,ProcessingJob,Organization,Membership,Invite,ActivityLog,Comment,Approval,ContractPresence,UserSettings,OrgSettings])
 
 async def init_qdrant():
     client =AsyncQdrantClient(url=settings.QDRANT_URL, port=6333)
@@ -152,7 +154,9 @@ app.include_router(contract_activity_router, dependencies=[Depends(get_current_u
 app.include_router(comments_router, dependencies=[Depends(get_current_user)])
 app.include_router(notifications_router, dependencies=[Depends(get_current_user)])
 app.include_router(approvals_router, dependencies=[Depends(get_current_user)])
+app.include_router(my_approvals_router, dependencies=[Depends(get_current_user)])
 app.include_router(presence_router, dependencies=[Depends(get_current_user)])
+app.include_router(settings_router, dependencies=[Depends(get_current_user)])
 app.include_router(contract_router, dependencies=[Depends(get_current_user)])
 app.include_router(jobs_router, dependencies=[Depends(get_current_user)])
 # app.include_router(coupons_router)

@@ -16,6 +16,9 @@ from app.services.notifications import create_notification
 from app.services.organizations import get_user_role_in_org
 
 router = APIRouter(prefix="/contract", tags=["Approvals"])
+# Separate router (no contract_id in the path) for "my" approvals across
+# every contract — mirrors contract_activity_router's split in api/activity.py.
+my_approvals_router = APIRouter(prefix="/approvals", tags=["Approvals"])
 
 
 def _approval_response(approval: Approval) -> dict:
@@ -113,3 +116,14 @@ async def decide_approval(
         link=f"/contracts/{contract_id}",
     )
     return _approval_response(updated)
+
+
+@my_approvals_router.get("/mine/pending-count")
+async def get_my_pending_approvals_count(user: User = Depends(get_current_user)):
+    """Real data for the profile page's "Pending Approvals" stat — every
+    approval assigned to me, across every contract, still awaiting my
+    decision."""
+    count = await Approval.find(
+        Approval.reviewer_id == str(user.id), Approval.status == ApprovalStatus.PENDING
+    ).count()
+    return {"count": count}

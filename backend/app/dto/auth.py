@@ -14,6 +14,10 @@ class LoginRequest(BaseModel):
     password: str
 
 
+class UpdateProfileRequest(BaseModel):
+    full_name: str = Field(min_length=1)
+
+
 class UserResponse(BaseModel):
     id: str
     email: str

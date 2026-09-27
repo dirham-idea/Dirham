@@ -4,6 +4,7 @@ import { CircleNotchIcon, ShieldCheckIcon, WarningIcon } from "@phosphor-icons/r
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { usePolicies } from "@/actions/hooks/use-policies";
+import { useOrgSettings } from "@/actions/hooks/use-settings";
 import { currentUserQueryOptions } from "@/routes/(app)/route";
 import { PolicyStatus } from "@/actions/policies";
 import { extractErrorMessage } from "@/actions/api";
@@ -29,16 +30,22 @@ export default function PolicySelector({ onContinue }: PolicySelectorProps) {
     },
     { enabled: !!currentUser?.email }
   );
+  const { data: orgSettings } = useOrgSettings();
   const [selected, setSelected] = useState<Record<string, boolean>>({});
 
-  // Default to checking against every active policy in the library
+  // FR-SET-03: an org with a default policy configured pre-selects only
+  // that one; otherwise fall back to checking every active policy.
   useEffect(() => {
-    if (policies) {
-      setSelected(
-        Object.fromEntries(policies.map((p) => [p.id, true] as const))
-      );
+    if (!policies) return;
+    const defaultId = orgSettings?.default_policy_id;
+    if (defaultId && policies.some((p) => p.id === defaultId)) {
+      setSelected({ [defaultId]: true });
+      return;
     }
-  }, [policies]);
+    setSelected(
+      Object.fromEntries(policies.map((p) => [p.id, true] as const))
+    );
+  }, [policies, orgSettings]);
 
   const selectedIds = Object.keys(selected).filter((id) => selected[id]);
 
