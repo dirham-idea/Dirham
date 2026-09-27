@@ -1,14 +1,17 @@
 import json
+import time
 from typing import List, Optional, Dict
 from beanie import PydanticObjectId
 from pydantic import BaseModel, Field
 from agno.agent import Agent
-from agno.models.ollama import Ollama
 from agno.knowledge.knowledge import Knowledge
 from agno.knowledge.embedder.ollama import OllamaEmbedder
 from agno.vectordb.qdrant import Qdrant
 from app.config import settings
+from app.exceptions import LLMUnavailable
+from app.logger import logger
 from app.services.embedding import TextDocumentProcessor
+from app.services.llm import classify_llm_error, get_model
 from app.models.policy import Template
 from duckduckgo_search import DDGS
 from datetime import datetime
@@ -116,6 +119,7 @@ class ComplianceCheckResult(BaseModel):
     contract_id: str
     analysis_timestamp: datetime = Field(default_factory=datetime.now)
     agents_used: List[AnalysisSource]
+    failed_checks: List[str] = Field(default_factory=list)
     executive_summary: str
     recommendation: str
     required_actions: List[str] = Field(default_factory=list)
@@ -147,14 +151,7 @@ def create_compliance_agent(collection_name: str = "company_policies", with_know
     knowledge_base = create_base_knowledge(collection_name) if with_knowledge else None
     return Agent(
         name="ComplianceChecker",
-        model=Ollama(
-            id=settings.OLLAMA_MODEL,
-            host=settings.OLLAMA_BASE_URL,
-            # Qwen3 defaults to an extended "thinking" pass before answering,
-            # which was consistently pushing this agent past the 30s timeout
-            # below (same root cause fixed for the suggestions agent).
-            request_params={"think": False},
-        ),
+        model=get_model("primary"),
         instructions=[
             "You are a contract compliance expert checking against company policies.",
             "Review each clause against the company policies provided to you (either retrieved from the knowledge base or supplied directly in the prompt).",
@@ -190,11 +187,7 @@ def create_tariff_agent(collection_name: str = "company_policies", with_knowledg
     knowledge_base = create_base_knowledge(collection_name) if with_knowledge else None
     return Agent(
         name="TariffManagementAgent",
-        model=Ollama(
-            id=settings.OLLAMA_MODEL,
-            host=settings.OLLAMA_BASE_URL,
-            request_params={"think": False},
-        ),
+        model=get_model("primary"),
         instructions=[
             "You are a Tariff and Financial Risk expert checking against company policies.",
             "Review each clause for financial risks, missing tariff classifications, and cost-protection issues.",
@@ -229,10 +222,7 @@ def create_tariff_agent(collection_name: str = "company_policies", with_knowledg
 def create_risk_review_agent() -> Agent:
     return Agent(
         name="ExternalRiskReviewAgent",
-        model=Ollama(
-            id=settings.OLLAMA_MODEL,
-            host=settings.OLLAMA_BASE_URL,
-        ),
+        model=get_model("primary"),
         instructions=[
             "You are an independent risk auditor identifying risks and missing provisions BEYOND company policies.",
             "Focus on market standards, legal gaps, missing clauses, and commercially unfavorable terms.",
@@ -345,12 +335,16 @@ Contract Clauses:
 
 Return JSON strictly in the format defined by your instructions.
 """
+    started = time.monotonic()
     try:
-        response = agent.run(prompt, contract_id=contract_id) 
+        response = agent.run(prompt, contract_id=contract_id)
         raw_output = (response.content or "").strip()
 
         if not raw_output or "unable to check" in raw_output.lower():
-            return {"findings": [], "compliance_score": 1.0}
+            # The model explicitly declined to answer — that's not the same
+            # as "fully compliant" (NFR-01): no analysis actually happened.
+            logger.warning(f"[{agent.name}] model={agent.model.id} returned no usable output for contract {contract_id}")
+            return {"findings": [], "compliance_score": None, "error": "Agent returned no usable output"}
 
         if raw_output.startswith("```"):
             raw_output = raw_output.split("\n", 1)[1]
@@ -358,17 +352,22 @@ Return JSON strictly in the format defined by your instructions.
             raw_output = raw_output.strip()
 
         data = json.loads(raw_output)
+        logger.info(f"[{agent.name}] model={agent.model.id} completed in {time.monotonic() - started:.1f}s for contract {contract_id}")
         return data
 
     except Exception as e:
-        print(f"Error in specialist agent: {e}")
-        return {"findings": [], "compliance_score": 1.0}
+        logger.error(f"[{agent.name}] model={agent.model.id} failed after {time.monotonic() - started:.1f}s for contract {contract_id}: {e}")
+        # NFR-01: a broken/timed-out agent must never look like a passing
+        # (compliance_score=1.0) or empty-but-clean check. compliance_score
+        # is None here specifically so check_compliance() can tell "ran and
+        # found nothing" apart from "didn't run".
+        return {"findings": [], "compliance_score": None, "error": str(e)}
 
 
 def check_compliance_risks(
     clauses: List[ClauseWithCompliance], contract_id: str, policy_context: Optional[str] = None
 ) -> Dict:
-    print(f"Checking compliance risks for contract {contract_id}, clauses: {len(clauses)}")
+    logger.info(f"Checking compliance risks for contract {contract_id}, clauses: {len(clauses)}")
     risk_agent = create_compliance_agent(with_knowledge=policy_context is None)
     return _run_specialist_agent(risk_agent, clauses, contract_id, AnalysisSource.COMPLIANCE_AGENT, policy_context)
 
@@ -376,13 +375,13 @@ def check_compliance_risks(
 def check_tariff_risks(
     clauses: List[ClauseWithCompliance], contract_id: str, policy_context: Optional[str] = None
 ) -> Dict:
-    print(f"Checking tariff risks for contract {contract_id}, clauses: {len(clauses)}")
+    logger.info(f"Checking tariff risks for contract {contract_id}, clauses: {len(clauses)}")
     tariff_agent = create_tariff_agent(with_knowledge=policy_context is None)
     return _run_specialist_agent(tariff_agent, clauses, contract_id, AnalysisSource.TARIFF_AGENT, policy_context)
 
 
 def check_external_context_risks(clauses: List[ClauseWithCompliance], contract_id: str) -> Dict:
-    print(f"Checking external context risks for contract {contract_id}, clauses: {len(clauses)}")
+    logger.info(f"Checking external context risks for contract {contract_id}, clauses: {len(clauses)}")
     risk_review_agent = create_risk_review_agent()
     return _run_specialist_agent(risk_review_agent, clauses, contract_id, AnalysisSource.EXTERNAL_REVIEW_AGENT)
 
@@ -436,10 +435,21 @@ def check_compliance(
     the check to that specific policy set instead of the global knowledge base.
     """
     agents_used = []
+    failed_checks = []
     all_findings = []
     scores = []
 
     policy_context = _resolve_policy_context(policy_ids, clauses) if policy_ids else None
+    if policy_ids and not policy_context:
+        # The user explicitly scoped this check to specific policies, but
+        # retrieval came back with nothing (either those policies have no
+        # indexed clauses, or Qdrant/the embedding lookup failed). Silently
+        # falling through would run the agents with with_knowledge=False and
+        # no policy context injected — i.e. checking against nothing while
+        # claiming to check against the selected policies (D-1).
+        raise LLMUnavailable(
+            f"No policy clauses found for the {len(policy_ids)} selected polic{'y' if len(policy_ids) == 1 else 'ies'} — cannot run a policy-scoped compliance check."
+        )
 
     # External review agent (live DuckDuckGo web search) is temporarily
     # disabled — it's the slowest and least reliable of the three (network
@@ -467,6 +477,14 @@ def check_compliance(
         ]:
             try:
                 result = future.result(timeout=150)
+                if result.get("error") or result.get("compliance_score") is None:
+                    # The agent ran but failed internally (see
+                    # _run_specialist_agent) — exclude it from the score
+                    # average instead of quietly blending in a score that
+                    # was never actually computed (NFR-01).
+                    logger.error(f"{name} agent failed: {result.get('error')}")
+                    failed_checks.append(f"{name}: {result.get('error') or 'no result'}")
+                    continue
                 if result.get("findings"):
                     # The LLM is instructed to include a "source" field on
                     # each finding, but small models frequently omit it —
@@ -477,12 +495,14 @@ def check_compliance(
                     for finding_data in result["findings"]:
                         finding_data.setdefault("source", source.value)
                     all_findings.extend(result["findings"])
-                scores.append(result.get("compliance_score", 1.0))
+                scores.append(result["compliance_score"])
                 agents_used.append(source)
             except FutureTimeoutError:
-                print(f"{name} agent timed out after 150 seconds")
+                logger.error(f"{name} agent timed out after 150 seconds")
+                failed_checks.append(f"{name}: timed out after 150 seconds")
             except Exception as e:
-                print(f"{name} agent error: {e}")
+                logger.error(f"{name} agent error: {e}")
+                failed_checks.append(f"{name}: {e}")
 
     if not agents_used:
         # Every agent timed out or errored — no analysis actually happened.
@@ -490,10 +510,10 @@ def check_compliance(
         # compliant") purely because `scores` was empty, which meant a
         # contract could get silently marked APPROVED without a single
         # clause ever being checked. Failing loudly here means the job (and
-        # contract) is marked failed/rejected instead of falsely approved —
-        # the caller can retry rather than trust a score that was never
-        # actually computed.
-        raise RuntimeError(
+        # contract) is marked failed instead of falsely approved — the
+        # caller can retry rather than trust a score that was never actually
+        # computed (NFR-01, FR-AI-04).
+        raise LLMUnavailable(
             "All compliance analysis agents timed out or failed — no results available."
         )
 
@@ -506,8 +526,7 @@ def check_compliance(
             finding = ComplianceFinding(**sanitized)
             findings_objects.append(finding)
         except Exception as e:
-            print(f"Error parsing finding: {e}")
-            print(f"Finding data: {json.dumps(finding_data, indent=2, default=str)}")
+            logger.error(f"Error parsing finding for contract {contract_id}: {e}\nFinding data: {json.dumps(finding_data, indent=2, default=str)}")
     
     # Calculate metrics
     critical_count = sum(1 for f in findings_objects if f.severity == Severity.CRITICAL)
@@ -553,16 +572,26 @@ def check_compliance(
     else:
         summary = f"Contract has significant compliance issues with {len(findings_objects)} findings, including {critical_count} critical and {high_count} high severity issues."
         recommendation = "REVIEW_REQUIRED"
-    
+
+    if failed_checks:
+        # NFR-01: a partial result must say so, and must not be eligible for
+        # approval — a clean score from the agents that DID run must never
+        # let a check that never actually ran on some agents' turf get
+        # waved through as APPROVE. Full "mark stale / re-run on demand" UX
+        # is #25; this just keeps the recommendation honest in the meantime.
+        summary += f" NOTE: {len(failed_checks)} check(s) failed to run and are excluded from this score: {'; '.join(failed_checks)}."
+        recommendation = "REVIEW_REQUIRED"
+
     # Required actions only
     required_actions = [f.title for f in findings_objects if f.severity in [Severity.CRITICAL, Severity.HIGH]]
-    
+
     return ComplianceCheckResult(
         findings=findings_objects,
         metrics=metrics,
         contract_id=contract_id,
         analysis_timestamp=datetime.now(),
         agents_used=agents_used,
+        failed_checks=failed_checks,
         executive_summary=summary,
         recommendation=recommendation,
         required_actions=required_actions[:10]  # Top 10 required actions

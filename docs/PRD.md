@@ -148,10 +148,10 @@ Agents must **not** build these unless this section is changed first:
 | ID | Requirement | Status | Issue/PR |
 |---|---|---|---|
 | FR-COMP-01 | THE SYSTEM SHALL run two specialist agents (general compliance, and tariff/financial risk) one after the other, with a 150 s cap each. | ✅ | — |
-| FR-COMP-02 | WHEN the user selects policies THE SYSTEM SHALL retrieve those policies' clauses from Qdrant (filtered by `template_id`), inject them as the agents' source of truth, and cite the user-facing policy name in `policy_violations`. | 🟡 | #18, D-1 |
+| FR-COMP-02 | WHEN the user selects policies THE SYSTEM SHALL retrieve those policies' clauses from Qdrant (filtered by `template_id`), inject them as the agents' source of truth, and cite the user-facing policy name in `policy_violations`. | ✅ | #18, #27 (D-1) |
 | FR-COMP-03 | THE SYSTEM SHALL roll results up into an overall score, counts by severity, missing critical clauses, an executive summary, a recommendation (approve / review) and required actions. | ✅ | — |
 | FR-COMP-04 | WHEN every agent fails or times out THE SYSTEM SHALL fail the job. | ✅ | — |
-| FR-COMP-05 | WHEN any single agent fails THE SYSTEM SHALL record that agent as failed and exclude it from the score. It SHALL NOT contribute `score=1.0` or empty findings. | 🟡 | #27 (D-2) |
+| FR-COMP-05 | WHEN any single agent fails THE SYSTEM SHALL record that agent as failed and exclude it from the score. It SHALL NOT contribute `score=1.0` or empty findings. | ✅ | #27 (D-2) |
 | FR-COMP-06 | WHEN a clause changes after compliance ran THE SYSTEM SHALL mark compliance `stale` and never keep showing the old passing score as current. | 🔲 | #26 |
 | FR-COMP-07 | THE SYSTEM SHALL decide whether to wire the deterministic rule engine (`services/rule_engine.py`: unlimited liability, one-sided termination, missing indemnity) into compliance, or delete it. | 🔲 | Q-3 |
 
@@ -169,14 +169,14 @@ Agents must **not** build these unless this section is changed first:
 | ID | Requirement | Status | Issue/PR |
 |---|---|---|---|
 | FR-AI-01 | WHILE a user edits contract text THE SYSTEM SHALL stream 3–5 typed, scored clause suggestions (`add / modify / improve …`). | ✅ | #6 |
-| FR-AI-02 | THE SYSTEM SHALL build every model through one factory (`get_model(role)`) that honors `LLM_PROVIDER ∈ {ollama, openai-compatible (groq, vllm, lmstudio, openrouter), openai, anthropic, google}`. No agent constructs `Ollama(...)` directly. | 🔲 | #27 |
-| FR-AI-03 | THE SYSTEM SHALL remove the stub `gemini_pro_connector` and the unauthenticated `/agno` AgentOS mount from the production path. | 🔲 | #27 (D-4) |
-| FR-AI-04 | WHEN the model is unreachable, times out, or returns invalid output THE SYSTEM SHALL raise a typed error (`LLMUnavailable`, `LLMTimeout`, `LLMInvalidOutput`) that maps to 502/504 with a machine-readable code. Suggestions SHALL NOT silently return `[]`. | 🔲 | #27 |
-| FR-AI-05 | THE SYSTEM SHALL expose `GET /health/llm` (provider, model, embed model, reachability, Qdrant). The UI SHALL disable AI actions, with an explanation, while it is unhealthy. | 🔲 | #27 |
-| FR-AI-06 | THE SYSTEM SHALL apply the same timeout and `think: False` hardening to the segmenter as to the other agents. | 🔲 | #27 |
+| FR-AI-02 | THE SYSTEM SHALL build every model through one factory (`get_model(role)`) that honors `LLM_PROVIDER ∈ {ollama, openai-compatible (groq, vllm, lmstudio, openrouter), openai, anthropic, google}`. No agent constructs `Ollama(...)` directly. | ✅ | #27 |
+| FR-AI-03 | THE SYSTEM SHALL remove the stub `gemini_pro_connector` and the unauthenticated `/agno` AgentOS mount from the production path. | ✅ | #27 (D-4) |
+| FR-AI-04 | WHEN the model is unreachable, times out, or returns invalid output THE SYSTEM SHALL raise a typed error (`LLMUnavailable`, `LLMTimeout`, `LLMInvalidOutput`) that maps to 502/504 with a machine-readable code. Suggestions SHALL NOT silently return `[]`. | ✅ | #27 |
+| FR-AI-05 | THE SYSTEM SHALL expose `GET /health/llm` (provider, model, embed model, reachability, Qdrant). The UI SHALL disable AI actions, with an explanation, while it is unhealthy. | ✅ | #27 |
+| FR-AI-06 | THE SYSTEM SHALL apply the same timeout and `think: False` hardening to the segmenter as to the other agents. | ✅ | #27 |
 | FR-AI-07 | WHEN a user regenerates a clause THE SYSTEM SHALL show an old-vs-new diff with **Confirm & Save / Discard**, persist it only on confirm via `PATCH /contract/{id}/clauses/{clause_id}`, bump the version, log activity, and mark compliance stale. Discard SHALL NOT write anything. | 🔲 | #26 |
 | FR-AI-08 | The Copilot panel and the AI Chat page SHALL either call a real backend agent or be clearly labeled or hidden. They currently use local keyword heuristics with fake delays. | 🟡 | #26, Q-2 |
-| FR-AI-09 | THE SYSTEM SHALL log per-agent latency, model and errors with structured logging, not `print()`. | 🔲 | #27 |
+| FR-AI-09 | THE SYSTEM SHALL log per-agent latency, model and errors with structured logging, not `print()`. | ✅ | #27 |
 
 ### 8.6 Auth & onboarding — `FR-AUTH`
 
@@ -250,7 +250,7 @@ Agents must **not** build these unless this section is changed first:
 
 | ID | Requirement | Status |
 |---|---|---|
-| NFR-01 **Truthfulness** | No code path SHALL turn an infrastructure or AI failure into a business outcome (`rejected`, `score=1.0`, empty findings or suggestions). | 🟡 (#27) |
+| NFR-01 **Truthfulness** | No code path SHALL turn an infrastructure or AI failure into a business outcome (`rejected`, `score=1.0`, empty findings or suggestions). | ✅ (#27) |
 | NFR-02 **Tenancy** | Every read and write SHALL be scoped by `org_id`, with roles enforced on the server and ownership never taken from the client. | ✅ |
 | NFR-03 **Secrets** | No secrets in git, the frontend bundle or logs. `.env` is untracked, and `.env.example` is the template. | ✅ (2026-09-27; history still contains old keys, see D-6) |
 | NFR-04 **Local-first** | The full stack SHALL run on one machine with `make setup && make up`. Hosted AI providers are optional. | ✅ |
@@ -274,21 +274,21 @@ backend  (FastAPI · Beanie/Mongo · agno agents)                               
    └── NVIDIA NIM       hosted OCR for scans
 ```
 
-**Model layer, as currently implemented:**
+**Model layer:** every agent is built through `services/llm.py`'s `get_model(role)` factory (FR-AI-02, #27), which honors `LLM_PROVIDER`. `role="primary"` (extraction, compliance) vs `role="fast"` (suggestions, classifier) only changes which Ollama model id is picked today; hosted providers use one configured model for both.
 
 | Role | Setting | Default | Where |
 |---|---|---|---|
 | Extraction and compliance agents | `OLLAMA_MODEL` | `qwen3:14b` | `services/segmenter.py`, `services/compliance_check.py` |
 | Suggestions and classifier | `SUGGESTIONS_OLLAMA_MODEL` | `qwen2.5:7b` | `services/suggestions.py`, `segmenter.classify_category` |
-| Embeddings | `OLLAMA_EMBED_MODEL` | `nomic-embed-text` (must be 768-dim) | `services/embedding.py` |
-| Endpoint | `OLLAMA_BASE_URL` (+ optional `OLLAMA_API_KEY`) | `http://host.docker.internal:11434` | every agent |
+| Embeddings (always Ollama, regardless of `LLM_PROVIDER`) | `OLLAMA_EMBED_MODEL` | `nomic-embed-text` (must be 768-dim) | `services/embedding.py` |
+| Endpoint | `OLLAMA_BASE_URL` (+ optional `OLLAMA_API_KEY`) | `http://host.docker.internal:11434` | every Ollama agent |
 | OCR | `NVIDIA_NIM_API_KEY` | — | `services/extractor.py` |
 
-`LLM_PROVIDER`, `OPENAI_*`, `GROQ_*`, `ANTHROPIC_*` and `GOOGLE_*` exist in `config.py` but are **not honored yet**. FR-AI-02 covers wiring them up.
+`LLM_PROVIDER ∈ {ollama, openai-compatible, openai, anthropic, google}`; `openai-compatible` covers Groq/vLLM/LM Studio/OpenRouter via `GROQ_API_KEY`/`GROQ_MODEL`/`GROQ_BASE_URL`. Streaming suggestions (`/suggestions/generate/stream`) still requires `LLM_PROVIDER=ollama` — it talks to the raw `ollama` client directly for NDJSON, not through the factory.
 
 **Constraints**
 
-- **Python and backend:** Python 3.11 (`>=3.9,<3.12`), managed with `uv` only. Keep using Beanie ODM and agno 3.x; don't add a second agent framework.
+- **Python and backend:** Python 3.11 (`>=3.11,<3.12`), managed with `uv` only. Keep using Beanie ODM and agno 3.x; don't add a second agent framework.
 - **Frontend:** managed with `pnpm@9` only (no npm or yarn lockfiles). Routes are file-based TanStack routes under `src/routes`; `routeTree.gen.ts` is generated, never hand-edited.
 - **Jobs:** long AI work runs as a JetStream job, never inline in a request.
 - **Status handling:** business status and pipeline state are separate. Never write `rejected` on a pipeline error.
@@ -385,5 +385,6 @@ These are measured after launch; they are not release gates.
 
 | Date | Version | Change |
 |---|---|---|
+| 2026-09-27 | 2.1 | Shipped M1 Truthful AI (#27): `get_model(role)` factory honoring `LLM_PROVIDER` (FR-AI-02), with timeouts applied to every provider; removed the stub Groq connector and the unauthenticated `/agno` mount, plus the last dead inline `Ollama(...)` construction in `services/__init__.py` (FR-AI-03, D-4); typed `LLMUnavailable`/`LLMTimeout`/`LLMInvalidOutput` errors replacing silent `score=1.0`/`[]` on agent failure, including the frontend suggestions stream (FR-AI-04, FR-COMP-05, D-2, D-5); `GET /health/llm` with a real bounded reachability check per hosted provider (not just API-key presence) plus a frontend banner/tooltip that disables AI suggestions with an explanation while unhealthy (FR-AI-05); segmenter timeout/`think:False` parity (FR-AI-06); structured per-agent latency + model-ID logging (FR-AI-09); `generate_suggestions` moved off the event loop; fixed the worker never initializing Qdrant, and a selected-policy check silently running with zero policy clauses when retrieval came back empty, both of which meant policy-scoped compliance could silently run unscoped (FR-COMP-02, D-1); a partial compliance result (one specialist failed) can no longer be recommended APPROVE. Filed #53 for FR-EXT-05/D-3 (OCR extractor error-as-content), not addressed in this change — a separate code path (upload/OCR pipeline, not the LLM agents). |
 | 2026-09-27 | 2.0 | Restructured into an agent-ready PRD: stable requirement IDs, EARS acceptance criteria, status per requirement, traceability. Added verified defects D-1..D-7 and the roadmap M1–M7. Removed the claim that compliance currently uses the Qdrant policy library end to end (see D-1). |
 | 2026-09 | 1.0 | First PRD: core pipeline plus the collaboration suite (#30–#36). |

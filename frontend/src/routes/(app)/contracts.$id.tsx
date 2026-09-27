@@ -44,6 +44,7 @@ import {
   suggestionsActions,
   type ClauseSuggestion as APIClauseSuggestion,
 } from "@/actions/suggestions";
+import { useAiActionsDisabled } from "@/actions/hooks/use-health";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/(app)/contracts/$id")({
@@ -110,6 +111,8 @@ function RouteComponent() {
     queryKey: ["contract", id],
     queryFn: () => contractActions.getContract(id),
   });
+
+  const { disabled: aiDisabled, reason: aiDisabledReason } = useAiActionsDisabled();
 
   // Live progress for the contract's in-flight pipeline job (if any) — the
   // contract query's own active_job.progress is just a snapshot from when
@@ -215,10 +218,13 @@ function RouteComponent() {
     }
   }, [contract]);
 
-  // Trigger debounced suggestions when content changes
+  // Trigger debounced suggestions when content changes — skipped while the
+  // LLM is known to be unreachable (PRD FR-AI-05), instead of firing a
+  // request that will just fail.
   useEffect(() => {
+    if (aiDisabled) return;
     debouncedFetchSuggestions(content, suggestionsMutation.mutate);
-  }, [content, debouncedFetchSuggestions, suggestionsMutation.mutate]);
+  }, [content, debouncedFetchSuggestions, suggestionsMutation.mutate, aiDisabled]);
 
   const handleInsertClause = (clause: ClauseSuggestion) => {
     const newContent = content + (content ? "\n\n" : "") + clause.content;
@@ -518,6 +524,7 @@ function RouteComponent() {
                     onAskAI={handleAskAI}
                     isLoading={suggestionsMutation.isPending}
                     paragraph={suggestionsMutation.data?.paragraph}
+                    disabledReason={aiDisabledReason}
                   />
                 </motion.div>
               )}

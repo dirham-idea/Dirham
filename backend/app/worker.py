@@ -17,6 +17,7 @@ import nats
 from beanie import init_beanie
 from nats.js.api import ConsumerConfig
 from pymongo import AsyncMongoClient
+from qdrant_client import AsyncQdrantClient
 
 from app.config import settings
 from app.models.documentUploaded import ContractDocument
@@ -24,6 +25,7 @@ from app.models.job import ProcessingJob
 from app.models.notification import Notification, NotificationPreferences
 from app.models.policy import Template
 from app.models.user import User
+from app.services.embedding import TextDocumentProcessor
 from app.services.jetstream import STREAM_NAME, SUBJECT_PREFIX, ensure_stream
 from app.services.jobs import run_compliance_check_job, run_extract_clauses_job
 
@@ -111,6 +113,11 @@ async def handle_message(msg, semaphore: asyncio.Semaphore) -> None:
 
 async def main() -> None:
     await init_db()
+    # main.py's lifespan does this for the web process, but this worker is a
+    # separate process (see module docstring) — without it, policy-scoped
+    # compliance checks (which always run here, never in the web process)
+    # silently retrieve zero policy clauses from Qdrant (PRD D-1).
+    await TextDocumentProcessor.init(AsyncQdrantClient(url=settings.QDRANT_URL, port=6333))
 
     nc = await nats.connect(settings.NATS_URL)
     js = nc.jetstream()

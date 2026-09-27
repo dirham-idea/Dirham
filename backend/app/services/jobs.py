@@ -189,6 +189,7 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
                 "executive_summary": result.executive_summary,
                 "recommendation": result.recommendation,
                 "required_actions": result.required_actions,
+                "failed_checks": result.failed_checks,
             },
         )
         await _notify_creator(

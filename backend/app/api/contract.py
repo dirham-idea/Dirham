@@ -12,7 +12,6 @@ from app.models.documentUploaded import ContractDocument, ContractStatus
 from app.models.policy import Template
 from app.services.extractor import DocumentExtractor, document_extraction_worker
 from app.repositories.contract import ContractRepository
-from app.services.agent import agent
 from app.models.job import JobType, ProcessingJob
 from app.services.jetstream import publish_job
 from app.services.jobs import get_active_job_for_contract, job_payload
