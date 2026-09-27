@@ -4,6 +4,10 @@
 
 **🌐 Live demo: [derham.serveirc.com](https://derham.serveirc.com/)**
 
+[![Derham teaser: upload a contract, see cited findings against your own policies, regenerate a risky clause, approve and sign (click to play)](frontend/public/videos/hero-teaser.jpg)](frontend/public/videos/hero-teaser.mp4)
+
+<sub>▶ Click the cover to play the 22-second teaser.</sub>
+
 Derham takes a contract from **upload to decision**:
 
 - It reads the document: DOCX, PDF, a scan, or pasted text.
