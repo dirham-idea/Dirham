@@ -1,5 +1,5 @@
 import { useHeader } from "@/stores/header";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { contractActions, ContractStatus, findingsForClause } from "@/actions/contracts";
 import { getVersionConflict, type VersionConflict } from "@/actions/api";
@@ -13,7 +13,7 @@ import {
   COMPLIANCE_TIPS,
 } from "@/lib/processing-steps";
 import ContractProcessingStage from "@/components/upload/contract-processing-stage";
-import { ArrowCounterClockwiseIcon, CircleNotchIcon, FileTextIcon, ListBulletsIcon, MagnifyingGlassIcon, MagnifyingGlassPlusIcon, ShieldCheckIcon, WarningCircleIcon } from "@phosphor-icons/react";
+import { ArrowCounterClockwiseIcon, ChatCircleTextIcon, CircleNotchIcon, FileTextIcon, ListBulletsIcon, MagnifyingGlassIcon, MagnifyingGlassPlusIcon, ShieldCheckIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { useState, useRef, useEffect, useMemo } from "react";
 import { Tabs, useTabs, TabContent } from "@/components/ui/tabs";
 import { TextEditor } from "@/components/editor/text-editor";
@@ -461,6 +461,15 @@ function RouteComponent() {
 
   return (
     <div className="space-y-4">
+      <div className="flex justify-end">
+        <Link to="/ai-chat" search={{ contract: id }}>
+          <Button variant="outline" size="sm">
+            <ChatCircleTextIcon className="size-4 mr-1.5" />
+            Ask AI about this contract
+          </Button>
+        </Link>
+      </div>
+
       <TreatmentBanner contractId={id} contract={contract} />
 
       {/* Tabs */}

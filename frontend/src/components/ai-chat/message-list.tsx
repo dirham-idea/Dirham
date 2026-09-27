@@ -1,14 +1,12 @@
 import { useEffect, useRef } from "react";
 import { ChatMessage } from "./message";
-import { TypingIndicator } from "./typing-indicator";
 import type { Message } from "./types";
 
 interface MessageListProps {
   messages: Message[];
-  isTyping: boolean;
 }
 
-export function MessageList({ messages, isTyping }: MessageListProps) {
+export function MessageList({ messages }: MessageListProps) {
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const scrollToBottom = () => {
@@ -24,7 +22,6 @@ export function MessageList({ messages, isTyping }: MessageListProps) {
       {messages.map((message) => (
         <ChatMessage key={message.id} message={message} />
       ))}
-      {isTyping && <TypingIndicator />}
       <div ref={messagesEndRef} />
     </div>
   );
