@@ -36,8 +36,15 @@ async def _check_ollama() -> dict:
     return {
         "reachable": True,
         "models_available": sorted(available),
-        "missing_models": sorted(required - available),
+        "missing_models": sorted(m for m in required if not _ollama_has(m, available)),
     }
+
+
+def _ollama_has(model: str, available: set[str]) -> bool:
+    """Ollama lists an untagged pull as `<name>:latest`, so a configured
+    `nomic-embed-text` must match `nomic-embed-text:latest` — an exact
+    comparison reported pulled models as missing."""
+    return model in available or (":" not in model and f"{model}:latest" in available)
 
 
 async def _check_brev() -> dict:

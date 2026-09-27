@@ -47,6 +47,21 @@ async def test_check_ollama_reachable_reports_missing_models(monkeypatch):
     assert result["missing_models"] == ["nomic-embed-text", "qwen2.5:7b"]
 
 
+async def test_check_ollama_treats_untagged_model_as_latest(monkeypatch):
+    # `ollama pull nomic-embed-text` lists as `nomic-embed-text:latest`.
+    monkeypatch.setattr(settings, "OLLAMA_MODEL", "qwen3:14b")
+    monkeypatch.setattr(settings, "SUGGESTIONS_OLLAMA_MODEL", "qwen2.5:7b")
+    monkeypatch.setattr(settings, "OLLAMA_EMBED_MODEL", "nomic-embed-text")
+
+    response = _FakeResponse({"models": [{"name": "nomic-embed-text:latest"}, {"name": "qwen3:14b-q8"}]})
+    monkeypatch.setattr(health.httpx, "AsyncClient", lambda timeout=5: _FakeAsyncClient(response=response))
+
+    result = await health._check_ollama()
+
+    # nomic matches its :latest; a tagged model still needs its exact tag.
+    assert result["missing_models"] == ["qwen2.5:7b", "qwen3:14b"]
+
+
 async def test_check_ollama_unreachable_reports_error_not_silent_pass(monkeypatch):
     monkeypatch.setattr(
         health.httpx, "AsyncClient", lambda timeout=5: _FakeAsyncClient(error=ConnectionError("refused"))
