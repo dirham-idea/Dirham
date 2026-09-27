@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | Derham: AI-assisted contract lifecycle management (CLM) |
-| **Version** | 2.0 |
+| **Version** | 2.1 |
 | **Status** | Core pipeline and collaboration suite are live. The AI is being hardened (the "truthful AI" milestone). |
 | **Last updated** | 2026-09-27 |
 | **Source of truth** | This file comes first. GitHub issues come second: they elaborate a requirement here. If an issue and this PRD disagree, this PRD wins until someone updates it in the same PR. |
@@ -132,6 +132,8 @@ Agents must **not** build these unless this section is changed first:
 | FR-PIPE-06 | THE SYSTEM SHALL expose one consolidated treatment state per contract (`GET /contract/{id}/treatment-status` → extraction and compliance each `pending/running/done/failed/stale`, `treated`, `next_action`). The UI SHALL NOT infer treatment from null fields. | 🔲 | #25 |
 | FR-PIPE-07 | WHEN a user opens an untreated or failed contract THE SYSTEM SHALL show "Run treatment" or "Retry", which chains extract → compliance with live progress and updates the page without a reload. | 🔲 | #25 |
 | FR-PIPE-08 | THE SYSTEM SHALL let the contracts list and dashboard filter and badge contracts as treated or untreated. | 🔲 | #25 |
+| FR-PIPE-09 | WHEN compliance completes THE SYSTEM SHALL set the business status to `under_review` at most. `approved`, `rejected` and `signed` SHALL come only from a human, through the status endpoint or the approval workflow (FR-COL-06). | 🔲 | #25 (D-9) |
+| FR-PIPE-10 | Every contract- and job-scoped endpoint (`GET /contract/`, `GET /contract/{id}`, `/file`, `/extract-clauses`, `/compliance-check`, `/retry`, `PUT /{id}/status`, `/jobs/{id}` and `/stream`, `/presence/*`, `PUT /comments/{id}/resolve`) SHALL check the caller's role in the contract's org: Viewer to read, Editor to run or edit, and a status change SHALL follow FR-PIPE-09. The list SHALL return only the caller's orgs. Contracts without `org_id` SHALL NOT bypass the check. | 🔲 | #25 (D-8) |
 
 ### 8.2 Extraction & segmentation — `FR-EXT`
 
@@ -149,10 +151,10 @@ Agents must **not** build these unless this section is changed first:
 |---|---|---|---|
 | FR-COMP-01 | THE SYSTEM SHALL run two specialist agents (general compliance, and tariff/financial risk) one after the other, with a 150 s cap each. | ✅ | — |
 | FR-COMP-02 | WHEN the user selects policies THE SYSTEM SHALL retrieve those policies' clauses from Qdrant (filtered by `template_id`), inject them as the agents' source of truth, and cite the user-facing policy name in `policy_violations`. | 🟡 | #18, D-1 |
-| FR-COMP-03 | THE SYSTEM SHALL roll results up into an overall score, counts by severity, missing critical clauses, an executive summary, a recommendation (approve / review) and required actions. | ✅ | — |
+| FR-COMP-03 | THE SYSTEM SHALL roll results up into an overall score, counts by severity, missing critical clauses, an executive summary, a recommendation (approve / review) and required actions, and SHALL persist all of them on the contract (not only on the job). | 🟡 | #25 (D-11) |
 | FR-COMP-04 | WHEN every agent fails or times out THE SYSTEM SHALL fail the job. | ✅ | — |
 | FR-COMP-05 | WHEN any single agent fails THE SYSTEM SHALL record that agent as failed and exclude it from the score. It SHALL NOT contribute `score=1.0` or empty findings. | 🟡 | #27 (D-2) |
-| FR-COMP-06 | WHEN a clause changes after compliance ran THE SYSTEM SHALL mark compliance `stale` and never keep showing the old passing score as current. | 🔲 | #26 |
+| FR-COMP-06 | WHEN a clause or the contract content changes after extraction or compliance ran (clause regeneration, or `PUT /contract/{id}` with `content`) THE SYSTEM SHALL mark the results `stale` and never keep showing the old clauses or passing score as current. | 🔲 | #26 (D-10) |
 | FR-COMP-07 | THE SYSTEM SHALL decide whether to wire the deterministic rule engine (`services/rule_engine.py`: unlimited liability, one-sided termination, missing indemnity) into compliance, or delete it. | 🔲 | Q-3 |
 
 ### 8.4 Policy library — `FR-POL`
@@ -251,13 +253,14 @@ Agents must **not** build these unless this section is changed first:
 | ID | Requirement | Status |
 |---|---|---|
 | NFR-01 **Truthfulness** | No code path SHALL turn an infrastructure or AI failure into a business outcome (`rejected`, `score=1.0`, empty findings or suggestions). | 🟡 (#27) |
-| NFR-02 **Tenancy** | Every read and write SHALL be scoped by `org_id`, with roles enforced on the server and ownership never taken from the client. | ✅ |
+| NFR-02 **Tenancy** | Every read and write SHALL be scoped by `org_id`, with roles enforced on the server and ownership never taken from the client. | 🟡 (D-8, #25) |
 | NFR-03 **Secrets** | No secrets in git, the frontend bundle or logs. `.env` is untracked, and `.env.example` is the template. | ✅ (2026-09-27; history still contains old keys, see D-6) |
 | NFR-04 **Local-first** | The full stack SHALL run on one machine with `make setup && make up`. Hosted AI providers are optional. | ✅ |
 | NFR-05 **Throughput** | One LLM job at a time per worker, which keeps the host from overheating. Throughput scales by adding workers or a separate GPU host, not by running jobs concurrently on one Ollama. | ✅ |
 | NFR-06 **Latency** | Suggestions: first streamed item < 10 s on the 7B model. Compliance: < 5 min for a 30-clause contract on the 14B model. | 🟡 (unmeasured) |
 | NFR-07 **Accessibility & responsiveness** | Keyboard reachable. Metric cards collapse to 2 columns on tablet. | 🟡 |
-| NFR-08 **CI safety** | Every PR SHALL pass `make check` (backend critical lint + import smoke test, frontend typecheck + build, compose config). | ✅ |
+| NFR-08 **CI safety** | Every PR SHALL pass `make check` (backend critical lint + import smoke test, frontend typecheck + build, compose config) and `make test`. | ✅ |
+| NFR-10 **Tests** | Every backend change SHALL ship unit and/or integration tests (`backend/tests/`, real MongoDB, run in CI). LLM-dependent behavior is NOT tested; agents are stubbed at their boundary. The frontend has no tests by design. | ✅ (harness 2026-09-27) |
 | NFR-09 **i18n** | Clause extraction handles Arabic/RTL. The UI is English only for now. | ✅ / 🔲 (#21) |
 
 ## 10. Architecture, stack & constraints
@@ -326,6 +329,10 @@ backend  (FastAPI · Beanie/Mongo · agno agents)                               
 | **D-4** | `services/agent.py` holds a stub "Groq" connector that returns canned text. `main.py` mounts agno `AgentOS` at `/agno` **without authentication**, which exposes an LLM agent to anyone who can reach the API. | FR-AI-03 | #27 |
 | **D-5** | Suggestions swallow every error (`[]` or a silent end of stream). `print()` is used instead of logging. | FR-AI-04, FR-AI-09 | #27 |
 | **D-6** | `.env` with real third-party keys was committed in git history until 2026-09-27. | NFR-03 | Rotate the keys (ops task) |
+| **D-8** | Tenancy holes. `GET /contract/` returns **every org's** contracts. `GET /contract/{id}`, `/file`, `/extract-clauses`, `/compliance-check`, `/retry`, `PUT /{id}/status`, `/jobs/{id}` (which returns the findings), presence and comment-resolve check only that the caller is logged in, not their org. Any user can mark any contract `approved` or `signed`, bypassing the reviewer. `require_contract_role` also lets contracts without `org_id` through. | NFR-02, FR-PIPE-10, FR-COL-06 | #25 |
+| **D-9** | `run_compliance_check_job` sets the business status to `APPROVED` when `recommendation == "APPROVE"` and score ≥ 0.9. Combined with D-2, a contract whose agents failed can be auto-approved without any human deciding. | FR-PIPE-09, FR-COL-06, NFR-01 | #25 |
+| **D-10** | `PUT /contract/{id}` with new `content` keeps the old `clauses`, `risks` and `compliance_score`, so the UI shows analysis of text that no longer exists. | FR-COMP-06 | #26 |
+| **D-11** | Metrics, executive summary, recommendation and required actions are stored only in `ProcessingJob.result`, so after a reload the contract has just a score and findings. | FR-COMP-03 | #25 |
 | **D-7** | Dead code: `services/{classifier,compliance_with_prompt,consistency_checker,fabric}.py`, `repositories/{risk_repo,templates_repo}.py`, `api/risk.py` (not mounted), an empty `api/analytics.py`, and ~1000 vendored `backend/blockchain/fabric-samples` files. | Maintainability | Cleanup issue (Q-4) |
 
 ## 14. Roadmap & milestones
@@ -335,8 +342,8 @@ Order matters. Derham's value is *trustworthy* review, so the AI has to stop lyi
 | Milestone | Scope | Issues | Why now |
 |---|---|---|---|
 | **M1 Truthful AI** (P0) | FR-AI-02..06, FR-AI-09, FR-COMP-02 (D-1), FR-COMP-05, FR-EXT-05 | #27 | Every other feature shows AI output. Today that output can be silently wrong (D-1, D-2, D-3). |
-| **M2 Treatment lifecycle** (P0) | FR-PIPE-06..08 | #25 | The detail page and the dashboard both need one truthful state. |
-| **M3 Safe clause edits** (P1) | FR-AI-07, FR-COMP-06, FR-AI-08 | #26 | Mutating legal text without confirmation is a trust risk. |
+| **M2 Treatment lifecycle & tenancy** (P0) | FR-PIPE-06..10, FR-COMP-03 (D-8, D-9, D-11) | #25 | Cross-org access and AI auto-approval are critical. The detail page and dashboard need one truthful state. |
+| **M3 Safe clause edits** (P1) | FR-AI-07, FR-COMP-06 (D-10), FR-AI-08 | #26 | Mutating legal text without confirmation is a trust risk. |
 | **M4 Detail page & settings** (P1) | FR-UI-*, FR-SET-03..04 | #24, #28, #21 | Polish on top of truthful data. |
 | **M5 Audit trail** (P2) | FR-AUD-* | #23 | Builds on the activity hash chain (FR-COL-04). |
 | **M6 Integrations** (P3) | FR-INT-* | #20 | Webhooks first, since they unblock every CRM through Zapier or Make. |
@@ -362,7 +369,7 @@ These are measured after launch; they are not release gates.
 | Q-2 | Copilot panel and AI Chat: wire them to the backend suggestions agent, or hide them until then? | Team | Open |
 | Q-3 | Rule engine: wire it in as a deterministic pre-check that complements the LLM, or delete it? | Team | Open |
 | Q-4 | Delete the vendored `fabric-samples` and the dead services (D-7)? | Team | Open |
-| Q-5 | #28 has no written spec (the title asks, in Darija, for a UI rework after the backend treatment changes). Treat it as part of #24, or write a spec? | Issue author | Open |
+| Q-5 | #28 had no written spec. Resolved: it is the UI rework of the contract detail and treatment flow, run on top of #25's backend and tracked against FR-UI-*. | Issue author | Resolved 2026-09-27 |
 | Q-6 | Epic #19: all children are closed. Close it? | Team | Open |
 
 ## 17. Traceability: issues ↔ requirements
@@ -376,14 +383,15 @@ These are measured after launch; they are not release gates.
 | #22 | open | FR-BILL-01..03 |
 | #23 | open | FR-AUD-01..05 |
 | #24 | open | FR-UI-01..05 |
-| #25 | open | FR-PIPE-06..08, FR-PIPE-05 |
-| #26 | open | FR-AI-07, FR-COMP-06, FR-AI-08 |
+| #25 | open | FR-PIPE-05..10, FR-COMP-03, NFR-02, D-8, D-9, D-11 |
+| #26 | open | FR-AI-07, FR-COMP-06, FR-AI-08, D-10 |
 | #27 | open | FR-AI-02..06, FR-AI-09, FR-COMP-02/05, FR-EXT-05, D-1..D-5 |
-| #28 | open | FR-UI-* (Q-5) |
+| #28 | open | FR-UI-* (folded into #24 scope; Q-5 resolved) |
 
 ## 18. Changelog
 
 | Date | Version | Change |
 |---|---|---|
+| 2026-09-27 | 2.1 | Added verified defects D-8 (tenancy holes), D-9 (AI auto-approval), D-10 (stale analysis after a content edit) and D-11 (compliance summary not persisted). Added FR-PIPE-09/10 and NFR-10 (backend tests required, no LLM tests, no frontend tests). Marked NFR-02 and FR-COMP-03 partial. Resolved Q-5. |
 | 2026-09-27 | 2.0 | Restructured into an agent-ready PRD: stable requirement IDs, EARS acceptance criteria, status per requirement, traceability. Added verified defects D-1..D-7 and the roadmap M1–M7. Removed the claim that compliance currently uses the Qdrant policy library end to end (see D-1). |
 | 2026-09 | 1.0 | First PRD: core pipeline plus the collaboration suite (#30–#36). |
