@@ -35,6 +35,19 @@ async def get_jetstream():
     return _js
 
 
+async def get_nats_connection() -> "nats.aio.client.Client":
+    """The raw NATS connection, for core pub/sub (fire-and-forget fan-out) —
+    distinct from `get_jetstream()`'s durable, `jobs.>`-scoped stream.
+    services/collab_broadcast.py uses this to relay collaborative-editing
+    updates between backend replicas (#86); nothing durable is needed there,
+    only "every other connected replica right now." Reuses the same
+    connection get_jetstream() already opens, so this never doubles up on
+    connections regardless of which one a caller reaches for first."""
+    await get_jetstream()
+    assert _nc is not None
+    return _nc
+
+
 async def ensure_stream(js) -> None:
     try:
         await js.add_stream(
