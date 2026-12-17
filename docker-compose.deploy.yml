@@ -1,4 +1,4 @@
-# Deploy overlay for the VPS (single domain: derham.serveirc.com).
+# Deploy overlay for the VPS (single domain: derham.164-68-103-224.sslip.io).
 # Usage (on the server, in ~/derham):
 #   IMAGE_TAG=<sha> docker compose -f docker-compose.yml \
 #     -f docker-compose.prod.yml -f docker-compose.deploy.yml --env-file .env up -d
@@ -11,19 +11,19 @@
 # - persistent backend data volume (collab SQLite logs, chroma index)
 services:
   backend:
-    image: ghcr.io/wailbentafat/clm-backend:${IMAGE_TAG:-main}
+    image: ghcr.io/dirham-idea/derham-backend:${IMAGE_TAG:-main}
     ports: !override
       - "127.0.0.1:8000:8000"
     volumes: !override
       - collab_data:/app/data
 
   worker:
-    image: ghcr.io/wailbentafat/clm-backend:${IMAGE_TAG:-main}
+    image: ghcr.io/dirham-idea/derham-backend:${IMAGE_TAG:-main}
     volumes: !override
       - collab_data:/app/data
 
   frontend:
-    image: ghcr.io/wailbentafat/clm-frontend:${IMAGE_TAG:-main}
+    image: ghcr.io/dirham-idea/derham-frontend:${IMAGE_TAG:-main}
     ports: !override
       - "127.0.0.1:3001:3000"
 

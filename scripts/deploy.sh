@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Rolling deploy on the VPS (single domain: derham.serveirc.com).
+# Rolling deploy on the VPS (single domain: derham.164-68-103-224.sslip.io).
 # Usage: ./scripts/deploy.sh <IMAGE_TAG>
 #   - pulls prebuilt GHCR images, restarts the stack, healthchecks the API.
 #   - safe to re-run; named volumes (mongo/minio/qdrant/collab_data) persist.
@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 
 TAG="${1:?usage: deploy.sh <IMAGE_TAG>}"
 export IMAGE_TAG="$TAG"
-DOMAIN=derham.serveirc.com
+DOMAIN=derham.164-68-103-224.sslip.io
 
 # One deploy at a time: two overlapping `up -d` runs race on recreating the
 # same containers ("container name ... is already in use").
@@ -53,12 +53,12 @@ curl -sf -m 5 http://127.0.0.1:3001/ >/dev/null \
   && echo "frontend is up" \
   || { echo "ERROR: frontend not answering" >&2; exit 1; }
 
-# Through host nginx + the real cert, pinned to loopback so it doesn't
+# Through host Caddy + the real cert, pinned to loopback so it doesn't
 # depend on public DNS: catches a broken vhost, proxy or expired cert.
-echo "==> public vhost check (https://$DOMAIN via local nginx)"
+echo "==> public vhost check (https://$DOMAIN via local Caddy)"
 for path in / /api/openapi.json; do
   curl -sf -m 10 --resolve "$DOMAIN:443:127.0.0.1" -o /dev/null "https://$DOMAIN$path" \
-    || { echo "ERROR: https://$DOMAIN$path not served by nginx" >&2; exit 1; }
+    || { echo "ERROR: https://$DOMAIN$path not served by Caddy" >&2; exit 1; }
 done
 echo "vhost is up"
 
