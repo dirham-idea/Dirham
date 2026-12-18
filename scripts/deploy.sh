@@ -15,6 +15,14 @@ DOMAIN=derham.164-68-103-224.sslip.io
 exec 9>/tmp/derham-deploy.lock
 flock -w 600 9 || { echo "ERROR: another deploy still holds the lock" >&2; exit 1; }
 
+# The law graph (#23) needs a Neo4j password. The server's .env predates it,
+# so create a random one the first time instead of failing or using the dev
+# default. Neo4j applies it when its volume is first initialized; keep it.
+if ! grep -q '^NEO4J_PASSWORD=.' .env; then
+  echo "==> generating NEO4J_PASSWORD in .env (first deploy with the law graph)"
+  printf '\nNEO4J_PASSWORD=%s\n' "$(openssl rand -hex 24)" >> .env
+fi
+
 echo "==> pulling images for tag $TAG"
 # GHCR pulls over this box's IPv6 route sometimes die mid-layer
 # ("connection reset by peer"); retry instead of failing the deploy.

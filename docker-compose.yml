@@ -48,6 +48,7 @@ services:
       - minio
       - qdrant
       - nats
+      - neo4j
     networks:
       - derham_net
     restart: "no"
@@ -87,6 +88,7 @@ services:
       - mongo
       - qdrant
       - nats
+      - neo4j
     networks:
       - derham_net
     restart: unless-stopped
@@ -163,6 +165,29 @@ services:
       - derham_net
     restart: unless-stopped
 
+  # Law graph (FR-LAW-03, #23). Memory is capped for the shared 8 GB VPS
+  # (~2.6 GB free): 512 MB heap + 256 MB page cache inside a 1 GB limit.
+  # NEO4J_AUTH only applies on the first boot of an empty volume. The ports
+  # are for local dev (Browser on :7474); the VPS overlay unpublishes them.
+  neo4j:
+    image: neo4j:5.26-community
+    container_name: derham-neo4j
+    environment:
+      NEO4J_AUTH: ${NEO4J_USER:-neo4j}/${NEO4J_PASSWORD:-change-me-local-neo4j}
+      NEO4J_server_memory_heap_initial__size: 512m
+      NEO4J_server_memory_heap_max__size: 512m
+      NEO4J_server_memory_pagecache_size: 256m
+      NEO4J_dbms_usage__report_enabled: "false"
+    mem_limit: 1g
+    ports:
+      - "7474:7474"
+      - "7687:7687"
+    volumes:
+      - neo4j_data:/data
+    networks:
+      - derham_net
+    restart: unless-stopped
+
   ollama:
     image: ollama/ollama:latest
     container_name: derham-ollama
@@ -198,6 +223,7 @@ services:
     restart: unless-stopped
 
 volumes:
+  neo4j_data:
   ollama_data:
   minio_data:
   mongo_data:

@@ -35,6 +35,8 @@ services:
     ports: !override []
   nats:
     ports: !override []
+  neo4j:
+    ports: !override []
 
 volumes:
   collab_data:
