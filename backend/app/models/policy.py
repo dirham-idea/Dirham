@@ -14,6 +14,11 @@ class PoStatus(str, Enum):
 
 
 
+class IndexStatus(str, Enum):
+    INDEXED = "indexed"
+    FAILED = "failed"
+
+
 class Clause(BaseModel):
     clause_id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     title: str
@@ -39,6 +44,10 @@ class Template(Document):
     # reviewer can check the public source before activating the policy.
     source_url: Optional[str] = None
     source_title: Optional[str] = None
+    # Whether the last save reached the policy index (FR-POL-02). None on
+    # policies saved before this was recorded (#46).
+    index_status: Optional[IndexStatus] = None
+    index_error: Optional[str] = None
 
     class Settings:
         name = "templates"
