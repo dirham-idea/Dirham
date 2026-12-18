@@ -390,7 +390,7 @@ def check_external_context_risks(clauses: List[ClauseWithCompliance], contract_i
     return _run_specialist_agent(risk_review_agent, clauses, contract_id, AnalysisSource.EXTERNAL_REVIEW_AGENT)
 
 
-async def _fetch_policy_context(policy_ids: List[str], query_text: str, top_k: int) -> str:
+async def _fetch_policy_context(policy_ids: List[str], query_text: str, top_k: Optional[int] = None) -> str:
     result = await TextDocumentProcessor.retrieve_clauses_by_template_ids(policy_ids, query_text, top_k=top_k)
     if not result.success or not result.data:
         return ""
@@ -411,7 +411,9 @@ async def _fetch_policy_context(policy_ids: List[str], query_text: str, top_k: i
     )
 
 
-async def resolve_policy_context(policy_ids: List[str], clauses: List[ClauseWithCompliance], top_k: int = 20) -> str:
+async def resolve_policy_context(
+    policy_ids: List[str], clauses: List[ClauseWithCompliance], top_k: Optional[int] = None
+) -> str:
     """
     Fetch clauses from the selected policy templates (Qdrant, filtered by
     template_id) and format them as agent context.
@@ -457,7 +459,8 @@ def check_compliance(
         # no policy context injected — i.e. checking against nothing while
         # claiming to check against the selected policies (D-1).
         raise LLMUnavailable(
-            f"No policy clauses found for the {len(policy_ids)} selected polic{'y' if len(policy_ids) == 1 else 'ies'} — cannot run a policy-scoped compliance check."
+            f"No relevant policy clauses found for the {len(policy_ids)} selected polic{'y' if len(policy_ids) == 1 else 'ies'} "
+            "(none indexed, or none scored above RETRIEVAL_MIN_SCORE) — cannot run a policy-scoped compliance check."
         )
 
     # External review agent (live DuckDuckGo web search) is temporarily

@@ -33,7 +33,7 @@ from app.dto.policy import ClauseResponse
 from app.exceptions import LLMTimeout, LLMUnavailable
 from app.logger import logger
 from app.models.policy import Template
-from app.services import embedding_client
+from app.services import embedding_client, retrieval
 from app.services.llm import classify_llm_error
 
 DENSE = "dense"
@@ -171,43 +171,46 @@ class TextDocumentProcessor:
             raise classify_llm_error(e)
 
     @staticmethod
-    async def _search(query_text: str, top_k: int, query_filter: Optional[Filter]) -> List[ClauseResponse]:
+    async def _search(query_text: str, top_k: Optional[int], query_filter: Optional[Filter]) -> List[ClauseResponse]:
+        """Hybrid search + rerank + threshold (services/retrieval.py, #22).
+        `score` is the reranker's relevance when reranked, else the fused one."""
         client = TextDocumentProcessor._require_client()
-        [vector] = await embedding_client.embed_dense([query_text])
-        try:
-            response = await client.query_points(
-                collection_name=TextDocumentProcessor.collection_name,
-                query=vector,
-                using=DENSE,
-                query_filter=query_filter,
-                limit=top_k,
-                with_payload=True,
+        found = await retrieval.retrieve(
+            client,
+            TextDocumentProcessor.collection_name,
+            query_text,
+            text_of=lambda p: clause_embed_text(str(p.payload.get("title", "")), str(p.payload.get("text", ""))),
+            query_filter=query_filter,
+            top_k=top_k,
+        )
+        if found.all_below_threshold:
+            logger.info(
+                "[policies] none of %d candidate clauses scored >= %.2f for this query",
+                found.candidates, settings.RETRIEVAL_MIN_SCORE,
             )
-        except Exception as e:
-            raise classify_llm_error(e)
         return [
             ClauseResponse(
-                clause_id=str(p.payload.get("clause_id", p.id)),
-                template_id=str(p.payload.get("template_id", "")),
-                title=str(p.payload.get("title", "")),
-                text=str(p.payload.get("text", "")),
-                score=p.score,
-                country=str(p.payload.get("country", "")),
-                policy_type=str(p.payload.get("policy_type", "")),
-                version=int(p.payload.get("version") or 0),
+                clause_id=str(h.point.payload.get("clause_id", h.point.id)),
+                template_id=str(h.point.payload.get("template_id", "")),
+                title=str(h.point.payload.get("title", "")),
+                text=str(h.point.payload.get("text", "")),
+                score=h.score,
+                country=str(h.point.payload.get("country", "")),
+                policy_type=str(h.point.payload.get("policy_type", "")),
+                version=int(h.point.payload.get("version") or 0),
             )
-            for p in response.points
+            for h in found.hits
         ]
 
     @staticmethod
-    async def retrieve_policies(document_text: str, top_k: int = 5) -> ResponseSchema:
+    async def retrieve_policies(document_text: str, top_k: Optional[int] = None) -> ResponseSchema:
         """Search every indexed policy clause for ones similar to the text."""
         data = await TextDocumentProcessor._search(document_text, top_k, None)
         return ResponseSchema(success=True, message="Policies retrieved successfully", data=data)
 
     @staticmethod
     async def retrieve_clauses_by_template_ids(
-        template_ids: List[str], document_text: str, top_k: int = 20
+        template_ids: List[str], document_text: str, top_k: Optional[int] = None
     ) -> ResponseSchema:
         """Search only the clauses of the given templates."""
         if not template_ids:
