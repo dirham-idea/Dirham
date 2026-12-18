@@ -522,7 +522,7 @@ async def test_numeric_law_limits_become_stored_rule_findings(db, monkeypatch):
 
     monkeypatch.setattr(jobs_service, "resolve_law_context", _resolve)
     for name in ("check_compliance_risks", "check_tariff_risks"):
-        monkeypatch.setattr(cc, name, lambda *a, **k: {"findings": [], "compliance_score": 1.0})
+        monkeypatch.setattr(cc, name, lambda *a, **k: {"findings": []})
     contract = ContractDocument(
         file_name="dpa.txt", file_id="frule", content="v1", org_id="org-1",
         clauses=[{"clause_id": "7", "text": "Le sous-traitant effectue toute rectification sous trente (30) jours.", "level": 1}],
@@ -539,3 +539,6 @@ async def test_numeric_law_limits_become_stored_rule_findings(db, monkeypatch):
     assert stored.recommendation == "REVIEW_REQUIRED" and stored.status == ContractStatus.UNDER_REVIEW
     assert stored.law_check["rule_findings"] == 1
     assert (await ProcessingJob.get(job.id)).result["law_check"]["rule_findings"] == 1
+    # #44: the score comes from the findings (one high rule finding at
+    # confidence 0.9: 1 - 0.2 * 0.9), with the formula version next to it.
+    assert stored.compliance_score == 0.82 and stored.compliance_score_version == 1

@@ -330,6 +330,7 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
             "$set": {
                 "risks": findings,
                 "compliance_score": compliance_score,
+                "compliance_score_version": result.metrics.score_version,
                 "status": ContractStatus.UNDER_REVIEW,
                 "policy_ids": job.policy_ids or [],
                 "executive_summary": result.executive_summary,
