@@ -103,6 +103,10 @@ async def test_dismissing_decision_requires_a_justification(api, monkeypatch):
 
     assert (await api.put(f"/contract/{contract.id}/findings/unknown/decision", json={"decision": "must_fix"})).status_code == 404
 
+    assert (await api.delete(f"/contract/{contract.id}/findings/{fp}/decision")).status_code == 200
+    assert (await api.get(f"/contract/{contract.id}/decisions")).json()["decisions"] == []
+    assert (await api.delete(f"/contract/{contract.id}/findings/{fp}/decision")).status_code == 404
+
 
 async def test_dismissed_finding_is_still_returned_with_its_verdict(api, monkeypatch):
     owner = await register(api)
@@ -205,7 +209,7 @@ async def test_requirements_crud_and_validation(api, make_client):
     assert (await api.delete(f"/contract/{other.id}/requirements/{req['id']}")).status_code == 404
 
     assert len((await api.get(f"/contract/{contract.id}/requirements")).json()) == 1
-    assert (await api.delete(f"/contract/{contract.id}/requirements/{req['id']}")).status_code == 204
+    assert (await api.delete(f"/contract/{contract.id}/requirements/{req['id']}")).status_code == 200
     assert (await api.get(f"/contract/{contract.id}/requirements")).json() == []
 
 

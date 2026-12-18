@@ -132,7 +132,7 @@ async def put_decision(
     return _decision_out(decision)
 
 
-@router.delete("/{contract_id}/findings/{fingerprint}/decision", status_code=204)
+@router.delete("/{contract_id}/findings/{fingerprint}/decision")
 async def delete_decision(
     contract_id: PydanticObjectId,
     fingerprint: str,
@@ -148,6 +148,7 @@ async def delete_decision(
         raise HTTPException(status_code=404, detail="No decision on this finding")
     await existing.delete()
     await _log(contract, user, "finding.decision_cleared", {"fingerprint": fingerprint, "version": analysis.version})
+    return {"status": "deleted"}
 
 
 @router.get("/{contract_id}/requirements")
@@ -226,7 +227,7 @@ async def update_requirement(
     return _requirement_out(requirement)
 
 
-@router.delete("/{contract_id}/requirements/{requirement_id}", status_code=204)
+@router.delete("/{contract_id}/requirements/{requirement_id}")
 async def delete_requirement(
     contract_id: PydanticObjectId,
     requirement_id: str,
@@ -236,3 +237,4 @@ async def delete_requirement(
     requirement = await _own_requirement(str(contract_id), requirement_id)
     await requirement.delete()
     await _log(contract, user, "requirement.deleted", {"requirement_id": requirement_id})
+    return {"status": "deleted"}
