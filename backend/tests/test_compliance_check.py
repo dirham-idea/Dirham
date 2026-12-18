@@ -225,18 +225,33 @@ def test_without_selected_policies_policy_citations_are_removed_and_said(monkeyp
     r = cc.check_compliance(clauses=[_clause()], contract_id="c1")
     (f,) = r.findings
     assert f.policy_violations == []  # the finding itself is kept
-    assert r.policy_check == {"selected": 0, "citations_removed": 1}
+    assert r.policy_check["selected"] == 0 and r.policy_check["citations_removed"] == 1
     assert "No company policy was selected" in r.executive_summary
     assert "1 policy citation(s) were removed" in r.executive_summary
 
 
-def test_with_selected_policies_policy_citations_are_kept(monkeypatch):
+def test_with_selected_policies_a_given_policy_is_kept(monkeypatch):
+    f = _cited_finding()
+    f["policy_violations"] = [{"policy_name": " liability ", "policy_clause_id": "cap", "requirement": "r"}]
+    monkeypatch.setattr(cc, "check_compliance_risks", lambda *a, **k: {"findings": [f]})
+    monkeypatch.setattr(cc, "check_tariff_risks", lambda *a, **k: {"findings": []})
+    ctx = "[Policy: Liability | cap | Finance - DZ | for contract clause(s) 1] Cap: Liability capped at 50%"
+    r = cc.check_compliance(clauses=[_clause()], contract_id="c1", policy_ids=["p1"], policy_context=ctx)
+    (ref,) = r.findings[0].policy_violations
+    assert (ref.policy_name, ref.policy_clause_title) == ("Liability", "Cap")
+    assert r.findings[0].sourced is None
+    assert r.policy_check["citation_checks"]["removed_policy"] == 0
+    assert "No company policy was selected" not in r.executive_summary
+
+
+def test_with_selected_policies_an_invented_policy_is_removed_and_unsourced(monkeypatch):
     monkeypatch.setattr(cc, "check_compliance_risks", lambda *a, **k: {"findings": [_cited_finding()]})
     monkeypatch.setattr(cc, "check_tariff_risks", lambda *a, **k: {"findings": []})
-    r = cc.check_compliance(clauses=[_clause()], contract_id="c1", policy_ids=["p1"], policy_context="[Policy: X | a - b] t: x")
-    assert [v.policy_name for v in r.findings[0].policy_violations] == ["Invented Policy"]
-    assert r.policy_check == {"selected": 1, "citations_removed": 0}
-    assert "No company policy was selected" not in r.executive_summary
+    ctx = "[Policy: Liability | cap | Finance - DZ | for contract clause(s) 1] Cap: Liability capped at 50%"
+    r = cc.check_compliance(clauses=[_clause()], contract_id="c1", policy_ids=["p1"], policy_context=ctx)
+    assert r.findings[0].policy_violations == [] and r.findings[0].sourced is False
+    assert r.policy_check["citation_checks"] == {"removed_policy": 1, "removed_clause": 0, "removed_excerpt": 0, "unsourced_findings": 1}
+    assert "1 finding(s) are AI observations" in r.executive_summary
 
 
 def test_nothing_grounded_checked_never_recommends_approve(monkeypatch):

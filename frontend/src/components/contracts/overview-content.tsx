@@ -514,6 +514,15 @@ export function OverviewContent({
                                   Legal basis not verified
                                 </span>
                               )}
+                              {risk.sourced === false && (
+                                <span
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-gray-500/10 text-gray-700"
+                                  title="It cites none of the policies selected for this check, nor any law: read it as the AI's observation, not a policy breach"
+                                >
+                                  <WarningIcon className="size-3.5" />
+                                  AI observation, not grounded in your selected policies
+                                </span>
+                              )}
                               {risk.fingerprint && decisionByFp.get(risk.fingerprint) && (
                                 <DecisionPill decision={decisionByFp.get(risk.fingerprint)!} />
                               )}
@@ -633,6 +642,9 @@ export function OverviewContent({
                                     >
                                       <div className="font-medium text-yellow-700">
                                         {violation.policy_name}
+                                        {violation.policy_clause_title && (
+                                          <span className="font-normal"> · {violation.policy_clause_title}</span>
+                                        )}
                                       </div>
                                       <div className="text-muted-foreground mt-0.5">
                                         {violation.requirement}

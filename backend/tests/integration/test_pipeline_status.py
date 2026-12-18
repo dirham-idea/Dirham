@@ -564,3 +564,58 @@ async def test_numeric_law_limits_become_stored_rule_findings(db, monkeypatch):
     # #44: the score comes from the findings (one high rule finding at
     # confidence 0.9: 1 - 0.2 * 0.9), with the formula version next to it.
     assert stored.compliance_score == 0.82 and stored.compliance_score_version == 1
+
+
+async def test_policy_citation_not_given_is_persisted_without_it_and_counted(db, monkeypatch):
+    # FR-COMP-08 (#17): the agents are stubbed; check_compliance itself runs
+    # the verifier, and the counts land on the job and the contract.
+    from app.services import compliance_check as cc
+    from app.services.law_retrieval import LawContext
+
+    ctx = cc.format_policy_context(
+        [(type("Hit", (), {"template_id": "p1", "clause_id": "cap", "policy_type": "Finance", "country": "DZ",
+                           "title": "Cap", "text": "Liability capped at 50%"})(), ["c1"])],
+        {"p1": "Liability"},
+    )
+
+    async def _resolve(policy_ids, clauses):
+        return ctx
+
+    async def _no_law(*args, **kwargs):
+        return LawContext(jurisdiction="DZ", skipped="no DZ law is imported yet")
+
+    async def _record(*args, **kwargs):
+        return True
+
+    finding = {
+        "finding_id": "COMP-001", "finding_type": "policy_violation", "domain": "legal", "severity": "high",
+        "impact": "severe", "confidence_score": 0.8, "title": "Unlimited liability", "description": "d",
+        "affected_clauses": [{"clause_id": "c1"}, {"clause_id": "c9"}],
+        "policy_violations": [{"policy_name": "Invented Policy", "requirement": "r"},
+                              {"policy_name": "Liability", "policy_clause_id": "cap", "requirement": "r"}],
+    }
+    monkeypatch.setattr(jobs_service, "resolve_policy_context", _resolve)
+    monkeypatch.setattr(jobs_service, "resolve_law_context", _no_law)
+    monkeypatch.setattr(jobs_service, "record_findings", _record)
+    monkeypatch.setattr(jobs_service.TextDocumentProcessor, "_require_client", staticmethod(lambda: object()))
+    monkeypatch.setattr(cc, "check_compliance_risks", lambda *a, **k: {"findings": [finding]})
+    monkeypatch.setattr(cc, "check_tariff_risks", lambda *a, **k: {"findings": []})
+
+    contract = ContractDocument(
+        file_name="nda.txt", file_id="fpv", content="v1",
+        clauses=[{"clause_id": "c1", "text": "The supplier's liability is unlimited.", "level": 1}],
+    )
+    await contract.insert()
+    job = ProcessingJob(contract_id=str(contract.id), job_type=JobType.COMPLIANCE_CHECK, policy_ids=["p1"])
+    await job.insert()
+
+    await jobs_service.run_compliance_check_job(str(job.id), str(contract.id))
+
+    stored = await ContractDocument.get(contract.id)
+    (risk,) = stored.risks
+    assert [p["policy_name"] for p in risk["policy_violations"]] == ["Liability"]
+    assert risk["policy_violations"][0]["policy_clause_title"] == "Cap"
+    assert [c["clause_id"] for c in risk["affected_clauses"]] == ["c1"]
+    expected = {"removed_policy": 1, "removed_clause": 1, "removed_excerpt": 0, "unsourced_findings": 0}
+    assert stored.policy_check["citation_checks"] == expected
+    assert (await ProcessingJob.get(job.id)).result["policy_check"]["citation_checks"] == expected

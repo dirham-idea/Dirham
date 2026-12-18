@@ -163,6 +163,9 @@ export interface PolicyReference {
   policy_name: string;
   requirement: string;
   section?: string;
+  // FR-COMP-08: the cited policy clause, verified against what the check was given.
+  policy_clause_id?: string | null;
+  policy_clause_title?: string | null;
 }
 
 // FR-LAW-06: a law article a finding relies on. Only citations that passed
@@ -203,6 +206,9 @@ export interface ComplianceFinding {
   law_references?: LawReference[];
   // It cited law and none of its citations could be verified.
   uncited?: boolean;
+  // FR-COMP-08: false when a policy-scoped finding rests on no policy it was
+  // given (nor on law): an AI observation, not a policy breach.
+  sourced?: boolean | null;
   // The contract version whose clause edit fixed this finding (FR-WF-05); it
   // stays on record but no longer needs action.
   addressed_in_version?: number | null;
