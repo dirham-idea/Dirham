@@ -7,6 +7,7 @@ import {
 import { formatDate } from "date-fns";
 import type { LawReference, LawSliceArticle } from "@/actions/contracts";
 import { cn } from "@/lib/utils";
+import { ViewJoPageButton } from "@/components/law/jo-page-viewer";
 
 const ARABIC = /[؀-ۿ]/;
 
@@ -144,7 +145,18 @@ export function NatureChip({ nature }: { nature?: LawSliceArticle["nature"] }) {
   );
 }
 
-export function SourceLinks({ article }: { article: Pick<LawSliceArticle, "source_url_fr" | "source_url_ar"> }) {
+export function SourceLinks({
+  article,
+  quote,
+  title = "Journal Officiel",
+}: {
+  article: Pick<LawSliceArticle, "source_url_fr" | "source_url_ar">;
+  /** Highlighted on the real page when given. */
+  quote?: string | null;
+  title?: string;
+}) {
+  const arabic = !!quote && isArabic(quote);
+  const pageUrl = arabic ? article.source_url_ar ?? article.source_url_fr : article.source_url_fr ?? article.source_url_ar;
   const links = [
     { url: article.source_url_fr, label: "JO (FR)" },
     { url: article.source_url_ar, label: "JO (AR)" },
@@ -152,6 +164,7 @@ export function SourceLinks({ article }: { article: Pick<LawSliceArticle, "sourc
   if (!links.length) return null;
   return (
     <span className="inline-flex items-center gap-3">
+      <ViewJoPageButton url={pageUrl} quote={quote} title={title} />
       {links.map((l) => (
         <a
           key={l.label}
@@ -227,7 +240,7 @@ export function LawCitation({
           {article.amended_by.length > 0 && article.consolidated === false && (
             <span>Original text; later amended by {article.amended_by.map(lawIdLabel).join(", ")}</span>
           )}
-          <SourceLinks article={article} />
+          <SourceLinks article={article} quote={reference.quote} title={`Article ${articleNumber(article)} — ${article.law_label ?? lawIdLabel(article.law_id)}`} />
         </div>
       )}
     </div>

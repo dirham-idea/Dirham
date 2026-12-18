@@ -1,6 +1,7 @@
 import { ArrowSquareOutIcon, GavelIcon, ScalesIcon } from "@phosphor-icons/react";
 import type { ChatCitation, ChatLawSource } from "@/actions/chat";
 import { langProps, lawIdLabel } from "@/components/contracts/law-citation";
+import { ViewJoPageButton } from "@/components/law/jo-page-viewer";
 
 /** The verified sources of one answer, numbered like their chips in the
  * text: the article's own words from the law library (FR and AR), its JO
@@ -86,7 +87,12 @@ function ArticleCard({ n, source, quote }: { n: number; source: ChatLawSource; q
       </div>
       {arabicFirst ? <Excerpt text={source.text_ar} /> : <Excerpt text={source.text_fr ?? source.text_ar} />}
       {arabicFirst ? <Excerpt text={source.text_fr} /> : source.text_fr && <Excerpt text={source.text_ar} />}
-      <div className="flex gap-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <ViewJoPageButton
+          url={arabicFirst ? source.source_url_ar ?? source.source_url_fr : source.source_url_fr ?? source.source_url_ar}
+          quote={quote}
+          title={`Article ${source.article} — ${law}`}
+        />
         <SourceLink href={source.source_url_fr} label="JO (FR)" />
         <SourceLink href={source.source_url_ar} label="JO (AR)" />
       </div>
@@ -112,7 +118,10 @@ function JournalCard({ n, source }: { n: number; source: ChatLawSource }) {
         </div>
       </div>
       <Excerpt text={source.excerpt} />
-      <SourceLink href={source.source_url} label="Journal Officiel" />
+      <div className="flex flex-wrap items-center gap-3">
+        <ViewJoPageButton url={source.source_url} quote={null} title={source.heading || source.title || "Journal Officiel"} />
+        <SourceLink href={source.source_url} label="Journal Officiel" />
+      </div>
     </div>
   );
 }
