@@ -74,8 +74,6 @@ domains:
       - 'loi\s+(n°\s*)?23-12'
       - 'd[ée]cret\s+pr[ée]sidentiel\s+(n°\s*)?15-247'
       - 'march[ée]s?\s+publics?'
-      - '23-12'
-      - '15-247'
 
   - slug: data
     name: Personal data protection
