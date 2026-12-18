@@ -60,6 +60,8 @@ def no_fact_extraction_llm(monkeypatch):
 async def db():
     """Fresh Beanie-initialized database per test, dropped afterwards."""
     from beanie import init_beanie
+
+    from app.models.lawyer import LawyerProfile
     from pymongo import AsyncMongoClient
     from pymongo.errors import PyMongoError
 
@@ -95,7 +97,7 @@ async def db():
         document_models=[
             Notification, NotificationPreferences, Template, ContractDocument, User,
             ProcessingJob, Organization, Membership, Invite, ActivityLog, ContractVersion, ContractAnalysis, ReviewRound, FindingDecision, OwnerRequirement,
-            Comment, Approval, ContractPresence, Integration, IntegrationSyncLog, Project,
+            Comment, Approval, ContractPresence, Integration, IntegrationSyncLog, Project, LawyerProfile,
         ],
     )
     yield client[name]
