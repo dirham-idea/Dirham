@@ -14,7 +14,9 @@ from app.services.activity import log_activity
 from app.exceptions import UndecidedCriticalFindings
 from app.models.review_round import ReviewRound
 from app.services.approvals import assign_reviewer, decide, get_current_approval, undecided_critical
-from app.services.round_report import build_report
+from app.models.contract_version import ContractVersion
+from app.models.user import User as UserModel
+from app.services.round_report import build_report, round_summary
 from app.services.settings import get_org_settings
 from app.services.notifications import create_notification
 from app.services.organizations import get_user_role_in_org
@@ -132,6 +134,46 @@ async def decide_approval(
         link=f"/contracts/{contract_id}",
     )
     return _approval_response(updated)
+
+
+@router.get("/{contract_id}/rounds")
+async def list_rounds(
+    contract_id: PydanticObjectId,
+    _contract: ContractDocument = Depends(require_contract_role(Role.VIEWER)),
+):
+    """FR-REV-07: the rounds timeline, oldest first. Each row carries the
+    newer version's upload (date, author) and the approval decided on it,
+    when there is one. Only the latest round per target version is kept
+    (a version checked twice has two rounds)."""
+    rounds = await ReviewRound.find(ReviewRound.contract_id == str(contract_id)).sort(
+        "to_version", "-computed_at"
+    ).to_list()
+    latest: dict[int, ReviewRound] = {}
+    for r in rounds:
+        latest.setdefault(r.to_version, r)
+    versions = {
+        v.version: v
+        for v in await ContractVersion.find(
+            ContractVersion.contract_id == str(contract_id),
+            {"version": {"$in": list(latest)}},
+        ).to_list()
+    }
+    approvals = await Approval.find(Approval.contract_id == str(contract_id)).sort("-created_at").to_list()
+    author_ids = {v.author_id for v in versions.values() if v.author_id}
+    names = {
+        str(u.id): u.full_name or u.email
+        for u in await UserModel.find({"_id": {"$in": [PydanticObjectId(a) for a in author_ids if PydanticObjectId.is_valid(a)]}}).to_list()
+    }
+    out = []
+    for to_version, r in latest.items():
+        row = round_summary(r)
+        v = versions.get(to_version)
+        row["uploaded_at"] = v.created_at.isoformat() if v and getattr(v, "created_at", None) else None
+        row["uploaded_by"] = names.get(v.author_id) if v else None
+        approval = next((a for a in approvals if a.version == to_version), None)
+        row["approval_status"] = approval.status.value if approval else None
+        out.append(row)
+    return out
 
 
 @router.get("/{contract_id}/rounds/latest")
