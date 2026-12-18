@@ -137,6 +137,8 @@ class ComplianceFinding(BaseModel):
     title_ar: Optional[str] = None
     description_ar: Optional[str] = None
     proposed_text_ar: Optional[str] = None
+    # FR-FIELD-04: the law domain whose run produced it (law findings only).
+    law_domain: Optional[str] = None
 
 class ComplianceMetrics(BaseModel):
     """Detailed metrics about the compliance check"""
@@ -554,6 +556,8 @@ def check_compliance(
     law_failed: bool = False,
     law: Optional[Any] = None,
     rule_findings: Optional[List[Dict[str, Any]]] = None,
+    domain_legal: Optional[Dict[str, Any]] = None,
+    law_domains: Optional[Dict[str, Any]] = None,
 ) -> ComplianceCheckResult:
     """
     Main compliance checking function that orchestrates multiple specialist agents,
@@ -598,7 +602,9 @@ def check_compliance(
     # outcome never depends on which call finished first.
     workers = llm_parallel_calls()
     legal_runs = []
-    if law is not None and not law_skipped:
+    # FR-FIELD-04 (#50): the legal review already ran per law domain
+    # (domain_analysis); its findings and reports come in ready.
+    if law is not None and not law_skipped and domain_legal is None:
         legal_runs = [
             (run_legal_reasoning, AnalysisSource.LEGAL_REASONING_AGENT, "reasoning"),
             (run_checklist, AnalysisSource.LAW_CHECKLIST, "checklist"),
@@ -670,6 +676,19 @@ def check_compliance(
                 reasoning_report = report
             else:
                 checklist_report = report
+
+        if domain_legal is not None:
+            failed_checks += domain_legal["failed_checks"]
+            reasoning_report, checklist_report = domain_legal["reasoning"], domain_legal["checklist"]
+            for source, report in ((AnalysisSource.LEGAL_REASONING_AGENT, reasoning_report),
+                                   (AnalysisSource.LAW_CHECKLIST, checklist_report)):
+                if report.get("status") in ("done", "partial"):
+                    agents_used.append(source)
+            for data in domain_legal["findings"]:
+                try:
+                    legal_objects.append(ComplianceFinding(**data))
+                except Exception as e:
+                    failed_checks.append(f"{data.get('source', 'legal review')}: invalid finding ({type(e).__name__})")
 
     if not agents_used:
         # Every agent timed out or errored — no analysis actually happened.
@@ -760,7 +779,7 @@ def check_compliance(
     
     summary = summarize(counts, agents_run=len([a for a in agents_used if a != AnalysisSource.RULE_ENGINE]))
 
-    if law_skipped and law_failed:
+    if law_skipped and law_failed and not (domain_legal and domain_legal["failed_checks"]):
         failed_checks.append(f"law check: {law_skipped}")
 
     if failed_checks:
@@ -843,6 +862,8 @@ def check_compliance(
             "rule_findings": len(rule_objects),
             "reasoning": reasoning_report,
             "checklist": checklist_report,
+            # FR-FIELD-05: each law domain's own run (status, clauses, articles).
+            "domains": law_domains,
         },
         policy_check={
             "selected": len(policy_ids or []),

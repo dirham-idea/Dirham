@@ -328,6 +328,7 @@ async def compliance_check_endpoint(
 @router.post("/{contract_id}/retry", status_code=202)
 async def retry_processing_endpoint(
     contract_id: PydanticObjectId,
+    domain: Optional[str] = None,
     contract: ContractDocument = Depends(require_contract_role(Role.EDITOR)),
 ):
     """
@@ -339,6 +340,15 @@ async def retry_processing_endpoint(
     """
     if await get_active_job_for_contract(str(contract_id)):
         raise HTTPException(status_code=409, detail="A job is already running for this contract")
+
+    # FR-FIELD-05: ?domain=labor re-runs that law domain only.
+    if domain is not None:
+        if contract.compliance.status != StageStatus.DONE or domain not in (contract.law_domains or {}):
+            raise HTTPException(status_code=404, detail=f"No law domain {domain!r} in this contract's last check")
+        job = ProcessingJob(contract_id=str(contract_id), job_type=JobType.LAW_DOMAIN, params={"domain": domain})
+        await job.insert()
+        await publish_job(JobType.LAW_DOMAIN.value, str(job.id), str(contract_id))
+        return {"job_id": str(job.id)}
 
     # Extraction reruns whenever it never finished, not only when there are
     # no clauses: after a new version (FR-REV-01) the old version's clauses
@@ -430,9 +440,20 @@ async def get_treatment_status(
     else:
         next_action = None
 
+    # FR-FIELD-05: one status per law domain of the last check.
+    law_domains = {
+        slug: "stale" if rec.get("stale") else rec.get("status", "pending")
+        for slug, rec in (contract.law_domains or {}).items()
+    }
+    if active_job and active_job.job_type == JobType.LAW_DOMAIN:
+        law_domains[(active_job.params or {}).get("domain", "")] = "running"
+    elif active_job and active_job.job_type == JobType.COMPLIANCE_CHECK:
+        law_domains = {slug: "running" for slug in law_domains}
+
     return {
         "extraction": extraction.model_dump(mode="json"),
         "compliance": compliance.model_dump(mode="json"),
+        "law_domains": law_domains,
         "treated": extraction.status == StageStatus.DONE and compliance.status == StageStatus.DONE,
         "next_action": next_action,
         "active_job": job_payload(active_job) if active_job else None,

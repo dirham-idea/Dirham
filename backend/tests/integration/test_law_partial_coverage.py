@@ -70,6 +70,10 @@ async def test_french_law_contract_with_an_algerian_party_is_partial(db, monkeyp
     monkeypatch.setattr(jobs_service.TextDocumentProcessor, "_require_client", staticmethod(lambda: _Qdrant()))
     monkeypatch.setattr(jobs_service, "check_compliance", _check)
     monkeypatch.setattr(jobs_service, "record_findings", _record)
+    # The legal review answers (nothing to report), so each domain is done.
+    from app.services import legal_reasoning
+    monkeypatch.setattr(legal_reasoning, "_reason_batch", lambda batch: [])
+    monkeypatch.setattr(legal_reasoning, "_check_window", lambda elements, clauses: [])
 
     contract = ContractDocument(
         file_name="c.txt", file_id="f", content="v1",
