@@ -792,7 +792,7 @@ async def get_contract_version(
     latest = await analyses.sort("-checked_at").first_or_none()
     round_ = await ReviewRound.find(
         ReviewRound.contract_id == str(contract_id), ReviewRound.to_version == version
-    ).sort("-computed_at").first_or_none()
+    ).sort("-computed_at", "-_id").first_or_none()
     return {
         "version": version,
         "record": (

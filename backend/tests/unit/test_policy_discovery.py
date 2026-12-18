@@ -19,37 +19,59 @@ def _hit(url: str) -> SearchHit:
     return SearchHit(url=url, title=url)
 
 
-def test_rank_puts_official_hosts_first_and_keeps_search_order_otherwise():
+# ---- FR-POL-06: official hosts only -------------------------------------------
+
+def test_allowed_patterns_by_country_name_or_code_and_eu_for_members():
+    assert pd.allowed_patterns("Algeria") == ["joradp.dz", "*.gov.dz", "mjustice.dz"]
+    assert pd.allowed_patterns("DE")[:2] == ["gesetze-im-internet.de", "*.bund.de"]
+    assert "eur-lex.europa.eu" in pd.allowed_patterns("Germany")  # EU member
+    assert "eur-lex.europa.eu" not in pd.allowed_patterns("Algeria")
+    assert pd.allowed_patterns("Qatar") == [] and pd.allowed_patterns("Atlantis") == []
+
+
+@pytest.mark.parametrize("url, ok", [
+    ("https://www.legifrance.gouv.fr/loda/id/X", True),
+    ("https://legifrance.gouv.fr/x", True),
+    ("https://travail-emploi.gouv.fr/x", True),
+    ("https://legifrance.gouv.fr.evil.com/x", False),
+    ("https://notlegifrance.gouv.fr.evil.com/x", False),
+    ("https://evilgouv.fr/x", False),
+    ("https://gouv.fr.example.org/x", False),
+    ("ftp://legifrance.gouv.fr/x", False),
+    ("", False),
+])
+def test_host_allowlist_rejects_lookalike_hosts(url, ok):
+    assert pd.host_allowed(url, pd.allowed_patterns("France")) is ok
+
+
+def test_rank_drops_non_allowlisted_hits_and_caps_per_host():
+    pats = pd.allowed_patterns("Algeria")
     ranked = rank_hits([
-        _hit("https://lawfirm.com/gdpr"),
-        _hit("https://www.gesetze-im-internet.de/bdsg_2018/"),
-        _hit("https://blog.example.org/privacy"),
-        _hit("https://www.bfdi.bund.de/x"),
-        _hit("https://www.justice.gov/opcl"),
-    ])
-    assert [h.url for h in ranked][:2] == ["https://www.gesetze-im-internet.de/bdsg_2018/", "https://www.justice.gov/opcl"]
-    assert [h.url for h in ranked][2:] == ["https://lawfirm.com/gdpr", "https://blog.example.org/privacy", "https://www.bfdi.bund.de/x"]
-
-
-def test_rank_does_not_treat_gov_lookalike_hosts_as_official():
-    ranked = rank_hits([_hit("https://a.com/1"), _hit("https://govtech-blog.com/2")])
-    assert [h.url for h in ranked] == ["https://a.com/1", "https://govtech-blog.com/2"]
-
-
-def test_rank_drops_junk_hosts_duplicate_hosts_and_non_http_urls():
-    ranked = rank_hits([
-        _hit("https://www.youtube.com/watch?v=1"),
-        _hit("https://site.com/a"),
-        _hit("https://site.com/b"),
-        _hit("ftp://files.gov/x"),
-        _hit(""),
-    ])
-    assert [h.url for h in ranked] == ["https://site.com/a"]
+        _hit("https://lawfirm.dz/blog"),
+        _hit("https://www.joradp.dz/FTP/jo-francais/2018/F2018034.pdf"),
+        _hit("https://www.joradp.dz/FTP/jo-francais/2018/F2018035.pdf"),
+        _hit("https://www.joradp.dz/FTP/jo-francais/2018/F2018036.pdf"),
+        _hit("https://www.mtess.gov.dz/fr/loi"),
+        _hit("https://www.joradp.dz/FTP/jo-francais/2018/F2018034.pdf/"),
+    ], pats)
+    assert [h.url for h in ranked] == [
+        "https://www.joradp.dz/FTP/jo-francais/2018/F2018034.pdf",
+        "https://www.joradp.dz/FTP/jo-francais/2018/F2018035.pdf",
+        "https://www.mtess.gov.dz/fr/loi",
+    ]
 
 
 def test_rank_caps_the_number_of_sources():
-    ranked = rank_hits([_hit(f"https://s{i}.com") for i in range(20)])
+    pats = ["*.gov.dz"]
+    ranked = rank_hits([_hit(f"https://s{i}.gov.dz/x") for i in range(20)], pats)
     assert len(ranked) == pd.MAX_SOURCES
+
+
+def test_queries_use_site_and_the_countrys_languages():
+    qs = pd._queries("Employment & Labor", "Algeria", pd.allowed_patterns("Algeria"))
+    assert "Employment & Labor loi site:joradp.dz" in qs and "Employment & Labor قانون site:joradp.dz" in qs
+    assert len(qs) <= pd.MAX_QUERIES
+    assert any("Gesetz site:gesetze-im-internet.de" in q for q in pd._queries("Tax", "Germany", pd.allowed_patterns("Germany")))
 
 
 def test_search_raises_when_every_query_errors(monkeypatch):
@@ -65,32 +87,122 @@ def test_search_with_no_results_is_an_empty_answer_not_an_error(monkeypatch):
     assert pd.search_sources("Data Protection", "Germany") == []
 
 
-def test_search_survives_one_failing_query(monkeypatch):
+def test_search_for_a_country_without_sources_does_not_search(monkeypatch):
+    monkeypatch.setattr(pd, "_ddg_text", lambda q: (_ for _ in ()).throw(AssertionError("searched")))
+    assert pd.search_sources("Labor", "Qatar") == []
+
+
+def test_search_survives_one_failing_query_and_keeps_only_official_hits(monkeypatch):
     calls = {"n": 0}
 
     def flaky(query):
         calls["n"] += 1
         if calls["n"] == 1:
             raise RuntimeError("timeout")
-        return [{"href": f"https://s{calls['n']}.gov/x", "title": "T", "body": "b"}]
+        return [{"href": f"https://s{calls['n']}.gov.dz/x", "title": "T", "body": "b"},
+                {"href": "https://blog.example.com/x", "title": "B", "body": "b"}]
     monkeypatch.setattr(pd, "_ddg_text", flaky)
-    hits = pd.search_sources("Labor", "Qatar")
-    assert [h.url for h in hits] == ["https://s2.gov/x", "https://s3.gov/x"]
+    hits = pd.search_sources("Labor", "Algeria")
+    assert hits and all(h.url.endswith(".gov.dz/x") for h in hits)
 
 
 def test_fetch_skips_unreadable_pages(monkeypatch):
-    monkeypatch.setattr(pd, "_fetch_one", lambda h: None if "bad" in h.url else Source(h.url, h.title, "text"))
-    sources = pd.fetch_sources([_hit("https://ok.com"), _hit("https://bad.com")])
-    assert [s.url for s in sources] == ["https://ok.com"]
+    monkeypatch.setattr(pd, "_fetch_one", lambda h, field="": None if "bad" in h.url else Source(h.url, h.title, "text"))
+    sources = pd.fetch_sources([_hit("https://ok.gov.dz"), _hit("https://bad.gov.dz")], "Labor")
+    assert [s.url for s in sources] == ["https://ok.gov.dz"]
     assert pd.fetch_sources([]) == []
 
 
-SOURCES = [Source(url="https://www.gesetze-im-internet.de/bdsg_2018/", title="BDSG", text="...")]
+# ---- PDF and passage selection ------------------------------------------------
+
+def _pdf(lines):
+    """A minimal one-page PDF with a Helvetica text layer."""
+    content = "BT /F1 11 Tf 40 760 Td 14 TL " + " ".join(f"({line}) Tj T*" for line in lines) + " ET"
+    objs = [
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+        f"<< /Length {len(content)} >>\nstream\n{content}\nendstream",
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ]
+    out, offsets = "%PDF-1.4\n", []
+    for i, obj in enumerate(objs, 1):
+        offsets.append(len(out))
+        out += f"{i} 0 obj\n{obj}\nendobj\n"
+    xref = len(out)
+    out += f"xref\n0 {len(objs) + 1}\n0000000000 65535 f \n" + "".join(f"{o:010d} 00000 n \n" for o in offsets)
+    out += f"trailer\n<< /Size {len(objs) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF"
+    return out.encode("latin-1")
+
+
+def test_pdf_text_reads_the_text_layer():
+    text = pd.pdf_text(_pdf(["Article 39 - Le sous-traitant agit sous instruction.", "Article 40 - Securite."]))
+    assert "Article 39" in text and "sous-traitant agit sous instruction" in text
+
+
+def test_pdf_text_of_garbage_is_empty_not_an_error():
+    assert pd.pdf_text(b"not a pdf") == ""
+
+
+ARTICLES = (
+    "Sommaire: titres et chapitres.\n"
+    "Article 1er. La présente loi fixe les règles de protection des données à caractère personnel.\n"
+    "Article 2. Les marchés publics sont passés selon les procédures prévues.\n"
+    "Art. 3. Le traitement des données personnelles exige le consentement de la personne concernée.\n"
+    "المادة 4. يخضع العقد للقانون الجزائري.\n"
+)
+
+
+def test_split_passages_on_article_headers():
+    parts = pd.split_passages(ARTICLES)
+    assert parts[0].startswith("Sommaire") and parts[1].startswith("Article 1er")
+    assert parts[3].startswith("Art. 3") and parts[4].startswith("المادة 4")
+
+
+def test_select_passages_keeps_the_relevant_articles_in_page_order_within_budget():
+    picked = pd.select_passages(ARTICLES, "Données personnelles", budget=200)
+    assert "Article 1er" in picked and "Art. 3" in picked
+    assert "marchés publics" not in picked and len(picked) <= 200 + 4
+    assert picked.index("Article 1er") < picked.index("Art. 3")
+
+
+def test_select_passages_without_headers_falls_back_to_paragraphs():
+    text = "\n\n".join(f"Paragraphe {i}. " + "texte " * 60 for i in range(10))
+    assert len(pd.select_passages(text, "Tax", budget=1000)) <= 1000
+
+
+# ---- FR-POL-07: verbatim excerpts ---------------------------------------------
+
+PAGE = "Article 39. Le sous-traitant n’agit que sous la seule instruction du responsable du traitement."
+
+
+@pytest.mark.parametrize("excerpt, ok", [
+    ("Le sous-traitant n’agit que sous la seule instruction du responsable", True),
+    ("le  SOUS-TRAITANT n'agit que sous la seule instruction du responsable", True),  # case, spaces, apostrophe
+    ("Le sous traitant n’agit que sous la seule instruction du responsable", False),  # a word changed
+    ("Le sous-traitant agit librement selon sa propre appréciation du contrat.", False),
+    ("sous la seule instruction", False),  # too short
+    ("", False),
+])
+def test_excerpt_verification(excerpt, ok):
+    assert pd.excerpt_on_page(excerpt, PAGE) is ok
+
+
+def test_excerpt_verification_ignores_accents():
+    assert pd.excerpt_on_page("Le sous-traitant n’agit que sous la seule instruction du responsable du traitement",
+                              PAGE.replace("é", "e"))
+
+
+BDSG_PAGE = "§ 26 Datenverarbeitung für Zwecke des Beschäftigungsverhältnisses. Personenbezogene Daten von Beschäftigten dürfen nur verarbeitet werden, wenn dies erforderlich ist."
+SOURCES = [Source(url="https://www.gesetze-im-internet.de/bdsg_2018/", title="BDSG", text="...", full_text=BDSG_PAGE,
+                  retrieved_at="2026-12-18T10:00:00+00:00")]
+EXCERPT = "Personenbezogene Daten von Beschäftigten dürfen nur verarbeitet werden"
 
 
 def _policy(source_url: str, clauses=None, name="BDSG") -> DiscoveredPolicy:
     if clauses is None:
-        clauses = [DiscoveredClause(title="Lawful basis", text="Process data only with a lawful basis.")]
+        clauses = [DiscoveredClause(title="Lawful basis", text="Process data only with a lawful basis.",
+                                    source_excerpt=EXCERPT, article_ref="§ 26")]
     return DiscoveredPolicy(name=name, description="Federal act.", source_url=source_url, clauses=clauses)
 
 
@@ -99,7 +211,19 @@ def test_verify_keeps_grounded_candidates_shaped_for_bulk_create():
     assert c["source_url"] == SOURCES[0].url  # the fetched URL, not the model's spelling
     assert c["source_title"] == "BDSG"
     assert c["country"] == "Germany" and c["policy_type"] == "Data Protection"
-    assert c["clauses"] == [{"title": "Lawful basis", "text": "Process data only with a lawful basis."}]
+    assert c["clauses"] == [{
+        "title": "Lawful basis", "text": "Process data only with a lawful basis.", "source_excerpt": EXCERPT,
+        "article_ref": "§ 26", "source_url": SOURCES[0].url, "retrieved_at": "2026-12-18T10:00:00+00:00",
+    }]
+
+
+def test_verify_drops_clauses_whose_excerpt_is_not_on_the_page_and_empty_policies():
+    off_page = DiscoveredClause(title="Fines", text="Fines up to 50,000 EUR.", source_excerpt="Ein Bußgeld bis zu fünfzigtausend Euro wird verhängt.")
+    no_excerpt = DiscoveredClause(title="Erasure", text="Erase on request.")
+    kept = DiscoveredClause(title="Lawful basis", text="Only when necessary.", source_excerpt=EXCERPT)
+    [c] = verify_candidates([_policy(SOURCES[0].url, clauses=[off_page, no_excerpt, kept])], SOURCES, "Data Protection", "Germany")
+    assert [x["title"] for x in c["clauses"]] == ["Lawful basis"]
+    assert verify_candidates([_policy(SOURCES[0].url, clauses=[off_page])], SOURCES, "Data Protection", "Germany") == []
 
 
 def test_verify_drops_candidates_citing_unfetched_urls():
