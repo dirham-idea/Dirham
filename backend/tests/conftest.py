@@ -61,7 +61,6 @@ async def db():
     """Fresh Beanie-initialized database per test, dropped afterwards."""
     from beanie import init_beanie
 
-    from app.models.lawyer import LawyerProfile
     from pymongo import AsyncMongoClient
     from pymongo.errors import PyMongoError
 
@@ -99,7 +98,7 @@ async def db():
         document_models=[
             Notification, NotificationPreferences, Template, ContractDocument, User,
             ProcessingJob, Organization, Membership, Invite, ActivityLog, ContractVersion, ContractAnalysis, ReviewRound, FindingDecision, OwnerRequirement, OrgSettings, UserSettings,
-            Comment, Approval, ContractPresence, Integration, IntegrationSyncLog, Project, LawyerProfile, LegalCase,
+            Comment, Approval, ContractPresence, Integration, IntegrationSyncLog, Project, LegalCase,
         ],
     )
     yield client[name]

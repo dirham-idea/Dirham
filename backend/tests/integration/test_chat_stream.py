@@ -217,17 +217,11 @@ async def test_law_answer_ends_with_its_citations_checked(api, fake_llm, monkeyp
     assert {"search_law", "get_law_article", "search_journal"} <= tools_offered
 
 
-async def test_law_assistant_has_only_law_tools_and_suggests_listed_lawyers(api, fake_llm, monkeypatch):
-    """FR-LAW-17/19: the law assistant never reaches a contract tool, and the
-    lawyers its tool returned come back as their own event."""
-    from app.models.lawyer import LawyerProfile
-
-    await LawyerProfile(user_id="l1", full_name="Maître Data", bar="Barreau d'Alger", wilaya="Alger",
-                        domains=["data"]).insert()
+async def test_law_assistant_has_only_law_tools(api, fake_llm, monkeypatch):
+    """FR-LAW-17: the law assistant never reaches a contract tool."""
     fake_llm.rounds = [
-        [_tool_call(0, name="list_my_contracts", call_id="c1", arguments="{}"),
-         _tool_call(1, name="suggest_lawyers", call_id="c2", arguments='{"domain": "data", "wilaya": "Alger"}')],
-        [_content("Voici un avocat.")],
+        [_tool_call(0, name="list_my_contracts", call_id="c1", arguments="{}")],
+        [_content("Consultez un avocat.")],
     ]
 
     await register(api)
@@ -238,16 +232,14 @@ async def test_law_assistant_has_only_law_tools_and_suggests_listed_lawyers(api,
     events = _parse_sse(resp.text)
 
     offered = {t["function"]["name"] for t in chat_agent.MODES["law"][1]}
-    assert offered == {"search_law", "get_law_article", "search_journal", "suggest_lawyers"}
+    assert offered == {"search_law", "get_law_article", "search_journal"}
     first_call = fake_llm.calls[0]
     assert "Algerian law assistant" in first_call[0]["content"]
     assert [m["role"] for m in first_call] == ["system", "user", "assistant", "user"]
     assert "contract_id" not in first_call[-1]["content"]
     tool_results = [json.loads(m["content"]) for m in fake_llm.calls[1] if m["role"] == "tool"]
     assert "error" in tool_results[0] and "result" not in tool_results[0]
-    assert [x["full_name"] for x in tool_results[1]["result"]["lawyers"]] == ["Maître Data"]
-    assert [e["event"] for e in events][-2:] == ["lawyers", "done"]
-    assert events[-2]["data"]["lawyers"][0]["full_name"] == "Maître Data"
+    assert [e["event"] for e in events][-1] == "done"
 
 
 async def test_unknown_chat_mode_is_rejected(api):
@@ -267,8 +259,8 @@ async def test_citations_written_beside_a_tool_call_are_checked_too(api, fake_ll
     fake_llm.rounds = [
         [_tool_call(0, name="search_law", call_id="c1", arguments='{"query": "essai"}')],
         [_content("[[DZ-LOI-90-11-art-20: « la relation de travail peut être résiliée à tout moment »]]"),
-         _tool_call(0, name="suggest_lawyers", call_id="c2", arguments='{"domain": "labor"}')],
-        [_content("Aucun avocat listé.")],
+         _tool_call(0, name="get_law_article", call_id="c2", arguments='{"article_id": "DZ-LOI-90-11-art-20"}')],
+        [_content("Voilà.")],
     ]
     await register(api)
     events = _parse_sse((await api.post("/chat/stream", json={"message": "essai ?", "mode": "law"})).text)

@@ -22,7 +22,7 @@ from fastapi import HTTPException
 from app.config import settings
 from app.exceptions import HTTPBaseException, LLMInvalidOutput, LLMUnavailable
 from app.logger import logger
-from app.services import law_tools, lawyers, mcp_tools
+from app.services import law_tools, mcp_tools
 from app.services.law_domains import registry
 from app.services.llm import reasoning_sampling
 from app.services.mcp_identity import McpIdentity
@@ -81,9 +81,7 @@ to search.
 {LAW_RULES}
 
 When the user would need a lawyer (a dispute, a deadline, a decision with real \
-consequences), call suggest_lawyers with the area of law and, if the user gave one, \
-the wilaya, and say that the lawyers listed under your answer practise in that area. \
-Never name a lawyer yourself."""
+consequences), say so. Never name a lawyer."""
 
 TOOLS: List[dict] = [
     {
@@ -181,27 +179,11 @@ LAW_TOOL_SCHEMAS: List[dict] = [
         },
     },
 ]
-SUGGEST_LAWYERS_SCHEMA: dict = {
-    "type": "function",
-    "function": {
-        "name": "suggest_lawyers",
-        "description": "Lawyers listed in the Derham directory for an area of law (those in the given wilaya first). Returns an empty list when none is listed.",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "domain": {"type": "string", "enum": registry().slugs},
-                "wilaya": {"type": "string", "description": "The user's wilaya, only if they said it."},
-            },
-            "required": ["domain"],
-        },
-    },
-}
-
 # Each chat has its own tools: the contract chat sees the caller's contracts
 # and policies plus the law; the law assistant sees only the law and the
-# lawyer directory, never anyone's contracts.
+# nothing else, never anyone's contracts.
 CONTRACT_TOOLS: List[dict] = TOOLS + LAW_TOOL_SCHEMAS
-LAW_ASSISTANT_TOOLS: List[dict] = LAW_TOOL_SCHEMAS + [SUGGEST_LAWYERS_SCHEMA]
+LAW_ASSISTANT_TOOLS: List[dict] = LAW_TOOL_SCHEMAS
 TOOLS = CONTRACT_TOOLS
 MODES = {
     "contracts": (SYSTEM_PROMPT, CONTRACT_TOOLS),
@@ -219,13 +201,12 @@ TOOL_FUNCTIONS: Dict[str, ToolFn] = {
     "search_clauses": mcp_tools.search_clauses,
     "search_policies": mcp_tools.search_policies,
     **law_tools.LAW_TOOLS,
-    "suggest_lawyers": lawyers.suggest_lawyers,
 }
 
 
 @dataclass
 class ChatEvent:
-    """One SSE event for /chat/stream: token, tool_call, citations, lawyers, or done."""
+    """One SSE event for /chat/stream: token, tool_call, citations, or done."""
 
     event: str
     data: dict = field(default_factory=dict)
@@ -330,7 +311,6 @@ async def run_chat(
         *history_messages(history),
         {"role": "user", "content": user_content},
     ]
-    suggested: List[dict] = []
     # Everything the user saw: text written beside a tool call counts too.
     answer = ""
 
@@ -364,8 +344,6 @@ async def run_chat(
             citations = law_tools.verify_answer(answer, session)
             if citations:
                 yield ChatEvent("citations", {"citations": [c.as_dict() for c in citations]})
-            if suggested:
-                yield ChatEvent("lawyers", {"lawyers": suggested})
             yield ChatEvent("done")
             return
 
@@ -383,10 +361,6 @@ async def run_chat(
             yield ChatEvent("tool_call", {"name": call["name"], "arguments": call["arguments"]})
             result = await run_tool(identity, call["name"], call["arguments"], allowed)
             logger.info(f"[chat] tool={call['name']} ok={'error' not in result}")
-            if "result" in result and call["name"] == "suggest_lawyers":
-                for lawyer in result["result"].get("lawyers") or []:
-                    if all(x["id"] != lawyer["id"] for x in suggested):
-                        suggested.append(lawyer)
             if "result" in result and call["name"] in law_tools.LAW_TOOLS:
                 session.record(call["name"], result["result"])
                 result = {"result": law_tools.for_model(call["name"], result["result"])}
