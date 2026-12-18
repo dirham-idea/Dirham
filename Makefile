@@ -90,10 +90,10 @@ policies-reindex: ## Re-embed every policy with bge-m3 (stack + embedder up). DR
 	$(DC) exec backend uv run python scripts/reindex_policies.py $(if $(DROP),--drop-legacy,)
 
 law-import: ## Import law source files into Neo4j + Qdrant (idempotent). f=app/law_corpus/dz/loi-18-07.yaml (default: every file)
-	$(DC) exec backend uv run python scripts/law_import.py $(or $(f),app/law_corpus/dz/*.yaml)
+	$(DC) exec backend sh -c 'uv run python scripts/law_import.py $(or $(f),app/law_corpus/dz/*.yaml)'
 
 law-check: ## Validate law source files without importing
-	$(DC) exec backend uv run python scripts/law_import.py --check $(or $(f),app/law_corpus/dz/*.yaml)
+	$(DC) exec backend sh -c 'uv run python scripts/law_import.py --check $(or $(f),app/law_corpus/dz/*.yaml)'
 
 jo-ingest: ## Load the Journal Officiel corpus (JSONL in backend/data/jo/) into Qdrant; resumable. ARGS="--only fulltext_fr --limit 500"
 	$(DC) exec backend uv run python scripts/jo_ingest.py $(ARGS)

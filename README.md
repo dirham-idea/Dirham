@@ -93,7 +93,7 @@ One GPU instance you control, serving **Qwen3.8-27B-FP8** through **vLLM** behin
 brev login                      # once per machine
 make brev-env                   # fills in the Brev keys in .env (never overwrites, never prints the key)
 make brev-use p=brev            # LLM_PROVIDER=brev, recreates backend + worker
-make brev-up                    # provisions the instance + tunnel + idle guard (BREV_PROFILE=a6000|a100|h100)
+make brev-up                    # provisions the instance + tunnel + idle guard (BREV_PROFILE=a6000|a100|h100|l40s)
 make brev-smoke                 # optional: live API checks + the EN/AR accuracy eval (spends credits)
 make brev-down                  # deletes it when you're done (the idle guard does it after 30 min anyway)
 ```
@@ -117,6 +117,9 @@ GPU profiles (`BREV_PROFILE`, never a multi-GPU type or over $3.30/hr — NFR-11
 | `a6000` | A6000 48 GB | 0.60–0.68 | Long integration-testing days |
 | `a100` (default) | A100 80 GB | 1.62–1.80 | Daily demo prep, rehearsals |
 | `h100` | H100 80 GB | 3.00–3.28 | The live demo slot only |
+| `l40s` | L40S 48 GB | 2.23 | The team's long-running `derham-llm` (65k context next to the embedders) |
+
+**Production (the VPS).** The deployed stack reaches the instance through a systemd SSH tunnel on the VPS, `derham-brev-tunnel.service` (key `/root/.ssh/brev_tunnel`), that forwards host `:8001` → instance `:8000` (LLM) and `:8002/:8003/:8004` → `:8010/:8011/:8012` (bge-m3 dense, sparse, reranker), the same ports as `make brev-tunnel`. ufw allows those four ports only from the Docker networks (`172.16.0.0/12`): vLLM checks the API key on `/v1` only, so `/pooling` and `/tokenize` must never be public. After re-creating the instance, update the unit's SSH port/host (`brev ls`/`~/.brev/ssh_config`), `systemctl restart derham-brev-tunnel`, and check `/api/health/llm` shows dense, sparse and reranker reachable.
 
 Budget guardrails: an idle instance (`BREV_IDLE_MINUTES`, default 30) or one past `BREV_MAX_HOURS` (default 12) is deleted automatically; `make brev-status` shows the running total against `BREV_BUDGET_USD` (default $100 — enough for a 4-day to 1-week demo push on the default profiles, NFR-11). `make brev-smoke` runs the live API checks (auth, strict JSON schema, reasoning, tool calls, and the bge-m3 embedding/reranker checks: an Arabic clause must land closest to its French counterpart) and the EN/AR accuracy eval (`backend/scripts/brev_eval.py`) against the running stack. If Brev is unreachable, every agent falls back to local Ollama; with no fallback models pulled you get a typed error, never a fake result.
 

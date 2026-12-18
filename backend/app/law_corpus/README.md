@@ -9,7 +9,8 @@ type, paraphrase or generate it, and never fill it from memory or an AI.**
 ## Workflow
 
 1. Draft from the JORADP corpus export (files in `backend/data/jo/`):
-   `uv run python scripts/law_build.py --text-id <SGG id> --expected-last <N> --out app/law_corpus/dz/<kind>-<number>.yaml`
+   `uv run python scripts/law_build.py --text-id <SGG id> --domain <slug> --expected-last <N> --out app/law_corpus/dz/<kind>-<number>.yaml`
+   `--domain` is the law's domain in `domains.yaml` (see below).
    The report lists missing or duplicate articles, and Arabic articles with
    extraction defects (`needs_review_ar`: reversed amounts like `000.100`, a
    word split across a line, a cut-off letter).
@@ -20,6 +21,35 @@ type, paraphrase or generate it, and never fill it from memory or an AI.**
    review. `machine_verified` means complete and verbatim against the extraction,
    not checked by a person. `draft` means problems remain.
 4. `make law-check` validates, `make law-import` loads.
+
+## Law domains (FR-FIELD-01, #48)
+
+`domains.yaml` registers the law domains: `civil` (the base domain, general
+contract law, applies to every clause), `labor`, `commercial`, `data`. Every
+law file names one in `domain:`. An article that also belongs elsewhere lists
+it in `also_domains:` (for example a labor-code article on employee data:
+`also_domains: [data]`). `make law-check` rejects an unknown domain. A new
+domain is data, not code: add it to `domains.yaml` with its keywords, law
+reference patterns and default contract categories, then point its laws at it.
+`GET /law/articles?domain=<slug>` lists a domain's articles.
+
+## Numeric limits
+
+A limit the law sets on contracts (a trial period, a notice period, a deadline)
+goes on its article, so the rule engine can check clauses against it without
+an LLM (FR-LAW-07):
+
+```yaml
+  numeric_limits:
+  - topic: data.rectification_delay   # a topic of rule_engine.LAW_TOPICS
+    max: 10                           # or min:, or both
+    unit: day                         # day | week | month | year
+    quote: dans un délai de dix (10) jours de sa saisine   # verbatim from the article
+    exceptions: []                    # cases where another limit applies, in words
+```
+
+`make law-check` refuses a quote that is not in the article. Add a limit only
+when the article states it, and review it like the text.
 
 `consolidated: false` means amending laws (in `relations`) are not folded into
 the text yet: the text is the original version, and retrieval must say so.

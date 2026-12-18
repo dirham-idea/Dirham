@@ -140,6 +140,14 @@ class Settings(BaseSettings):
     # (extraction/compliance, which run once per submission, not per keystroke
     # pause). Measured comparable output quality at ~2x the throughput.
     SUGGESTIONS_OLLAMA_MODEL: str = "qwen2.5:7b"
+    # Ollama's context window. Its small default silently drops the start of
+    # a longer prompt instead of failing (#45).
+    OLLAMA_NUM_CTX: int = 16384
+    # Pages of a scan sent to the OCR service at the same time.
+    OCR_CONCURRENCY: int = 4
+    # Clause extraction jobs the worker runs at once, in their own lane
+    # beside the one-at-a-time compliance lane (app/worker.py).
+    EXTRACTION_CONCURRENCY: int = 2
     # Same model as EMBED_MODEL on Brev, so Ollama's dense vectors live in the
     # same space and can stand in for Brev's when it is down (FR-LAW-01).
     OLLAMA_EMBED_MODEL: str = "bge-m3"
@@ -159,6 +167,10 @@ class Settings(BaseSettings):
     EMBED_DIM: int = 1024
     EMBED_TIMEOUT: int = 60
     POLICY_COLLECTION: str = "template_clauses_bge_m3"
+    # Selected policies in compliance checks (#46): searched per contract
+    # clause, top POLICY_TOP_K_PER_CLAUSE each, at most POLICY_CONTEXT_MAX_CLAUSES.
+    POLICY_TOP_K_PER_CLAUSE: int = 3
+    POLICY_CONTEXT_MAX_CLAUSES: int = 20
     # The Journal Officiel corpus (#41): ~480k index entries + full-text chunks.
     JO_COLLECTION: str = "jo_corpus_bge_m3"
     # Law library articles (#24): one point per article version and language.
@@ -202,6 +214,12 @@ class Settings(BaseSettings):
     # (off | low | medium | xhigh). Ignored by Ollama (which always runs
     # with think: False) — only meaningful for LLM_PROVIDER=brev.
     LLM_REASONING_EXTRACTION: str = "off"
+    # Clause extraction (#45): below this share of the document inside
+    # clauses, extraction fails (a safety net: clauses are cut from the
+    # source, so text is only lost by a bug). Unnumbered documents go to the
+    # LLM in windows of at most EXTRACTION_WINDOW_CHARS.
+    EXTRACTION_MIN_COVERAGE: float = 0.8
+    EXTRACTION_WINDOW_CHARS: int = 12000
     LLM_REASONING_CLASSIFIER: str = "off"
     LLM_REASONING_SUGGESTIONS: str = "off"
     LLM_REASONING_COMPLIANCE: str = "medium"

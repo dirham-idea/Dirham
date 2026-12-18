@@ -198,9 +198,6 @@ function RouteComponent() {
         return;
       }
 
-      // Wait a bit before letting the user pick policies
-      await new Promise((resolve) => setTimeout(resolve, 500));
-
       // Step 3: Let the user choose which saved policies to check against
       setCurrentStep("select-policies");
       setProgress(0);
@@ -237,9 +234,6 @@ function RouteComponent() {
       console.log("Compliance response:", complianceResult);
       setComplianceData(complianceResult);
       setProgress(100);
-
-      // Wait a bit before showing complete
-      await new Promise((resolve) => setTimeout(resolve, 500));
 
       setCurrentStep("complete");
       setProgress(100);

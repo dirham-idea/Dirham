@@ -17,7 +17,7 @@ URL_AR = "https://www.joradp.dz/FTP/jo-arabe/2018/A2018034.pdf"
 
 def _law(**overrides):
     data = {
-        "law_id": "DZ-18-07", "kind": "loi", "number": "18-07",
+        "law_id": "DZ-18-07", "domain": "data", "kind": "loi", "number": "18-07",
         "title_fr": "Loi relative à la protection des personnes physiques",
         "title_ar": "قانون يتعلق بحماية الأشخاص الطبيعيين",
         "signature_date": "2018-06-10", "jo_ref": "JO n°34 du 10 juin 2018",
@@ -49,6 +49,11 @@ def test_a_valid_law_parses():
         ({"articles": [{"number": 1}]}, "has no text"),
         ({"articles": [{"number": 1, "text_fr": "a", "refers_to": [9]}]}, "unknown articles [9]"),
         ({"review": {"status": "reviewed"}}, "needs review.reviewed_by"),
+        ({"articles": [{"number": 1, "text_fr": "dans un délai de dix (10) jours", "numeric_limits": [
+            {"topic": "data.rectification_delay", "max": 10, "unit": "day", "quote": "dans un délai de trente jours"}]}]},
+         "numeric limit quote is not in the article text"),
+        ({"articles": [{"number": 1, "text_fr": "dix (10) jours", "numeric_limits": [
+            {"topic": "t", "unit": "day", "quote": "dix (10) jours"}]}]}, "needs max or min"),
     ],
 )
 def test_invalid_sources_are_rejected(overrides, message):
@@ -57,10 +62,32 @@ def test_invalid_sources_are_rejected(overrides, message):
     assert message in str(e.value)
 
 
+def test_numeric_limits_must_quote_the_article_and_travel_to_the_graph_as_json():
+    import json
+
+    text = "Le responsable procède aux rectifications\n dans un délai de dix (10) jours de sa saisine."
+    law = _law(articles=[{"number": 1, "text_fr": text, "numeric_limits": [
+        {"topic": "data.rectification_delay", "max": 10, "unit": "day",
+         "quote": "dans un délai de dix (10) jours de sa saisine"}]}])  # line break in the text is fine
+    (art,) = dict(lib.graph_statements(law)[2:3])[lib._Q_ARTICLES]["articles"]
+    assert json.loads(art["props"]["numeric_limits_json"]) == [{
+        "topic": "data.rectification_delay", "max": 10.0, "min": None, "unit": "day",
+        "quote": "dans un délai de dix (10) jours de sa saisine", "exceptions": []}]
+    assert dict(lib.graph_statements(_law())[2:3])[lib._Q_ARTICLES]["articles"][0]["props"]["numeric_limits_json"] is None
+
+
+def test_the_seeded_loi_18_07_carries_its_rectification_limit():
+    from pathlib import Path
+
+    law = lib.load_law_file(Path(lib.__file__).parents[1] / "law_corpus" / "dz" / "loi-18-07.yaml")
+    (limit,) = [lim for a in law.articles for lim in a.numeric_limits]
+    assert (limit.topic, limit.max, limit.unit) == ("data.rectification_delay", 10, "day")
+
+
 def test_load_law_file_reads_yaml(tmp_path):
     path = tmp_path / "18-07.yaml"
     path.write_text(
-        "law_id: DZ-18-07\nkind: loi\nnumber: '18-07'\njo_ref: JO n°34\nsource_url_ar: " + URL_AR + "\n"
+        "law_id: DZ-18-07\ndomain: data\nkind: loi\nnumber: '18-07'\njo_ref: JO n°34\nsource_url_ar: " + URL_AR + "\n"
         "articles:\n  - number: 1\n    text_ar: |\n      يهدف هذا القانون إلى تحديد قواعد\n      حماية الأشخاص.\n",
         encoding="utf-8",
     )
@@ -254,4 +281,4 @@ async def test_collection_is_created_once_with_dense_sparse_and_indexes(embedder
     assert len(creates) == 1
     assert creates[0]["vectors_config"]["dense"].size == settings.EMBED_DIM and "sparse" in creates[0]["sparse_vectors_config"]
     indexed = {kw["field_name"] for n, kw in qdrant.calls if n == "create_payload_index"}
-    assert indexed == {"law_id", "jurisdiction", "lang", "in_force", "topics"}
+    assert indexed == {"law_id", "jurisdiction", "lang", "in_force", "topics", "domains"}

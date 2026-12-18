@@ -1,0 +1,77 @@
+# Law domains (FR-FIELD-01, #48). Every law source file in this folder names
+# one of these in `domain:`; an article can add others in `also_domains:`.
+# A new domain is data: add it here, then give its laws `domain: <slug>`.
+#
+# - is_base: applies to every clause (exactly one domain, general contract law).
+# - default_for_categories: contract categories (segmenter.ContractCategory)
+#   whose clauses go to this domain by default, before per-clause routing.
+# - keywords / law_reference_patterns: deterministic routing signals
+#   (FR-FIELD-02). Patterns are regular expressions, matched case-insensitively.
+# - facts_schema: the typed facts model the domain extracts (FR-LAW-13).
+domains:
+  - slug: civil
+    name: General contract law
+    name_fr: Droit commun des contrats
+    name_ar: القانون المدني
+    is_base: true
+    facts_schema: CommonFacts
+    default_for_categories: []
+    keywords:
+      fr: [contrat, obligation, résiliation, responsabilité, clause pénale, force majeure, garantie]
+      ar: [عقد, التزام, فسخ, مسؤولية, الشرط الجزائي, القوة القاهرة, ضمان]
+      en: [contract, obligation, termination, liability, penalty, force majeure, warranty]
+    law_reference_patterns:
+      - 'code\s+civil'
+      - 'ordonnance\s+(n°\s*)?75-58'
+      - 'القانون\s+المدني'
+      - '75-58'
+
+  - slug: labor
+    name: Labor law
+    name_fr: Droit du travail
+    name_ar: قانون العمل
+    is_base: false
+    facts_schema: EmploymentFacts
+    default_for_categories: [Employment]
+    keywords:
+      fr: [salarié, employeur, période d'essai, préavis, congé, durée du travail, licenciement, CDD, CDI, salaire]
+      ar: [العامل, المستخدم, فترة التجربة, الإشعار المسبق, عطلة, مدة العمل, تسريح, أجر]
+      en: [employee, employer, probation, notice period, leave, working hours, dismissal, salary]
+    law_reference_patterns:
+      - 'loi\s+(n°\s*)?90-11'
+      - 'القانون\s+(رقم\s*)?90-11'
+      - '90-11'
+
+  - slug: commercial
+    name: Commercial law
+    name_fr: Droit commercial
+    name_ar: القانون التجاري
+    is_base: false
+    facts_schema: CommercialFacts
+    default_for_categories: [Commercial, Procurement]
+    keywords:
+      fr: [délai de paiement, facture, pénalités de retard, exclusivité, pratiques commerciales, fournisseur, prix]
+      ar: [أجل الدفع, فاتورة, غرامات التأخير, حصرية, الممارسات التجارية, المورد, السعر]
+      en: [payment term, invoice, late payment, exclusivity, supplier, price]
+    law_reference_patterns:
+      - 'code\s+de\s+commerce'
+      - 'loi\s+(n°\s*)?04-02'
+      - 'القانون\s+التجاري'
+      - '04-02'
+
+  - slug: data
+    name: Personal data protection
+    name_fr: Protection des données personnelles
+    name_ar: حماية المعطيات ذات الطابع الشخصي
+    is_base: false
+    facts_schema: DataFacts
+    # Any contract can carry data clauses: routed by keywords, not by category.
+    default_for_categories: []
+    keywords:
+      fr: [données à caractère personnel, données personnelles, traitement, responsable du traitement, sous-traitant, transfert, ANPDP]
+      ar: [المعطيات ذات الطابع الشخصي, معالجة, المسؤول عن المعالجة, المعالج من الباطن, نقل, السلطة الوطنية]
+      en: [personal data, processing, data controller, processor, transfer, data protection]
+    law_reference_patterns:
+      - 'loi\s+(n°\s*)?18-07'
+      - 'القانون\s+(رقم\s*)?18-07'
+      - '18-07'

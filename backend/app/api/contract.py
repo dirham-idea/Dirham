@@ -11,11 +11,13 @@ from fastapi.responses import HTMLResponse, StreamingResponse
 from app import exceptions
 from app.minio import DocumentBucket
 from app.models.documentUploaded import ContractDocument, ContractStatus, Signature, StageStatus
-from app.models.policy import Template
+from app.models.policy import IndexStatus, PoStatus, Template
 from app.repositories.contract import ContractRepository
 from app.models.job import JobType, ProcessingJob
 from app.services.jetstream import publish_job
 from app.services.jobs import get_active_job_for_contract, job_payload
+from app.services.law_graph import LawGraph
+from app.services.law_retrieval import contract_law_slice
 from app.deps.deps import get_current_user
 from app.deps.roles import require_contract_role
 from app.models.organization import Membership, Role, role_at_least
@@ -279,12 +281,27 @@ async def compliance_check_endpoint(
         owned = await Template.find({
             "_id": {"$in": [PydanticObjectId(pid) for pid in policy_ids]},
             "created_by": user.email,
+            "status": {"$ne": PoStatus.DELETED},
         }).to_list()
         if len(owned) != len(set(policy_ids)):
             raise HTTPException(
                 status_code=400,
                 detail="One or more policy_ids do not exist in your library.",
             )
+        # Only reviewed, searchable policies can ground a check (#46): a
+        # draft (e.g. drafted by web discovery) must be activated first, and
+        # a policy whose clauses never reached the index would match nothing.
+        for policy in owned:
+            if policy.status != PoStatus.ACTIVE:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f'Policy "{policy.name}" is {policy.status.value}: activate it before using it in a compliance check.',
+                )
+            if policy.index_status == IndexStatus.FAILED:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f'Policy "{policy.name}" could not be indexed when it was saved: save it again, then retry.',
+                )
 
     job = ProcessingJob(
         contract_id=str(contract_id),
@@ -430,6 +447,18 @@ async def get_contract(
     payload["active_job"] = job_payload(active_job) if active_job else None
     return payload
 
+
+
+@router.get("/{contract_id}/law")
+async def get_contract_law(
+    contract_id: PydanticObjectId,
+    contract: ContractDocument = Depends(require_contract_role(Role.VIEWER)),
+):
+    """The law the last compliance check used (FR-LAW-08): its articles with
+    the clauses they were retrieved for, the REFERS_TO/AMENDED_BY edges
+    between them and the findings citing them. 502 when the law graph is
+    down, rather than an empty slice."""
+    return await contract_law_slice(contract.law_check, contract.risks, LawGraph.driver)
 
 
 @router.get("/", response_model=list[ContractDocument])

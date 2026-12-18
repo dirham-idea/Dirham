@@ -1,12 +1,9 @@
 import json
 import time
-from typing import List, Optional, Dict
+from typing import Any, List, Optional, Dict
 from beanie import PydanticObjectId
 from pydantic import BaseModel, Field
 from agno.agent import Agent
-from agno.knowledge.knowledge import Knowledge
-from agno.knowledge.embedder.ollama import OllamaEmbedder
-from agno.vectordb.qdrant import Qdrant
 from app.config import settings
 from app.exceptions import LLMUnavailable
 from app.logger import logger
@@ -18,6 +15,9 @@ from datetime import datetime
 from enum import Enum
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeoutError
 import asyncio
+
+from app.services.law_citations import validate_citations
+from app.services.compliance_score import SCORE_VERSION, count_severities, recommend, score_findings, summarize
 
 
 # ============= ENUMS =============
@@ -61,6 +61,7 @@ class AnalysisSource(str, Enum):
     """Which agent/system identified this finding"""
     COMPLIANCE_AGENT = "compliance_agent"
     TARIFF_AGENT = "tariff_agent"
+    RULE_ENGINE = "rule_engine"  # deterministic numeric law limits (FR-LAW-07)
     EXTERNAL_REVIEW_AGENT = "external_review_agent"
     ORCHESTRATOR = "orchestrator"
 
@@ -107,10 +108,14 @@ class ComplianceFinding(BaseModel):
     remediation_actions: List[RemediationAction] = Field(default_factory=list)
     business_consequence: Optional[str] = None
     source: AnalysisSource
+    # It cited law, and no citation survived the check (FR-LAW-06).
+    uncited: bool = False
 
 class ComplianceMetrics(BaseModel):
     """Detailed metrics about the compliance check"""
+    # Computed from the findings (services/compliance_score.py), never by an agent.
     overall_score: float = Field(ge=0.0, le=1.0)
+    score_version: int = SCORE_VERSION
     completeness_score: float = Field(ge=0.0, le=1.0)
     total_findings: int
     critical_count: int
@@ -131,6 +136,12 @@ class ComplianceCheckResult(BaseModel):
     executive_summary: str
     recommendation: str
     required_actions: List[str] = Field(default_factory=list)
+    # Law part of the check: articles given, citations checked/dropped,
+    # uncited findings, numeric-rule findings (FR-LAW-05..07).
+    law_check: Optional[Dict[str, Any]] = None
+    # Policy part: how many policies were selected, and policy citations
+    # removed because no policy was given to the agents (#46).
+    policy_check: Optional[Dict[str, Any]] = None
 
 class ClauseWithCompliance(BaseModel):
     clause_id: str
@@ -138,35 +149,19 @@ class ClauseWithCompliance(BaseModel):
     heading: Optional[str] = None
     level: int
 
-def create_base_knowledge(collection_name: str = "company_policies"):
-    # Nothing writes to this agno collection (selected policies are injected
-    # as context instead), but its vector size must follow the embed model:
-    # an existing 768-dim collection would reject bge-m3's 1024-dim queries.
-    collection_name = f"{collection_name}_{settings.EMBED_DIM}"
-    vector_db = Qdrant(
-        collection=collection_name,
-        url=settings.QDRANT_URL,
-        embedder=OllamaEmbedder(
-            id=settings.OLLAMA_EMBED_MODEL,
-            dimensions=settings.EMBED_DIM,
-            host=settings.OLLAMA_BASE_URL,
-        ),
-    )
-    knowledge_base = Knowledge(
-        vector_db=vector_db,
-        max_results=5,
-    )
-    return knowledge_base
-
-
-def create_compliance_agent(collection_name: str = "company_policies", with_knowledge: bool = True) -> Agent:
-    knowledge_base = create_base_knowledge(collection_name) if with_knowledge else None
+# The agents never search a knowledge base: selected policies are retrieved
+# per clause and put in the prompt (resolve_policy_context). The default
+# "company_policies" collection they used to search when none was selected
+# had nothing in it, so a no-policy check passed off the model's own opinion
+# as policy findings (#46).
+def create_compliance_agent() -> Agent:
     return Agent(
         name="ComplianceChecker",
         **agent_model_kwargs("primary", settings.LLM_REASONING_COMPLIANCE),
         instructions=[
             "You are a contract compliance expert checking against company policies.",
-            "Review each clause against the company policies provided to you (either retrieved from the knowledge base or supplied directly in the prompt).",
+            "Review each clause against the company policies in the prompt's 'Company Policies' block, if there is one.",
+            "If the prompt has no 'Company Policies' block, no policy was selected: leave policy_violations empty and never name a policy.",
             "For each issue found, create a detailed finding with:",
             "- finding_id: unique ID like 'COMP-001'",
             "- finding_type: one of: policy_violation, missing_clause, weak_provision, legal_risk, financial_risk, red_flag",
@@ -185,21 +180,18 @@ def create_compliance_agent(collection_name: str = "company_policies", with_know
             "",
             "If the prompt includes a 'Company Policies' block, each entry is prefixed like '[Policy: <name> | ...]' —",
             "use that exact <name> as policy_name in policy_violations so findings trace back to the right saved policy.",
+            "Each entry also says which contract clause(s) it was found for: compare it with those clauses.",
             "If the prompt includes an 'Applicable law' block, each entry starts with '[Law article_id=<id> | ...]'.",
             "That block is LAW, not company policy: cite it only in law_references, with that exact article_id and a quote copied word for word from its text. Never cite an article that is not in the block.",
             "CRITICAL: clause_id MUST be a STRING (e.g., '1', '2.1'), priority MUST be an INTEGER 1-5",
-            "Calculate compliance score: 1.0 = fully compliant, 0.0 = completely non-compliant.",
-            "Search the knowledge base for relevant company policies before assessing each clause.",
-            "Your output MUST be a JSON object: {'findings': [...], 'compliance_score': 0.85}"
+            "Your output MUST be a JSON object: {'findings': [...]} (an empty list when nothing is wrong). Do not score the contract."
         ],
-        knowledge=knowledge_base,
-        search_knowledge=with_knowledge,
+        search_knowledge=False,
         stream=False,
     )
 
 
-def create_tariff_agent(collection_name: str = "company_policies", with_knowledge: bool = True) -> Agent:
-    knowledge_base = create_base_knowledge(collection_name) if with_knowledge else None
+def create_tariff_agent() -> Agent:
     return Agent(
         name="TariffManagementAgent",
         **agent_model_kwargs("primary", settings.LLM_REASONING_COMPLIANCE),
@@ -224,15 +216,14 @@ def create_tariff_agent(collection_name: str = "company_policies", with_knowledg
             "",
             "If the prompt includes a 'Company Policies' block, each entry is prefixed like '[Policy: <name> | ...]' —",
             "use that exact <name> as policy_name in policy_violations so findings trace back to the right saved policy.",
+            "Each entry also says which contract clause(s) it was found for: compare it with those clauses.",
             "If the prompt includes an 'Applicable law' block, each entry starts with '[Law article_id=<id> | ...]'.",
             "That block is LAW, not company policy: cite it only in law_references, with that exact article_id and a quote copied word for word from its text. Never cite an article that is not in the block.",
             "CRITICAL: clause_id MUST be a STRING (e.g., '1', '2.1'), priority MUST be an INTEGER 1-5",
-            "Calculate compliance score: 1.0 = fully compliant, 0.0 = completely non-compliant.",
-            "Search the knowledge base for relevant financial policies before assessing.",
-            "Your output MUST be a JSON object: {'findings': [...], 'compliance_score': 0.85}"
+            "If the prompt has no 'Company Policies' block, no policy was selected: leave policy_violations empty and never name a policy.",
+            "Your output MUST be a JSON object: {'findings': [...]} (an empty list when nothing is wrong). Do not score the contract."
         ],
-        knowledge=knowledge_base,
-        search_knowledge=with_knowledge,
+        search_knowledge=False,
         stream=False,
     )
 
@@ -261,8 +252,7 @@ def create_risk_review_agent() -> Agent:
             "- source: 'external_review_agent'",
             "",
             "CRITICAL: clause_id MUST be a STRING (e.g., '1', '2.1' or 'Missing Provision'), priority MUST be an INTEGER 1-5",
-            "Calculate compliance score: 1.0 = fully compliant, 0.0 = completely non-compliant.",
-            "Your output MUST be a JSON object: {'findings': [...], 'compliance_score': 0.85}"
+            "Your output MUST be a JSON object: {'findings': [...]} (an empty list when nothing is wrong). Do not score the contract."
         ],
         
         tools=[check_external_web_data], 
@@ -340,7 +330,7 @@ def _run_specialist_agent(
     policy_block = ""
     if policy_context:
         policy_block = f"""
-Company Policies (use these as the source of truth instead of your knowledge base):
+Company Policies (the selected policies; the source of truth for policy findings):
 {policy_context}
 """
     law_block = ""
@@ -369,7 +359,7 @@ Return JSON strictly in the format defined by your instructions.
             # The model explicitly declined to answer — that's not the same
             # as "fully compliant" (NFR-01): no analysis actually happened.
             logger.warning(f"[{agent.name}] model={agent.model.id} returned no usable output for contract {contract_id}")
-            return {"findings": [], "compliance_score": None, "error": "Agent returned no usable output"}
+            return {"findings": [], "error": "Agent returned no usable output"}
 
         if raw_output.startswith("```"):
             raw_output = raw_output.split("\n", 1)[1]
@@ -377,16 +367,20 @@ Return JSON strictly in the format defined by your instructions.
             raw_output = raw_output.strip()
 
         data = json.loads(raw_output)
+        if not isinstance(data, dict) or not isinstance(data.get("findings"), list):
+            # "Ran and found nothing" is an empty list; anything else means
+            # we can't tell what the agent checked (NFR-01).
+            logger.warning(f"[{agent.name}] model={agent.model.id} returned no findings list for contract {contract_id}")
+            return {"findings": [], "error": "Agent output has no findings list"}
         logger.info(f"[{agent.name}] model={agent.model.id} completed in {time.monotonic() - started:.1f}s for contract {contract_id}")
         return data
 
     except Exception as e:
         logger.error(f"[{agent.name}] model={agent.model.id} failed after {time.monotonic() - started:.1f}s for contract {contract_id}: {e}")
-        # NFR-01: a broken/timed-out agent must never look like a passing
-        # (compliance_score=1.0) or empty-but-clean check. compliance_score
-        # is None here specifically so check_compliance() can tell "ran and
-        # found nothing" apart from "didn't run".
-        return {"findings": [], "compliance_score": None, "error": str(e)}
+        # NFR-01: a broken/timed-out agent must never look like a passing or
+        # empty-but-clean check. The error lets check_compliance() tell "ran
+        # and found nothing" apart from "didn't run".
+        return {"findings": [], "error": str(e)}
 
 
 def check_compliance_risks(
@@ -394,7 +388,7 @@ def check_compliance_risks(
     law_context: Optional[str] = None,
 ) -> Dict:
     logger.info(f"Checking compliance risks for contract {contract_id}, clauses: {len(clauses)}")
-    risk_agent = create_compliance_agent(with_knowledge=policy_context is None)
+    risk_agent = create_compliance_agent()
     return _run_specialist_agent(risk_agent, clauses, contract_id, AnalysisSource.COMPLIANCE_AGENT, policy_context, law_context)
 
 
@@ -403,7 +397,7 @@ def check_tariff_risks(
     law_context: Optional[str] = None,
 ) -> Dict:
     logger.info(f"Checking tariff risks for contract {contract_id}, clauses: {len(clauses)}")
-    tariff_agent = create_tariff_agent(with_knowledge=policy_context is None)
+    tariff_agent = create_tariff_agent()
     return _run_specialist_agent(tariff_agent, clauses, contract_id, AnalysisSource.TARIFF_AGENT, policy_context, law_context)
 
 
@@ -413,9 +407,67 @@ def check_external_context_risks(clauses: List[ClauseWithCompliance], contract_i
     return _run_specialist_agent(risk_review_agent, clauses, contract_id, AnalysisSource.EXTERNAL_REVIEW_AGENT)
 
 
-async def _fetch_policy_context(policy_ids: List[str], query_text: str, top_k: Optional[int] = None) -> str:
-    result = await TextDocumentProcessor.retrieve_clauses_by_template_ids(policy_ids, query_text, top_k=top_k)
-    if not result.success or not result.data:
+def merge_policy_hits(per_clause: List[Any], max_clauses: int) -> List[Any]:
+    """Policy clauses found for several contract clauses, merged.
+
+    `per_clause` is [(contract clause_id, [ClauseResponse, ...]), ...].
+    Returns [(ClauseResponse, [contract clause ids it was found for])], one
+    entry per policy clause (best score kept), best first, at most
+    `max_clauses`.
+    """
+    best: Dict[tuple, Any] = {}
+    served: Dict[tuple, List[str]] = {}
+    for contract_clause_id, hits in per_clause:
+        for hit in hits:
+            key = (hit.template_id, hit.clause_id)
+            if key not in best or hit.score > best[key].score:
+                best[key] = hit
+            ids = served.setdefault(key, [])
+            if contract_clause_id not in ids:
+                ids.append(contract_clause_id)
+    ranked = sorted(best, key=lambda k: best[k].score, reverse=True)[:max_clauses]
+    return [(best[k], served[k]) for k in ranked]
+
+
+def format_policy_context(merged: List[Any], name_by_id: Dict[str, str]) -> str:
+    """One line per policy clause, saying which contract clauses it is for."""
+    return "\n".join(
+        f"[Policy: {name_by_id.get(clause.template_id, 'Unknown Policy')} | {clause.policy_type} - {clause.country}"
+        f" | for contract clause(s) {', '.join(served)}] {clause.title}: {clause.text}"
+        for clause, served in merged
+    )
+
+
+async def resolve_policy_context(
+    policy_ids: List[str], clauses: List[ClauseWithCompliance], top_k: Optional[int] = None
+) -> str:
+    """
+    Fetch the selected policies' clauses relevant to each contract clause
+    (Qdrant, filtered by template_id) and format them as agent context.
+
+    One search per clause (#46): a single search over the first 4,000
+    characters of the contract never reached the clauses further down, and
+    one vector for many topics matched none of them well.
+
+    Must run on the caller's event loop (the worker job awaits it before
+    handing check_compliance to a thread). It used to run via asyncio.run()
+    inside that thread — a second event loop — and the shared AsyncMongoClient
+    / AsyncQdrantClient, bound to the worker's loop, failed there ("Cannot use
+    AsyncMongoClient in different event loop", or an empty result), so every
+    policy-scoped compliance check failed.
+    """
+    per_clause_k = top_k or settings.POLICY_TOP_K_PER_CLAUSE
+    limit = asyncio.Semaphore(4)
+
+    async def search(clause: ClauseWithCompliance):
+        query = f"{clause.heading}\n{clause.text}" if clause.heading else clause.text
+        async with limit:
+            found = await TextDocumentProcessor.retrieve_clauses_by_template_ids(policy_ids, query, top_k=per_clause_k)
+        return str(clause.clause_id), (found.data or []) if found.success else []
+
+    per_clause = await asyncio.gather(*(search(c) for c in clauses if (c.text or "").strip()))
+    merged = merge_policy_hits(per_clause, settings.POLICY_CONTEXT_MAX_CLAUSES)
+    if not merged:
         return ""
 
     # Resolve template_id -> the user-facing policy name (their saved/custom name),
@@ -425,42 +477,19 @@ async def _fetch_policy_context(policy_ids: List[str], query_text: str, top_k: O
     # filters defensively rather than assuming that always holds.
     valid_ids = [tid for tid in policy_ids if PydanticObjectId.is_valid(tid)]
     templates = await Template.find({"_id": {"$in": [PydanticObjectId(tid) for tid in valid_ids]}}).to_list()
-    name_by_id = {str(t.id): t.name for t in templates}
-
-    return "\n".join(
-        f"[Policy: {name_by_id.get(clause.template_id, 'Unknown Policy')} | {clause.policy_type} - {clause.country}] "
-        f"{clause.title}: {clause.text}"
-        for clause in result.data
-    )
-
-
-async def resolve_policy_context(
-    policy_ids: List[str], clauses: List[ClauseWithCompliance], top_k: Optional[int] = None
-) -> str:
-    """
-    Fetch clauses from the selected policy templates (Qdrant, filtered by
-    template_id) and format them as agent context.
-
-    Must run on the caller's event loop (the worker job awaits it before
-    handing check_compliance to a thread). It used to run via asyncio.run()
-    inside that thread — a second event loop — and the shared AsyncMongoClient
-    / AsyncQdrantClient, bound to the worker's loop, failed there ("Cannot use
-    AsyncMongoClient in different event loop", or an empty result), so every
-    policy-scoped compliance check failed.
-    """
-    query_text = "\n".join(c.text for c in clauses)[:4000]
-    return await _fetch_policy_context(policy_ids, query_text, top_k)
+    return format_policy_context(merged, {str(t.id): t.name for t in templates})
 
 
 def check_compliance(
     clauses: List[ClauseWithCompliance],
     contract_id: str,
-    collection_name: str = "company_policies",
     policy_ids: Optional[List[str]] = None,
     policy_context: Optional[str] = None,
     law_context: Optional[str] = None,
     law_skipped: Optional[str] = None,
     law_failed: bool = False,
+    law: Optional[Any] = None,
+    rule_findings: Optional[List[Dict[str, Any]]] = None,
 ) -> ComplianceCheckResult:
     """
     Main compliance checking function that orchestrates multiple specialist agents,
@@ -468,12 +497,12 @@ def check_compliance(
 
     When policy_ids is provided, the selected policy templates' clauses (embedded in Qdrant,
     filtered by template_id) are fetched and injected directly into the agent prompts, scoping
-    the check to that specific policy set instead of the global knowledge base.
+    the check to that specific policy set. With none selected, no policy is
+    checked: findings citing one are not kept as policy findings (#46).
     """
     agents_used = []
     failed_checks = []
     all_findings = []
-    scores = []
 
     # policy_context is resolved by the caller on its own event loop (see
     # resolve_policy_context) — never fetched from this worker thread.
@@ -481,7 +510,7 @@ def check_compliance(
         # The user explicitly scoped this check to specific policies, but
         # retrieval came back with nothing (either those policies have no
         # indexed clauses, or Qdrant/the embedding lookup failed). Silently
-        # falling through would run the agents with with_knowledge=False and
+        # falling through would run the agents with
         # no policy context injected — i.e. checking against nothing while
         # claiming to check against the selected policies (D-1).
         raise LLMUnavailable(
@@ -521,11 +550,10 @@ def check_compliance(
         ], start=1):
             try:
                 result = future.result(timeout=agent_timeout * position)
-                if result.get("error") or result.get("compliance_score") is None:
+                if result.get("error") or not isinstance(result.get("findings"), list):
                     # The agent ran but failed internally (see
-                    # _run_specialist_agent) — exclude it from the score
-                    # average instead of quietly blending in a score that
-                    # was never actually computed (NFR-01).
+                    # _run_specialist_agent): it's a failed check, and its
+                    # turf is not counted as clean (NFR-01).
                     logger.error(f"{name} agent failed: {result.get('error')}")
                     failed_checks.append(f"{name}: {result.get('error') or 'no result'}")
                     continue
@@ -539,7 +567,6 @@ def check_compliance(
                     for finding_data in result["findings"]:
                         finding_data.setdefault("source", source.value)
                     all_findings.extend(result["findings"])
-                scores.append(result["compliance_score"])
                 agents_used.append(source)
             except FutureTimeoutError:
                 logger.error(f"{name} agent timed out after {agent_timeout} seconds")
@@ -550,10 +577,8 @@ def check_compliance(
 
     if not agents_used:
         # Every agent timed out or errored — no analysis actually happened.
-        # Previously this fell through to overall_score = 1.0 ("fully
-        # compliant") purely because `scores` was empty, which meant a
-        # contract could get silently marked APPROVED without a single
-        # clause ever being checked. Failing loudly here means the job (and
+        # Scoring zero findings would say 1.0 ("fully compliant") without a
+        # single clause ever being checked. Failing loudly here means the job (and
         # contract) is marked failed instead of falsely approved — the
         # caller can retry rather than trust a score that was never actually
         # computed (NFR-01, FR-AI-04).
@@ -572,21 +597,40 @@ def check_compliance(
         except Exception as e:
             logger.error(f"Error parsing finding for contract {contract_id}: {e}\nFinding data: {json.dumps(finding_data, indent=2, default=str)}")
     
-    # Calculate metrics
-    critical_count = sum(1 for f in findings_objects if f.severity == Severity.CRITICAL)
-    high_count = sum(1 for f in findings_objects if f.severity == Severity.HIGH)
-    medium_count = sum(1 for f in findings_objects if f.severity == Severity.MEDIUM)
-    low_count = sum(1 for f in findings_objects if f.severity == Severity.LOW)
-    
-    # Calculate overall score (weighted average)
-    overall_score = sum(scores) / len(scores) if scores else 1.0
-    
+    # #46: with no policy selected the agents were given no policy, so any
+    # policy they name comes from the model, not from the user's library.
+    policy_citations_removed = 0
+    if not policy_context:
+        for finding in findings_objects:
+            if finding.policy_violations:
+                policy_citations_removed += len(finding.policy_violations)
+                finding.policy_violations = []
+
+    # FR-LAW-06: only citations of law the agents were given, quoted as it
+    # is written, survive. Then the deterministic numeric-limit findings
+    # (FR-LAW-07), whose citations are the limits' own quotes.
+    citations = validate_citations(findings_objects, law)
+    rule_objects = []
+    for data in rule_findings or []:
+        try:
+            rule_objects.append(ComplianceFinding(**data))
+        except Exception as e:
+            failed_checks.append(f"law rules: invalid rule finding ({type(e).__name__})")
+    findings_objects.extend(rule_objects)
+    if rule_objects:
+        agents_used.append(AnalysisSource.RULE_ENGINE)
+
+    # Calculate metrics: all from the findings (#44), not from the agents.
+    counts = count_severities(findings_objects)
+    critical_count, high_count = counts.critical, counts.high
+    medium_count, low_count = counts.medium, counts.low
+    overall_score = score_findings(findings_objects)
+
     # Calculate completeness score
     completeness_score = 1.0 - (sum(1 for f in findings_objects if f.finding_type == FindingType.MISSING_CLAUSE) * 0.15)
     
     # Ensure scores are between 0 and 1
     completeness_score = max(0.0, min(1.0, completeness_score))
-    overall_score = max(0.0, min(1.0, overall_score))
     
     # Get domains analyzed
     domains_analyzed = list(set(f.domain for f in findings_objects))
@@ -606,16 +650,7 @@ def check_compliance(
         missing_critical_clauses=missing_critical
     )
     
-    # Generate executive summary
-    if overall_score >= 0.9:
-        summary = f"Contract is highly compliant with {len(findings_objects)} findings identified. Minimal risk detected."
-        recommendation = "APPROVE"
-    elif overall_score >= 0.7:
-        summary = f"Contract has moderate compliance with {len(findings_objects)} findings, including {critical_count} critical issues."
-        recommendation = "REVIEW_REQUIRED"
-    else:
-        summary = f"Contract has significant compliance issues with {len(findings_objects)} findings, including {critical_count} critical and {high_count} high severity issues."
-        recommendation = "REVIEW_REQUIRED"
+    summary = summarize(counts, agents_run=len([a for a in agents_used if a != AnalysisSource.RULE_ENGINE]))
 
     if law_skipped and law_failed:
         failed_checks.append(f"law check: {law_skipped}")
@@ -626,13 +661,31 @@ def check_compliance(
         # let a check that never actually ran on some agents' turf get
         # waved through as APPROVE. Full "mark stale / re-run on demand" UX
         # is #25; this just keeps the recommendation honest in the meantime.
-        summary += f" NOTE: {len(failed_checks)} check(s) failed to run and are excluded from this score: {'; '.join(failed_checks)}."
-        recommendation = "REVIEW_REQUIRED"
+        summary += f" NOTE: {len(failed_checks)} check(s) failed to run, so this result is partial: {'; '.join(failed_checks)}."
+
+    if rule_objects:
+        summary += f" {len(rule_objects)} clause(s) exceed a limit set by law."
+    if citations.dropped:
+        summary += (f" {len(citations.dropped)} law citation(s) could not be verified and were removed"
+                    f"{f'; {len(citations.uncited)} finding(s) are left without a verified legal basis' if citations.uncited else ''}.")
+
+    if not policy_ids:
+        summary += " No company policy was selected, so the contract was not checked against your policies."
+    if policy_citations_removed:
+        summary += f" {policy_citations_removed} policy citation(s) were removed because no policy was given to the check."
 
     if law_skipped and not law_failed:
         # Not a failure (no law imported, or turned off), but the reader must
         # not take a policy-only check for a legal one.
         summary += f" Law was not checked: {law_skipped}."
+
+    # A partial result, or a breached legal limit, is never eligible for
+    # APPROVE, whatever the score says.
+    recommendation = recommend(overall_score, counts, failed_checks=len(failed_checks), rule_findings=len(rule_objects))
+    if not policy_ids and law_skipped:
+        # Neither a selected policy nor the law was checked: nothing the
+        # findings could be grounded in, so never recommend approval.
+        recommendation = "REVIEW_REQUIRED"
 
     # Required actions only
     required_actions = [f.title for f in findings_objects if f.severity in [Severity.CRITICAL, Severity.HIGH]]
@@ -646,7 +699,24 @@ def check_compliance(
         failed_checks=failed_checks,
         executive_summary=summary,
         recommendation=recommendation,
-        required_actions=required_actions[:10]  # Top 10 required actions
+        required_actions=required_actions[:10],  # Top 10 required actions
+        law_check={
+            "jurisdiction": getattr(law, "jurisdiction", None),
+            "articles": len(getattr(law, "articles", []) or []),
+            # The graph slice the check used, for the contract's Law tab (FR-LAW-08).
+            "used": [
+                {"article_id": a.article_id, "role": a.role, "clause_ids": list(a.clause_ids), "replaced": a.replaced}
+                for a in (getattr(law, "articles", []) or [])
+            ],
+            "skipped": law_skipped,
+            "failed": law_failed,
+            "citations": citations.as_dict(),
+            "rule_findings": len(rule_objects),
+        },
+        policy_check={
+            "selected": len(policy_ids or []),
+            "citations_removed": policy_citations_removed,
+        },
     )
 
 def convert_clauses_for_compliance(clauses_data: List) -> List[ClauseWithCompliance]:

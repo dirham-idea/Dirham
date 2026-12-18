@@ -247,6 +247,8 @@ async def _stream_from_ollama(prompt: str, query: Optional[str]) -> AsyncIterato
             ],
             think=False,
             stream=True,
+            # Same explicit context as every agent (services/llm.py, #45).
+            options={"num_ctx": settings.OLLAMA_NUM_CTX},
         )
 
         async for chunk in stream:

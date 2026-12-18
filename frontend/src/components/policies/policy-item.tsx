@@ -3,7 +3,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { PencilSimpleIcon, PowerIcon } from "@phosphor-icons/react";
+import { PencilSimpleIcon, PowerIcon, WarningIcon } from "@phosphor-icons/react";
 import { format } from "date-fns";
 import { PolicyStatus, type Policy } from "@/actions/policies";
 import { humanize } from "@/lib/format";
@@ -57,16 +57,25 @@ export function PolicyItem({
               <span
                 className={`text-xs px-2 py-0.5 rounded capitalize ${
                   policy.status === PolicyStatus.ACTIVE
-                    ? "bg-green-500/10 text-green-600"
+                    ? "bg-green-500/10 text-green-700"
                     : policy.status === PolicyStatus.DRAFT
-                    ? "bg-amber-500/10 text-amber-600"
+                    ? "bg-amber-500/10 text-amber-700"
                     : policy.status === PolicyStatus.ARCHIVED
-                    ? "bg-gray-500/10 text-gray-600"
-                    : "bg-red-500/10 text-red-600"
+                    ? "bg-gray-500/10 text-gray-700"
+                    : "bg-red-500/10 text-red-700"
                 }`}
               >
                 {policy.status}
               </span>
+              {policy.index_status === "failed" && (
+                <span
+                  className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded bg-amber-500/10 text-amber-700"
+                  title={policy.index_error ?? undefined}
+                >
+                  <WarningIcon className="size-3.5" aria-hidden />
+                  Not indexed: save it again
+                </span>
+              )}
             </div>
             <div className="flex items-center gap-4 mt-1 text-xs text-muted-foreground">
               <span>Version {policy.version}</span>

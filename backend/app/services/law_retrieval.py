@@ -18,6 +18,7 @@ found nothing. Without the graph there is no repeal/amendment check, so
 retrieved articles are never used ungraphed.
 """
 import asyncio
+import json
 from datetime import datetime, timezone
 from dataclasses import dataclass, field
 from typing import Any, Dict, Iterable, List, Optional
@@ -29,6 +30,7 @@ from app.config import settings
 from app.exceptions import LLMUnavailable
 from app.logger import logger
 from app.services import retrieval
+from app.services.rule_engine import LawLimit
 
 # One round trip for every seed article: current version, repeal status (of
 # the article or its law) and outgoing references.
@@ -52,6 +54,29 @@ RETURN seed.article_id AS seed, cur { .* } AS current,
        article_repealed, law_repealed,
        collect(CASE WHEN ref IS NULL THEN null ELSE ref { .*, repealed: ref_repealed } END) AS refs
 """
+
+# Numeric limits of the jurisdiction's law in force: not repealed (article
+# or law) and not superseded by a newer version of the article.
+_Q_LIMITS = """
+MATCH (l:Law {jurisdiction: $jurisdiction})-[:HAS_ARTICLE]->(a:Article)
+WHERE a.numeric_limits_json IS NOT NULL
+  AND NOT exists { (a)-[:REPEALED_BY]->() } AND NOT exists { (l)-[:REPEALED_BY]->() }
+  AND NOT exists { (a)-[:AMENDED_BY]->(:Article) }
+RETURN a.article_id AS article_id, a.number AS number, a.numeric_limits_json AS limits,
+       l.kind AS law_kind, l.number AS law_number, l.law_id AS law_id
+"""
+
+
+def limits_from_rows(rows: Iterable[Dict[str, Any]]) -> List[LawLimit]:
+    out = []
+    for r in rows:
+        for lim in json.loads(r["limits"] or "[]"):
+            # "Loi 18-07", not the law's long object title: it is read inside a finding's sentence.
+            kind, number = r.get("law_kind"), r.get("law_number")
+            label = f"{kind.replace('_', ' ').capitalize()} {number}" if kind and number else r.get("law_id")
+            out.append(LawLimit(article_id=r["article_id"], number=r.get("number"), law_title=label, **lim))
+    return out
+
 
 # Laws that amend a given law (not folded into its text when consolidated=false).
 _Q_AMENDING = """
@@ -84,6 +109,7 @@ class LawContext:
     jurisdiction: str
     articles: List[LawArticleContext] = field(default_factory=list)
     dropped_repealed: List[str] = field(default_factory=list)
+    limits: List[LawLimit] = field(default_factory=list)  # for the rule engine (FR-LAW-07)
     skipped: Optional[str] = None  # why the law check did not run
     # True when it should have run and could not (graph down/query failed):
     # a failed check (NFR-01). False for "disabled" or "no law imported".
@@ -156,6 +182,9 @@ def apply_expansion(
                 # REFERS_TO can cross laws: only label it with the seed's law when it is that law.
                 law = row.get("law") if ref.get("law_id") == (row.get("law") or {}).get("law_id") else None
                 referenced[rid] = _context_from_props(ref, law, score, "referenced")
+            if rid in referenced:
+                # A citation of it is valid for the clauses its citing article was retrieved for.
+                referenced[rid].clause_ids = sorted(set(referenced[rid].clause_ids) | set(seed_clauses.get(seed, [])))
     ordered = list(retrieved.values()) + [r for k, r in referenced.items() if k not in retrieved]
     return ordered[:max_articles], dropped
 
@@ -222,10 +251,11 @@ async def resolve_law_context(
                 continue
             seeds[aid] = max(seeds.get(aid, 0.0), hit.score)
             seed_clauses.setdefault(aid, []).append(str(clause.clause_id))
-    if not seeds:
-        return ctx
-
     try:
+        res = await driver.execute_query(_Q_LIMITS, {"jurisdiction": jurisdiction}, database_=settings.NEO4J_DATABASE)
+        ctx.limits = limits_from_rows(r.data() for r in res.records)
+        if not seeds:
+            return ctx
         result = await driver.execute_query(_Q_EXPAND, {"ids": list(seeds)}, database_=settings.NEO4J_DATABASE)
         rows = [r.data() for r in result.records]
         articles, dropped = apply_expansion(seeds, rows, settings.LAW_CONTEXT_MAX_ARTICLES, seed_clauses)
@@ -336,3 +366,67 @@ async def record_findings(org_id: Optional[str], contract_id: str, findings: Lis
     except Exception as e:
         logger.warning("[law] could not record findings in the graph: %s", type(e).__name__)
         return False
+
+
+# Article details and the edges between the slice's articles (FR-LAW-08).
+_Q_SLICE = """
+MATCH (a:Article) WHERE a.article_id IN $ids
+OPTIONAL MATCH (l:Law)-[:HAS_ARTICLE]->(a)
+RETURN a { .article_id, .law_id, .number, .text_fr, .text_ar, .source_url_fr, .source_url_ar,
+           .review_status, .in_force, .needs_review_ar } AS article,
+       l { .law_id, .kind, .number, .title_fr, .title_ar, .jo_ref, .signature_date, .consolidated } AS law,
+       exists { (a)-[:REPEALED_BY]->() } OR (l IS NOT NULL AND exists { (l)-[:REPEALED_BY]->() }) AS repealed,
+       [(a)-[r:REFERS_TO|AMENDED_BY]->(b:Article) WHERE b.article_id IN $ids | {type: type(r), to: b.article_id}] AS out,
+       [(l)-[:AMENDED_BY]->(o:Law) | o.law_id] AS law_amended_by
+"""
+
+
+def law_label(law: Optional[Dict[str, Any]], fallback: Optional[str]) -> Optional[str]:
+    if law and law.get("kind") and law.get("number"):
+        return f"{law['kind'].replace('_', ' ').capitalize()} {law['number']}"
+    return (law or {}).get("law_id") or fallback
+
+
+async def contract_law_slice(law_check: Optional[Dict[str, Any]], risks: Optional[List[Dict[str, Any]]], graph_driver_factory) -> Dict[str, Any]:
+    """What a contract's last check used of the law, for the UI: articles
+    (with the clauses they were retrieved for), the edges between them and
+    the findings citing them. Findings come from the contract (Mongo, the
+    findings of record); the article text and edges from the graph."""
+    findings = [
+        {"finding_id": r.get("finding_id"), "title": r.get("title"), "severity": r.get("severity"),
+         "source": r.get("source"), "uncited": bool(r.get("uncited")),
+         "clause_ids": [str(c.get("clause_id")) for c in r.get("affected_clauses") or []],
+         "cites": [ref.get("article_id") for ref in r.get("law_references") or [] if ref.get("article_id")]}
+        for r in risks or []
+    ]
+    if not law_check:
+        return {"checked": False, "law_check": None, "articles": [], "edges": [], "findings": []}
+    used = {u["article_id"]: u for u in law_check.get("used") or []}
+    ids = sorted(set(used) | {a for f in findings for a in f["cites"]})
+    articles, edges = [], []
+    if ids:
+        driver = await graph_driver_factory()  # LLMUnavailable when the graph is down: shown as an error, never as "no law"
+        try:
+            res = await driver.execute_query(_Q_SLICE, {"ids": ids}, database_=settings.NEO4J_DATABASE)
+        except Exception as e:
+            from app.services.llm import classify_llm_error
+            raise classify_llm_error(e)
+        for rec in res.records:
+            a, law = dict(rec["article"]), rec["law"]
+            u = used.get(a["article_id"], {})
+            articles.append({
+                **a,
+                "law_label": law_label(law, a.get("law_id")),
+                "law_title": (law or {}).get("title_fr") or (law or {}).get("title_ar"),
+                "jo_ref": (law or {}).get("jo_ref"),
+                "signature_date": (law or {}).get("signature_date"),
+                "consolidated": (law or {}).get("consolidated"),
+                "amended_by": list(rec["law_amended_by"]),
+                "repealed": bool(rec["repealed"]),
+                "role": u.get("role", "cited"),
+                "clause_ids": u.get("clause_ids", []),
+                "replaced": u.get("replaced"),
+            })
+            edges += [{"from": a["article_id"], "to": e["to"], "type": e["type"]} for e in rec["out"]]
+    articles.sort(key=lambda a: ({"retrieved": 0, "referenced": 1}.get(a["role"], 2), a.get("law_id") or "", a.get("number") or 0))
+    return {"checked": True, "law_check": law_check, "articles": articles, "edges": edges, "findings": findings}

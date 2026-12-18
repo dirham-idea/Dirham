@@ -56,8 +56,10 @@ def test_two_seeds_amended_into_one_article_appear_once_with_both_clauses():
 
 def test_references_are_added_at_depth_one_after_retrieved_and_never_repealed():
     rows = [_row("DZ-LOI-18-07-art-75", refs=[_art(56), _art(12, repealed=True), _art(75)])]
-    articles, _ = lr.apply_expansion({"DZ-LOI-18-07-art-75": 0.9}, rows, 10)
+    articles, _ = lr.apply_expansion({"DZ-LOI-18-07-art-75": 0.9}, rows, 10, {"DZ-LOI-18-07-art-75": ["c4"]})
     assert [(a.number, a.role) for a in articles] == [(75, "retrieved"), (56, "referenced")]
+    # citing the referenced article is valid for the clause its citing article was retrieved for
+    assert articles[1].clause_ids == ["c4"]
 
 
 def test_a_reference_into_another_law_is_not_labelled_with_the_seed_law():
@@ -125,6 +127,10 @@ class FakeDriver:
             raise RuntimeError("boom")
         if "UNWIND $ids" in query:
             return SimpleNamespace(records=[SimpleNamespace(data=lambda r=r: r) for r in self.rows])
+        if "numeric_limits_json" in query:
+            row = {"article_id": "DZ-LOI-18-07-art-35", "number": 35, "law_kind": "loi", "law_number": "18-07",
+                   "limits": '[{"topic": "data.rectification_delay", "max": 10, "unit": "day", "quote": "dix (10) jours"}]'}
+            return SimpleNamespace(records=[SimpleNamespace(data=lambda: row)])
         return SimpleNamespace(records=[{"law_id": "DZ-LOI-18-07", "amended_by": ["DZ-LOI-25-11"]}])
 
 
@@ -164,7 +170,12 @@ async def test_resolves_filters_by_jurisdiction_and_in_force_and_expands(stub_re
     ((collection, text, flt, top_k),) = stub_retrieve
     assert (collection, text, top_k) == (settings.LAW_COLLECTION, "transfert à l'étranger", settings.LAW_TOP_K_PER_CLAUSE)
     assert {(c.key, c.match.value) for c in flt.must} == {("jurisdiction", "DZ"), ("in_force", True)}
-    assert driver.calls[0][1] == {"ids": ["DZ-LOI-18-07-art-44"]}
+    assert driver.calls[0][1] == {"jurisdiction": "DZ"}
+    assert driver.calls[1][1] == {"ids": ["DZ-LOI-18-07-art-44"]}
+    # the jurisdiction's numeric limits come along for the rule engine (FR-LAW-07)
+    (limit,) = ctx.limits
+    assert (limit.article_id, limit.topic, limit.max, limit.unit, limit.law_title) == (
+        "DZ-LOI-18-07-art-35", "data.rectification_delay", 10, "day", "Loi 18-07")
 
 
 async def test_no_law_imported_is_skipped_not_failed(stub_retrieve):

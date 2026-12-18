@@ -1,5 +1,5 @@
 import { useHeader } from "@/stores/header";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useSearch } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { contractActions, ContractStatus, findingsForClause } from "@/actions/contracts";
 import { getVersionConflict, type VersionConflict } from "@/actions/api";
@@ -35,6 +35,7 @@ import { ContractActivity } from "@/components/contracts/contract-activity";
 import { ContractVersions } from "@/components/contracts/contract-versions";
 import { PresenceBanner } from "@/components/contracts/presence-banner";
 import { TreatmentBanner } from "@/components/contracts/treatment-banner";
+import { ContractLaw } from "@/components/contracts/contract-law";
 import type { Clause } from "@/actions/contracts";
 import {
   suggestionsActions,
@@ -175,12 +176,21 @@ function RouteComponent() {
     tabs: [
       { id: "overview", label: "Overview" },
       { id: "clauses", label: "Clauses" },
+      { id: "law", label: "Law" },
       { id: "comments", label: "Comments" },
       { id: "activity", label: "Activity" },
+      { id: "versions", label: "Versions" },
       { id: "edit", label: "Edit" },
     ],
     defaultTab: "overview",
   });
+  // The Law tab's selected article lives in the URL (?article=) like the tab,
+  // so a finding's citation can link straight to it.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const lawArticle = (useSearch as any)({ strict: false, select: (s: Record<string, unknown>) => s.article }) as
+    | string
+    | undefined;
+  const openLawArticle = (articleId: string | undefined) => setActiveTab("law", { article: articleId });
 
   // Mutation for fetching suggestions
   const suggestionsMutation = useMutation({
@@ -488,6 +498,7 @@ function RouteComponent() {
         tabs={[
           { id: "overview", label: "Overview" },
           { id: "clauses", label: "Clauses" },
+          { id: "law", label: "Law" },
           { id: "comments", label: "Comments" },
           { id: "activity", label: "Activity" },
           { id: "versions", label: "Versions" },
@@ -504,8 +515,19 @@ function RouteComponent() {
               setActiveTab={setActiveTab}
               onNavigateToClause={handleNavigateToClause}
               decision={<ApprovalPanel contractId={id} />}
+              onOpenLawArticle={openLawArticle}
             />
           </div>
+        </TabContent>
+
+        {/* Law Tab (FR-LAW-08) */}
+        <TabContent value="law" activeTab={activeTab}>
+          <ContractLaw
+            contract={contract}
+            selectedArticleId={lawArticle}
+            onSelectArticle={openLawArticle}
+            onNavigateToClause={handleNavigateToClause}
+          />
         </TabContent>
 
         {/* Clauses Tab */}

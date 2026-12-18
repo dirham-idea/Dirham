@@ -31,7 +31,7 @@ async def _run(monkeypatch, status):
     job = ProcessingJob(contract_id="c1", job_type=JobType.EXTRACT_CLAUSES, status=status)
     await job.insert()
     msg = _FakeMsg(str(job.id))
-    await worker.handle_message(msg, asyncio.Semaphore(1))
+    await worker.handle_message(msg)
     return msg, calls
 
 

@@ -1,5 +1,6 @@
 law_id: DZ-LOI-18-07
 jurisdiction: DZ
+domain: data
 kind: loi
 number: 18-07
 title_fr: Relative à la protection des personnes physiques dans le traitement des données à caractère personnel.
@@ -922,6 +923,11 @@ articles:
     الحق في الاعتراض
   page_ar: 19
   refers_to: []
+  numeric_limits:
+  - topic: data.rectification_delay
+    max: 10
+    unit: day
+    quote: dans un délai de dix (10) jours de sa saisine
 - number: 36
   text_fr: La personne concernée, a le droit de s’opposer, pour des motifs légitimes à ce que des données à caractère personnel la concernant fassent l’objet d’un traitement. Elle a le droit de s’opposer, à ce que, les données la concernant soient utilisées à des fins de prospection, notamment commerciales, par le responsable actuel du traitement ou celui d’un traitement ultérieur. Les dispositions de l’alinéa 1er du présent article ne s’appliquent pas lorsque le traitement répond à une obligation légale ou lorsque l’application de ces dispositions a été écartée par une disposition expresse de l’acte autorisant le traitement. Chapitre 5 Interdiction de la prospection directe
   page_fr: 17

@@ -186,7 +186,12 @@ async def test_extraction_marks_stage_done(db, monkeypatch):
         class category:
             value = "nda"
 
-    monkeypatch.setattr(jobs_service, "extract_clauses", lambda content: _FakeResult())
+        class method:
+            value = "numbering"
+
+        coverage = 1.0
+
+    monkeypatch.setattr(jobs_service, "extract_clauses", lambda content, classify=True: _FakeResult())
 
     contract = ContractDocument(file_name="nda.txt", file_id="f3", content="v1")
     await contract.insert()
@@ -198,6 +203,8 @@ async def test_extraction_marks_stage_done(db, monkeypatch):
     updated = await ContractDocument.get(contract.id)
     assert updated.extraction.status == StageStatus.DONE
     assert updated.status == ContractStatus.UNDER_REVIEW
+    # #45: how the clauses were found, and how much of the document they hold.
+    assert (updated.extraction_method, updated.extraction_coverage) == ("numbering", 1.0)
 
 
 async def test_extraction_with_zero_clauses_fails_instead_of_treating(db, monkeypatch):
@@ -210,7 +217,12 @@ async def test_extraction_with_zero_clauses_fails_instead_of_treating(db, monkey
         class category:
             value = "nda"
 
-    monkeypatch.setattr(jobs_service, "extract_clauses", lambda content: _EmptyResult())
+        class method:
+            value = "numbering"
+
+        coverage = 1.0
+
+    monkeypatch.setattr(jobs_service, "extract_clauses", lambda content, classify=True: _EmptyResult())
 
     contract = ContractDocument(file_name="empty.txt", file_id="f4", content="v1")
     await contract.insert()
@@ -243,12 +255,17 @@ async def test_extraction_job_runs_raw_text_extraction_when_content_missing(db, 
         class category:
             value = "nda"
 
+        class method:
+            value = "numbering"
+
+        coverage = 1.0
+
     async def _fake_extract_raw_text(contract):
         assert contract.file_id == "f7"
         return "the real contract text"
 
     monkeypatch.setattr(jobs_service, "_extract_raw_text", _fake_extract_raw_text)
-    monkeypatch.setattr(jobs_service, "extract_clauses", lambda content: _FakeResult())
+    monkeypatch.setattr(jobs_service, "extract_clauses", lambda content, classify=True: _FakeResult())
 
     contract = ContractDocument(file_name="scan.pdf", file_id="f7", content=None)
     await contract.insert()
@@ -277,6 +294,11 @@ async def test_extraction_job_never_overwrites_content_set_during_ocr(db, monkey
         class category:
             value = "nda"
 
+        class method:
+            value = "numbering"
+
+        coverage = 1.0
+
     async def _fake_extract_raw_text(contract):
         # Simulates a concurrent PUT /contract/{id} landing while the OCR
         # call (this stand-in for it) is still in flight.
@@ -286,7 +308,7 @@ async def test_extraction_job_never_overwrites_content_set_during_ocr(db, monkey
 
     segmented_with = []
 
-    def _fake_extract_clauses(content):
+    def _fake_extract_clauses(content, classify=True):
         segmented_with.append(content)
         return _FakeResult()
 
@@ -509,3 +531,36 @@ async def test_unreachable_law_index_fails_the_job(db, monkeypatch):
     stored = await ProcessingJob.get(job.id)
     assert stored.status == JobStatus.FAILED
     assert (await ContractDocument.get(contract.id)).compliance_score is None
+
+
+async def test_numeric_law_limits_become_stored_rule_findings(db, monkeypatch):
+    from app.services import compliance_check as cc
+    from app.services.rule_engine import LawLimit
+
+    async def _resolve(clauses, qdrant, driver_factory, jurisdiction=None):
+        return LawContext(jurisdiction="DZ", limits=[LawLimit(
+            article_id="DZ-LOI-18-07-art-35", law_title="Loi 18-07", number=35, topic="data.rectification_delay",
+            max=10, unit="day", quote="dans un délai de dix (10) jours de sa saisine")])
+
+    monkeypatch.setattr(jobs_service, "resolve_law_context", _resolve)
+    for name in ("check_compliance_risks", "check_tariff_risks"):
+        monkeypatch.setattr(cc, name, lambda *a, **k: {"findings": []})
+    contract = ContractDocument(
+        file_name="dpa.txt", file_id="frule", content="v1", org_id="org-1",
+        clauses=[{"clause_id": "7", "text": "Le sous-traitant effectue toute rectification sous trente (30) jours.", "level": 1}],
+    )
+    await contract.insert()
+    job = ProcessingJob(contract_id=str(contract.id), job_type=JobType.COMPLIANCE_CHECK)
+    await job.insert()
+
+    await jobs_service.run_compliance_check_job(str(job.id), str(contract.id))
+
+    stored = await ContractDocument.get(contract.id)
+    (risk,) = stored.risks
+    assert risk["source"] == "rule_engine" and risk["law_references"][0]["article_id"] == "DZ-LOI-18-07-art-35"
+    assert stored.recommendation == "REVIEW_REQUIRED" and stored.status == ContractStatus.UNDER_REVIEW
+    assert stored.law_check["rule_findings"] == 1
+    assert (await ProcessingJob.get(job.id)).result["law_check"]["rule_findings"] == 1
+    # #44: the score comes from the findings (one high rule finding at
+    # confidence 0.9: 1 - 0.2 * 0.9), with the formula version next to it.
+    assert stored.compliance_score == 0.82 and stored.compliance_score_version == 1

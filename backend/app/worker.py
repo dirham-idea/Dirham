@@ -39,14 +39,18 @@ from app.services.jobs import (
 )
 
 CONSUMER_NAME = "contract-pipeline-worker"
+EXTRACTION_CONSUMER_NAME = "contract-extraction-worker"
 
-# Strictly one job at a time — these are heavy local-LLM calls all backed by
-# the same single Ollama instance on the host machine. Running more than one
-# concurrently was directly observed causing CPU/heat spikes and pushing
-# agents past their timeout (two jobs = two models competing for the same
-# GPU/CPU at once). One at a time trades throughput for a machine that
-# doesn't overheat and results that don't silently degrade under contention.
+# Two lanes, each with its own durable consumer. Heavy jobs (compliance,
+# policy discovery) run strictly one at a time: they are long LLM calls, and
+# two at once on a single local Ollama was observed overheating the machine
+# and pushing agents past their timeout. Clause extraction is light now
+# (#45: numbering is split by code, then one small classifier call; OCR is
+# remote), so it gets its own lane and a new upload no longer waits minutes
+# behind someone's compliance check.
 MAX_CONCURRENT_JOBS = 1
+HEAVY_SUBJECTS = [f"{SUBJECT_PREFIX}.compliance_check", f"{SUBJECT_PREFIX}.discover_policies"]
+EXTRACTION_SUBJECT = f"{SUBJECT_PREFIX}.extract_clauses"
 
 # JetStream's default ack-wait (30s) is far shorter than these jobs take —
 # it was redelivering (and re-running from scratch) still-in-progress
@@ -106,42 +110,83 @@ async def _heartbeat_in_progress(msg) -> None:
             return
 
 
-async def handle_message(msg, semaphore: asyncio.Semaphore) -> None:
-    async with semaphore:
-        heartbeat = asyncio.create_task(_heartbeat_in_progress(msg))
+async def handle_message(msg) -> None:
+    heartbeat = asyncio.create_task(_heartbeat_in_progress(msg))
+    try:
+        data = json.loads(msg.data.decode())
+        job_type = msg.subject.split(".", 1)[1]
+        handler = JOB_HANDLERS.get(job_type)
+        if not handler:
+            print(f"Unknown job type on subject {msg.subject}, dropping")
+            await msg.ack()
+            return
+
+        # The worker pre-fetches a batch and keeps every message "in
+        # progress" while they wait their turn, so a restart hands the
+        # whole batch back — including jobs that already finished. Re-running
+        # one repeats a paid LLM call and can overwrite newer results.
+        existing = await ProcessingJob.get(data["job_id"])
+        if existing and existing.status in (JobStatus.COMPLETED, JobStatus.FAILED):
+            print(f"Skipping redelivered {job_type} job {data['job_id']}: already {existing.status.value}")
+            await msg.ack()
+            return
+
+        contract_id = data.get("contract_id")
+        print(f"Processing {job_type} job {data['job_id']}" + (f" for contract {contract_id}" if contract_id else ""))
+        await handler(data["job_id"], contract_id)
+        await msg.ack()
+    except Exception as e:
+        # The job's own try/except already records failure onto the
+        # ProcessingJob doc for anything inside the handler. This outer
+        # catch is for failures in the plumbing itself (bad JSON, DB
+        # unreachable, etc.) — ack anyway rather than let JetStream
+        # redeliver an expensive LLM job indefinitely on a poison message.
+        print(f"Worker error handling message: {e}")
+        await msg.ack()
+    finally:
+        heartbeat.cancel()
+
+
+async def _run_lane(js, durable: str, subjects: list, concurrency: int, stop: asyncio.Event) -> None:
+    """Pulls the jobs of `subjects` and runs at most `concurrency` of them
+    at a time."""
+    # A durable consumer's config (ack_wait, max_deliver, filter, ...) is
+    # fixed at creation time and NOT updated by a later pull_subscribe call
+    # with a different config= — so if one already exists (e.g. from before
+    # this tuning was added, or the old single `jobs.>` consumer), drop it
+    # first so the values below actually take effect.
+    try:
+        await js.delete_consumer(STREAM_NAME, durable)
+    except Exception:
+        pass
+
+    sub = await js.pull_subscribe(
+        subjects[0],
+        durable=durable,
+        stream=STREAM_NAME,
+        config=ConsumerConfig(ack_wait=ACK_WAIT_SECONDS, max_deliver=MAX_DELIVER, filter_subjects=subjects),
+    )
+    slots = asyncio.Semaphore(concurrency)
+    while not stop.is_set():
+        # Fetch only when a job can start now: a fetched message sits "in
+        # progress" while it waits, and a restart hands it back.
+        await slots.acquire()
         try:
-            data = json.loads(msg.data.decode())
-            job_type = msg.subject.split(".", 1)[1]
-            handler = JOB_HANDLERS.get(job_type)
-            if not handler:
-                print(f"Unknown job type on subject {msg.subject}, dropping")
-                await msg.ack()
-                return
+            msgs = await sub.fetch(batch=1, timeout=5)
+        except nats.errors.TimeoutError:
+            slots.release()
+            continue
+        if not msgs:
+            slots.release()
+        for msg in msgs[:1]:
+            asyncio.create_task(_release_after(handle_message(msg), slots))
 
-            # The worker pre-fetches a batch and keeps every message "in
-            # progress" while they wait their turn, so a restart hands the
-            # whole batch back — including jobs that already finished. Re-running
-            # one repeats a paid LLM call and can overwrite newer results.
-            existing = await ProcessingJob.get(data["job_id"])
-            if existing and existing.status in (JobStatus.COMPLETED, JobStatus.FAILED):
-                print(f"Skipping redelivered {job_type} job {data['job_id']}: already {existing.status.value}")
-                await msg.ack()
-                return
 
-            contract_id = data.get("contract_id")
-            print(f"Processing {job_type} job {data['job_id']}" + (f" for contract {contract_id}" if contract_id else ""))
-            await handler(data["job_id"], contract_id)
-            await msg.ack()
-        except Exception as e:
-            # The job's own try/except already records failure onto the
-            # ProcessingJob doc for anything inside the handler. This outer
-            # catch is for failures in the plumbing itself (bad JSON, DB
-            # unreachable, etc.) — ack anyway rather than let JetStream
-            # redeliver an expensive LLM job indefinitely on a poison message.
-            print(f"Worker error handling message: {e}")
-            await msg.ack()
-        finally:
-            heartbeat.cancel()
+async def _release_after(job, semaphore: asyncio.Semaphore) -> None:
+    try:
+        await job
+    finally:
+        semaphore.release()
 
 
 async def main() -> None:
@@ -167,38 +212,16 @@ async def main() -> None:
     js = nc.jetstream()
     await ensure_stream(js)
 
-    # A durable consumer's config (ack_wait, max_deliver, ...) is fixed at
-    # creation time and NOT updated by a later pull_subscribe call with a
-    # different config= — so if one already exists (e.g. from before this
-    # tuning was added), drop it first to make sure the values below
-    # actually take effect rather than silently keeping stale settings.
-    try:
-        await js.delete_consumer(STREAM_NAME, CONSUMER_NAME)
-    except Exception:
-        pass
-
-    sub = await js.pull_subscribe(
-        f"{SUBJECT_PREFIX}.>",
-        durable=CONSUMER_NAME,
-        stream=STREAM_NAME,
-        config=ConsumerConfig(ack_wait=ACK_WAIT_SECONDS, max_deliver=MAX_DELIVER),
-    )
-    semaphore = asyncio.Semaphore(MAX_CONCURRENT_JOBS)
-
     stop = asyncio.Event()
     loop = asyncio.get_event_loop()
     for sig in (signal.SIGTERM, signal.SIGINT):
         loop.add_signal_handler(sig, stop.set)
 
     print("Worker started, waiting for jobs...")
-    while not stop.is_set():
-        try:
-            msgs = await sub.fetch(batch=MAX_CONCURRENT_JOBS, timeout=5)
-        except nats.errors.TimeoutError:
-            continue
-
-        for msg in msgs:
-            asyncio.create_task(handle_message(msg, semaphore))
+    await asyncio.gather(
+        _run_lane(js, CONSUMER_NAME, HEAVY_SUBJECTS, MAX_CONCURRENT_JOBS, stop),
+        _run_lane(js, EXTRACTION_CONSUMER_NAME, [EXTRACTION_SUBJECT], settings.EXTRACTION_CONCURRENCY, stop),
+    )
 
     await nc.close()
     await LawGraph.close()
