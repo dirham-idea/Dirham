@@ -27,7 +27,10 @@ chain_for_profile() {
     a6000) echo "hyperstack_A6000,massedcompute_A6000_base,massedcompute_A6000" ;;
     a100)  echo "hyperstack_A100_80G,massedcompute_A100_sxm4_80G,massedcompute_A100_sxm4_80G_DGX,denvr_A100_sxm4_80G" ;;
     h100)  echo "hyperstack_H100,massedcompute_H100" ;;
-    *) echo "unknown BREV_PROFILE '$1' (expected a6000|a100|h100)" >&2; exit 2 ;;
+    # Direct-cloud types: for orgs where the Shadeform-resold types above are
+    # listed by `brev search` but rejected by `brev create`.
+    l40s)  echo "l40s-48gb.1x,g6e.xlarge" ;;
+    *) echo "unknown BREV_PROFILE '$1' (expected a6000|a100|h100|l40s)" >&2; exit 2 ;;
   esac
 }
 
@@ -38,6 +41,7 @@ rate_for_profile() {
     a6000) echo "0.68" ;;
     a100)  echo "1.80" ;;
     h100)  echo "3.28" ;;
+    l40s)  echo "2.23" ;;
     *) echo "0" ;;
   esac
 }
