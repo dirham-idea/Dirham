@@ -99,7 +99,9 @@ def test_a_verified_violation_is_kept_and_becomes_a_cited_finding():
     assert (f.legal_verdict, f.severity, f.source) == ("void", "high", cc.AnalysisSource.LEGAL_REASONING_AGENT)
     assert f.title == "Void under the law: Données"
     assert f.law_references[0].article_id == "DZ-X-art-1" and f.affected_clauses[0].clause_id == "1"
-    assert f.proposed_text.startswith("Le Prestataire ne traite") and f.remediation_actions[0].action_type == "revise_clause"
+    assert f.proposed_text.startswith("Le Prestataire ne traite") and f.remediation_actions == []
+    without_fix = cc.ComplianceFinding(**lr._finding({**kept[0], "fix": None}, 2))
+    assert without_fix.remediation_actions[0].description == "Rewrite the clause to comply with article 1 of Loi X"
 
 
 # ---- running --------------------------------------------------------------------

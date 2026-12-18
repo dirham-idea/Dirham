@@ -200,7 +200,7 @@ def verify_verdicts(verdicts: List[Dict[str, Any]], batch: Batch, report: Reason
         answered.add(cid)
         report.verdicts[verdict] += 1
         if verdict in VIOLATIONS:
-            kept.append({**v, "clause_id": cid, "verdict": verdict, "clause": clauses[cid]})
+            kept.append({**v, "clause_id": cid, "verdict": verdict, "clause": clauses[cid], "article": articles[v["article_id"]]})
     report.unanswered += [cid for cid in clauses if cid not in answered]
     return kept
 
@@ -238,7 +238,11 @@ def _finding(v: Dict[str, Any], n: int) -> Dict[str, Any]:
         "description": v.get("explanation") or VERDICT_TITLES[verdict],
         "affected_clauses": [{"clause_id": str(clause.clause_id), "heading": clause.heading, "excerpt": clause.text[:200]}],
         "law_references": [{"article_id": v["article_id"], "quote": v["quote"]}],
-        "remediation_actions": [{"action_type": "revise_clause", "description": v["fix"], "priority": 1}] if v.get("fix") else [],
+        # With a proposed wording the card offers the rewrite itself.
+        "remediation_actions": [] if v.get("fix") else [{
+            "action_type": "revise_clause", "priority": 1,
+            "description": f"Rewrite the clause to comply with article {v['article'].number} of {v['article'].law_title or v['article'].law_id}",
+        }],
         "source": "legal_reasoning_agent",
         "legal_verdict": verdict,
         "proposed_text": v.get("fix"),
