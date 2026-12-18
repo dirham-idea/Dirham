@@ -66,7 +66,7 @@ async def test_extraction_runs_beside_a_busy_heavy_lane(monkeypatch):
 
     assert peak == {"heavy": 1, "extract": 2}
     assert js.consumers == {
-        worker.CONSUMER_NAME: ["jobs.compliance_check", "jobs.discover_policies"],
+        worker.CONSUMER_NAME: ["jobs.compliance_check", "jobs.discover_policies", "jobs.requirement_check"],
         worker.EXTRACTION_CONSUMER_NAME: [worker.EXTRACTION_SUBJECT],
     }
     # stale consumers (e.g. the old single `jobs.>` one) are dropped first

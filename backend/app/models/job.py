@@ -10,6 +10,8 @@ class JobType(str, Enum):
     EXTRACT_CLAUSES = "extract_clauses"
     COMPLIANCE_CHECK = "compliance_check"
     DISCOVER_POLICIES = "discover_policies"
+    # FR-REV-06: re-run the requirement check of a contract's latest round.
+    REQUIREMENT_CHECK = "requirement_check"
 
 
 class JobStatus(str, Enum):

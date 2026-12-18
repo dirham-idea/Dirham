@@ -34,6 +34,11 @@ class ReviewRound(Document):
     clause_changes: list[dict[str, Any]] = Field(default_factory=list)
     unrequested_changes: list[dict[str, Any]] = Field(default_factory=list)
     counts: dict[str, int] = Field(default_factory=dict)
+    # FR-REV-06 (#80): one result per owner requirement written for this
+    # round, and how the check went: `done`, `failed` (every result that
+    # needed the model is `not_checked`) or `none` (no requirements).
+    requirement_results: list[dict[str, Any]] = Field(default_factory=list)
+    requirement_check: dict[str, Any] = Field(default_factory=dict)
     computed_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
     class Settings:

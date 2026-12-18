@@ -11,11 +11,15 @@ from pydantic import BaseModel
 from app.deps.deps import get_current_user
 from app.deps.roles import require_contract_role
 from app.models.contract_analysis import ContractAnalysis
+from app.models.job import JobType, ProcessingJob
+from app.models.review_round import ReviewRound
 from app.models.documentUploaded import ContractDocument
 from app.models.organization import Role
 from app.models.owner_feedback import DecisionKind, FindingDecision, OwnerRequirement, RequirementBound
 from app.models.user import User
 from app.services.activity import log_activity
+from app.services.jetstream import publish_job
+from app.services.jobs import get_active_job_for_contract
 from app.services.owner_feedback import decision_error, requirement_error
 
 router = APIRouter(prefix="/contract", tags=["Review rounds"])
@@ -238,3 +242,22 @@ async def delete_requirement(
     await requirement.delete()
     await _log(contract, user, "requirement.deleted", {"requirement_id": requirement_id})
     return {"status": "deleted"}
+
+
+@router.post("/{contract_id}/rounds/latest/requirements/retry", status_code=202)
+async def retry_requirement_check(
+    contract_id: PydanticObjectId,
+    contract: ContractDocument = Depends(require_contract_role(Role.EDITOR)),
+):
+    """FR-REV-06: the Retry of a requirement check that failed, as a job."""
+    round_ = await ReviewRound.find(
+        ReviewRound.contract_id == str(contract_id), ReviewRound.status == "done"
+    ).sort("-computed_at").first_or_none()
+    if round_ is None:
+        raise HTTPException(status_code=404, detail="No review round to check")
+    if await get_active_job_for_contract(str(contract_id)):
+        raise HTTPException(status_code=409, detail="A job is already running for this contract")
+    job = ProcessingJob(contract_id=str(contract_id), job_type=JobType.REQUIREMENT_CHECK)
+    await job.insert()
+    await publish_job(JobType.REQUIREMENT_CHECK.value, str(job.id), str(contract_id))
+    return {"job_id": str(job.id)}
