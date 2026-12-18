@@ -17,6 +17,7 @@ from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 import asyncio
 
 from app.services.law_citations import validate_citations
+from app.services.policy_citation_verifier import PolicyEntry, entries_from_context, verify_policy_citations
 from app.services.legal_reasoning import run_checklist, run_legal_reasoning
 from app.services.compliance_score import SCORE_VERSION, count_severities, recommend, score_findings, summarize
 
@@ -75,6 +76,11 @@ class PolicyReference(BaseModel):
     policy_name: str
     requirement: str
     section: Optional[str] = None
+    # FR-COMP-08: the policy clause cited, as the prompt's [Policy: …] line
+    # gives it; checked by services/policy_citation_verifier. The title is
+    # set by code from the injected clause, never by the model.
+    policy_clause_id: Optional[str] = None
+    policy_clause_title: Optional[str] = None
 
 class LawReference(BaseModel):
     """A law article a finding relies on (FR-LAW-05). article_id must come
@@ -116,6 +122,10 @@ class ComplianceFinding(BaseModel):
     source: AnalysisSource
     # It cited law, and no citation survived the check (FR-LAW-06).
     uncited: bool = False
+    # FR-COMP-08: False when a policy-scoped check's finding cites neither a
+    # policy it was given nor law ("AI observation, not grounded in your
+    # selected policies"). None when not checked (no policy selected).
+    sourced: Optional[bool] = None
     # Legal reasoning / checklist (FR-LAW-14/15): void | reducible_by_judge |
     # missing_mandatory, and the clause rewritten to comply. The rewrite is
     # applied only through regenerate → diff → confirm (FR-AI-07).
@@ -190,14 +200,14 @@ def create_compliance_agent() -> Agent:
             "- title: short descriptive title",
             "- description: detailed explanation",
             "- affected_clauses: list of objects with clause_id (STRING not number), heading (optional), excerpt (optional, max 200 chars)",
-            "- policy_violations: list of violated policies with policy_name, requirement, section (optional)",
+            "- policy_violations: list of violated policies with policy_name, policy_clause_id, requirement, section (optional)",
             "- law_references: list of {article_id, quote} for law articles the finding relies on (empty if none)",
             "- remediation_actions: list of actions with action_type, description, priority (INTEGER 1-5, NOT string)",
             "- business_consequence: what could happen if not fixed",
             "- source: 'compliance_agent'",
             "",
             "If the prompt includes a 'Company Policies' block, each entry is prefixed like '[Policy: <name> | ...]' —",
-            "use that exact <name> as policy_name in policy_violations so findings trace back to the right saved policy.",
+            "use that exact <name> as policy_name, and the id after it as policy_clause_id, in policy_violations so findings trace back to the right saved policy clause.",
             "Each entry also says which contract clause(s) it was found for: compare it with those clauses.",
             "If the prompt includes an 'Applicable law' block, each entry starts with '[Law article_id=<id> | ...]'.",
             "That block is LAW, not company policy: cite it only in law_references, with that exact article_id and a quote copied word for word from its text. Never cite an article that is not in the block.",
@@ -227,14 +237,14 @@ def create_tariff_agent() -> Agent:
             "- title: short descriptive title",
             "- description: detailed explanation",
             "- affected_clauses: list of objects with clause_id (STRING not number), heading (optional), excerpt (optional, max 200 chars)",
-            "- policy_violations: list of violated policies with policy_name, requirement, section (optional)",
+            "- policy_violations: list of violated policies with policy_name, policy_clause_id, requirement, section (optional)",
             "- law_references: list of {article_id, quote} for law articles the finding relies on (empty if none)",
             "- remediation_actions: list of actions with action_type, description, priority (INTEGER 1-5, NOT string)",
             "- business_consequence: financial impact if not fixed",
             "- source: 'tariff_agent'",
             "",
             "If the prompt includes a 'Company Policies' block, each entry is prefixed like '[Policy: <name> | ...]' —",
-            "use that exact <name> as policy_name in policy_violations so findings trace back to the right saved policy.",
+            "use that exact <name> as policy_name, and the id after it as policy_clause_id, in policy_violations so findings trace back to the right saved policy clause.",
             "Each entry also says which contract clause(s) it was found for: compare it with those clauses.",
             "If the prompt includes an 'Applicable law' block, each entry starts with '[Law article_id=<id> | ...]'.",
             "That block is LAW, not company policy: cite it only in law_references, with that exact article_id and a quote copied word for word from its text. Never cite an article that is not in the block.",
@@ -465,13 +475,31 @@ def merge_policy_hits(per_clause: List[Any], max_clauses: int) -> List[Any]:
     return [(best[k], served[k]) for k in ranked]
 
 
-def format_policy_context(merged: List[Any], name_by_id: Dict[str, str]) -> str:
-    """One line per policy clause, saying which contract clauses it is for."""
-    return "\n".join(
-        f"[Policy: {name_by_id.get(clause.template_id, 'Unknown Policy')} | {clause.policy_type} - {clause.country}"
-        f" | for contract clause(s) {', '.join(served)}] {clause.title}: {clause.text}"
-        for clause, served in merged
-    )
+class PolicyContext(str):
+    """The policy block as the prompt text, carrying the policy clauses it
+    holds (`entries`) for the citation verifier (FR-COMP-08). A str, so every
+    caller that only needs the text keeps working."""
+
+    entries: List[PolicyEntry]
+
+    def __new__(cls, text: str, entries: List[PolicyEntry]):
+        obj = super().__new__(cls, text)
+        obj.entries = entries
+        return obj
+
+
+def format_policy_context(merged: List[Any], name_by_id: Dict[str, str]) -> PolicyContext:
+    """One line per policy clause, with its id and the contract clauses it
+    is for."""
+    lines, entries = [], []
+    for clause, served in merged:
+        name = name_by_id.get(clause.template_id, "Unknown Policy")
+        lines.append(
+            f"[Policy: {name} | {clause.clause_id} | {clause.policy_type} - {clause.country}"
+            f" | for contract clause(s) {', '.join(served)}] {clause.title}: {clause.text}"
+        )
+        entries.append(PolicyEntry(name=name, clause_id=str(clause.clause_id), title=clause.title))
+    return PolicyContext("\n".join(lines), entries)
 
 
 async def resolve_policy_context(
@@ -504,7 +532,7 @@ async def resolve_policy_context(
     per_clause = await asyncio.gather(*(search(c) for c in clauses if (c.text or "").strip()))
     merged = merge_policy_hits(per_clause, settings.POLICY_CONTEXT_MAX_CLAUSES)
     if not merged:
-        return ""
+        return PolicyContext("", [])
 
     # Resolve template_id -> the user-facing policy name (their saved/custom name),
     # so findings can cite the actual library entry instead of a generic label.
@@ -673,6 +701,14 @@ def check_compliance(
             if finding.policy_violations:
                 policy_citations_removed += len(finding.policy_violations)
                 finding.policy_violations = []
+    # FR-COMP-08: every policy citation names a policy (and clause) the check
+    # was given, and every affected clause exists, with a verbatim excerpt.
+    # Unsourced findings stay in the score: dropping them would raise it on
+    # the strength of a citation check, i.e. make the contract look safer
+    # because the model failed to ground what it saw (NFR-01).
+    citation_checks = verify_policy_citations(
+        findings_objects, entries_from_context(policy_context), clauses, policy_scoped=bool(policy_context)
+    )
 
     # FR-LAW-06: only citations of law the agents were given, quoted as it
     # is written, survive. Then the deterministic numeric-limit findings
@@ -751,6 +787,9 @@ def check_compliance(
         summary += " No company policy was selected, so the contract was not checked against your policies."
     if policy_citations_removed:
         summary += f" {policy_citations_removed} policy citation(s) were removed because no policy was given to the check."
+    if citation_checks.unsourced_findings:
+        summary += (f" {citation_checks.unsourced_findings} finding(s) are AI observations not grounded in the selected"
+                    " policies.")
 
     if law_skipped and not law_failed:
         # Not a failure (no law imported, or turned off), but the reader must
@@ -797,6 +836,7 @@ def check_compliance(
         policy_check={
             "selected": len(policy_ids or []),
             "citations_removed": policy_citations_removed,
+            "citation_checks": citation_checks.as_dict(),
         },
     )
 

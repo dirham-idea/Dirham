@@ -27,7 +27,8 @@ def test_merge_is_capped_best_first():
 
 def test_format_names_the_policy_and_the_contract_clauses():
     line = cc.format_policy_context([(_hit("p1", "a", 0.9, "Cap", "Liability capped at 50%"), ["24"])], {"p1": "Liability"})
-    assert line == "[Policy: Liability | Finance - DZ | for contract clause(s) 24] Cap: Liability capped at 50%"
+    assert line == "[Policy: Liability | a | Finance - DZ | for contract clause(s) 24] Cap: Liability capped at 50%"
+    assert [(e.name, e.clause_id, e.title) for e in line.entries] == [("Liability", "a", "Cap")]
 
 
 async def test_every_clause_is_searched_even_past_the_first_page(db, monkeypatch):
@@ -53,7 +54,7 @@ async def test_every_clause_is_searched_even_past_the_first_page(db, monkeypatch
     assert len(queries) == 24  # one per clause with text; the blank one is skipped
     assert all(t == [pid] and k == 3 for t, _, k in queries)
     assert ("Liability\nUnlimited liability." in [q for _, q, _ in queries])
-    assert context == "[Policy: Liability | Finance - DZ | for contract clause(s) 24] Cap: Liability capped at 50%"
+    assert context == "[Policy: Liability | cap | Finance - DZ | for contract clause(s) 24] Cap: Liability capped at 50%"
 
 
 async def test_nothing_found_is_an_empty_context(db, monkeypatch):
