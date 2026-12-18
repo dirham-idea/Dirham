@@ -25,7 +25,7 @@ const topNavItems = [
   },
   {
     icon: ChatCircleDotsIcon,
-    label: "Ai Chat",
+    label: "AI chat",
     to: "/ai-chat",
   },
   {
@@ -69,11 +69,13 @@ export function Navigation() {
   };
 
   return (
-    <aside className="flex flex-col gap-4 justify-between h-full">
+    // Phones: one bar pinned to the bottom of the screen. From md up: the
+    // two vertical islands on the left.
+    <aside className="fixed inset-x-3 bottom-3 z-40 flex items-center justify-between gap-2 rounded-full border bg-card px-5 py-3 shadow-island md:static md:h-full md:flex-col md:items-stretch md:gap-4 md:rounded-none md:border-0 md:bg-transparent md:p-0 md:shadow-none">
       {confirmDialog}
-      <nav className="rounded-full bg-card p-4 shadow-island border">
-        <ul className="flex flex-col gap-6 text-sm pb-6">
-          <li>
+      <nav aria-label="Main" className="md:rounded-full md:bg-card md:p-4 md:shadow-island md:border">
+        <ul className="flex items-center gap-5 text-sm md:flex-col md:gap-6 md:pb-6">
+          <li className="hidden md:block">
             <Link to="/">
               <img
                 src={logo}
@@ -88,20 +90,23 @@ export function Navigation() {
               icon={item.icon}
               label={item.label}
               to={item.to}
-              active={location.pathname === item.to}
+              active={location.pathname === item.to || location.pathname.startsWith(`${item.to}/`)}
             />
           ))}
           <li>
-            <Link to="/contracts/create">
-              <button className="rounded-full bg-primary text-primary-foreground hover:bg-primary/90 p-1 scale-115 cursor-pointer">
-                <PlusIcon className="size-4" weight="bold" />
-              </button>
+            <Link
+              to="/contracts/create"
+              title="New contract"
+              className="grid place-items-center rounded-full bg-primary text-primary-foreground hover:bg-primary/90 p-1 scale-115"
+            >
+              <PlusIcon className="size-4" weight="bold" />
+              <span className="sr-only">New contract</span>
             </Link>
           </li>
         </ul>
       </nav>
-      <nav className="rounded-full bg-card p-4 shadow-island border">
-        <ul className="flex flex-col gap-4 text-sm">
+      <nav aria-label="Account" className="md:rounded-full md:bg-card md:p-4 md:shadow-island md:border">
+        <ul className="flex items-center gap-5 text-sm md:flex-col md:gap-4">
           {bottomNavItems.map((item) => (
             <Fragment key={item.to}>
               <NavItem
@@ -110,7 +115,7 @@ export function Navigation() {
                 to={item.to}
                 active={location.pathname === item.to}
               />
-              <hr />
+              <hr className="hidden md:block w-full" />
             </Fragment>
           ))}
           <li className="flex justify-center">

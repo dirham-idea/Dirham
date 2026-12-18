@@ -19,7 +19,7 @@ export function Header() {
             {title.back}
           </Link>
         ) : (
-          <h1 className="text-xl font-title font-bold text-foreground mb-1">
+          <h1 className="text-xl font-title font-bold text-foreground mb-1 min-w-0 truncate" title={title.text}>
             {title.text}
           </h1>
         )}

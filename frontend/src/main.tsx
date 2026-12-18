@@ -32,12 +32,25 @@ declare module "@tanstack/react-router" {
 }
 
 const MIN_SPLASH_MS = 900;
+const SPLASH_SEEN_KEY = "derham:splash-seen";
+
+// The splash plays once per browser session, never on every reload or
+// deep link, and not at all for people who ask for reduced motion.
+function shouldShowSplash() {
+  try {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
+    return sessionStorage.getItem(SPLASH_SEEN_KEY) !== "1";
+  } catch {
+    return true;
+  }
+}
 
 function AppShell() {
-  const [showSplash, setShowSplash] = useState(true);
+  const [showSplash, setShowSplash] = useState(shouldShowSplash);
   const [appReady, setAppReady] = useState(false);
 
   useEffect(() => {
+    if (!showSplash) return;
     let cancelled = false;
     const minDisplay = new Promise((resolve) => setTimeout(resolve, MIN_SPLASH_MS));
 
@@ -48,6 +61,7 @@ function AppShell() {
     return () => {
       cancelled = true;
     };
+    // run once on mount: showSplash only flips to false after this effect
   }, []);
 
   return (
@@ -56,7 +70,14 @@ function AppShell() {
       {showSplash && (
         <SplashScreen
           ready={appReady}
-          onExitComplete={() => setShowSplash(false)}
+          onExitComplete={() => {
+            try {
+              sessionStorage.setItem(SPLASH_SEEN_KEY, "1");
+            } catch {
+              /* private mode: the splash simply plays again next load */
+            }
+            setShowSplash(false);
+          }}
         />
       )}
     </>
