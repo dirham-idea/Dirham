@@ -82,24 +82,21 @@ jobs:
     needs: [build-backend, build-frontend]
     steps:
       - uses: actions/checkout@v7
-      - name: Copy deploy files to VPS
-        uses: appleboy/scp-action@v1
-        with:
-          host: ${{ secrets.VPS_HOST }}
-          username: ${{ secrets.VPS_USER }}
-          key: ${{ secrets.VPS_SSH_KEY }}
-          source: "docker-compose.yml,docker-compose.prod.yml,docker-compose.deploy.yml,scripts/deploy.sh"
-          target: /root/derham
-          strip_components: 0
-      - name: Pull, restart, healthcheck
-        uses: appleboy/ssh-action@v1
-        with:
-          host: ${{ secrets.VPS_HOST }}
-          username: ${{ secrets.VPS_USER }}
-          key: ${{ secrets.VPS_SSH_KEY }}
-          script: |
-            cd /root/derham
-            # Images are private to the org: log in with this run's token.
-            echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-            chmod +x scripts/deploy.sh
-            ./scripts/deploy.sh "${{ inputs.image_tag || needs.build-backend.outputs.tag }}"
+      # One SSH connection for copy + deploy: the VPS firewall rate-limits
+      # port 22 (ufw LIMIT), so scp-action's burst of connections gets refused.
+      - name: Copy deploy files, pull, restart, healthcheck
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
+          TAG: ${{ inputs.image_tag || needs.build-backend.outputs.tag }}
+        run: |
+          install -m 600 /dev/null ~/deploy_key
+          printf '%s\n' "$VPS_SSH_KEY" > ~/deploy_key
+          tar cz docker-compose.yml docker-compose.prod.yml docker-compose.deploy.yml scripts/deploy.sh \
+            | ssh -i ~/deploy_key -o StrictHostKeyChecking=accept-new "$VPS_USER@$VPS_HOST" \
+              "mkdir -p ~/derham && tar xz -C ~/derham && cd ~/derham \
+               && echo '$GHCR_TOKEN' | docker login ghcr.io -u '$GHCR_USER' --password-stdin \
+               && chmod +x scripts/deploy.sh && ./scripts/deploy.sh '$TAG'"
