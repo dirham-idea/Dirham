@@ -166,3 +166,19 @@ async def test_search_journal_says_when_the_corpus_is_not_loaded(qdrant):
     qdrant(_Qdrant(collections=[settings.LAW_COLLECTION], count=10))
     result = await law_tools.search_journal(ME, "loi 25-11")
     assert result["texts"] == [] and "not loaded" in result["note"]
+
+
+def test_a_quote_matches_despite_stray_spaces_in_the_pdf_text():
+    s = law_tools.CitationSession()
+    s.record("get_law_article", {"article": {"article_id": "DZ-LOI-18-07-art-67",
+        "text_fr": "Est puni d’un emprisonnement d’un (1) an à cinq (5) ans et d’une amende de 500.000 DA à 1.000. 000 DA, quiconque", "text_ar": None}})
+    [c] = law_tools.verify_answer("[[DZ-LOI-18-07-art-67: « d'une amende de 500.000 DA à 1.000.000 DA, quiconque »]]", s)
+    assert c.verified
+
+
+def test_a_quote_that_drops_a_word_of_the_article_is_not_verified():
+    s = law_tools.CitationSession()
+    s.record("get_law_article", {"article": {"article_id": "DZ-LOI-18-07-art-7", "text_fr": None,
+        "text_ar": "لا يمكن القيام بمعالجة المعطيات ذات الطابع الشخصي إلا بالموافقة الصريحة للشخص المعني."}})
+    [c] = law_tools.verify_answer("[[DZ-LOI-18-07-art-7: إلا بالموافقة للشخص المعني]]", s)
+    assert not c.verified
