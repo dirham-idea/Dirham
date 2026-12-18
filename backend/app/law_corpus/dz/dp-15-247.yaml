@@ -599,7 +599,7 @@ relations:
 review:
   status: draft
   reviewed_by: null
-  notes: 'Split by machine from the JORADP extraction; check every article against the JO PDF before marking reviewed. Problems: fr: missing [28], duplicates []'
+  notes: 'Split by machine from the JORADP extraction; check every article against the JO PDF before marking reviewed. Problems: fr: missing [28], duplicates [] Arts 95 and 144 re-copied from the PDF text layer (list items were lost or interleaved).'
 articles:
 - number: 1
   text_fr: |-
@@ -1179,7 +1179,33 @@ articles:
   page_fr: 23
   refers_to: []
 - number: 95
-  text_fr: 'Tout marché public doit viser la législation et la réglementation en vigueur ainsi que le présent décret. Il doit, notamment, contenir les mentions suivantes :'
+  text_fr: |-
+    Tout marché public doit viser la législation et la réglementation en vigueur ainsi que le présent décret. Il doit, notamment, contenir les mentions suivantes :
+    — l’identification précise des parties contractantes ;
+    — l’identité et la qualité des personnes dûment habilitées à signer le marché ;
+    — l’objet du marché défini et décrit avec précision ;
+    — le montant décomposé et réparti en devises et en dinars algériens, selon le cas ;
+    — les conditions de règlement ;
+    — le délai d’exécution du marché ;
+    — la banque domiciliataire ;
+    — les conditions de résiliation du marché ;
+    — la date et le lieu de signature du marché. En outre, le marché public doit contenir les mentions complémentaires suivantes :
+    — le mode de passation du marché ;
+    — la référence aux cahiers des clauses administratives générales et aux cahiers des prescriptions techniques communes applicables aux marchés et qui en font partie intégrante ;
+    — les conditions d’intervention et d’agrément des sous-traitants, s’il y a lieu ;
+    — la clause d’actualisation et de révision des prix ;
+    — la clause de nantissement, lorsqu’elle est requise ;
+    — le taux des pénalités financières, les modalités de leur calcul et les conditions de leur application ou la spécification de leur exemption ;
+    — les modalités de mise en œuvre des cas de force majeure ;
+    — les conditions de mise en vigueur du marché ;
+    — l’indication pour les contrats d’assistance technique des profils des postes de travail, de la liste et du niveau de qualification des personnels étrangers ainsi que des taux de rémunération et autres avantages dont ils bénéficient ;
+    — les conditions de réception des marchés ;
+    — la loi applicable et la clause de règlement des litiges ;
+    — les clauses de secret et de confidentialité ;
+    — la clause d’assurances ;
+    — les clauses de travail garantissant le respect de la législation du travail ;
+    — les clauses relatives à la protection de l’environnement et du développement durable ;
+    — les clauses relatives à l’utilisation de la main d’œuvre locale, à l’insertion professionnelle des personnes exclues du marché du travail et des handicapés.
   page_fr: 23
   refers_to: []
 - number: 96
@@ -1432,16 +1458,15 @@ articles:
   refers_to: []
 - number: 144
   text_fr: |-
-    Le contrat de sous-traitance doit obligatoirement comporter les informations suivantes : — nom, prénom et nationalité de la personne qui engage l’entreprise de sous-traitance ; — siège et dénomination sous-traitance, le cas échéant ;
-    de
-    l’entreprise
-    de
-    — objet et montant des prestations sous-traitées ; — délai et planning de réalisation des prestations sous-traitées ainsi que les modalités d’application des pénalités financières, le cas échéant ; — nature des prix, modalités de paiement, d’actualisation et de révision des prix, le cas échéant ; — modalités de réception des prestations ; — présentation assurances ;
-    des
-    cautions,
-    responsabilités
-    et
-    — règlement des litiges. Section 7 Du nantissement
+    Le contrat de sous-traitance doit obligatoirement comporter les informations suivantes :
+    — nom, prénom et nationalité de la personne qui engage l’entreprise de sous-traitance ;
+    — siège et dénomination de l’entreprise de sous-traitance, le cas échéant ;
+    — objet et montant des prestations sous-traitées ;
+    — délai et planning de réalisation des prestations sous-traitées ainsi que les modalités d’application des pénalités financières, le cas échéant ;
+    — nature des prix, modalités de paiement, d’actualisation et de révision des prix, le cas échéant ;
+    — modalités de réception des prestations ;
+    — présentation des cautions, responsabilités et assurances ;
+    — règlement des litiges.
   page_fr: 30
   refers_to: []
 - number: 145
