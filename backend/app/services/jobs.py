@@ -10,6 +10,8 @@ from beanie.operators import In
 from app import exceptions
 from app.config import get_config
 from app.minio import DocumentBucket
+from app.models.contract_analysis import ContractAnalysis
+from app.services.versioning import attach_clauses_snapshot
 from app.models.documentUploaded import ContractStatus, StageStatus
 from app.models.job import JobStatus, JobType, ProcessingJob
 from app.repositories.contract import ContractRepository
@@ -265,6 +267,11 @@ async def run_extract_clauses_job(job_id: str, contract_id: str) -> None:
             update_fields["category"] = result.category.value
         await contract.update({"$set": update_fields})
         await _set_stage(contract, "extraction", StageStatus.DONE)
+        # FR-REV-02: the clauses of this version, kept for comparison with
+        # the next one. The contract's version is not bumped by extraction.
+        await attach_clauses_snapshot(
+            contract_id, contract.version, clauses_data, contract.created_by or "", content,
+        )
 
         await _mark(
             job,
@@ -385,6 +392,26 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
             }
         })
         await _set_stage(contract, "compliance", StageStatus.DONE, policy_ids=job.policy_ids)
+        # FR-REV-02: the same analysis, kept per version, so the next check
+        # (or the next version's) never erases it.
+        await ContractAnalysis(
+            contract_id=contract_id,
+            org_id=getattr(contract, "org_id", None),
+            version=contract.version,
+            job_id=str(job.id),
+            policy_ids=job.policy_ids or [],
+            findings=findings,
+            compliance_score=compliance_score,
+            compliance_score_version=result.metrics.score_version,
+            metrics=result.metrics.model_dump(),
+            executive_summary=result.executive_summary,
+            recommendation=result.recommendation,
+            required_actions=result.required_actions,
+            failed_checks=result.failed_checks,
+            law_check=result.law_check,
+            policy_check=result.policy_check,
+            facts=facts,
+        ).insert()
 
         org_id = getattr(contract, "org_id", None)
         await record_findings(org_id, contract_id, result.findings, law, LawGraph.driver)

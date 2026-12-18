@@ -21,6 +21,8 @@ from qdrant_client import AsyncQdrantClient
 
 from app.config import settings
 from app.minio import init_minio_client
+from app.models.contract_analysis import ContractAnalysis
+from app.models.contract_version import ContractVersion
 from app.models.activity import ActivityLog
 from app.models.documentUploaded import ContractDocument
 from app.models.integrations import Integration, IntegrationSyncLog
@@ -89,6 +91,10 @@ WORKER_DOCUMENT_MODELS = [
     Invite,
     Integration,
     IntegrationSyncLog,
+    # Extraction snapshots a version's clauses and compliance stores each
+    # analysis (FR-REV-02).
+    ContractVersion,
+    ContractAnalysis,
 ]
 
 

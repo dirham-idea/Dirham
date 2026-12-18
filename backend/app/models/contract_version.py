@@ -2,7 +2,18 @@ from datetime import datetime, timezone
 from typing import Any, Optional
 
 from beanie import Document
-from pydantic import Field
+from pydantic import BaseModel, Field
+
+
+class ClauseSnapshot(BaseModel):
+    """One clause as it stood at a version (FR-REV-02). `text_hash` is the
+    SHA-256 of the normalized text, so a whitespace, case or diacritics-only
+    change does not count as a changed clause between versions."""
+
+    clause_id: str
+    heading: Optional[str] = None
+    text: str
+    text_hash: str
 
 
 class ContractVersion(Document):
@@ -29,6 +40,10 @@ class ContractVersion(Document):
     file_name: Optional[str] = None
     previous_file_id: Optional[str] = None
     previous_file_name: Optional[str] = None
+    # FR-REV-02: the clauses as they stood at this version, once extraction
+    # has run on it. None on versions recorded before this existed, and on
+    # a content edit or upload until extraction runs again.
+    clauses_snapshot: Optional[list[ClauseSnapshot]] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
     class Settings:

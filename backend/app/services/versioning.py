@@ -2,7 +2,8 @@ import difflib
 import hashlib
 from typing import Any, Optional
 
-from app.models.contract_version import ContractVersion
+from app.models.contract_version import ClauseSnapshot, ContractVersion
+from app.services.rule_engine import normalize
 
 
 def compute_content_hash(content: Optional[str]) -> str:
@@ -100,3 +101,54 @@ def file_for_version(
     if ordered:
         return ordered[0].previous_file_id
     return current_file_id
+
+
+def clause_text_hash(text: Optional[str]) -> str:
+    """SHA-256 of a clause's normalized text (rule_engine.normalize, the one
+    the citation checks use): case, accents, Arabic diacritics, apostrophes
+    and whitespace do not make two clause texts differ."""
+    return hashlib.sha256(normalize(text or "").encode()).hexdigest()
+
+
+def clauses_snapshot(clauses: Optional[list[Any]]) -> list[ClauseSnapshot]:
+    """The snapshot of a contract's clauses (model objects or dicts)."""
+    out = []
+    for c in clauses or []:
+        get = c.get if isinstance(c, dict) else (lambda k, _c=c: getattr(_c, k, None))
+        text = get("text") or ""
+        out.append(ClauseSnapshot(
+            clause_id=str(get("clause_id")), heading=get("heading"), text=text, text_hash=clause_text_hash(text),
+        ))
+    return out
+
+
+async def attach_clauses_snapshot(
+    contract_id: str,
+    version: int,
+    clauses: Optional[list[Any]],
+    author_id: str,
+    content: Optional[str],
+) -> ContractVersion:
+    """Records the clauses extraction produced for `version` (FR-REV-02) on
+    that version's record. A version with no record yet (the first upload,
+    or a status change bumped the number) gets one, marked
+    `source="extraction"`, so every analysed version has a snapshot."""
+    snapshot = clauses_snapshot(clauses)
+    entry = await ContractVersion.find_one(
+        ContractVersion.contract_id == contract_id, ContractVersion.version == version
+    )
+    if entry:
+        entry.clauses_snapshot = snapshot
+        await entry.save()
+        return entry
+    entry = ContractVersion(
+        contract_id=contract_id,
+        version=version,
+        content_hash=compute_content_hash(content),
+        author_id=author_id,
+        changed_fields=[],
+        source="extraction",
+        clauses_snapshot=snapshot,
+    )
+    await entry.insert()
+    return entry
