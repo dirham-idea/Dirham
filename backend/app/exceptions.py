@@ -226,6 +226,10 @@ class WebSearchUnavailable(HTTPBaseException):
     code = status.HTTP_502_BAD_GATEWAY
     message = "Web search is unavailable right now"
 
+class SourceUnavailable(HTTPBaseException):
+    code = status.HTTP_502_BAD_GATEWAY
+    message = "The official source could not be fetched right now"
+
 # ==================== EXTRACTION ERRORS ====================
 class ExtractionFailed(HTTPBaseException):
     code = status.HTTP_502_BAD_GATEWAY
