@@ -6,7 +6,6 @@ import HowItWorks from "@/components/landing/HowItWorks";
 import UseCases from "@/components/landing/UseCases";
 import Rules from "@/components/landing/Rules";
 import AskTheLaw from "@/components/landing/AskTheLaw";
-import ForLawyers from "@/components/landing/ForLawyers";
 import Footer from "@/components/landing/Footer";
 import AboutSection from "@/components/ui/about-section";
 import { createFileRoute } from "@tanstack/react-router";
@@ -26,7 +25,6 @@ function App() {
       <UseCases />
       <SectionSeam />
       <AskTheLaw />
-      <ForLawyers />
       <SectionSeam />
       <Rules />
       <AboutSection />

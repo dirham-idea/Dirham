@@ -28,7 +28,7 @@ router = APIRouter(prefix="/drafting", tags=["Drafting"])
 
 
 def _template_or_404(template_id: str) -> ct.ContractTemplate:
-    t = ct.get_template(template_id)
+    t = ct.contract_templates().get(template_id)
     if not t:
         raise exceptions.NotFound(f"No template {template_id!r}.")
     return t
@@ -55,7 +55,7 @@ def _summary(t: ct.ContractTemplate) -> Dict[str, Any]:
 
 @router.get("/templates")
 async def list_templates():
-    return [_summary(t) for t in ct.load_templates().values()]
+    return [_summary(t) for t in ct.contract_templates().values()]
 
 
 @router.get("/templates/{template_id}")

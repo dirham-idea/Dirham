@@ -23,6 +23,8 @@ BREV_EMBED_HF_MODEL="__BREV_EMBED_HF_MODEL__"
 BREV_EMBED_HF_REVISION="__BREV_EMBED_HF_REVISION__"
 BREV_RERANK_HF_MODEL="__BREV_RERANK_HF_MODEL__"
 BREV_RERANK_HF_REVISION="__BREV_RERANK_HF_REVISION__"
+BREV_ASR_HF_MODEL="__BREV_ASR_HF_MODEL__"
+BREV_ASR_HF_REVISION="__BREV_ASR_HF_REVISION__"
 BREV_API_KEY="__BREV_API_KEY__"  # the Brev CLI's own key (NOT the vLLM key) — only used by the watchdog to self-delete
 
 # The startup script isn't guaranteed to run as root on every provider.
@@ -83,11 +85,29 @@ start_pooling bge-m3-sparse 8011 "$BREV_EMBED_HF_MODEL" "$BREV_EMBED_HF_REVISION
 start_pooling bge-reranker 8012 "$BREV_RERANK_HF_MODEL" "$BREV_RERANK_HF_REVISION" \
   --served-model-name bge-reranker-v2-m3
 
+# Whisper for Dirham Avocat's meeting recordings (OpenAI-compatible
+# /v1/audio/transcriptions), tunnelled to :8005. Not a pooling model, but it
+# is small and starts the same way: before the LLM, with a fixed share.
+# The vLLM image ships without its audio extras ("Please install
+# vllm[audio]"), so a thin image adds them, plus ffmpeg for the webm/m4a
+# files phones record.
+WHISPER_IMAGE="derham-whisper:${BREV_VLLM_IMAGE##*:}"
+printf 'FROM %s\nRUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/* && pip install --no-cache-dir soundfile librosa av\n' "$BREV_VLLM_IMAGE" \
+  | $SUDO docker build -q -t "$WHISPER_IMAGE" - >/dev/null
+$SUDO docker run -d --name whisper --gpus all --ipc=host --restart unless-stopped \
+  -p 8013:8000 \
+  --env-file "$KEY_FILE" \
+  -v "$CACHE_DIR:/root/.cache/huggingface" \
+  "$WHISPER_IMAGE" \
+  --model "$BREV_ASR_HF_MODEL" --revision "$BREV_ASR_HF_REVISION" \
+  --served-model-name whisper-large-v3-turbo \
+  --gpu-memory-utilization "$POOLING_GPU_SHARE"
+
 # Wait (bounded) until each pooling server answers /health, so its memory is
 # allocated before the LLM measures what's free. A pooling server that never
 # comes up must not keep the LLM from starting: chat/extraction still work,
 # and /health/llm reports the missing embedder.
-for port in 8010 8011 8012; do
+for port in 8010 8011 8012 8013; do
   for _ in $(seq 1 60); do
     curl -fsS -m 2 "http://localhost:$port/health" >/dev/null 2>&1 && break
     sleep 5

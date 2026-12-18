@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | Derham: AI-assisted contract lifecycle management (CLM) |
-| **Version** | 4.6 |
+| **Version** | 4.7 |
 | **Last updated** | 2026-12-18 |
 | **Source of truth** | This file defines **what** Derham must do. **Progress lives only in GitHub issues** (open = to do, closed = done). This PRD never tracks issue or implementation status. If an issue and this PRD disagree, this PRD wins until someone updates it. |
 | **Repo** | `wailbentafat/Contract-Lifecycle-Management` |
@@ -298,7 +298,7 @@ Design: [`docs/superpowers/specs/2026-12-18-legal-engine-design.md`](superpowers
 |  FR-LAW-16 | WHEN a contract's governing law is foreign but the contract is connected to a covered jurisdiction (a party established there, or performance there) THE SYSTEM SHALL still check the articles that the law pack marks as **overriding** (applicable whatever law the parties chose), report coverage as `partial`, and name the governing law that is not covered. The `overriding` flag SHALL be set by the pack's legal reviewer, never by the LLM. |
 |  FR-LAW-17 | The AI Chat (FR-AI-10) SHALL be one assistant for the caller's contracts and for the law: besides its contract and policy tools it SHALL answer general questions about the law of the jurisdiction from the FR-LAW-11 tools and the Journal Officiel corpus only, with the same citation check. It SHALL answer in the user's language, SHALL say "the law library does not cover this" rather than answer from memory, and SHALL state that its answers are decision support, not legal advice (N-3). There is no separate law chat. |
 |  FR-LAW-18 | WHEN a law citation is shown (chat sources, finding citations, the contract's Law tab) THE SYSTEM SHALL let the user open the real page of the Journal Officiel issue that published the cited wording: the backend fetches that issue's PDF from the official host only (`JO_PAGE_HOSTS`, https, no redirects), caches it, renders the page as an image and highlights the quoted words where the page's text layer contains them. WHEN the quote cannot be located (e.g. a scan without text) THE SYSTEM SHALL say so on the viewer, never highlight something else. An unreachable official host is an error with a link to the PDF, never a blank page. |
-|  FR-LAW-19 | THE SYSTEM SHALL provide a lawyer directory: a logged-in user who is a lawyer lists themself (name, bar, registration number, wilaya, law domains, languages, contact), edits, unpublishes or removes their listing; anyone logged in finds lawyers by law domain, wilaya, language or text. Bar membership SHALL be shown as self-declared until a Derham operator has checked it (`bar_verified`), and editing the bar or number clears that check. The assistant (FR-LAW-17) SHALL suggest only published listings of the question's law domain (the user's wilaya first) and SHALL say when none is listed; it never names a lawyer itself. No listing is seeded or scraped (N-7). |
+|  FR-LAW-19 | *Dropped (2026-12-18): no lawyer directory. Dirham Avocat, the lawyer's own phone app, replaces it.* |
 
 ### 8.15 On-premise deployment — `FR-DEP`
 
@@ -511,6 +511,7 @@ These are measured after launch; they are not release gates.
 
 | Date | Version | Change |
 |---|---|---|
+| 2026-12-18 | 4.7 | Dropped FR-LAW-19 (lawyer directory and the law assistant's lawyer suggestions). |
 | 2026-12-18 | 4.6 | One assistant: the law assistant and the contract chat are merged (FR-LAW-17 reworded, FR-LAW-19 follows). Two chats on the same engine made people pick one for no benefit, and a contract question often turns into a law question. |
 | 2026-12-18 | 4.5 | Law assistant and lawyers. New FR-LAW-17 ("Ask the law": a law-only assistant separate from the contract chat), FR-LAW-18 (open the real Journal Officiel page of a citation, quote highlighted) and FR-LAW-19 (self-listed lawyer directory, suggested by the law assistant per law domain). |
 | 2026-12-18 | 4.4 | Review rounds. New goal G-9 and glossary terms *Owner* and *Review round*. New §8.21 FR-REV-01..08: new version uploaded into the same contract, per-version clause and analysis snapshots, deterministic finding reconciliation across versions (`carried/resolved/persisting/regression/new/needs_review`, clauses matched by text similarity), unrequested changes, owner decisions on findings (never sent to the agent, never hiding its verdict), owner requirements checked with code-verified quotes, round report, approval per version. FR-COL-06 now decides once per version; FR-COMP-06 keeps the previous analysis on a new version. `ContractVersion` snapshots and new entities, two failure states. |

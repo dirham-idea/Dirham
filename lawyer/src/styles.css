@@ -1,0 +1,55 @@
+@import "tailwindcss";
+
+/* Dirham Avocat: calm and formal. Paper and ink, one gold accent.
+   Contrast: ink on paper 15.9:1, ink-soft on paper 5.6:1, paper on ink 15.9:1. */
+@theme {
+  --color-paper: #f5f2ea;
+  --color-sheet: #fffdf8;
+  --color-ink: #15181e;
+  --color-ink-soft: #5b5f68;
+  --color-line: #e3ddd0;
+  --color-gold: #8a6a2c;       /* text-safe gold, 5.1:1 on paper */
+  --color-gold-bright: #c9a25a;
+  --color-danger: #a1271b;
+
+  /* highlight kinds: tint + text, each AA on its tint */
+  --color-k-party-bg: #e6ecf7;   --color-k-party: #234a8c;
+  --color-k-date-bg: #f6ead2;    --color-k-date: #7a4f05;
+  --color-k-amount-bg: #e3f0e4;  --color-k-amount: #1f5d2c;
+  --color-k-claim-bg: #f6e1dc;   --color-k-claim: #8a2b17;
+  --color-k-place-bg: #ecebe6;   --color-k-place: #45464b;
+  --color-k-ref-bg: #ece6f3;     --color-k-ref: #553a7a;
+
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-serif: "Newsreader", Georgia, serif;
+  --font-arabic: "Noto Naskh Arabic", "Geeza Pro", serif;
+}
+
+html {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  -webkit-tap-highlight-color: transparent;
+  text-size-adjust: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  min-height: 100dvh;
+  overscroll-behavior-y: none;
+}
+
+[dir="rtl"], :lang(ar) {
+  font-family: var(--font-arabic);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-gold-bright);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

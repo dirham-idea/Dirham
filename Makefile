@@ -11,7 +11,7 @@ s ?=
         dev up up-ollama stop down restart build logs ps shell seed seed-demo unseed-demo \
         backfill-stage-state policies-reindex jo-ingest jo-check law-import law-check \
         prod prod-down prod-logs \
-        check check-backend check-frontend lint format test \
+        check check-backend check-frontend check-lawyer lint format test \
         clean nuke setup-llm check-llm \
         brev-env brev-use brev-up brev-tunnel brev-status brev-smoke brev-logs brev-down \
         hermes-env hermes-up hermes-status hermes-logs hermes-down
@@ -129,6 +129,9 @@ check-backend: ## CI checks for the backend only
 
 check-frontend: ## CI checks for the frontend only
 	@./scripts/check.sh frontend
+
+check-lawyer: ## CI checks for the lawyer app (Dirham Avocat) only
+	@./scripts/check.sh lawyer
 
 lint: ## Full ruff lint on the backend (informational, broader than CI)
 	cd backend && uvx ruff check app scripts

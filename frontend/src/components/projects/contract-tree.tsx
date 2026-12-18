@@ -4,7 +4,9 @@ import { CaretDownIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import type { ProjectContractRole, ProjectContractRow } from "@/actions/projects";
 import { cn } from "@/lib/utils";
 
-const groups: { role: ProjectContractRole; label: string }[] = [
+const groups: { role: ProjectContractRole; label: string; onlyIfAny?: boolean }[] = [
+  // Dirham Lawyer: the documents pre-filled when a case was opened.
+  { role: "case_document", label: "Documents du dossier", onlyIfAny: true },
   { role: "public", label: "Marché public" },
   { role: "subcontract", label: "Sous-traitances" },
   { role: "cdd", label: "Contrats de travail (CDD)" },
@@ -22,7 +24,12 @@ export function ContractRowLink({ row }: { row: ProjectContractRow }) {
         <p className="truncate font-medium">{row.name}</p>
         {row.top_finding && <p className="truncate text-xs text-red-600">{row.top_finding}</p>}
       </div>
-      {row.open_findings > 0 ? (
+      {row.compliance_score === null ? (
+        // Never checked (e.g. a pre-filled draft): no verdict to show.
+        <span className="shrink-0 rounded-full bg-gray-500/10 text-gray-700 px-2 py-0.5 text-xs font-medium">
+          Non vérifié
+        </span>
+      ) : row.open_findings > 0 ? (
         <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-red-500/10 text-red-600 px-2 py-0.5 text-xs font-medium">
           <WarningCircleIcon className="size-3.5" weight="bold" /> À corriger
         </span>
@@ -38,7 +45,9 @@ export function ContractRowLink({ row }: { row: ProjectContractRow }) {
 // Every contract the public contract spawned, grouped, each one a link
 // into its L1 analysis.
 export function ContractTree({ contracts }: { contracts: ProjectContractRow[] }) {
-  const [open, setOpen] = useState<ProjectContractRole | null>("cdd");
+  const [open, setOpen] = useState<ProjectContractRole | null>(() =>
+    contracts.some((c) => c.role === "case_document") ? "case_document" : "cdd",
+  );
 
   return (
     <section className="border rounded-xl shadow-island bg-card overflow-hidden">
@@ -51,6 +60,7 @@ export function ContractTree({ contracts }: { contracts: ProjectContractRow[] })
       <ul className="divide-y">
         {groups.map((g) => {
           const rows = contracts.filter((c) => c.role === g.role);
+          if (g.onlyIfAny && rows.length === 0) return null;
           const flagged = rows.filter((r) => r.open_findings > 0).length;
           const isOpen = open === g.role;
           return (

@@ -41,8 +41,6 @@ export function useChatSession(welcome: Message, contractId?: string) {
           updateAssistant({ toolCalls: [...toolCalls] });
         } else if (event.type === "citations") {
           updateAssistant({ citations: event.citations ?? [] });
-        } else if (event.type === "lawyers") {
-          updateAssistant({ lawyers: event.lawyers ?? [] });
         } else if (event.type === "token" && event.text) {
           rawContent += event.text;
           const { text: displayText, richBlock } = parseRichBlock(rawContent);

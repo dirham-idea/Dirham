@@ -10,7 +10,7 @@ export interface ProjectSummary {
   contract_amount: number;
 }
 
-export type ProjectContractRole = "public" | "subcontract" | "cdd" | "order";
+export type ProjectContractRole = "public" | "subcontract" | "cdd" | "order" | "case_document";
 
 export interface ProjectContractRow {
   id: string;

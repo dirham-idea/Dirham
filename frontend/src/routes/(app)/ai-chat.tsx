@@ -1,6 +1,5 @@
 import { useHeader } from "@/stores/header";
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { BriefcaseIcon } from "@phosphor-icons/react";
+import { createFileRoute } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { MessageList } from "@/components/ai-chat/message-list";
 import { SuggestedQuestions } from "@/components/ai-chat/suggested-questions";
@@ -54,10 +53,6 @@ function RouteComponent() {
             onChange={(id) => navigate({ search: { contract: id } })}
           />
         </div>
-        <Link to="/lawyers" className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline">
-          <BriefcaseIcon className="size-4" aria-hidden />
-          Find a lawyer
-        </Link>
       </div>
 
       <MessageList messages={messages} />

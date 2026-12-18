@@ -13,6 +13,8 @@ class ContractRole(str, Enum):
     SUBCONTRACT = "subcontract"
     CDD = "cdd"
     ORDER = "order"
+    # Dirham Lawyer: a document pre-filled when a legal case was opened.
+    CASE_DOCUMENT = "case_document"
 
 
 class ObligationKind(str, Enum):

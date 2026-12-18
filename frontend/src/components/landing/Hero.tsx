@@ -18,7 +18,6 @@ const HIGHLIGHT = { left: "51%", top: "17.9%", width: "41.6%", height: "4.2%" };
 const SERVICES = [
   { n: "I.", title: "Contract review", text: "clause by clause", href: "#how-it-works" },
   { n: "II.", title: "Ask the law", text: "in Arabic, French or English", href: "#ask-the-law" },
-  { n: "III.", title: "Lawyers", text: "by area of law and wilaya", href: "#lawyers" },
 ];
 
 function Hero() {

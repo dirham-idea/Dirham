@@ -18,7 +18,6 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as appSettingsRouteImport } from './routes/(app)/settings'
 import { Route as appProfileRouteImport } from './routes/(app)/profile'
 import { Route as appPoliciesRouteImport } from './routes/(app)/policies'
-import { Route as appLawyersRouteImport } from './routes/(app)/lawyers'
 import { Route as appLawAssistantRouteImport } from './routes/(app)/law-assistant'
 import { Route as appDashboardRouteImport } from './routes/(app)/dashboard'
 import { Route as appAiChatRouteImport } from './routes/(app)/ai-chat'
@@ -73,11 +72,6 @@ const appProfileRoute = appProfileRouteImport.update({
 const appPoliciesRoute = appPoliciesRouteImport.update({
   id: '/policies',
   path: '/policies',
-  getParentRoute: () => appRouteRoute,
-} as any)
-const appLawyersRoute = appLawyersRouteImport.update({
-  id: '/lawyers',
-  path: '/lawyers',
   getParentRoute: () => appRouteRoute,
 } as any)
 const appLawAssistantRoute = appLawAssistantRouteImport.update({
@@ -146,7 +140,6 @@ export interface FileRoutesByFullPath {
   '/ai-chat': typeof appAiChatRoute
   '/dashboard': typeof appDashboardRoute
   '/law-assistant': typeof appLawAssistantRoute
-  '/lawyers': typeof appLawyersRoute
   '/policies': typeof appPoliciesRoute
   '/profile': typeof appProfileRoute
   '/settings': typeof appSettingsRoute
@@ -168,7 +161,6 @@ export interface FileRoutesByTo {
   '/ai-chat': typeof appAiChatRoute
   '/dashboard': typeof appDashboardRoute
   '/law-assistant': typeof appLawAssistantRoute
-  '/lawyers': typeof appLawyersRoute
   '/policies': typeof appPoliciesRoute
   '/profile': typeof appProfileRoute
   '/settings': typeof appSettingsRoute
@@ -192,7 +184,6 @@ export interface FileRoutesById {
   '/(app)/ai-chat': typeof appAiChatRoute
   '/(app)/dashboard': typeof appDashboardRoute
   '/(app)/law-assistant': typeof appLawAssistantRoute
-  '/(app)/lawyers': typeof appLawyersRoute
   '/(app)/policies': typeof appPoliciesRoute
   '/(app)/profile': typeof appProfileRoute
   '/(app)/settings': typeof appSettingsRoute
@@ -216,7 +207,6 @@ export interface FileRouteTypes {
     | '/ai-chat'
     | '/dashboard'
     | '/law-assistant'
-    | '/lawyers'
     | '/policies'
     | '/profile'
     | '/settings'
@@ -238,7 +228,6 @@ export interface FileRouteTypes {
     | '/ai-chat'
     | '/dashboard'
     | '/law-assistant'
-    | '/lawyers'
     | '/policies'
     | '/profile'
     | '/settings'
@@ -261,7 +250,6 @@ export interface FileRouteTypes {
     | '/(app)/ai-chat'
     | '/(app)/dashboard'
     | '/(app)/law-assistant'
-    | '/(app)/lawyers'
     | '/(app)/policies'
     | '/(app)/profile'
     | '/(app)/settings'
@@ -349,13 +337,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof appPoliciesRouteImport
       parentRoute: typeof appRouteRoute
     }
-    '/(app)/lawyers': {
-      id: '/(app)/lawyers'
-      path: '/lawyers'
-      fullPath: '/lawyers'
-      preLoaderRoute: typeof appLawyersRouteImport
-      parentRoute: typeof appRouteRoute
-    }
     '/(app)/law-assistant': {
       id: '/(app)/law-assistant'
       path: '/law-assistant'
@@ -440,7 +421,6 @@ interface appRouteRouteChildren {
   appAiChatRoute: typeof appAiChatRoute
   appDashboardRoute: typeof appDashboardRoute
   appLawAssistantRoute: typeof appLawAssistantRoute
-  appLawyersRoute: typeof appLawyersRoute
   appPoliciesRoute: typeof appPoliciesRoute
   appProfileRoute: typeof appProfileRoute
   appSettingsRoute: typeof appSettingsRoute
@@ -458,7 +438,6 @@ const appRouteRouteChildren: appRouteRouteChildren = {
   appAiChatRoute: appAiChatRoute,
   appDashboardRoute: appDashboardRoute,
   appLawAssistantRoute: appLawAssistantRoute,
-  appLawyersRoute: appLawyersRoute,
   appPoliciesRoute: appPoliciesRoute,
   appProfileRoute: appProfileRoute,
   appSettingsRoute: appSettingsRoute,

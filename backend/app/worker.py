@@ -31,6 +31,7 @@ from app.models.activity import ActivityLog
 from app.models.documentUploaded import ContractDocument
 from app.models.integrations import Integration, IntegrationSyncLog
 from app.models.job import JobStatus, ProcessingJob
+from app.models.legal_case import LegalCase
 from app.models.notification import Notification, NotificationPreferences
 from app.models.organization import Invite, Membership, Organization
 from app.models.policy import Template
@@ -42,6 +43,7 @@ from app.services.jetstream import STREAM_NAME, SUBJECT_PREFIX, ensure_stream
 from app.services.jobs import (
     run_compliance_check_job,
     run_discover_policies_job,
+    run_analyze_intake_job,
     run_requirement_check_job,
     run_law_domain_job,
     run_extract_clauses_job,
@@ -65,7 +67,10 @@ HEAVY_SUBJECTS = [
     f"{SUBJECT_PREFIX}.requirement_check",
     f"{SUBJECT_PREFIX}.law_domain",
 ]
-EXTRACTION_SUBJECT = f"{SUBJECT_PREFIX}.extract_clauses"
+# Reading a short intake note is one call: light lane, so a lawyer in a
+# meeting never waits behind a compliance check.
+EXTRACTION_SUBJECTS = [f"{SUBJECT_PREFIX}.extract_clauses", f"{SUBJECT_PREFIX}.analyze_intake"]
+EXTRACTION_SUBJECT = EXTRACTION_SUBJECTS[0]
 
 # JetStream's default ack-wait (30s) is far shorter than these jobs take —
 # it was redelivering (and re-running from scratch) still-in-progress
@@ -85,6 +90,7 @@ JOB_HANDLERS = {
     "compliance_check": run_compliance_check_job,
     "discover_policies": run_discover_policies_job,
     "requirement_check": run_requirement_check_job,
+    "analyze_intake": run_analyze_intake_job,
     "law_domain": run_law_domain_job,
 }
 
@@ -116,6 +122,8 @@ WORKER_DOCUMENT_MODELS = [
     # The round carries owner decisions and reads requirements (FR-REV-05/06).
     FindingDecision,
     OwnerRequirement,
+    # Dirham Lawyer: the intake job reads and writes the case.
+    LegalCase,
 ]
 
 
@@ -271,7 +279,7 @@ async def main() -> None:
     print("Worker started, waiting for jobs...")
     await asyncio.gather(
         _run_lane(js, CONSUMER_NAME, HEAVY_SUBJECTS, compliance_job_concurrency(), stop),
-        _run_lane(js, EXTRACTION_CONSUMER_NAME, [EXTRACTION_SUBJECT], settings.EXTRACTION_CONCURRENCY, stop),
+        _run_lane(js, EXTRACTION_CONSUMER_NAME, EXTRACTION_SUBJECTS, settings.EXTRACTION_CONCURRENCY, stop),
     )
 
     await nc.close()
