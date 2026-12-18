@@ -74,5 +74,5 @@ async def test_extraction_runs_beside_a_busy_heavy_lane(monkeypatch):
 
 
 def test_every_job_type_has_a_lane():
-    lanes = set(worker.HEAVY_SUBJECTS) | {worker.EXTRACTION_SUBJECT}
+    lanes = set(worker.HEAVY_SUBJECTS) | set(worker.EXTRACTION_SUBJECTS)
     assert {f"jobs.{t}" for t in worker.JOB_HANDLERS} == lanes

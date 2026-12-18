@@ -12,6 +12,8 @@ class JobType(str, Enum):
     DISCOVER_POLICIES = "discover_policies"
     # FR-REV-06: re-run the requirement check of a contract's latest round.
     REQUIREMENT_CHECK = "requirement_check"
+    # Dirham Lawyer: read a case's intake note (params.case_id).
+    ANALYZE_INTAKE = "analyze_intake"
 
 
 class JobStatus(str, Enum):

@@ -621,3 +621,45 @@ async def run_discover_policies_job(job_id: str, contract_id: Optional[str] = No
         # else is the best we have.
         message = getattr(e, "message", None) or str(e)
         await _mark(job, status=JobStatus.FAILED, error=f"Policy discovery failed: {message}")
+
+
+async def run_analyze_intake_job(job_id: str, contract_id: Optional[str] = None) -> None:
+    """Dirham Lawyer: reads a case's intake note into highlights and facts.
+    The note is read on this loop first; only plain text goes to the thread.
+    A failure is written on the case (analysis.status=failed), never an empty
+    reading that would look like "nothing important was said" (NFR-01)."""
+    from app.models.legal_case import AnalysisStatus, LegalCase
+    from app.services.legal_cases import apply_reading, read_intake
+
+    job = await ProcessingJob.get(PydanticObjectId(job_id))
+    if not job:
+        return
+    case_id = (job.params or {}).get("case_id")
+    case = await LegalCase.get(PydanticObjectId(case_id)) if case_id else None
+    if not case:
+        await _mark(job, status=JobStatus.FAILED, error="Case not found")
+        return
+    text = case.intake_text
+    try:
+        await _mark(job, status=JobStatus.RUNNING, progress=20, stage_message="Reading the meeting notes")
+        reading = await asyncio.wait_for(asyncio.to_thread(read_intake, text), timeout=llm_call_timeout() + 30)
+        case = await LegalCase.get(case.id)
+        if case.intake_text != text:
+            # Edited while it was read: offsets would point at the wrong words.
+            raise exceptions.CaseConflict("The notes changed during the analysis; run it again.")
+        apply_reading(case, reading)
+        case.analysis.status = AnalysisStatus.DONE
+        case.analysis.error = None
+        case.analysis.updated_at = case.updated_at = datetime.now(timezone.utc)
+        await case.save()
+        await _mark(job, status=JobStatus.COMPLETED, progress=100, stage_message="Done",
+                    result={"highlights": len(case.highlights), "dropped": case.analysis.dropped})
+    except Exception as e:
+        message = getattr(e, "message", None) or str(e) or type(e).__name__
+        fresh = await LegalCase.get(case.id)
+        if fresh and fresh.analysis.job_id == job_id:
+            fresh.analysis.status = AnalysisStatus.FAILED
+            fresh.analysis.error = message
+            fresh.analysis.updated_at = datetime.now(timezone.utc)
+            await fresh.save()
+        await _mark(job, status=JobStatus.FAILED, error=f"Intake analysis failed: {message}")

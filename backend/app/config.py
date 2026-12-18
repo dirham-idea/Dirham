@@ -253,6 +253,9 @@ class Settings(BaseSettings):
     # Brev was faster than "low" (17 s vs 26 s on an Arabic CDD) and kept the
     # values in the contract's language ("low" translated them to English).
     LLM_REASONING_FACTS: str = "off"
+    # Dirham Lawyer intake (first meeting notes -> highlights + facts): a
+    # reading task with quotes checked in code, like facts.
+    LLM_REASONING_INTAKE: str = "off"
     # Legal reasoning + mandatory-elements checklist (FR-LAW-14/15, #10):
     # real legal judgment over the retrieved articles. On the same contract
     # low gave the same verdicts as medium (1 void, 7 ok) in 32 s vs 49 s.

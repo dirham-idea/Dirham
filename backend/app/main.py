@@ -58,6 +58,8 @@ from app.api.health import router as health_router
 from app.api.chat import router as chat_router
 from app.api.lawyers import router as lawyers_router
 from app.models.lawyer import LawyerProfile
+from app.api.legal_cases import router as legal_cases_router
+from app.models.legal_case import LegalCase
 from app.api.projects import router as projects_router
 from app.models.project import Project
 from app.services.mcp_bridge import mcp as mcp_bridge
@@ -70,7 +72,7 @@ mongo_db = mongo_client[settings.MONGO_DB]
 
 
 async def init_mongo():
-    await init_beanie(database=mongo_db, document_models=[ Notification,NotificationPreferences,Template,ContractDocument,User,ProcessingJob,Organization,Membership,Invite,ActivityLog,ContractVersion,ContractAnalysis,ReviewRound,FindingDecision,OwnerRequirement,Comment,Approval,ContractPresence,UserSettings,OrgSettings,Integration,IntegrationSyncLog,Project,LawyerProfile])
+    await init_beanie(database=mongo_db, document_models=[ Notification,NotificationPreferences,Template,ContractDocument,User,ProcessingJob,Organization,Membership,Invite,ActivityLog,ContractVersion,ContractAnalysis,ReviewRound,FindingDecision,OwnerRequirement,Comment,Approval,ContractPresence,UserSettings,OrgSettings,Integration,IntegrationSyncLog,Project,LawyerProfile,LegalCase])
 
 async def init_qdrant():
     client =AsyncQdrantClient(url=settings.QDRANT_URL, port=6333)
@@ -209,6 +211,7 @@ app.include_router(law_router, dependencies=[Depends(get_current_user)])
 app.include_router(drafting_router, dependencies=[Depends(get_current_user)])
 app.include_router(chat_router, dependencies=[Depends(get_current_user)])
 app.include_router(lawyers_router, dependencies=[Depends(get_current_user)])
+app.include_router(legal_cases_router, dependencies=[Depends(get_current_user)])
 app.include_router(projects_router, dependencies=[Depends(get_current_user)])
 # app.include_router(coupons_router)
 # app.include_router(brands_router)
