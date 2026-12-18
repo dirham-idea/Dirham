@@ -104,9 +104,32 @@ class DataFacts(BaseModel):
     security_measures: Fact[bool]
 
 
+class PartyCountry(BaseModel):
+    name: str
+    country: Optional[str] = Field(default=None, description="Where the party is established: ISO 3166-1 alpha-2 code (DZ, DE, FR) or EU")
+
+
+class Forum(BaseModel):
+    type: Literal["court", "arbitration"]
+    seat: Optional[str] = Field(default=None, description="The court or arbitration seat, as written (city or institution)")
+    country: Optional[str] = Field(default=None, description="Country of the seat: ISO 3166-1 alpha-2 code")
+
+
+class JurisdictionFacts(BaseModel):
+    """FR-COMP-09: which laws a contract touches. Read by the extraction
+    job, not by the compliance check's fact extraction (not in any domain's
+    facts_schema)."""
+
+    governing_law: Fact[str] = Field(description="Country whose law governs the contract: ISO 3166-1 alpha-2 code (DZ, FR) or EU")
+    parties: Fact[List[PartyCountry]] = Field(description="Each party and the country it is established in")
+    place_of_performance: Fact[str] = Field(description="Country where the contract is performed: ISO 3166-1 alpha-2 code")
+    forum: Fact[Forum] = Field(description="Court or arbitration that hears disputes, with its seat")
+
+
 FACT_SCHEMAS: Dict[str, Type[BaseModel]] = {
     "CommonFacts": CommonFacts,
     "EmploymentFacts": EmploymentFacts,
     "CommercialFacts": CommercialFacts,
     "DataFacts": DataFacts,
+    "JurisdictionFacts": JurisdictionFacts,
 }

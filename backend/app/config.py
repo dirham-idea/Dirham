@@ -253,6 +253,9 @@ class Settings(BaseSettings):
     # Requirement check (FR-REV-06, #80): did the new version do what the
     # owner asked. Short structured answers, quotes verified in code.
     LLM_REASONING_REQUIREMENTS: str = "low"
+    # Contract jurisdictions (FR-COMP-09, #18): governing law, parties' countries,
+    # place of performance and forum, read in the extraction job on the fast model.
+    LLM_REASONING_JURISDICTION: str = "off"
     # Clause + article text per reasoning call; a clause always fits alone.
     LEGAL_REASONING_BATCH_CHARS: int = 8000
     # Reasoning/checklist calls in flight at once. 0 = LLM_PARALLEL_CALLS

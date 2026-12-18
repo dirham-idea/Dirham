@@ -8,7 +8,7 @@ from beanie import PydanticObjectId
 from beanie.operators import In
 
 from app import exceptions
-from app.config import get_config
+from app.config import get_config, settings
 from app.minio import DocumentBucket
 from app.logger import logger
 from app.models.contract_analysis import ContractAnalysis
@@ -16,7 +16,8 @@ from app.models.review_round import ReviewRound
 from app.services.owner_feedback import apply_requirement_check
 from app.services.round_reconciliation import fingerprint
 from app.services.versioning import attach_clauses_snapshot, clauses_snapshot, record_review_round
-from app.models.documentUploaded import ContractStatus, StageStatus
+from app.models.documentUploaded import ContractDocument, ContractStatus, StageStatus
+from app.services.jurisdictions import coverage_gaps, merge_extracted, verify_codes
 from app.models.job import JobStatus, JobType, ProcessingJob
 from app.repositories.contract import ContractRepository
 from app.services.activity import log_activity
@@ -275,6 +276,12 @@ async def run_extract_clauses_job(job_id: str, contract_id: str) -> None:
             update_fields["category"] = result.category.value
         await contract.update({"$set": update_fields})
         await _set_stage(contract, "extraction", StageStatus.DONE)
+        # FR-COMP-09: which laws the contract touches, right after its
+        # clauses. A failure is recorded, never an all-absent record, and
+        # does not fail the extraction: the clauses are good.
+        await _mark(job, progress=90, stage_message="Reading jurisdictions")
+        jurisdictions = await _contract_jurisdictions(contract, clauses_data)
+        await contract.update({"$set": {"jurisdictions": jurisdictions}})
         # FR-REV-02: the clauses of this version, kept for comparison with
         # the next one. The contract's version is not bumped by extraction.
         await attach_clauses_snapshot(
@@ -293,6 +300,48 @@ async def run_extract_clauses_job(job_id: str, contract_id: str) -> None:
         await _set_stage(contract, "extraction", StageStatus.FAILED, error=str(e))
         await _mark(job, status=JobStatus.FAILED, error=f"Extraction failed: {e}")
         await _notify_creator(contract, f'Extraction failed for "{contract.file_name}"')
+
+
+async def _coverage_gaps(contract, policy_ids: list) -> list:
+    """Contract jurisdictions (found, current or stale) that the selected
+    active policies' countries do not cover."""
+    from app.models.policy import PoStatus, Template
+
+    record = getattr(contract, "jurisdictions", None) or {}
+    ids = [PydanticObjectId(p) for p in policy_ids if PydanticObjectId.is_valid(p)]
+    policies = await Template.find({"_id": {"$in": ids}, "status": PoStatus.ACTIVE.value}).to_list()
+    return coverage_gaps(record.get("values"), [p.country for p in policies])
+
+
+JURISDICTION_INSTRUCTIONS = (
+    "Countries are ISO 3166-1 alpha-2 codes (DZ, FR, DE), or EU: convert a country written in words to its code.",
+    "governing_law is the law the contract says governs it, never the language it is written in.",
+)
+
+
+async def _contract_jurisdictions(contract, clauses: list) -> dict:
+    """FR-COMP-09: the jurisdiction facts, verified (quotes, then country
+    codes), merged over what an editor set, or a failed record."""
+    current = await ContractDocument.get(contract.id)
+    existing = getattr(current, "jurisdictions", None) if current else None
+    try:
+        record = await asyncio.wait_for(
+            asyncio.to_thread(
+                extract_facts, clauses, ["JurisdictionFacts"], "fast",
+                settings.LLM_REASONING_JURISDICTION, JURISDICTION_INSTRUCTIONS,
+            ),
+            timeout=llm_call_timeout() + 30,
+        )
+    except asyncio.TimeoutError:
+        return {**(existing or {}), "status": "failed", "error": "Reading jurisdictions timed out", "stale": False}
+    except Exception as e:  # noqa: BLE001 - typed LLM errors and bugs alike end as a failed record
+        error = getattr(e, "message", None) or f"{type(e).__name__}: {e}"
+        logger.error(f"[jurisdictions] contract={contract.id} failed: {error}")
+        return {**(existing or {}), "status": "failed", "error": error, "stale": False}
+    values = verify_codes(record["facts"]["JurisdictionFacts"])
+    merged = merge_extracted(existing, values)
+    merged["extracted_at"] = datetime.now(timezone.utc).isoformat()
+    return merged
 
 
 async def _contract_facts(contract, clauses) -> dict:
@@ -374,6 +423,14 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
         )
         if checklist:
             result.law_check = {**(result.law_check or {}), "template_checklist": checklist}
+        # FR-COMP-09: jurisdictions no selected active policy covers. Any gap
+        # means the check is not complete for this contract.
+        if job.policy_ids:
+            gaps = await _coverage_gaps(contract, job.policy_ids)
+            result.policy_check = {**(result.policy_check or {}), "coverage_gaps": gaps}
+            if gaps:
+                result.recommendation = "REVIEW_REQUIRED"
+                result.executive_summary = f"{result.executive_summary} Not checked against: {', '.join(gaps)}."
 
         previous_risks = list(contract.risks or [])
         findings = [finding.model_dump() for finding in result.findings]

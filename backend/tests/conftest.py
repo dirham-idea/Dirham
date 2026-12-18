@@ -41,7 +41,7 @@ def no_fact_extraction_llm(monkeypatch):
     from app.exceptions import LLMUnavailable
     from app.services import jobs
 
-    def _unreachable(clauses, names):
+    def _unreachable(clauses, names, *args, **kwargs):
         raise LLMUnavailable("no LLM in tests")
 
     monkeypatch.setattr(jobs, "extract_facts", _unreachable)
