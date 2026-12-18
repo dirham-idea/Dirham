@@ -20,6 +20,7 @@ from app.services.extractor import DocumentExtractor
 from app.services.fact_extractor import extract_facts, schemas_for
 from app.services.llm import llm_call_timeout
 from app.services.law_graph import LawGraph
+from app.services.contract_templates import check_contract
 from app.services.rule_engine import evaluate_law_limits
 from app.services.law_retrieval import format_law_context, record_findings, resolve_law_context
 from app.services.segmenter import extract_clauses
@@ -333,6 +334,9 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
         policy_context = await resolve_policy_context(job.policy_ids, clauses) if job.policy_ids else None
         # Law for the jurisdiction (FR-LAW-05), resolved here for the same reason.
         law = await resolve_law_context(clauses, TextDocumentProcessor._require_client(), LawGraph.driver)
+        # FR-LAW-07 (#10): the mandatory elements of this kind of contract,
+        # checked in code against the same template that drafts it.
+        checklist, checklist_findings = check_contract(clauses, getattr(contract, "category", None))
         result = await asyncio.to_thread(
             check_compliance,
             clauses=clauses,
@@ -344,8 +348,10 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
             law_failed=law.failed,
             law=law,
             # FR-LAW-07: deterministic, before and independent of the agents.
-            rule_findings=evaluate_law_limits(clauses, law.limits),
+            rule_findings=evaluate_law_limits(clauses, law.limits) + checklist_findings,
         )
+        if checklist:
+            result.law_check = {**(result.law_check or {}), "checklist": checklist}
 
         findings = [finding.model_dump() for finding in result.findings]
         compliance_score = result.metrics.overall_score
