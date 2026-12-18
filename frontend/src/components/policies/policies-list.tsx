@@ -86,7 +86,7 @@ export function PoliciesList({ onEdit }: { onEdit: (policyId: string) => void })
       <div className="px-6 py-4 border rounded-xl shadow-island bg-card min-h-[calc(90vh-5rem)] mb-2 flex flex-col">
         <div className="flex flex-wrap items-end gap-4 pb-4 border-b mb-2">
           <div className="w-48">
-            <Label className="mb-2 block text-xs">Field / Domain</Label>
+            <Label className="mb-2 block text-xs">Field</Label>
             <Select
               value={policyType || ANY_VALUE}
               onValueChange={(v) => setPolicyType(v === ANY_VALUE ? "" : v)}

@@ -6,6 +6,25 @@ import {
 import { PencilSimpleIcon, PowerIcon } from "@phosphor-icons/react";
 import { format } from "date-fns";
 import { PolicyStatus, type Policy } from "@/actions/policies";
+import { humanize } from "@/lib/format";
+
+// The actions sit inside the accordion's trigger <button>, so they can't be
+// <button>s themselves; this gives the divs the same keyboard behaviour.
+function actionProps(label: string, onActivate: () => void) {
+  return {
+    role: "button" as const,
+    tabIndex: 0,
+    "aria-label": label,
+    title: label,
+    onClick: onActivate,
+    onKeyDown: (e: React.KeyboardEvent) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        onActivate();
+      }
+    },
+  };
+}
 
 interface PolicyItemProps {
   policy: Policy;
@@ -30,7 +49,7 @@ export function PolicyItem({
             <div className="flex items-center gap-3">
               <span className="font-medium">{policy.name}</span>
               <span className="text-xs px-2 py-0.5 rounded bg-muted text-muted-foreground">
-                {policy.policy_type}
+                {humanize(policy.policy_type)}
               </span>
               <span className="text-xs px-2 py-0.5 rounded bg-muted text-muted-foreground capitalize">
                 Country: {policy.country}
@@ -50,18 +69,12 @@ export function PolicyItem({
               </span>
             </div>
             <div className="flex items-center gap-4 mt-1 text-xs text-muted-foreground">
-              <span>v{policy.version}</span>
-              <span>
-                Created: {format(new Date(policy.created_at), "MMM d, yyyy")}
+              <span>Version {policy.version}</span>
+              <span className="tabular-nums">
+                Updated {format(new Date(policy.updated_at), "d MMM yyyy, HH:mm")}
               </span>
-              <span>
-                Updated:{" "}
-                {format(new Date(policy.updated_at), "MMM d, yyyy HH:mm")}
-              </span>
-              <span>By: {policy.created_by}</span>
-              {policy.source_policy_id && (
-                <span className="italic">Imported from discovery</span>
-              )}
+              {policy.created_by?.includes("@") && <span>Added by {policy.created_by}</span>}
+              {policy.source_policy_id && <span>Imported from discovery</span>}
             </div>
           </div>
           <div
@@ -69,17 +82,18 @@ export function PolicyItem({
             onClick={(e) => e.stopPropagation()}
           >
             <div
-              className="p-2 hover:bg-accent rounded-md transition-colors"
-              onClick={() => onEdit(policy.id)}
+              className="flex items-center gap-1.5 px-2 py-1.5 text-xs hover:bg-accent rounded-md transition-colors focus-visible:outline-2 focus-visible:outline-primary"
+              {...actionProps("Edit policy", () => onEdit(policy.id))}
             >
               <PencilSimpleIcon className="size-4" />
+              <span className="hidden sm:inline">Edit</span>
             </div>
             <div
-              className="p-2 hover:bg-accent rounded-md transition-colors"
-              onClick={() => onChangeStatus(policy.id, policy.status)}
-              title="Change policy status"
+              className="flex items-center gap-1.5 px-2 py-1.5 text-xs hover:bg-accent rounded-md transition-colors focus-visible:outline-2 focus-visible:outline-primary"
+              {...actionProps("Change status", () => onChangeStatus(policy.id, policy.status))}
             >
               <PowerIcon className="size-4" />
+              <span className="hidden sm:inline">Status</span>
             </div>
           </div>
         </div>

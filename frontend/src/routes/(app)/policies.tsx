@@ -12,19 +12,22 @@ export const Route = createFileRoute("/(app)/policies")({
 });
 
 function RouteComponent() {
-  useHeader("Update and manage your policies");
+  useHeader("Policies");
   const [searchOpen, setSearchOpen] = useState(false);
   const [formMode, setFormMode] = useState<PolicyFormMode>(null);
 
   return (
     <>
       <div className="flex items-center justify-between rounded-xl bg-card p-4 shadow-island border border-border">
-        <h2 className="text-lg font-semibold">Policies</h2>
-        <Button
-          className="bg-primary text-primary-foreground p-2"
-          onClick={() => setSearchOpen(true)}
-        >
-          <PlusIcon size={20} />
+        <div>
+          <h2 className="text-lg font-semibold">Your policy library</h2>
+          <p className="text-sm text-muted-foreground mt-0.5">
+            Active policies are what the compliance check compares contracts against.
+          </p>
+        </div>
+        <Button onClick={() => setSearchOpen(true)}>
+          <PlusIcon className="size-4" />
+          Add policy
         </Button>
       </div>
 
