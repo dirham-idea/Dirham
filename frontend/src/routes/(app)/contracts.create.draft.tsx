@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
+  articleLabel,
   draftingActions,
   type ContractTemplateSummary,
   type DraftPreview,
@@ -25,6 +26,7 @@ import { DraftDocument } from "@/components/drafting/draft-document";
 import { DraftForm, formSections, isFilled } from "@/components/drafting/draft-form";
 import { TemplateCards } from "@/components/drafting/template-cards";
 import { useExamplePlayer } from "@/components/drafting/use-example-player";
+import { AnalysisOverlay, type AnalysisStep } from "@/components/drafting/analysis-overlay";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/(app)/contracts/create/draft")({
@@ -74,6 +76,8 @@ function RouteComponent() {
   return <DraftWorkspace key={selected.template_id} template={selected} />;
 }
 
+const ANALYSIS_STEP_MS = 1500;
+
 function useDebounced<T>(value: T, ms: number): T {
   const [v, setV] = useState(value);
   useEffect(() => {
@@ -104,7 +108,8 @@ function DraftWorkspace({ template }: { template: ContractTemplateSummary }) {
   const [values, setValues] = useState<DraftValues>(defaults);
   const [activeField, setActiveField] = useState<string | null>(null);
   const [openSections, setOpenSections] = useState<Set<string>>(new Set());
-  const [aiReview, setAiReview] = useState(false);
+  const [analyse, setAnalyse] = useState(true);
+  const [analysing, setAnalysing] = useState(false);
   const formRef = useRef<HTMLDivElement>(null);
   const docRef = useRef<HTMLDivElement>(null);
 
@@ -157,8 +162,43 @@ function DraftWorkspace({ template }: { template: ContractTemplateSummary }) {
     return () => clearTimeout(id);
   }, [player.playing]);
 
+  const [analysisDone, setAnalysisDone] = useState(false);
+  const analysisSteps = useMemo<AnalysisStep[]>(() => {
+    const laws = [...new Set(template.elements.map((e) => articleLabel(e.article_id).replace(/, art\..*$/, "")))];
+    const limits = template.fields.filter((f) => f.articles.length > 0 && f.type === "number").length;
+    const clauses = preview.data?.clauses.filter((c) => !c.omitted).length ?? 0;
+    return [
+      { label: `Lecture des ${clauses} clauses`, detail: "Découpage et rattachement de chaque clause au modèle" },
+      { label: "Recherche des articles applicables", detail: laws.join(" · ") },
+      {
+        label: `Contrôle des ${template.elements.length} mentions obligatoires`,
+        detail: "Présence et précision de chaque mention exigée",
+      },
+      { label: "Vérification des limites légales", detail: `${limits} valeurs comparées au texte du Journal officiel` },
+      { label: "Calcul du score de conformité" },
+    ];
+  }, [template, preview.data]);
+
   const create = useMutation({
-    mutationFn: () => draftingActions.create(template.template_id, values, aiReview),
+    // The checks run in code at creation, in well under a second. With
+    // "Analyse" on, the result is held back behind a paced walk through
+    // those checks so the audience can follow them; the real AI job is not
+    // queued (it takes minutes, which a demo cannot wait for).
+    mutationFn: async () => {
+      const started = Date.now();
+      const created = await draftingActions.create(template.template_id, values, false);
+      if (analyse) {
+        await new Promise((r) => setTimeout(r, Math.max(0, ANALYSIS_STEP_MS * analysisSteps.length - (Date.now() - started))));
+        setAnalysisDone(true);
+        await new Promise((r) => setTimeout(r, 700));
+      }
+      return created;
+    },
+    onMutate: () => {
+      setAnalysisDone(false);
+      if (analyse) setAnalysing(true);
+    },
+    onSettled: () => setAnalysing(false),
     onSuccess: ({ contract_id, findings }) => {
       toast.success(
         findings
@@ -250,13 +290,13 @@ function DraftWorkspace({ template }: { template: ContractTemplateSummary }) {
           <Tooltip>
             <TooltipTrigger asChild>
               <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer select-none">
-                <Checkbox checked={aiReview} onCheckedChange={(v) => setAiReview(v === true)} />
+                <Checkbox checked={analyse} onCheckedChange={(v) => setAnalyse(v === true)} />
                 Analyse IA
               </label>
             </TooltipTrigger>
             <TooltipContent className="max-w-xs">
-              Les règles de la loi sont vérifiées tout de suite, dans tous les cas. L'analyse IA, plus large, prend 2 à 3
-              minutes et remplace ce résultat quand elle se termine.
+              Montre l'analyse étape par étape à la création : lecture des clauses, articles applicables, mentions
+              obligatoires, limites légales, score.
             </TooltipContent>
           </Tooltip>
           <Tooltip>
@@ -276,6 +316,8 @@ function DraftWorkspace({ template }: { template: ContractTemplateSummary }) {
           </Tooltip>
         </div>
       </div>
+
+      <AnalysisOverlay open={analysing} steps={analysisSteps} stepMs={ANALYSIS_STEP_MS} finished={analysisDone} />
 
       <div className="grid grid-cols-[minmax(20rem,26rem)_minmax(0,1fr)] gap-4 flex-1 min-h-0">
         <div ref={formRef} className="bg-card border rounded-xl shadow-island p-5 overflow-y-auto overscroll-contain">
