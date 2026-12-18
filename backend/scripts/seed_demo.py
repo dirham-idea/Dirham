@@ -90,7 +90,13 @@ def _cdd_finding(clause_id: str) -> dict:
         ),
         "affected_clauses": [{"clause_id": clause_id, "heading": "Motif du recours", "excerpt": VAGUE_MOTIF}],
         "policy_violations": [],
-        "law_references": [],
+        # The same articles and quotes the CDD checklist cites (law_corpus/templates/cdd-chantier.yaml).
+        "law_references": [
+            {"article_id": "DZ-LOI-90-11-art-12",
+             "quote": "le contrat de travail précisera la durée de la relation de travail ainsi que les motifs de la durée arrêtée"},
+            {"article_id": "DZ-LOI-90-11-art-14",
+             "quote": "est considéré comme un contrat de travail à durée indéterminée"},
+        ],
         "remediation_actions": [{
             "action_type": "rewrite_clause",
             "description": "Indiquer le chantier, le lot et la date de fin des travaux qui justifient le contrat.",
