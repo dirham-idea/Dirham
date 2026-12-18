@@ -38,8 +38,18 @@ export interface SeverityCounts {
   info: number;
 }
 
+/** Where each contract stands. The four buckets add up to the total, and
+ * each matches one filter of the contracts list (step + treatment). */
+export interface Pipeline {
+  notChecked: number;
+  readyForReview: number;
+  closed: number;
+  rejected: number;
+}
+
 export interface ContractAnalytics {
   total: number;
+  pipeline: Pipeline;
   open: number;
   closed: number;
   rejected: number;
@@ -131,8 +141,20 @@ export function analyzeContracts(contracts: ContractDocument[], now = new Date()
         +new Date(a.contract.last_updated ?? a.contract.created_at),
   );
 
+  // Same rule as lib/contract-status isTreated (not imported: it would cycle
+  // through actions/contracts).
+  const treated = (c: ContractDocument) => c.extraction?.status === "done" && c.compliance?.status === "done";
+  const pipeline: Pipeline = {
+    notChecked: contracts.filter((c) => OPEN.has(c.status) && !treated(c)).length,
+    readyForReview: contracts.filter((c) => OPEN.has(c.status) && treated(c)).length,
+    closed: contracts.filter((c) => c.status === ContractStatus.APPROVED || c.status === ContractStatus.SIGNED)
+      .length,
+    rejected: contracts.filter((c) => c.status === ContractStatus.REJECTED).length,
+  };
+
   return {
     total: contracts.length,
+    pipeline,
     open: contracts.filter((c) => OPEN.has(c.status)).length,
     closed: contracts.filter((c) => c.status === ContractStatus.APPROVED || c.status === ContractStatus.SIGNED)
       .length,

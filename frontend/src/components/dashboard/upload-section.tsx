@@ -59,15 +59,3 @@ export function StartContractActions({ layout = "stack" }: { layout?: "stack" | 
     </div>
   );
 }
-
-export function UploadSection() {
-  return (
-    <div className="p-6 border rounded-xl shadow-island bg-card">
-      <h2 className="text-lg font-semibold font-title">Start a contract</h2>
-      <p className="text-sm text-muted-foreground mt-1 mb-5">
-        Every contract is checked against your policies and Algerian law once it is in.
-      </p>
-      <StartContractActions />
-    </div>
-  );
-}

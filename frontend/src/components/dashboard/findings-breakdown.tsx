@@ -28,18 +28,18 @@ export function FindingsBreakdown({ severity, checkedContracts, domains }: Props
   const domainMax = Math.max(1, ...topDomains.map((d) => d.count));
 
   return (
-    <section aria-labelledby={`${uid}-title`} className="p-6 border rounded-xl shadow-island bg-card">
-      <h2 id={`${uid}-title`} className="text-lg font-semibold font-title">
+    <section aria-labelledby={`${uid}-title`} className="rounded-xl border bg-card px-6 py-5 shadow-island">
+      <h2 id={`${uid}-title`} className="text-base font-semibold font-title">
         Findings
       </h2>
-      <p className="text-sm text-muted-foreground">
+      <p className="text-sm text-zinc-600">
         {checkedContracts === 0
           ? "No contract has been checked yet."
           : `From the latest check of ${checkedContracts} ${checkedContracts === 1 ? "contract" : "contracts"}`}
       </p>
 
       {total === 0 ? (
-        <p className="mt-6 rounded-lg bg-muted/50 px-4 py-6 text-center text-sm text-muted-foreground">
+        <p className="mt-6 rounded-lg bg-muted/50 px-4 py-6 text-center text-sm text-zinc-600">
           {checkedContracts === 0
             ? "Findings appear here once a compliance check has run."
             : "The checks found nothing to report."}
@@ -69,7 +69,7 @@ export function FindingsBreakdown({ severity, checkedContracts, domains }: Props
                   <span aria-hidden className={`size-2.5 shrink-0 rounded-sm ${l.bar}`} />
                   <dt className="flex-1">{l.label}</dt>
                   <dd className="tabular-nums font-medium">{n}</dd>
-                  <dd className="w-11 text-end tabular-nums text-muted-foreground">
+                  <dd className="w-11 text-end tabular-nums text-zinc-600">
                     {Math.round((n / total) * 100)}%
                   </dd>
                 </div>
@@ -85,7 +85,7 @@ export function FindingsBreakdown({ severity, checkedContracts, domains }: Props
                   <li key={d.domain} className="text-sm">
                     <div className="flex justify-between gap-3">
                       <span>{humanize(d.domain)}</span>
-                      <span className="tabular-nums text-muted-foreground">
+                      <span className="tabular-nums text-zinc-600">
                         {d.count} {d.count === 1 ? "finding" : "findings"}
                       </span>
                     </div>

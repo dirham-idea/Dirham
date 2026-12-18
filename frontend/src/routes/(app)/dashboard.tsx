@@ -1,8 +1,10 @@
 import { useHeader } from "@/stores/header";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { StatsCard } from "@/components/dashboard/stats-card";
-import { UploadSection } from "@/components/dashboard/upload-section";
+import { format } from "date-fns";
+import { FileArrowUpIcon, NotePencilIcon, ScanIcon } from "@phosphor-icons/react";
+import { Button } from "@/components/ui/button";
+import { ReviewRegister } from "@/components/dashboard/review-register";
 import { AttentionQueue } from "@/components/dashboard/attention-queue";
 import { ActivityChart } from "@/components/dashboard/activity-chart";
 import { FindingsBreakdown } from "@/components/dashboard/findings-breakdown";
@@ -14,7 +16,7 @@ export const Route = createFileRoute("/(app)/dashboard")({
 });
 
 function Skeleton({ className }: { className: string }) {
-  return <div aria-hidden className={`border rounded-xl shadow-island bg-card animate-pulse ${className}`} />;
+  return <div aria-hidden className={`rounded-xl border bg-card shadow-island animate-pulse ${className}`} />;
 }
 
 function RouteComponent() {
@@ -24,64 +26,72 @@ function RouteComponent() {
     queryKey: ["approvals", "mine", "pending-count"],
     queryFn: () => approvalsActions.getMinePendingCount(),
   });
-
-  const figures = data
-    ? [
-        { title: "All contracts", value: data.total, search: {} },
-        { title: "Draft or under review", value: data.open, search: { step: "pending" } },
-        { title: "Approved or signed", value: data.closed, search: { step: "completed" } },
-        { title: "Rejected", value: data.rejected, search: { step: "discarded" } },
-        // FR-PIPE-08: pipeline state, not the business status buckets above.
-        { title: "Not treated yet", value: data.untreated, search: { treatment: "untreated" } },
-      ]
-    : [];
-
-  if (error) {
-    return (
-      <div role="alert" className="p-6 border rounded-xl shadow-island bg-card text-sm">
-        <p className="font-medium">Couldn't load your contracts.</p>
-        <p className="mt-1 text-muted-foreground">Check your connection, then refresh the page.</p>
-      </div>
-    );
-  }
+  const toReview = pendingMine?.count ?? 0;
+  const waiting = (data?.attention.length ?? 0) + (toReview > 0 ? 1 : 0);
 
   return (
-    <div className="space-y-4" aria-busy={isLoading}>
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-        {isLoading
-          ? Array.from({ length: 5 }).map((_, i) => (
-              <Skeleton key={i} className={`h-[92px] ${i === 0 ? "col-span-2 md:col-span-1" : ""}`} />
-            ))
-          : figures.map((item, index) => (
-              // five figures in a 2-column grid: the total takes a full row on phones
-              <div key={item.title} className={index === 0 ? "col-span-2 md:col-span-1" : undefined}>
-                <StatsCard {...item} />
-              </div>
-            ))}
+    <div className="space-y-5 pb-6" aria-busy={isLoading}>
+      {/* Status line and the ways to start: the page's two jobs, first. */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-sm text-zinc-600">{format(new Date(), "EEEE d MMMM yyyy")}</p>
+          <p className="mt-0.5 text-lg font-title font-semibold text-pretty">
+            {isLoading || !data
+              ? "Loading your contracts"
+              : waiting === 0
+                ? "Nothing is waiting on you"
+                : `${waiting} ${waiting === 1 ? "item needs" : "items need"} your attention`}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {/* Dark ink on orange: white on orange is 2.1:1 (DESIGN.md, the orange rule). */}
+          <Button asChild className="text-zinc-950 hover:text-zinc-950">
+            <Link to="/contracts/create/upload">
+              <FileArrowUpIcon aria-hidden weight="bold" />
+              Upload a contract
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link to="/contracts/create/upload" search={{ mode: "scan" } as never}>
+              <ScanIcon aria-hidden />
+              Scan
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link to="/contracts/create/write">
+              <NotePencilIcon aria-hidden />
+              Write
+            </Link>
+          </Button>
+        </div>
       </div>
 
-      {/* Stretched so the queue and the start card end on the same line. */}
-      <div className="grid grid-cols-1 lg:grid-cols-[3fr_2fr] gap-4">
-        {data ? (
-          <AttentionQueue items={data.attention} toReview={pendingMine?.count ?? 0} />
-        ) : (
-          <Skeleton className="h-72" />
-        )}
-        <UploadSection />
-      </div>
+      {error ? (
+        <div role="alert" className="rounded-xl border bg-card p-6 shadow-island text-sm">
+          <p className="font-medium">Couldn't load your contracts.</p>
+          <p className="mt-1 text-zinc-600">Check your connection, then refresh the page.</p>
+        </div>
+      ) : (
+        <>
+          {data ? <ReviewRegister pipeline={data.pipeline} total={data.total} /> : <Skeleton className="h-[168px]" />}
 
-      <div className="grid grid-cols-1 lg:grid-cols-[3fr_2fr] gap-4 items-start">
-        {data ? <ActivityChart days={data.days} /> : <Skeleton className="h-[420px]" />}
-        {data ? (
-          <FindingsBreakdown
-            severity={data.severity}
-            checkedContracts={data.checkedContracts}
-            domains={data.domains}
-          />
-        ) : (
-          <Skeleton className="h-[420px]" />
-        )}
-      </div>
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,8fr)_minmax(0,5fr)] items-start">
+            <div className="space-y-5 min-w-0">
+              {data ? <AttentionQueue items={data.attention} toReview={toReview} /> : <Skeleton className="h-64" />}
+              {data ? <ActivityChart days={data.days} /> : <Skeleton className="h-[420px]" />}
+            </div>
+            {data ? (
+              <FindingsBreakdown
+                severity={data.severity}
+                checkedContracts={data.checkedContracts}
+                domains={data.domains}
+              />
+            ) : (
+              <Skeleton className="h-[420px]" />
+            )}
+          </div>
+        </>
+      )}
     </div>
   );
 }

@@ -137,13 +137,13 @@ export function ActivityChart({ days }: { days: ActivityDay[] }) {
   const empty = totals[metricKey] === 0;
 
   return (
-    <section aria-labelledby={`${uid}-title`} className="p-6 border rounded-xl shadow-island bg-card">
+    <section aria-labelledby={`${uid}-title`} className="rounded-xl border bg-card px-6 py-5 shadow-island">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 id={`${uid}-title`} className="text-lg font-semibold font-title">
+          <h2 id={`${uid}-title`} className="text-base font-semibold font-title">
             Activity
           </h2>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-zinc-600">
             Last {period} days{period === 90 ? ", by week" : ", by day"}
           </p>
         </div>
@@ -156,7 +156,7 @@ export function ActivityChart({ days }: { days: ActivityDay[] }) {
               onClick={() => setPeriod(p)}
               className={cn(
                 segmented,
-                p === period ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+                p === period ? "bg-card text-foreground shadow-sm" : "text-zinc-600 hover:text-foreground",
               )}
             >
               {p} days
@@ -179,7 +179,7 @@ export function ActivityChart({ days }: { days: ActivityDay[] }) {
                 active ? "border-primary/60 bg-primary/5" : "hover:bg-muted/50",
               )}
             >
-              <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <span className="flex items-center gap-1.5 text-xs text-zinc-600">
                 <span
                   aria-hidden
                   className={cn("size-2 rounded-full", active ? "bg-primary" : "bg-muted-foreground/30")}
@@ -200,17 +200,17 @@ export function ActivityChart({ days }: { days: ActivityDay[] }) {
           {hovered ? (
             <>
               <span className="font-medium">{unit(hovered.value)}</span>
-              <span className="text-muted-foreground">, {bucketLabel(hovered)}</span>
+              <span className="text-zinc-600">, {bucketLabel(hovered)}</span>
             </>
           ) : (
-            <span className="text-muted-foreground">
+            <span className="text-zinc-600">
               {empty ? `No ${metric.unit[1]} in this period.` : "Point at a bar, or focus the chart and use the arrow keys."}
             </span>
           )}
         </p>
 
         <div className="mt-2 grid grid-cols-[auto_1fr] gap-x-2">
-          <div aria-hidden className="relative h-40 w-6 text-[11px] text-muted-foreground tabular-nums">
+          <div aria-hidden className="relative h-40 w-6 text-[11px] text-zinc-600 tabular-nums">
             {ticks.map((t) => (
               <span key={t} className="absolute end-0 -translate-y-1/2" style={{ top: `${(1 - t / top) * 100}%` }}>
                 {t}
@@ -264,7 +264,7 @@ export function ActivityChart({ days }: { days: ActivityDay[] }) {
             </svg>
           </div>
           <div />
-          <div aria-hidden className="mt-1.5 flex justify-between text-[11px] text-muted-foreground tabular-nums">
+          <div aria-hidden className="mt-1.5 flex justify-between text-[11px] text-zinc-600 tabular-nums">
             <span>{format(parseISO(buckets[0].start), "d MMM")}</span>
             <span>Today</span>
           </div>

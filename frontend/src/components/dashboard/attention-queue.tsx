@@ -28,7 +28,7 @@ const REASONS: Record<
   not_checked: {
     text: () => "Not checked yet",
     icon: ClockCounterClockwiseIcon,
-    className: "bg-muted text-muted-foreground",
+    className: "bg-muted text-zinc-600",
   },
 };
 
@@ -47,16 +47,11 @@ export function AttentionQueue({ items, toReview }: Props) {
   const nothing = items.length === 0 && toReview === 0;
 
   return (
-    <section aria-labelledby={`${uid}-title`} className="p-6 border rounded-xl shadow-island bg-card h-full">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 id={`${uid}-title`} className="text-lg font-semibold font-title">
+    <section aria-labelledby={`${uid}-title`} className="rounded-xl border bg-card px-6 py-5 shadow-island">
+      <div>
+        <h2 id={`${uid}-title`} className="text-base font-semibold font-title">
           Needs attention
         </h2>
-        {!nothing && (
-          <span className="text-sm text-muted-foreground tabular-nums">
-            {items.length + (toReview > 0 ? 1 : 0)} {items.length + (toReview > 0 ? 1 : 0) === 1 ? "item" : "items"}
-          </span>
-        )}
       </div>
 
       {nothing ? (
@@ -75,11 +70,11 @@ export function AttentionQueue({ items, toReview }: Props) {
                 search={{ step: "pending" } as never}
                 className="group flex items-center gap-3 rounded-md py-3 -mx-2 px-2 hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-orange-700"
               >
-                <UserCheckIcon className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+                <UserCheckIcon className="size-5 shrink-0 text-zinc-600" aria-hidden />
                 <span className="flex-1 text-sm font-medium">
                   {toReview === 1 ? "1 contract is" : `${toReview} contracts are`} waiting for your sign-off
                 </span>
-                <ArrowRightIcon className="size-4 text-muted-foreground group-hover:text-foreground rtl:rotate-180" aria-hidden />
+                <ArrowRightIcon className="size-4 text-zinc-600 group-hover:text-foreground rtl:rotate-180" aria-hidden />
               </Link>
             </li>
           )}
@@ -98,7 +93,7 @@ export function AttentionQueue({ items, toReview }: Props) {
                     <span dir="auto" className="block truncate text-sm font-medium">
                       {item.contract.file_name}
                     </span>
-                    <span className="block text-xs text-muted-foreground">
+                    <span className="block text-xs text-zinc-600">
                       Updated {formatDistanceToNowStrict(new Date(when), { addSuffix: true })}
                     </span>
                   </span>
@@ -108,7 +103,7 @@ export function AttentionQueue({ items, toReview }: Props) {
                     <Icon className="size-3.5" weight="bold" aria-hidden />
                     {r.text(item)}
                   </span>
-                  <ArrowRightIcon className="size-4 shrink-0 text-muted-foreground group-hover:text-foreground rtl:rotate-180" aria-hidden />
+                  <ArrowRightIcon className="size-4 shrink-0 text-zinc-600 group-hover:text-foreground rtl:rotate-180" aria-hidden />
                 </Link>
               </li>
             );
