@@ -1,0 +1,2078 @@
+law_id: DZ-LOI-23-12
+jurisdiction: DZ
+domain: procurement
+kind: loi
+number: 23-12
+title_fr: Fixant les règles générales relatives aux marchés publics.
+title_ar: يحدد القواعد العامة المتعلقة بالصفقات العمومية.
+signature_date: '2023-08-05'
+jo_ref: JO n°51 du 2023-08-06
+source_url_fr: https://www.joradp.dz/FTP/jo-francais/2023/F2023051.pdf
+source_url_ar: https://www.joradp.dz/FTP/jo-arabe/2023/A2023051.pdf
+corpus_text_id: '114061'
+consolidated: true
+relations:
+- kind: implemented_by
+  law_id: DZ-SGG-115722
+  title: Arrêté du 08 Octobre 2023
+  date: '2023-10-08'
+- kind: implemented_by
+  law_id: DZ-SGG-115876
+  title: Arrêté du 11 Octobre 2023
+  date: '2023-10-11'
+- kind: implemented_by
+  law_id: DZ-SGG-115958
+  title: Arrêté du 09 Octobre 2023
+  date: '2023-10-09'
+- kind: implemented_by
+  law_id: DZ-SGG-116025
+  title: Arrêté inter du 28 Décembre 2023
+  date: '2023-12-28'
+- kind: implemented_by
+  law_id: DZ-SGG-116132
+  title: Arrêté du 19 Novembre 2023
+  date: '2023-11-19'
+- kind: implemented_by
+  law_id: DZ-SGG-116220
+  title: Arrêté du 12 Novembre 2023
+  date: '2023-11-12'
+- kind: implemented_by
+  law_id: DZ-SGG-116222
+  title: Arrêté inter du 23 Janvier 2024
+  date: '2024-01-23'
+- kind: implemented_by
+  law_id: DZ-SGG-116689
+  title: Arrêté du 26 Mai 2024
+  date: '2024-05-26'
+- kind: implemented_by
+  law_id: DZ-SGG-116696
+  title: Arrêté du 14 Avril 2024
+  date: '2024-04-14'
+- kind: implemented_by
+  law_id: DZ-SGG-116945
+  title: Arrêté du 23 Juillet 2024
+  date: '2024-07-23'
+- kind: implemented_by
+  law_id: DZ-SGG-117069
+  title: Arrêté du 07 Août 2024
+  date: '2024-08-07'
+- kind: implemented_by
+  law_id: DZ-SGG-117120
+  title: Arrêté inter du 03 Septembre 2024
+  date: '2024-09-03'
+- kind: implemented_by
+  law_id: DZ-SGG-118236
+  title: Arrêté du 27 Mars 2025
+  date: '2025-03-27'
+- kind: implemented_by
+  law_id: DZ-SGG-118239
+  title: Arrêté du 07 Avril 2025
+  date: '2025-04-07'
+- kind: implemented_by
+  law_id: DZ-SGG-119177
+  title: Arrêté du 20 Juillet 2025
+  date: '2025-07-20'
+- kind: implemented_by
+  law_id: DZ-SGG-119483
+  title: Arrêté du 19 Août 2025
+  date: '2025-08-19'
+- kind: implemented_by
+  law_id: DZ-SGG-119634
+  title: Arrêté du 10 Août 2025
+  date: '2025-08-10'
+- kind: implemented_by
+  law_id: DZ-SGG-119668
+  title: Arrêté du 02 Septembre 2025
+  date: '2025-09-02'
+- kind: implemented_by
+  law_id: DZ-SGG-119669
+  title: Arrêté du 29 Septembre 2025
+  date: '2025-09-29'
+- kind: implemented_by
+  law_id: DZ-SGG-119892
+  title: Arrêté inter du 18 Octobre 2025
+  date: '2025-10-18'
+- kind: implemented_by
+  law_id: DZ-SGG-119914
+  title: Arrêté inter du 09 Octobre 2025
+  date: '2025-10-09'
+- kind: implemented_by
+  law_id: DZ-SGG-120026
+  title: Arrêté du 28 Octobre 2025
+  date: '2025-10-28'
+- kind: implemented_by
+  law_id: DZ-SGG-120811
+  title: Arrêté du 04 Février 2026
+  date: '2026-02-04'
+- kind: implemented_by
+  law_id: DZ-SGG-121385
+  title: Arrêté du 23 Février 2026
+  date: '2026-02-23'
+- kind: implemented_by
+  law_id: DZ-SGG-121387
+  title: Arrêté du 28 Février 2026
+  date: '2026-02-28'
+- kind: implemented_by
+  law_id: DZ-SGG-121553
+  title: Arrêté du 05 Mars 2026
+  date: '2026-03-05'
+- kind: implemented_by
+  law_id: DZ-SGG-121668
+  title: Arrêté du 06 Avril 2026
+  date: '2026-04-06'
+- kind: implemented_by
+  law_id: DZ-SGG-122007
+  title: Arrêté du 12 Mai 2026
+  date: '2026-05-12'
+- kind: implemented_by
+  law_id: DZ-SGG-122094
+  title: Arrêté du 10 Juin 2026
+  date: '2026-06-10'
+- kind: implemented_by
+  law_id: DZ-SGG-122319
+  title: Arrêté du 15 Juillet 2026
+  date: '2026-07-15'
+review:
+  status: draft
+  reviewed_by: null
+  notes: 'Split by machine from the JORADP extraction; check every article against the JO PDF before marking reviewed. Problems: ar: 26 articles with extraction defects (needs_review_ar)'
+articles:
+- number: 1
+  text_fr: La présente loi a pour objet de fixer les règles générales relatives aux marchés publics.
+  page_fr: 5
+  text_ar: |-
+    يهدف هذا القانون إلى تحديد القواعد العامة
+    المتعلقة بالصفقات العمومية.
+  page_ar: 5
+  refers_to: []
+- number: 2
+  text_fr: Les marchés publics sont des contrats écrits conclus, à titre onéreux, par l’acheteur public appelé « service contractant », avec un ou plusieurs opérateurs économiques appelés « partenaires cocontractants », pour répondre à des besoins du service contractant en matière de travaux, de fournitures, de services et d’études, dans les conditions prévues par la présente loi et par la législation et la réglementation en vigueur.
+  page_fr: 5
+  text_ar: |-
+    الصفقات العمومية هي عقود مكتوبة، تبرم
+    بمقابل، من قبل المشتري العمومي المسمّى “المصلحة
+    المتعاقدة”، مع متعامل اقتصادي واحد أو أكثر والمسمّى
+    “المتعامل المتعاقد” لتلبية حاجات المصلحة المتعاقدة في
+    مجال الأشغال واللوازم والخدمات والدراسات، وفق الشروط
+    المنصوص عليها في هذا القانون وفي التشريع والتنظيم
+    المعمول بهما.
+    صا أو
+  page_ar: 5
+  refers_to: []
+- number: 3
+  text_fr: |-
+    L’opérateur économique peut être une ou plusieurs personne(s) physique(s) ou morale(s) s’engageant au titre du marché soit individuellement, soit dans le cadre d’un groupement momentané d’entreprises.
+    Vu la loi n° 04-02 du 5 Joumada El Oula 1425 correspondant au 23 juin 2004, modifiée et complétée, fixant les règles applicables aux pratiques commerciales ;
+  page_fr: 5
+  text_ar: |-
+    يمكن أن يكون المتعامل الاقتصادي شخ ً
+    عدة أشخاص طبيعيين أو معنويين ملتزمين بالصفقة إما
+    ما في إطار تجمع مؤقت لمؤسسات. بصفة فردية وإ ّ
+  page_ar: 5
+  refers_to: []
+  needs_review_ar:
+  - broken word (spaced shadda)
+- number: 4
+  text_fr: |-
+    Au sens de la présente loi, il est entendu par ce qui suit :
+    Vu la loi n° 06-01 du 21 Moharram 1427 correspondant au 20 février 2006, modifiée et complétée, relative à la prévention et à la lutte contre la corruption ;
+    La commande publique : les marchés publics passés par une personne publique pour satisfaire ses besoins.
+    Vu la loi n° 07-11 du 15 Dhou El Kaâda 1428 correspondant au 25 novembre 2007, modifiée, portant système comptable financier ; Vu la loi n° 08-09 du 18 Safar 1429 correspondant au 25 février 2008, modifiée et complétée, portant code de procédure civile et administrative ;
+    Les établissements publics régis par les règles de droit public : les établissements dotés de la personnalité morale et de l’autonomie financière créés par l’Etat ou les collectivités locales. Ces établissements ont un caractère administratif ou à vocation scientifique, culturelle, professionnelle, sanitaire ou autres. La comptabilité est tenue suivant les règles de la comptabilité publique.
+    Les établissements publics soumis aux règles de droit commercial : les établissements dotés de la personnalité morale et de l’autonomie financière créés par l’Etat ou les collectivités locales. Ces établissements peuvent être à gestion spécifique ou à vocation scientifique, technologique ou autres, dont la comptabilité est tenue conformément au système comptable financier prévu par la loi n° 07-11 du 15 Dhou El Kaâda 1428 correspondant au 25 novembre 2007 susvisée.
+  page_fr: 5
+  text_ar: |-
+    يقصد، في مفهوم هذا القانون، بما يأتي :
+    الطلب العمومي : الصفقات العمومية التي يبرمها
+    شخص عمومي لتلبية احتياجاته.
+    ّ المؤسسات العمومية الخاضعة لقواعد القانون العام : المؤسسات ذات الشخصية المعنوية والاستقلال المالي التي
+    أنشأتها الدولة أو الجماعات المحلية. وتتسم هذه المؤسسات
+    بطابع إداري أو علمي أو ثقافي أو مهني أو صحي أو أي
+    طابع آخر، وتمسك حساباتها وفقاً لقواعد المحاسبة العمومية.
+    المؤسسات العمومية الخاضعة لقواعد القانون
+    التجاري : المؤسسات التي لها شخصية معنوية واستقلال
+    مالي، المنشأة من قبل الدولة أو الجماعات المحلية. يمكن
+    أن تكون هذه المؤسسات في شكل مؤسسة تسيير خاص،
+    أو ذات طابع علمي، تكنولوجي أو غير ذلك، وتمسك محاسبتها
+    وفق النظام المحاسبي المالي المنصوص عليه في القانون
+    رقم 07–11 المؤرخ في 15 ذي القعدة عام 1428 الموافق 25
+    نوفمبر سنة 2007 والمذكور أعلاه.
+    المؤسسات العمومية الاقتصادية : الشركات التجارية
+    التي تمتلك فيها الدولة أو أي شخص معنوي آخر خاضع
+    للقانون العام بشكل مباشر أو غير مباشر غالبية رأسمالها
+    الاجتماعي.
+  page_ar: 5
+  refers_to: []
+- number: 5
+  text_fr: 'En vue d’assurer l’efficacité des marchés publics et le bon emploi des fonds publics, la passation des marchés publics obéit aux principes : — de liberté d’accès à la commande publique ; — d’égalité de traitement des candidats ; — de transparence des procédures.'
+  page_fr: 6
+  text_ar: |-
+    لضمان نجاعة الصفقات العمومية والاستعمال
+    الحسن للمال العام، يخضع إبرام الصفقات العمومية للمبادئ
+    الآتية :
+    – حرية الوصول إلى الطلبات العمومية،
+    – المساواة في معاملة المرشحين،
+    – شفافية الإجراءات.
+  page_ar: 6
+  refers_to: []
+- number: 6
+  text_fr: A l’exception des cas expressément prévus dans la présente loi, les marchés publics sont conclus avant tout commencement d’exécution des prestations.
+  page_fr: 6
+  text_ar: |-
+    تبرم الصفقات العمومية قبل أي شروع في
+    تنفيذ الخدمات، باستثناء الحالات المنصوص عليها صراحة
+    في هذا القانون.
+  page_ar: 6
+  refers_to: []
+- number: 7
+  text_fr: Les besoins à satisfaire du service contractant doivent répondre à un besoin d’intérêt général et prendre en considération le respect de l’environnement et les objectifs du développement durable.
+  page_fr: 6
+  text_ar: |-
+    يجب، عند تحديد الحاجات الواجب تلبيتها
+    للمصلحة المتعاقدة، مراعاة المصلحة العامة واحترام البيئة
+    وأهداف التنمية المستدامة.
+  page_ar: 6
+  refers_to: []
+- number: 8
+  text_fr: Les fonctionnaires et agents publics chargés de la préparation, de la passation, de l’exécution et du contrôle des marchés publics bénéficient de cycles de formation qualifiante, de perfectionnement et de recyclage, assurés par leur organisme employeur, dans le cadre des programmestypes de formation. Chapitre 2 Du champ d’application
+  page_fr: 6
+  text_ar: |-
+    يستفيد الموظفون والأعوان العموميون المكلفون
+    بتحضير وإبرام وتنفيذ ومراقبة الصفقات العمومية، من
+    دورات تكوين مؤهّل، لتحسين المستوى وتجديد المعارف،
+    تضمنها الهيئة المستخدمة في إطار برامج نموذجية للتكوين.
+    الفصل الثاني
+    مجالات التطبيق
+  page_ar: 6
+  refers_to: []
+- number: 9
+  text_fr: |-
+    Les dispositions de la présente loi sont applicables aux marchés publics objet des dépenses : — de l’Etat, représenté par les institutions et administrations publiques ; — des collectivités locales ; — des établissements publics régis par le droit public ; — des établissements publics et les entreprises publiques économiques agissant en qualité de maître d’ouvrage délégué, chargés de cette mission par l’Etat ou par les collectivités locales ; — des établissements publics, soumis aux règles commerciales, pour la réalisation d’une opération financée directement, en totalité ou en partie, sur le budget de l’Etat ou sur le budget des collectivités locales.
+    — le responsable de l’institution publique ; — le ministre ; — le wali ; — le président de l’assemblée populaire communale ;
+    Chacune de ces autorités peut déléguer ses pouvoirs en la matière à des responsables, placés sous leur autorité.
+  page_fr: 6
+  text_ar: |-
+    تطبق أحكام هذا القانون على الصفقات العمومية
+    محل نفقات :
+    – الدولة ممثلة في الهيئات والإدارات العمومية،
+    – الجماعات المحلية،
+    19 محرّم عام 1445 ه 6 غشت سنة 2023 م
+    – المؤسسات العمومية الخاضعة للقانون العام،
+    – المؤسسات العمومية والمؤسسات العمومية الاقتصادية
+    المكلفة من قبل الدولة أو الجماعات المحلية بالإشراف
+    المنتدب على المشروع،
+    – المؤسسات العمومية الخاضعة للقواعد التجارية، فيما
+    يخص إنجاز عملية ممولة مباشرة، كليًا أو جزئيًا، من
+    ميزانية الدولة أو ميزانية الجماعات المحلية.
+  page_ar: 6
+  refers_to: []
+- number: 10
+  text_fr: |-
+    Les marchés publics ne sont valables et définitifs qu’après leur approbation par l’autorité compétente, selon le cas, à savoir :
+    Les entreprises publiques économiques : les sociétés commerciales dans lesquelles l’Etat ou toute autre personne morale de droit public détient, directement ou indirectement, la majorité du capital social.
+    — le directeur général ou le directeur de l’établissement public.
+  page_fr: 6
+  text_ar: |-
+    لا تصح الصفقات العمومية ولا تكون نهائية
+    لا بعد الموافقة عليها من طرف السلطة المختصة المذكورة إ ّ
+    أدناه، حسب الحالة :
+    – مسؤول الهيئة العمومية،
+    – الوزير،
+    – الوالي،
+    – رئيس المجلس الشعبي البلدي،
+    – المدير العام أو مدير المؤسسة العمومية.
+    ويمكن لكل سلطة من هذه السلطات أن تفوض صلاحياتها،
+    في هذا المجال، إلى المسؤولين الموضوعين تحت سلطتها.
+  page_ar: 6
+  refers_to: []
+  needs_review_ar:
+  - broken word (spaced shadda)
+  - line starts mid-word
+- number: 11
+  text_fr: 'Ne relèvent pas du champ d’application des dispositions de la présente loi, les contrats passés : — entre deux ou plusieurs institutions publiques et/ou administrations publiques ; — entre deux ou plusieurs établissements publics régis par le droit public ; — entre les institutions ou administrations publiques et les établissements publics régis par le droit public ; — avec les établissements publics cités au dernier tiret de l’article 9 de la présente loi, lorsqu’ils exercent une activité qui n’est pas soumise à la concurrence ; — avec un établissement public pour le charger d’une mission de maîtrise d’ouvrage déléguée ; — au titre de la gestion déléguée du service public et du partenariat entre le secteur public et le secteur privé ; — pour l’acquisition ou la location de terrains ou de biens immobiliers ; — au titre des prestations réalisées par les représentations diplomatiques et consulaires à l’étranger et, le cas échéant, les entreprises publiques relevant du droit public,
+    établies à l’étranger ; — avec la Banque d’Algérie ; — en vertu des procédures des organisations et des institutions internationales ou en vertu d’accords internationaux, lorsque cela est requis ; — au titre des prestations de service en matière de conciliation et d’arbitrage ; — avec des avocats pour des prestations d’assistance et de représentation ; — avec une centrale d’achat soumise aux dispositions de la présente loi, agissant pour le compte des services contractants ; — dans le cadre des transactions financières effectuées sur le marché financier international et les services y afférents.'
+  page_fr: 6
+  text_ar: |-
+    لا تخضع لمجال تطبيق أحكام هذا القانون،
+    العقود المبرمة :
+    – بين هيئتين عموميتين أو أكثر و/أو إدارات عمومية،
+    – بين مؤسستين عموميتين أو أكثر خاضعة للقانون
+    العام،
+    – بين الهيئات أو الإدارات العمومية والمؤسسات العمومية
+    الخاضعة للقانون العام،
+    – مع المؤسسات العمومية المذكورة في المطة الأخيرة
+    من المادة 9 من هذا القانون، عندما تزاول هذه المؤسسات
+    نشاطاً لا يخضع للمنافسة،
+    – مع مؤسسة عمومية من أجل تكليفها بالإشراف المنتدب
+    على المشاريع،
+    – بعنوان التسيير المفوض للمرفق العام والشراكة بين
+    القطاع العام والقطاع الخاص،
+    ض أو عقارات، – لاقتناء أو تأجير أرا ٍ
+    – بعنوان الخدمات المنجزة من قبل الممثليات الدبلوماسية
+    والقنصلية في الخارج، وعند الاقتضاء، المؤسسات العمومية
+    الخاضعة للقانون العام المتواجدة في الخارج،
+    – مع بنك الجزائر،
+    – بموجب إجراءات المنظمات والهيئات الدولية أو بموجب
+    الاتفاقيات الدولية، عندما تقتضي هذه الإجراءات ذلك،
+    19 محرّم عام 1445 ه – بعنوان خدمات الصلح والتحكيم، – مع محامين بالنسبة لخدمات المساعدة والتمثيل، – مع هيئة مركزية للشراء خاضعة لأحكام هذا القانون،
+    تتصرف لحساب المصالح المتعاقدة،
+    – في إطار المعاملات المالية المنفذة في السوق المالية
+    الدولية والخدمات ذات الصلة.
+  page_ar: 6
+  refers_to:
+  - 9
+  needs_review_ar:
+  - line starts mid-word
+- number: 12
+  text_fr: Les établissements publics soumis aux règles commerciales sont tenus, lorsqu’ils réalisent une opération qui n’est pas financée directement, en totalité ou en partie, sur le budget de l’Etat ou sur le budget des collectivités locales, de définir leurs propres procédures internes issues des règles générales relatives aux marchés publics, notamment en matière de concurrence et de contrôle prévues par la présente loi, et de les faire adopter par leurs organes habilités. L’autorité de tutelle de ces établissements publics doit mettre en place un dispositif de contrôle de leurs marchés et de l’approuver, conformément aux dispositions de l’article 103 de la présente loi.
+  page_fr: 7
+  text_ar: |-
+    يجب على المؤسسات العمومية الخاضعة
+    للقواعد التجارية، عندما تنجز عملية غير ممولة مباشرة،
+    كليًا أو جزئيًا، من ميزانية الدولة أو ميزانية الجماعات
+    المحلية، أن تحدد إجراءاتها الداخلية الخاصة المستمدة من
+    القواعد العامة المتعلقة بالصفقات العمومية، لاسيما في
+    مجال المنافسة والرقابة المنصوص عليها في هذا القانون،
+    والعمل على اعتمادها من طرف هيئاتها المؤهلة.
+    ويتعيّن على سلطة الوصاية لهذه المؤسسات العمومية
+    أن تضع جهازاً لمراقبة صفقاتها وتوافق عليه، طبقا لأحكام
+    المادة 103 من هذا القانون.
+  page_ar: 7
+  refers_to:
+  - 103
+- number: 13
+  text_fr: Les entreprises publiques économiques ne sont pas soumises aux règles de passation des marchés publics prévues par la présente loi. Toutefois, elles sont tenues d’élaborer et de faire adopter, par leurs organes sociaux, des procédures de passation de marchés, selon leurs spécificités et sans restreindre leurs compétitivités, fondées sur les principes prévus par l’article 5 de la présente loi, nonobstant les dispositions de l’article 9 (dernier tiret) de la présente loi.
+  page_fr: 7
+  text_ar: |-
+    لا تخضع المؤسسات العمومية الاقتصادية
+    لقواعد إبرام الصفقات العمومية المنصوص عليها في هذا
+    القانون، غير أنه، يتعين عليها إعداد إجراءات إبرام الصفقات
+    حسب خصوصياتها ودون أن تقيد تنافسيتها على أساس
+    المبادئ المنصوص عليها في المادة 5 من هذا القانون، بغض
+    النظر عن أحكام المادة 9 (المطة الأخيرة) من هذا القانون،
+    والعمل على اعتمادها من طرف هيئاتها الاجتماعية.
+  page_ar: 7
+  refers_to:
+  - 5
+  needs_review_ar:
+  - line starts mid-word
+- number: 14
+  text_fr: |-
+    Tout organisme non soumis aux règles de la comptabilité publique et aux dispositions de la présente loi, utilisant des fonds publics, sous quelque forme que ce soit, est tenu d’élaborer et de faire adopter par ses organes habilités des procédures de passation des marchés, fondées sur les principes prévus par l’article 5 de la présente loi.
+    7
+    La nature et l’étendue des besoins du service contractant doivent être établies avec précision, par référence à des spécifications techniques détaillées établies sur la base de normes et/ou de performances ou d’exigences fonctionnelles à atteindre. Ces spécifications techniques ne doivent pas être orientées vers un produit ou un opérateur économique déterminé. Chapitre 4 Des cahiers des charges
+  page_fr: 7
+  text_ar: |-
+    كل هيئة غير خاضعة لقواعد المحاسبة العمومية
+    لا عمومية بأي شكل كان، ولأحكام هذا القانون تستعمل أموا ً
+    ملزمة بإعداد إجراءات إبرام الصفقات والعمل على اعتمادها
+    من طرف هيئاتها المؤهلة، على أساس المبادئ المنصوص
+    عليها في المادة 5 من هذا القانون.
+  page_ar: 7
+  refers_to:
+  - 5
+  needs_review_ar:
+  - line starts mid-word
+- number: 15
+  text_fr: |-
+    Les marchés publics passés par un maître d’ouvrage délégué au nom et pour le compte d’un maître d’ouvrage, en application d’une convention de maîtrise d’ouvrage déléguée, sont soumis aux dispositions de la présente loi.
+    DES PROCEDURES SPECIFIQUES, DE L’OBJET, DE LA FORME ET DES MODES DE PASSATION DES MARCHES PUBLICS
+    Chapitre 3
+    Chapitre 1er
+    De la détermination des besoins
+    De la procédure spécifique de consultation
+  page_fr: 7
+  text_ar: |-
+    تخضع الصفقات العمومية المبرمة من طرف
+    صاحب المشروع المنتدب باسم ولحساب صاحب المشروع
+    تطبيقا لاتفاقية الإشراف على انتداب المشروع، لأحكام هذا
+    القانون.
+    الفصل الثالث
+    تحديد الحاجات
+  page_ar: 7
+  refers_to: []
+- number: 16
+  text_fr: Les besoins du service contractant sont préalablement déterminés avant le lancement de toute procédure de passation de marchés publics.
+  page_fr: 7
+  text_ar: |-
+    تحدد حاجات المصالح المتعاقدة الواجب
+    تلبيتها مسبقا، قبل الشروع في أي إجراء لإبرام صفقة
+    عمومية.
+    تخضع حاجات المصالح المتعاقدة، مهما تكن مبالغها،
+    لا في الحالات الاستثنائية المنصوص لأحكام هذه المادة، إ ّ
+    عليها في هذا القانون.
+    ّ
+    7
+    لتحديد حدود اختصاص لجان الصفقات، تضبط المصلحة
+    المتعاقدة المبلغ الإجمالي للحاجات.
+    يمنع تجزئة الحاجات بهدف تفادي إجراءات الدعوة إلى
+    المنافسة وحدود اختصاص هيئات الرقابة الخارجية القبلية
+    المنصوص عليها في هذا القانون.
+    ويجب إعداد الحاجات من حيث طبيعتها ومداها بدقة،
+    استنادا إلى مواصفات تقنية مفصلة تعد على أساس مقاييس
+    لا و/أو نجاعة يتعيّن بلوغها أو متطلبات وظيفية. ويجب أ ّ
+    تكون هذه المواصفات التقنية موجهة نحو منتوج أو متعامل
+    اقتصادي محدد.
+    الفصل الرابع
+    دفاتر الشروط
+  page_ar: 7
+  refers_to: []
+  needs_review_ar:
+  - broken word (spaced shadda)
+  - line starts mid-word
+- number: 17
+  text_fr: 'Les cahiers des charges sont élaborés avant le lancement de toute procédure d’appel à la concurrence. Les cahiers des charges doivent préciser les conditions dans lesquelles les marchés publics sont passés et exécutés, ils comprennent, notamment : — les cahiers des clauses administratives générales applicables aux marchés publics de travaux, de fournitures, d’études et de services, approuvés par décret exécutif ; — les cahiers des prescriptions techniques communes, qui fixent les dispositions techniques applicables à tous les marchés publics portant sur une même nature de travaux, de fournitures, d’études ou de services, approuvés par décision du responsable de l’institution publique ou par arrêté du ministre concerné ; — les cahiers des prescriptions spéciales qui fixent les clauses propres à chaque marché public.'
+  page_fr: 7
+  text_ar: |-
+    تعد دفاتر الشروط قبل الشروع في أي إجراء
+    للدعوة إلى المنافسة.
+    يجب أن تتضمن دفاتر الشروط التي تبرم وتنفذ وفقها
+    الصفقات العمومية، على الخصوص :
+    – دفاتر البنود الإدارية العامة المطبقة على الصفقات
+    العمومية للأشغال واللوازم والدراسات والخدمات، الموافق
+    عليها بموجب مرسوم تنفيذي،
+    – دفاتر التعليمات التقنية المشتركة التي تحدد الترتيبات
+    التقنية المطبقة على كل الصفقات العمومية المتعلقة بنوع
+    واحد من الأشغال أو اللوازم أو الدراسات أو الخدمات، الموافق
+    عليها بموجب مقرر من مسؤول الهيئة العمومية أو بقرار
+    من الوزير المعني،
+    – دفاتر التعليمات الخاصة التي تحدد الشروط الخاصة
+    بكل صفقة عمومية.
+    الباب الثاني
+    الإجراءات الخاصة وموضوع وشكل الصفقات
+    العمومية وطرق إبرامها
+    الفصل الأول
+    الإجراء الخاص بالاستشارة
+  page_ar: 7
+  refers_to: []
+- number: 18
+  text_fr: |-
+    Toute commande, dont le montant prévisionnel, en toutes taxes comprises, est égal ou inférieur aux seuils de passation des marchés publics, est soumise à la procédure de consultation.
+    Les besoins du service contractant, quel que soit leur montant, sont soumis aux dispositions du présent article, à l’exception des dispositions dérogatoires prévues par la présente loi. Pour la détermination des seuils de compétence des commissions des marchés, le service contractant arrête le montant total des besoins. Il est interdit de fractionner des besoins dans le but d’échapper aux procédures d’appels à la concurrence et aux seuils de compétence des organes de contrôle externe a priori prévus par la présente loi.
+    TITRE II
+  page_fr: 7
+  text_ar: |-
+    تخضع لإجراء الاستشارة الطلبات التي يكون
+    فيها المبلغ التقديري، بكل الرسوم، مساوياً أو أقل من
+    حدود إبرام الصفقات العمومية.
+  page_ar: 7
+  refers_to: []
+- number: 19
+  text_fr: Dans le cas des prestations de services de transport, d’hôtellerie et de restauration et des prestations juridiques et financières, quel que soit leur montant, le service contractant peut recourir à la procédure de consultation prévue par la présente loi. Lorsque le montant de la commande dépasse les seuils dont il est fait référence à l’article 18 de la présente loi, le marché public est soumis au controle de la commission des marchés compétente qui examine, au préalable, les recours qui lui auraient été adressés par les opérateurs économiques consultés, le cas échéant.
+  page_fr: 7
+  text_ar: |-
+    يمكن للمصلحة المتعاقدة، في حالة خدمات
+    النقل والفندقة والإطعام والخدمات القانونية والمالية، مهما
+    كانت مبالغها، اللجوء إلى إجراء الاستشارة المنصوص عليه
+    في هذا القانون.
+    ّ إذا تجاوز مبلغ الطلب الحدود المبينة في المادة 18 من هذا القانون، تعرض الصفقة على رقابة لجنة الصفقات المختصة
+    التي تدرس مسبقاً الطعون التي قد يقدمها لها المتعاملون
+    الاقتصاديون الذين تمت استشارتهم، عند الاقتضاء.
+  page_ar: 7
+  refers_to:
+  - 18
+- number: 20
+  text_fr: |-
+    Les marchés publics conclus dans les conditions prévues à l’article 41 de la présente loi, sont dispensés de la consultation.
+    En tout état de cause, un marché public à titre de régularisation est établi et soumis, dans un délai de trois (3) mois, à compter du commencement d’exécution des prestations, à la commission des marchés compétente.
+    Chapitre 2 Des autres procédures spécifiques
+  page_fr: 8
+  text_ar: |-
+    تعفى من الاستشارة الصفقات المبرمة حسب
+    الشروط المنصوص عليها في المادة 41 من هذا القانون.
+    الفصل الثاني
+    الإجراءات الخاصة الأخرى
+  page_ar: 8
+  refers_to:
+  - 41
+- number: 21
+  text_fr: 'En cas d’urgence impérieuse, le responsable de l’institution publique, le ministre, le wali ou le président de l’assemblée populaire communale concerné peut, par décision motivée, autoriser le commencement d’exécution des prestations avant la conclusion du marché public, dans les cas suivants : — un danger imminent que court un bien ou un investissement déjà matérialisé sur le terrain ; — un péril menaçant un investissement, un bien ou l’ordre public ; — une situation d’urgence de crise sanitaire ou de circonstances de catastrophes technologiques ou naturelles, déclarées par les autorités compétentes. Les prestations à exécuter dans le cadre de cette procédure doivent se limiter au strict nécessaire, permettant de faire face aux circonstances suscitées.'
+  page_fr: 8
+  text_ar: |-
+    في حالة الاستعجال الملح، يمكن الترخيص
+    بالشروع في تنفيذ الخدمات قبل إبرام الصفقة العمومية،
+    بموجب مقرر معلل من مسؤول الهيئة العمومية أو الوزير
+    أو الوالي أو رئيس المجلس الشعبي البلدي المعني، في الحالات
+    الآتية :
+    – خطر داهم يتعرض له ملك أو استثمار قد تجسد
+    في الميدان،
+    – خطر يهدد استثماراً أو ملكاً أو النظام العام،
+    – حالة طوارئ تتعلق بأزمة صحية أو بكوارث تكنولوجية
+    أو طبيعية، معلن عنها من قبل الجهات المختصة.
+    يجب أن تقتصر الخدمات التي سيتم تنفيذها في إطار
+    هذا الإجراء على ما هو ضروري فقط لمواجهة الظروف
+    المذكورة أعلاه.
+    ومهما يكن من أمر، لابد من إعداد صفقة عمومية على
+    سبيل التسوية، خلافا لأحكام المادة 6 من هذا القانون، خلال
+    ستة (6) أشهر، ابتداء من تاريخ التوقيع على المقرر المرخص
+    بالشروع في تنفيذ الخدمات، إذا كانت العملية تفوق المبالغ
+    المنصوص عليها في المادة 18 من هذا القانون، وعرضها على
+    الهيئة المختصة بالرقابة الخارجية للصفقات العمومية.
+  page_ar: 8
+  refers_to:
+  - 6
+  - 18
+- number: 22
+  text_fr: |-
+    Les marchés publics d’importation de produits et de services qui, en raison de leur nature, des fluctuations rapides de leur prix et de leur disponibilité ainsi que des pratiques commerciales qui leur sont applicables, nécessitant une promptitude de décision du service contractant sont dispensés des dispositions de la présente loi qui ne sont pas compatibles avec ces marchés, notamment celles relatives au mode de passation. A l’occasion de chaque opération d’importation au titre des opérations suscitées, il est institué, par le ministre concerné, une commission ad-hoc interministérielle, composée de membres qualifiés dans le domaine considéré, présidée par le représentant du service contractant, chargée de mener les négociations et de choisir le partenaire cocontractant. La liste des produits et services suscités, est fixée par arrêté conjoint du ministre concerné, du ministre chargé des finances et du ministre chargé du commerce.
+    — la réalisation d’études ; — la prestation de services. Dans le cas où le marché public porte sur plusieurs des opérations précitées, le service contractant passe un marché global, tel que prévu à l’article 34 de la présente loi.
+  page_fr: 8
+  text_ar: |-
+    تعفى الصفقات العمومية لاستيراد المنتجات
+    والخدمات التي تتطلب من المصلحة المتعاقدة المعنية
+    السرعة في اتخاذ القرار، بحكم طبيعتها والتقلبات السريعة
+    في أسعارها ومدى توفرها وكذا الممارسات التجارية
+    المطبقة عليها، من أحكام هذا القانون التي لا تتلاءم مع هذه
+    الصفقات، لا سيما تلك المتعلقة بطريقة الإبرام.
+    يقوم الوزير المعني، بمناسبة كل عملية استيراد من
+    العمليات المذكورة أعلاه، بتأسيس لجنة وزارية مشتركة
+    خاصة تتشكل من أعضاء مؤهلين في الميدان المعني، برئاسة
+    ممثل المصلحة المتعاقدة، تكلف بإجراء المفاوضات واختيار
+    المتعامل المتعاقد.
+    تحدد قائمة المنتجات والخدمات المذكورة أعلاه، بموجب
+    قرار مشترك بين الوزير المعني، والوزير المكلف بالمالية،
+    والوزير المكلف بالتجارة.
+    19 محرّم عام 1445 ه 6 غشت سنة 2023 م
+    ومهما يكن من أمر، تحرر صفقة تسوية خلال أجل ثلاثة
+    (3) أشهر، ابتداءً من الشروع في تنفيذ الخدمات، وتعرض
+    على لجنة الصفقات المختصة.
+  page_ar: 8
+  refers_to:
+  - 34
+- number: 23
+  text_fr: 'Les marchés publics relatifs aux charges : eau, gaz, électricité, téléphone et internet sont conclus conformément aux dispositions de l’article 33 de la présente loi. Les commandes relatives aux marchés publics précités peuvent faire l’objet, à titre exceptionnel, de régularisation, dès la mise en place des crédits, nonobstant les dispositions contraires de l’article 16 de la présente loi. Chapitre 3 De l’objet et de la forme des marchés publics'
+  page_fr: 8
+  text_ar: |-
+    تبرم الصفقات العمومية المتعلقة بتكاليف
+    الماء والغاز والكهرباء والهاتف والإنترنت طبقا لأحكام
+    المادة 33 من هذا القانون.
+    ويمكن أن تكون الطلبات المتعلقة بالصفقات العمومية
+    المذكورة أعلاه، محل تسوية، بصفة استثنائية، فور تبليغ
+    الاعتمادات المالية، بغض النظر عن الأحكام المخالفة للمادة
+    16 من هذا القانون.
+    الفصل الثالث
+    موضوع وشكل الصفقات العمومية
+  page_ar: 8
+  refers_to:
+  - 16
+  - 33
+- number: 24
+  text_fr: |-
+    En vue de la satisfaction d’un besoin déterminé, le service contractant peut passer un ou plusieurs marchés publics. Les marchés publics portent sur une ou plusieurs des opérations suivantes : — la réalisation de travaux ; — l’acquisition de fournitures ;
+    En tout état de cause, un marché public passé à titre de régularisation, par dérogation aux dispositions de l’article 6 de la présente loi, est établi dans un délai de six (6) mois, à compter de la date de signature de la décision autorisant le commencement d’exécution des prestations, lorsque l’opération dépasse les montants prévus par l’article 18 de la présente loi, et est soumis à l’organe compétent de contrôle externe des marchés publics.
+  page_fr: 8
+  text_ar: |-
+    يمكن للمصلحة المتعاقدة أن تبرم صفقة
+    عمومية واحدة أو أكثر بهدف تلبية حاجة معينة.
+    تشمل الصفقات العمومية إحدى العمليات الآتية أو أكثر :
+    – إنجاز الأشغال،
+    – اقتناء اللوازم،
+    – إنجاز الدراسات،
+    – تقديم الخدمات.
+    عندما تشمل الصفقة العمومية عدة عمليات من تلك
+    المذكورة أعلاه، تبرم المصلحة المتعاقدة صفقة إجمالية
+    طبقا لأحكام المادة 34 من هذا القانون.
+  page_ar: 8
+  refers_to:
+  - 6
+  - 18
+  - 34
+- number: 25
+  text_fr: Le marché de travaux a pour objet la réalisation d’un ouvrage ou des travaux de bâtiment ou de génie civil ainsi que des travaux de réseaux divers, par un opérateur économique, dans le respect des besoins déterminés par le service contractant en sa qualité de maître de l’ouvrage. Un ouvrage est un ensemble de travaux de bâtiment ou de génie civil dont le résultat remplit une fonction économique ou technique. Le marché public de travaux englobe la construction, la rénovation, l’entretien, la réhabilitation, l’aménagement, la restauration, la réparation, le confortement ou la démolition d’un ouvrage ou partie d’ouvrage, y compris les équipements associés nécessaires à leur exploitation. Si des prestations de services, d’études et/ou de fournitures sont prévues dans un marché public et que son objet principal porte sur la réalisation de travaux, le marché est de travaux.
+  page_fr: 8
+  text_ar: |-
+    تهدف صفقة الأشغال إلى إنجاز منشأة أو
+    أشغال بناء أو هندسة مدنية وكذا أشغال الشبكات المختلفة
+    من طرف متعامل اقتصادي، في ظل احترام الحاجات التي
+    تحددها المصلحة المتعاقدة بصفتها صاحبة المشروع.
+    تعتبر المنشأة مجموعة من أشغال البناء أو الهندسة
+    المدنية التي تستوفي نتيجتها وظيفة اقتصادية أو تقنية.
+    تشمل الصفقة العمومية للأشغال بناء أو تجديد أو صيانة
+    أو إعادة تأهيل أو تهيئة أو ترميم أو إصلاح أو تدعيم أو هدم
+    منشأة أو جزء منها، بما في ذلك التجهيزات المرتبطة بها
+    الضرورية لاستغلالها.
+    إذا تم النص في صفقة عمومية على تقديم خدمات ودراسات
+    و/أو لوازم، وكان الموضوع الأساسي للصفقة يتعلق بإنجاز
+    أشغال، فإن الصفقة تكون صفقة أشغال.
+  page_ar: 8
+  refers_to: []
+- number: 26
+  text_fr: Le marché public de fournitures a pour objet l’acquisition, la location ou la location-vente, avec ou sans option d’achat, par le service contractant, de matériels ou de produits, quel que soit leur forme, destinés à satisfaire les besoins liés à son activité, auprès d’un opérateur économique. Si la location est accompagnée d’une prestation de service, le marché public est de services. Si des travaux de pose et d’installation de fournitures sont intégrés au marché public et que leurs montants sont inférieurs à la valeur de la fourniture, le marché public est de fournitures. Si le marché public a pour objet des services et des fournitures et que la valeur des fournitures dépasse celle des services, le marché public est de fournitures. Le marché public de fournitures peut porter sur des biens d’équipements ou d’installations complètes de production d’occasion dont la durée de fonctionnement est garantie ou rénovée sous garantie.
+  page_fr: 9
+  text_ar: |-
+    تهدف الصفقة العمومية للوازم إلى اقتناء أو
+    إيجار أو بيع بالإيجار، بخيار أو بدون خيار شراء من
+    طرف المصلحة المتعاقدة لعتاد أو مواد، مهما كان شكلها،
+    موجهة لتلبية الحاجات المتصلة بنشاطها لدى متعامل
+    اقتصادي.
+    19 محرّم عام 1445 ه وإذا اقترن الإيجار بتقديم خدمة، فإن الصفقة العمومية تكون صفقة خدمات. إذا كانت أشغال وضع وتنصيب اللوازم مدرجة ضمن
+    الصفقة العمومية وكانت مبالغها أقل من قيمة هذه اللوازم،
+    فإن الصفقة العمومية تكون صفقة لوازم.
+    إذا كان موضوع الصفقة العمومية خدمات ولوازم وكانت
+    قيمة اللوازم تفوق قيمة الخدمات، فإن الصفقة العمومية
+    تكون صفقة لوازم.
+    يمكن أن تشمل الصفقة العمومية للوازم مواد تجهيز أو
+    منشآت إنتاجية كاملة غير جديدة، تكون مدة عملها مضمونة
+    أو مجددة بضمان.
+  page_ar: 8
+  refers_to: []
+- number: 27
+  text_fr: Le marché public d’études a pour objet de réaliser des prestations intellectuelles.
+  page_fr: 9
+  text_ar: |-
+    تهدف الصفقة العمومية للدراسات إلى إنجاز
+    خدمات فكرية.
+  page_ar: 9
+  refers_to: []
+- number: 28
+  text_fr: Le marché public est considéré de services lorsque son objet ne porte pas sur des prestations de travaux, de fournitures ou d’études.
+  page_fr: 9
+  text_ar: |-
+    تعتبر صفقة عمومية للخدمات عندما
+    ب موضوعها على الأشغال أو اللوازم أو الدراسات. لا ينص ّ
+  page_ar: 9
+  refers_to: []
+  needs_review_ar:
+  - broken word (spaced shadda)
+- number: 29
+  text_fr: |-
+    La satisfaction des besoins visés à l’article 16 de la présente loi, peut s’effectuer sous forme de lots séparés ou, si leur objet ne permet pas l’identification de prestations distinctes, sous forme de lot unique.
+    9
+  page_fr: 9
+  text_ar: |-
+    يمكن تلبية الحاجات المذكورة في المادة 16
+    من هذا القانون، في شكل حصص منفصلة أو في شكل حصة
+    وحيدة إذا كان موضوعها لا يسمح بتحديد خدمات منفصلة.
+    تمنح الحصة الوحيدة لمتعهد واحد.
+    تمنح الحصص المنفصلة لمتعهد أو أكثر. وفي هذه الحالة،
+    يجب تقييم العروض حسب كل حصة. كما يمكن المصلحة
+    المتعاقدة، عندما يكون ذلك مبررا، تحديد عدد الحصص الممكن
+    منحها لمتعهد واحد.
+    إن تحصيص الحاجات هو من اختصاص المصلحة
+    المتعاقدة.
+  page_ar: 9
+  refers_to:
+  - 16
+- number: 30
+  text_fr: Lorsque des conditions économiques et/ou financières le justifient, le service contractant peut recourir aux marchés comportant une tranche ferme et une ou plusieurs tranche(s) conditionnelle(s).
+  page_fr: 9
+  text_ar: |-
+    يمكن أن تلجأ المصلحة المتعاقدة إلى صفقات
+    تشتمل على قسط ثابت وقسط أو أكثر اشتراطي، عندما
+    تبرر شروط اقتصادية و/أو مالية ذلك.
+  page_ar: 9
+  refers_to: []
+- number: 31
+  text_fr: |-
+    Le service contractant peut recourir, selon le cas, à la passation de contrats-programmes ou de marchés à commandes.
+    Section 1 Appel d’offres
+  page_fr: 9
+  text_ar: |-
+    يمكن للمصلحة المتعاقدة أن تلجأ، حسب
+    الحالة، إلى إبرام عقود برامج أو صفقات طلبات.
+  page_ar: 9
+  refers_to: []
+- number: 32
+  text_fr: Le contrat-programme revêt la forme d’une convention annuelle ou pluriannuelle de référence, définissant la nature et l’importance des prestations à réaliser, la localisation, le montant du contrat-programme et l’échéancier de réalisation. Il peut chevaucher sur deux (2) ou plusieurs exercices budgétaires dont l’exécution se réalise à travers des marchés d’application, conclus conformément aux dispositions de la présente loi.
+  page_fr: 9
+  text_ar: |-
+    يكتسي عقد البرنامج شكل اتفاقية سنوية
+    أو متعددة السنوات تكون مرجعاً تحدد فيها طبيعة الخدمات
+    الواجب تأديتها وأهميتها، والموقع ومبلغ عقد البرنامج
+    ورزنامة إنجازه.
+    ويمكن أن يتداخل في سنتين (2) ماليتين أو أكثر، ويتم
+    تنفيذها من خلال صفقات تطبيقية تبرم وفقا لأحكام هذا
+    القانون.
+    ّ
+    9
+  page_ar: 9
+  refers_to: []
+- number: 33
+  text_fr: Le marché à commandes porte sur la réalisation de travaux, l’acquisition de fournitures ou la prestation de services ou la réalisation d’études de type courant et à caractère répétitif. Le marché à commandes porte sur une durée d’une année renouvelable. Il peut chevaucher sur deux (2) exercices budgétaires.
+  page_fr: 9
+  text_ar: |-
+    تشتمل صفقة الطلبات على إنجاز أشغال أو
+    اقتناء لوازم أو تقديم خدمات أو إنجاز دراسات ذات النمط
+    العادي والطابع المتكرر.
+    تكون مدة صفقة الطلبات سنة واحدة قابلة للتجديد،
+    ويمكن أن تتداخل في سنتين (2) ماليتين.
+  page_ar: 9
+  refers_to: []
+- number: 34
+  text_fr: Le service contractant peut, exceptionnellement, recourir à la procédure « étude et réalisation », lorsque des motifs d’ordre technique nécessitent des technicités spéciales et des processus d’exécution étroitement intégrés et exigent l’association du concepteur et du réalisateur de la prestation. Ces motifs doivent être liés à la fonctionnalité et à la mise en œuvre technique de l’ouvrage. Cette procédure permet au service contractant de confier à un seul partenaire cocontractant, dans le cadre d’un marché unique de travaux, une mission portant, à la fois, sur la conception des études et la réalisation des travaux ou portant sur la conception des études, la réalisation des travaux, la fourniture des équipements et la prestation de services nécessaires à son fonctionnement, selon la procédure d’appel d’offres restreint, conformément aux dispositions de l’article 39 (3ème tiret) de la présente loi.
+  page_fr: 9
+  text_ar: |-
+    يمكن للمصلحة المتعاقدة، بصفة استثنائية،
+    اللجوء إلى إجراء “دراسة وإنجاز”، عندما تتطلب أسباب
+    فنية تقنيات خاصة وعمليات تنفيذ متكاملة بشكل وثيق
+    وتقتضي مشاركة المصمم ومنجز الخدمة معا. ويجب ربط
+    هذه الأسباب بالوظيفة والتنفيذ الفني للمنشأة.
+    ويسمح هذا الإجراء للمصلحة المتعاقدة بأن تعهد إلى
+    متعامل متعاقد واحد، في إطار صفقة أشغال وحيدة، مهمة
+    تتضمن، في آن واحد، تصميم الدراسات وإنجاز الأشغال أو
+    تصميم الدراسات وإنجاز الأشغال والتزويد بالتجهيزات
+    وتقديم الخدمات اللازمة لتشغيلها وفق إجراء طلب العروض
+    المحدود، طبقا لأحكام المادة 39 (المطة 3) من هذا القانون.
+  page_ar: 9
+  refers_to: []
+- number: 35
+  text_fr: |-
+    Les services contractants peuvent coordonner la passation de leurs marchés par la constitution, entre eux, de groupements de commandes destinés à la satisfaction des besoins communs.
+    Le lot unique est attribué à un seul soumissionnaire. Les lots séparés sont attribués à un ou plusieurs soumissionnaires. Dans ce cas, l’évaluation des offres doit se faire lot par lot. Le service contractant peut, lorsque cela est justifié, limiter le nombre de lots à attribuer à un seul soumissionnaire. L’allotissement des besoins relève de la compétence du service contractant.
+    Un ou plusieurs services contractants peuvent, également, décider de recourir à une centrale d’achat, pour passer leurs marchés publics. TITRE III DES MODES ET PROCEDURES DE PASSATION DES MARCHÉS PUBLICS Chapitre 1er Des modes de passation des marchés publics
+  page_fr: 9
+  text_ar: |-
+    يمكن للمصالح المتعاقدة تنسيق إبرام صفقاتها
+    من خلال إنشاء تجمع طلبات فيما بينها لتلبية الحاجات
+    المشتركة.
+    كما يمكن لمصلحة متعاقدة واحدة أو أكثر أن تقرر
+    اللجوء إلى هيئة مركزية للشراء، لإبرام صفقاتها.
+    الباب الثالث
+    كيفيات وإجراءات إبرام الصفقات العمومية
+    الفصل الأول
+    كيفيات إبرام الصفقات العمومية
+    القسم الأول
+    طلب العروض
+  page_ar: 9
+  refers_to: []
+- number: 36
+  text_fr: Le choix du mode de passation des marchés, selon les dispositions de la présente loi, relève de la compétence et de la responsabilité exclusives du service contractant, qui s’appuie sur la recherche des conditions les plus adaptées aux objectifs qui lui sont assignés.
+  page_fr: 9
+  text_ar: |-
+    إن اختيار كيفية إبرام الصفقات، طبقا لأحكام
+    هذا القانون، هو من اختصاص المصلحة المتعاقدة ومسؤوليتها
+    الحصرية، ويقوم على البحث عن الشروط الأكثر ملاءمة
+    للأهداف المنوطة بها.
+  page_ar: 9
+  refers_to: []
+- number: 37
+  text_fr: Les marchés publics sont passés selon la procédure d’appel d’offres qui constitue la règle générale, ou selon la procédure négociée qui constitue l’exception.
+  page_fr: 10
+  text_ar: |-
+    تبرم الصفقات العمومية وفقاً لإجراء طلب
+    العروض الذي يشكل القاعدة العامة، أو وفق إجراء التفاوض
+    الذي يشكل الاستثناء.
+  page_ar: 9
+  refers_to: []
+- number: 38
+  text_fr: L’appel d’offres est la procédure visant à obtenir les offres de plusieurs soumissionnaires entrant en concurrence et à attribuer le marché public, sans négociation, au soumissionnaire présentant l’offre jugée économiquement la plus avantageuse sur la base de critères de choix objectifs, établis préalablement au lancement de la procédure.
+  page_fr: 10
+  text_ar: |-
+    طلب العروض هو إجراء يستهدف الحصول
+    على عروض من عدة متعهدين متنافسين مع تخصيص الصفقة
+    العمومية دون مفاوضات، للمتعهد الذي يقدم أحسن عرض
+    من حيث المزايا الاقتصادية، استنادا إلى معايير اختيار
+    موضوعية، تعد قبل إطلاق الإجراء.
+    ّ
+  page_ar: 9
+  refers_to: []
+- number: 39
+  text_fr: 'L’appel d’offres peut-être national et/ou international. Il peut se faire sous l’une des formes suivantes : — l’appel d’offres ouvert ; — l’appel d’offres ouvert avec exigence de capacités minimales ; — l’appel d’offres restreint ; — le concours. Section 2 La procédure négociée'
+  page_fr: 10
+  text_ar: |-
+    يمكن أن يكون طلب العروض وطنيا و/أو دوليا، ويمكن أن يتم حسب أحد الأشكال الآتية :
+    – طلب العروض المفتوح،
+    – طلب العروض المفتوح مع اشتراط قدرات دنيا،
+    – طلب العروض المحدود،
+    – المسابقة.
+    القسم الثاني
+    إجراء التفاوض
+  page_ar: 10
+  refers_to: []
+- number: 40
+  text_fr: La procédure négociée est la procédure de passation d’un marché avec un opérateur économique sans appel formel à la concurrence. La procédure négociée peut revêtir la forme de négociation directe ou la forme d’une négociation après consultation. Cette consultation est organisée par tous moyens écrits appropriés. La procédure négociée permet au service contractant de négocier les prix et les conditions d’exécution du marché public. La procédure négociée directe est une règle exceptionnelle de passation de contrat qui ne peut être retenue que dans les cas énumérés à l’article 41 de la présente loi. Sous-section 1 Procédure négociée directe
+  page_fr: 10
+  text_ar: |-
+    إجراء التفاوض هو إجراء تخصيص صفقة
+    لمتعامل اقتصادي واحد دون الدعوة الشكلية إلى المنافسة.
+    ويمكن أن يكتسي إجراء التفاوض شكل التفاوض المباشر
+    أو التفاوض بعد الاستشارة. وتنظم هذه الاستشارة بكل
+    الوسائل المكتوبة الملائمة.
+    يسمح إجراء التفاوض للمصلحة المتعاقدة بالتفاوض
+    بشأن الأسعار وشروط تنفيذ الصفقة العمومية.
+    إجراء التفاوض المباشر هو قاعدة استثنائية لإبرام
+    لا في الحالات المنصوص عليها في العقود لا يمكن اعتمادها إ ّ
+    المادة 41 من هذا القانون.
+    القسم الفرعي الأول
+    إجراء التفاوض المباشر
+  page_ar: 10
+  refers_to:
+  - 41
+  needs_review_ar:
+  - broken word (spaced shadda)
+  - line starts mid-word
+- number: 41
+  text_fr: |-
+    Le service contractant a recours à la procédure négociée directe exclusivement dans les cas suivants : — quand les opérations ne peuvent être exécutées que par un opérateur économique unique, soit qu’il détient une situation monopolistique, soit pour protéger un droit d’exclusivité, soit pour des considérations techniques ou culturelles et artistiques. Un arrêté conjoint du ministre concerné et du ministre chargé des finances précisera les opérations qui relèvent des considérations culturelles et artistiques ;
+    — quand il s’agit de promouvoir les start-up labélisées, telles que définies par la législation et la réglementation en vigueur, prestataires de services dans le domaine du numérique et de l’innovation, à condition que les solutions présentées soient uniques et novatrices ; — en cas d’urgence motivée par un péril menaçant un investissement, un bien du service contractant ou l’ordre public, ou un danger imminent que court un bien ou un investissement déjà matérialisé sur le terrain, ou par des situations d’urgence de crises sanitaires ou de circonstances de catastrophes technologiques ou naturelles, et qui ne peut s’accommoder des délais des procédures de passation des marchés publics, à condition que les circonstances à l’origine de cette urgence n’aient pu être prévues par le service contractant et n’aient pas été le résultat de manœuvres dilatoires de sa part ; — dans le cas d’un approvisionnement urgent destiné à sauvegarder les besoins essentiels de la population, à condition que les circonstances à l’origine de cette urgence n’aient pu être prévues par le service contractant et n’aient pas été le résultat de manœuvres dilatoires de sa part ; — quand il s’agit d’un projet prioritaire et d’importance nationale qui revêt un caractère d’urgence, et qui ne peut s’accommoder des délais des procédures de passation des marchés publics, à condition que les circonstances à l’origine de cette urgence n’aient pu être prévues par le service contractant et n’aient pas été le résultat de manœuvres dilatoires de sa part.
+    Dans ce cas, le recours à ce mode de passation exceptionnel doit être soumis à l’accord préalable du Conseil des ministres, si le montant du marché est égal ou supérieur à dix milliards de dinars (10.000.000.000 DA), et à l’accord préalable pris en réunion du Gouvernement, si le montant du marché est inférieur au montant précité ; — quand il s’agit de promouvoir la production et/ou l’outil national de production. Dans ce cas, le recours à ce mode de passation exceptionnel, doit être soumis à l’accord préalable du Conseil des ministres si le montant du marché est égal ou supérieur à dix milliards de dinars (10.000.000.000 DA), et à l’accord préalable pris en réunion du Gouvernement si le montant du marché est inférieur au montant précité ; — pour les marchés publics passés par les services contractants avec un établissement public visé au dernier tiret de l’article 9 de la présente loi, pour lequel un texte législatif ou réglementaire lui attribue un droit exclusif pour exercer une mission de service public, ou lorsque ce dernier réalise la totalité de ses activités avec les personnes morales de droit public citées à l’article 9 de la présente loi. Sous-section 2 Procédure négociée après consultation
+  page_fr: 10
+  text_ar: |-
+    تلجأ المصلحة المتعاقدة إلى إجراء التفاوض
+    المباشر حصرياً في الحالات الآتية :
+    لا على يد متعامل – عندما لا يمكن تنفيذ العمليات إ ّ
+    اقتصادي وحيد يحتل وضعية احتكارية، أو لحماية حقوق
+    حصرية أو لاعتبارات تقنية أو ثقافية وفنية. وتوضح
+    العمليات المعنية بالاعتبارات الثقافية والفنية بموجب
+    قرار مشترك بين الوزير المعني والوزير المكلف بالمالية،
+    – عندما يتعلق الأمر بترقية المؤسسات الناشئة الحاملة
+    للعلامة، كما هي معرفة بموجب التشريع والتنظيم المعمول
+    بهما، مقدمة الخدمات في مجال الرقمنة والابتكار، بشرط
+    أن تكون الحلول المقدمة فريدة ومبتكرة،
+    – في حالة الاستعجال المعلل بوجود خطر يهدد استثماراً
+    أو ملكاً للمصلحة المتعاقدة أو النظام العام أو بخطر داهم
+    يتعرض له ملك أو استثمار قد تجسد في الميدان، أو في حالة
+    الطوارئ المرتبطة بالأزمات الصحية أو الكوارث التكنولوجية
+    أو الطبيعية، ولا يسعه التكيف مع آجال إجراءات إبرام
+    الصفقات العمومية، بشرط أنه لم يكن في وسع المصلحة
+    المتعاقدة توقّع الظروف المسببة لحالة الاستعجال، وأن
+    لا تكون نتيجة مناورات للمماطلة من طرفها،
+    19 محرّم عام 1445 ه 6 غشت سنة 2023 م
+    – في حالة تموين مستعجل مخصص لضمان توفير
+    حاجات السكان الأساسية، بشرط أن الظروف التي استوجبت
+    هذا الاستعجال لم تكن متوقّعة من المصلحة المتعاقدة ولم
+    تكن نتيجة مناورات للمماطلة من طرفها،
+    – عندما يتعلق الأمر بمشروع ذي أولوية وذي أهمية
+    وطنية يكتسي طابعاً استعجالياً، ولا يسعه التكيف مع
+    آجال إجراءات إبرام الصفقات العمومية، بشرط أن الظروف
+    التي استوجبت هذا الاستعجال لم تكن متوقّعة من المصلحة
+    المتعاقدة، ولم تكن نتيجة مناورات للمماطلة من طرفها.
+    وفي هذه الحالة، يخضع اللجوء إلى هذه الطريقة الاستثنائية
+    لإبرام الصفقات إلى الموافقة المسبقة من مجلس الوزراء، إذا
+    كان مبلغ الصفقة يساوي أو يفوق عشرة ملايير دينار
+    (000.000.000.10 دج)، وإلى الموافقة المسبقة أثناء اجتماع
+    الحكومة إذا كان مبلغ الصفقة يقل عن المبلغ السالف الذكر،
+    – عندما يتعلق الأمر بترقية الإنتاج و/أو الأداة الوطنية
+    للإنتاج. وفي هذه الحالة، يجب أن يخضع اللجوء إلى هذه
+    الطريقة الاستثنائية لإبرام الصفقات إلى الموافقة المسبقة
+    من مجلس الوزراء إذا كان مبلغ الصفقة يساوي أو يفوق
+    عشرة ملايير دينار(000.000.000.10 دج)، وإلى الموافقة
+    المسبقة أثناء اجتماع الحكومة إذا كان مبلغ الصفقة يقل عن
+    المبلغ سالف الذكر،
+    – بالنسبة للصفقات العمومية المبرمة من طرف المصالح
+    المتعاقدة مع مؤسسة عمومية مذكورة في المادة 9 (المطة
+    الأخيرة) من هذا القانون، عندما يمنح نص تشريعي أو
+    تنظيمي لهذه المؤسسة حقا حصريا للقيام بمهمة الخدمة
+    العمومية، أو عندما تنجز هذه المؤسسة كل نشاطاتها مع
+    الأشخاص المعنوية الخاضعة للقانون العام المذكورة في
+    المادة 9 من هذا القانون.
+    القسم الفرعي الثاني
+    التفاوض بعد الاستشارة
+  page_ar: 10
+  refers_to:
+  - 9
+  needs_review_ar:
+  - reversed number groups
+  - broken word (spaced shadda)
+  - line starts mid-word
+- number: 42
+  text_fr: |-
+    Le service contractant a recours à la procédure négociée après consultation dans les cas suivants : — quand l’appel d’offres est déclaré infructueux pour la deuxième fois ;
+    — pour les marchés d’études, de fournitures et de services spécifiques dont la nature ne nécessite pas le recours à un appel d’offres. La spécificité de ces marchés est déterminée par leur objet, le faible degré de concurrence ou par le caractère secret des prestations ; — pour les marchés de travaux relevant de l’exercice de la souveraineté des institutions de l’Etat ; — pour les marchés déjà attribués, qui font l’objet d’une résiliation, et dont la nature ne s’accommode pas avec les délais d’un nouvel appel d’offres ; — pour les opérations réalisées dans le cadre de la stratégie de coopération du Gouvernement, ou d’accords bilatéraux de financement concessionnels, de conversion de dettes en projets de développement ou de dons, lorsque les accords de financement susmentionnés le prévoient. Dans ce cas, le service contractant peut limiter la consultation aux seules entreprises du pays concerné pour le premier cas ou du pays bailleur de fonds pour les autres cas.
+    11
+    Section 2 De la transparence des procédures
+  page_fr: 10
+  text_ar: |-
+    تلجأ المصلحة المتعاقدة إلى إجراء التفاوض
+    بعد الاستشارة في الحالات الآتية :
+    – عندما يعلن عدم جدوى طلب العروض للمرة الثانية،
+    – في حالة صفقات الدارسات واللوازم والخدمات الخاصة
+    التي لا تستلزم طبيعتها اللجوء إلى طلب عروض. وتحدد
+    خصوصية هذه الصفقات بموضوعها أو بضعف مستوى
+    المنافسة أو بالطابع السرّي للخدمات،
+    – في حالة صفقات الأشغال المتصلة بممارسة المهام
+    السيادية للمؤسسات التابعة للدولة،
+    – في حالة الصفقات الممنوحة التي كانت محل فسخ،
+    وكانت طبيعتها لا تتلاءم مع آجال طلب عروض جديد،
+    19 محرّم عام 1445 ه – في حالة العمليات المنجزة في إطار استراتيجية التعاون الحكومي أو في إطار اتفاقات ثنائية تتعلق بالتمويلات الامتيازية وتحويل الديون إلى مشاريع تنموية أو هبات
+    عندما تنص اتفاقات التمويل السالفة الذكر على ذلك. وفي
+    هذه الحالة، يمكن للمصلحة المتعاقدة أن تحصر الاستشارة
+    في مؤسسات البلد المعني فقط في الحالة الأولى، أو البلد
+    المقدم للأموال في الحالات الأخرى.
+    الفصل الثاني
+    إجراءات إبرام الصفقات العمومية
+    القسم الأول
+    تأهيل المرشحين والمتعهدين
+  page_ar: 10
+  refers_to: []
+- number: 43
+  text_fr: Le service contractant doit vérifier les capacités techniques, professionnelles et financières des candidats et soumissionnaires avant de procéder à l’évaluation des offres techniques. L’évaluation des candidatures doit se fonder sur des critères non discriminatoires, en relation avec l’objet du marché et proportionnels à son étendue.
+  page_fr: 11
+  text_ar: |-
+    يتعيّن على المصلحة المتعاقدة أن تتأكد من
+    قدرات المرشحين والمتعهدين التقنية والمهنية والمالية
+    قبل القيام بتقييم العروض التقنية.
+    يجب أن يستند تقييم الترشيحات إلى معايير غير
+    تمييزية، لها علاقة بموضوع الصفقة ومتناسبة مع مداها.
+  page_ar: 11
+  refers_to: []
+- number: 44
+  text_fr: En vue d’une meilleure rationalisation du choix des soumissionnaires lors de l’évaluation des candidatures, le service contractant s’informe, le cas échéant, de leurs capacités par tout moyen légal, auprès d’autres services contractants, des administrations et organismes chargés d’une mission de service public, des banques et des représentations algériennes à l’étranger. Tout candidat ou soumissionnaire, seul ou en groupement, peut se prévaloir des capacités d’autres entreprises. Un candidat ou soumissionnaire, seul ou en groupement, ne peut présenter plus d’une offre par procédure de passation de marché public. Une personne ne peut représenter plus d’un candidat ou soumissionnaire pour un même marché public.
+  page_fr: 11
+  text_ar: |-
+    تستعلم المصلحة المتعاقدة، أثناء تقييم
+    الترشيحات، عند الاقتضاء، عن قدرات المتعهدين حتى يكون
+    اختيارها لهم سديدا،ً مستعملة في ذلك كل وسيلة قانونية،
+    لدى مصالح متعاقدة أخرى، وإدارات وهيئات مكلفة بمهمة
+    المرفق العمومي، ولدى البنوك والممثليات الجزائرية في
+    الخارج.
+    يمكن كل متعهد أو مرشح يتقدم بمفرده أو في إطار
+    تجمع، الاستعانة بقدرات مؤسسات أخرى.
+    لا يمكن لمتعهد أو مرشح، بمفرده أو في إطار تجمع،
+    تقديم أكثر من عرض واحد لكل إجراء من إجراءات الصفقة
+    العمومية.
+    لا يمكن لأي شخص أن يمثل أكثر من متعهد أو مرشح
+    واحد لنفس الصفقة العمومية.
+  page_ar: 11
+  refers_to: []
+  needs_review_ar:
+  - line starts mid-word
+- number: 45
+  text_fr: Un fichier national, des fichiers sectoriels et un fichier au niveau de chaque service contractant des opérateurs économiques, sont tenus et régulièrement mis à jour. Le contenu de ces fichiers ainsi que les conditions de leur mise à jour sont déterminés par arrêté du ministre chargé des finances.
+  page_fr: 11
+  text_ar: |-
+    تمسك بطاقية وطنية وبطاقيات قطاعية
+    وبطاقية على مستوى كل مصلحة متعاقدة وتحين بانتظام
+    للمتعاملين الاقتصاديين. ويحدد محتوى هذه البطاقيات
+    وشروط تحيينها بموجب قرار من الوزير المكلف بالمالية.
+    القسم الثاني
+    شفافية الإجراءات
+  page_ar: 11
+  refers_to: []
+- number: 46
+  text_fr: |-
+    Le recours à la publicité est obligatoire. Elle s’effectue dans le bulletin officiel des marchés de l’opérateur public (BOMOP) et par voie de presse écrite et de presse électronique agréées, pour les formes du mode de passation de marchés publics visés aux articles 39 et 42 de la présente loi, le cas échéant. Le recours à la publicité doit être effectué, également, au niveau du portail électronique des marchés publics, dans les conditions définies par arrêté du ministre chargé des finances, pour les modes de passation suscités, y compris pour la procédure de consultation visée à l’article 18 de la présente loi. Sont soumis aux règles de procédures prévues par le présent article, les services contractants cités à l’article 9 et tout autre organisme visé aux articles 12 à 14 de la présente loi.
+    Chapitre 2 Procédure de passation de marché public Section 1 De la qualification des candidats et des soumissionnaires
+  page_fr: 11
+  text_ar: |-
+    يكون اللجوء إلى الإشهار إلزاميا عن طريق
+    النشرة الرسمية لصفقات المتعامل العمومي، وعن طريق
+    ّ
+    11
+    الصحافة المكتوبة والصحافة الإلكترونية المعتمدة، بالنسبة
+    لأشكال إبرام الصفقات العمومية المذكورة في المادتين 39
+    و42 من هذا القانون، عند الاقتضاء.
+    يكون اللجوء إلى الإشهار إلزامياً أيضاً عن طريق البوابة
+    الإلكترونية للصفقات العمومية، وفق الشروط التي تحدد
+    بموجب قرار من الوزير المكلف بالمالية بالنسبة لأشكال
+    الإبرام المذكورة أعلاه، بما في ذلك إجراء الاستشارة المنصوص
+    عليه في المادة 18 من هذا القانون.
+    تخضع لقواعد الإجراءات المنصوص عليها في هذه المادة،
+    المصالح المتعاقدة المذكورة في المادة 9 وكل الهيئات المذكورة
+    في المواد 12 إلى 14 من هذا القانون.
+  page_ar: 11
+  refers_to:
+  - 18
+  - 39
+  - 42
+- number: 47
+  text_fr: Le dossier d’appel d’offres, mis à la disposition des soumissionnaires, contient les renseignements et les documents nécessaires leur permettant de présenter des offres acceptables.
+  page_fr: 11
+  text_ar: |-
+    يحتوي ملف طلب العروض، الذي يوضع تحت
+    تصرف المتعهدين، على المعلومات والوثائق الضرورية
+    التي تمكنهم من تقديم عروض مقبولة.
+  page_ar: 11
+  refers_to: []
+- number: 48
+  text_fr: L’ouverture des plis et l’évaluation des offres sont effectuées par la commission d’ouverture des plis et d’évaluation des offres prévue par l’article 96 de la présente loi. Section 3 De l’annulation et du désistement des procédures d’appels à la concurrence
+  page_fr: 11
+  text_ar: |-
+    يتم فتح الأظرفة وتقييم العروض من طرف
+    لجنة فتح الأظرفة وتقييم العروض المنصوص عليها في
+    المادة 96 من هذا القانون.
+    القسم الثالث
+    الإلغاء والتنازل عن إجراءات الدعوة للمنافسة
+  page_ar: 11
+  refers_to:
+  - 96
+- number: 49
+  text_fr: Le service contractant peut, pour des motifs d’intérêt général, pendant toute la phase de passation d’un marché public, déclarer l’annulation de la procédure et/ou l’annulation de l’attribution provisoire du marché public.
+  page_fr: 11
+  text_ar: |-
+    عندما يتعلق الأمر بالصالح العام، يمكن للمصلحة
+    المتعاقدة، أثناء مراحل إبرام الصفقة العمومية، إعلان إلغاء
+    الإجراء و/أو إلغاء المنح المؤقت للصفقة العمومية.
+  page_ar: 11
+  refers_to: []
+- number: 50
+  text_fr: Lorsque l’attributaire d’un marché public se désiste avant la notification du marché ou refuse d’accuser réception de la notification du marché, le service contractant reprend l’évaluation des offres restantes, après avoir annulé l’attribution provisoire du marché, dans le respect du principe de la concurrence, des exigences du choix de l’offre économiquement la plus avantageuse et des dispositions de la section 2, chapitre 1er, titre IV relatives aux prix de la présente loi. L’offre annulée du soumissionnaire qui se désiste du marché public est maintenue dans le classement des offres. Section 4 Du choix du partenaire cocontractant
+  page_fr: 11
+  text_ar: |-
+    إذا تنازل حائز صفقة عمومية قبل تبليغه
+    الصفقة أو رفض استلام الإشعار بتبليغ الصفقة، فإن المصلحة
+    المتعاقدة تواصل تقييم العروض الباقية، بعد إلغاء المنح
+    المؤقت للصفقة، مع مراعاة مبدأ حرية المنافسة ومتطلبات
+    اختيار أحسن عرض من حيث المزايا الاقتصادية، وأحكام
+    القسم الثاني من الفصل الأول من الباب الرابع المتعلقة
+    بالأسعار من هذا القانون.
+    يبقى العرض الملغى للمتعهد الذي يتنازل عن الصفقة
+    العمومية التي منحت له، في ترتيب العروض.
+    القسم الرابع
+    اختيار المتعامل المتعاقد
+  page_ar: 11
+  refers_to: []
+- number: 51
+  text_fr: Les marchés publics ne peuvent être conclus avec des personnes ayant fait l’objet de mesures d’exclusion prévues par la présente loi et les textes réglementaires pris pour son application.
+  page_fr: 11
+  text_ar: |-
+    لا يمكن إبرام صفقات عمومية مع أشخاص
+    كانوا محل تدابير إقصاء منصوص عليها في هذا القانون،
+    والنصوص التنظيمية المتخذة لتطبيقه.
+  page_ar: 11
+  refers_to: []
+  needs_review_ar:
+  - line starts mid-word
+- number: 52
+  text_fr: |-
+    Sous réserve de l’application des dispositions des articles 94 et 96 de la présente loi relatives au contrôle des marchés publics, le choix du partenaire cocontractant relève de la compétence du service contractant.
+    Chapitre 3 Des politiques gouvernementales Section 1
+    Nonobstant le mode de passation retenu, un marché public ne peut être attribué par le service contractant qu’à un ou plusieurs opérateurs économiques aptes à l’exécuter et n’ayant pas fait l’objet des mesures d’exclusion.
+  page_fr: 12
+  text_ar: |-
+    تختص المصلحة المتعاقدة باختيار المتعامل
+    المتعاقد، مع مراعاة تطبيق أحكام المادتين 94 و96 من هذا
+    القانون المتعلقة برقابة الصفقات العمومية.
+    ّ بغض النظر عن إجراء الإبرام المختار، فإنه لا يمكن لا لمتعامل اقتصادي للمصلحة المتعاقدة منح صفقة عمومية إ ّ
+    أو أكثر قادر على تنفيذها ولم يخضع لتدابير الإقصاء.
+  page_ar: 11
+  refers_to:
+  - 94
+  - 96
+  needs_review_ar:
+  - broken word (spaced shadda)
+- number: 53
+  text_fr: Le service contractant doit s’appuyer, pour choisir l’offre économiquement la plus avantageuse, soit sur plusieurs critères ou soit sur le critère du meilleur rapport qualité/prix, lorsque l’objet du marché le permet. Les critères de choix du cocontractant et leur poids respectif doivent être liés à l’objet du marché et non discriminatoires et être, obligatoirement, mentionnés dans le cahier des charges de l’appel à la concurrence. Le système d’évaluation des offres techniques doit être en adéquation avec la nature, la complexité et l’importance de chaque projet.
+  page_fr: 12
+  text_ar: |-
+    يجب أن تستند المصلحة المتعاقدة لاختيار
+    أحسن عرض من حيث المزايا الاقتصادية إلى عدة معايير أو
+    معيار أحسن علاقة جودة / سعر، إذا سمح موضوع الصفقة
+    بذلك.
+    يجب أن تكون معايير اختيار المتعامل المتعاقد ووزن
+    كل منها، مرتبطة بموضوع الصفقة وغير تمييزية ومذكورة
+    إجبارياً في دفتر الشروط الخاص بالدعوة للمنافسة.
+    يجب أن يكون نظام تقييم العروض التقنية متلائما مع
+    طبيعة كل مشروع وتعقيده وأهميته.
+  page_ar: 12
+  refers_to: []
+- number: 54
+  text_fr: Aucune négociation n’est autorisée avec les soumissionnaires dans la procédure d’appel d’offres. La négociation est autorisée uniquement dans les cas prévus par les dispositions de la présente loi. Toutefois, pour permettre de comparer les offres, le service contractant peut demander, par écrit, aux soumissionnaires de clarifier et de préciser la teneur de leurs offres. La réponse du soumissionnaire qui doit être écrite ne peut, en aucune manière, modifier son offre ou affecter la concurrence. Le service contractant peut également, après l’attribution du marché, et avec l’accord de l’attributaire du marché public, procéder à une mise au point du marché et à l’optimisation de son offre, notamment en termes de prix et/ou de délai. Toutefois, cette opération ne peut, en aucune manière, remettre en cause les conditions de concurrence.
+  page_fr: 12
+  text_ar: |-
+    لا يسمح بأي تفاوض مع المتعهدين في إجراء
+    طلب العروض.
+    ويسمح بالتفاوض في الحالات المنصوص عليها في أحكام
+    هذا القانون فقط.
+    غير أنه يمكن للمصلحة المتعاقدة، للسماح بمقارنة العروض،
+    أن تطلب كتابيا ً من المتعهدين، توضيح وتفصيل فحوى
+    عروضهم. ولكن لا يمكن، بأي حال من الأحوال، أن يسمح
+    جواب المتعهد الذي يتعيّن أن يكون كتابياً، بتعديل عرضه
+    أو التأثير في المنافسة.
+    كما يمكن للمصلحة المتعاقدة، بعد منح الصفقة وبعد
+    موافقة حائز الصفقة العمومية، أن تضبط الصفقة وتحسن
+    عرضه، لاسيما من حيث السعر و/ أو الآجال. غير أنه لا يمكن،
+    بأي حال من الأحوال، أن تعيد هذه العملية النظر في شروط
+    المنافسة.
+  page_ar: 12
+  refers_to: []
+  needs_review_ar:
+  - line starts mid-word
+- number: 55
+  text_fr: Les candidats et les soumissionnaires peuvent présenter leurs candidatures et offres dans le cadre d’un groupement momentané d’entreprises, sous réserve du respect des règles relatives à la concurrence. Les candidats et les soumissionnaires, peuvent, dans le cadre d’un groupement momentané d’entreprises, se présenter sous la forme d’un groupement momentané d’entreprises solidaires ou d’un groupement momentané d’entreprises conjointes. Toutefois, lorsque la nature du marché public l’exige, le service contractant peut exiger des candidats et des soumissionnaires, dans le cahier des charges, de se constituer en groupements momentanés d’entreprises solidaires. Section 5 Des recours
+  page_fr: 12
+  text_ar: |-
+    يمكن للمرشحين والمتعهدين أن يقدموا
+    ترشيحاتهم وعروضهم في إطار تجمع مؤقت لمؤسسات،
+    شريطة احترام القواعد المتعلقة بالمنافسة.
+    يمكن للمرشحين والمتعهدين، في إطار تجمع مؤقت
+    لمؤسسات، أن يتقدموا في شكل تجمع مؤقت لمؤسسات
+    متضامنة أو تجمع مؤقت لمؤسسات متشاركة. غير أنه،
+    إذا اقتضت طبيعة الصفقة العمومية ذلك، يمكن للمصلحة
+    المتعاقدة أن تلزم المرشحين والمتعهدين في دفتر الشروط،
+    أن يتأسسوا في تجمعات مؤقتة لمؤسسات متضامنة.
+    القسم الخامس
+    الطعون
+  page_ar: 12
+  refers_to: []
+- number: 56
+  text_fr: |-
+    Outre le droit de recours juridictionnel prévu par la législation en vigueur, le soumissionnaire qui conteste l’attribution provisoire d’un marché public ou son annulation, la déclaration d’infructuosité ou l’annulation de la procédure, dans le cadre d’un appel d’offres ou d’une procédure négociée après consultation, peut introduire un recours, auprès de la commission des marchés compétente.
+    De la promotion de la production nationale et de l’outil national de production
+  page_fr: 12
+  text_ar: |-
+    زيادة على حق الطعن القضائي المنصوص
+    عليه في التشريع المعمول به، يمكن للمتعهد الذي يحتج
+    على المنح المؤقت للصفقة العمومية أو إلغائه أو إعلان عدم
+    19 محرّم عام 1445 ه 6 غشت سنة 2023 م
+    جدوى أو إلغاء الإجراء، في إطار طلب العروض أو إجراء
+    التفاوض بعد الاستشارة، أن يرفع طعناً لدى لجنة الصفقات
+    المختصة.
+    الفصل الثالث
+    السياسات الحكومية
+    القسم الأول
+    ترقية الإنتاج الوطني والأداة الوطنية للإنتاج
+  page_ar: 12
+  refers_to: []
+- number: 57
+  text_fr: Les cahiers des charges des appels à la concurrence internationaux doivent prévoir, pour les soumissionnaires étrangers, l’engagement d’investir en partenariat, lorsqu’il s’agit de projets dont la liste est fixée par décision du responsable de l’institution publique ou du ministre concerné, pour leurs projets et ceux des établissements publics qui en relèvent. Le cahier des charges doit prévoir des garanties financières du marché.
+  page_fr: 12
+  text_ar: |-
+    يجب أن تنص دفاتر شروط الدعوات الدولية
+    إلى المنافسة، بالنسبة للمتعهدين الأجانب، على الالتزام
+    بالاستثمار في إطار شراكة، عندما يتعلق الأمر بالمشاريع
+    التي تحدد قائمتها بموجب مقرر من مسؤول الهيئة العمومية
+    أو الوزير المعني، بالنسبة لمشاريعها وبالنسبة لمشاريع
+    المؤسسات العمومية التابعة لها.
+    يجب أن يتضمن دفتر الشروط ضمانات مالية للصفقة.
+  page_ar: 12
+  refers_to: []
+- number: 58
+  text_fr: Lorsque certains besoins des services contractants peuvent être satisfaits par de petites ou très petites entreprises ou start-up labélisées, telles que définies par la législation et la réglementation en vigueur, ou par des entreprises qui emploient une proportion minimale, fixée par la réglementation des travailleurs handicapés physiques, les services contractants doivent, sauf exception dûment justifiée, leur réserver exclusivement les marchés pour la satisfaction de ces besoins, dans le respect des dispositions de la présente loi. Le service contractant doit justifier l’exception citée à l’alinéa précédent, selon le cas, dans le rapport de présentation du projet de marché public. Les besoins précités peuvent faire l’objet, dans la limite de vingt pour cent (20 %) au maximum de la commande publique, selon le cas, d’un cahier des charges distinct ou d’un lot dans un cahier des charges alloti, nonobstant les dispositions de l’article 16 de la présente loi.
+  page_fr: 12
+  text_ar: |-
+    عندما يمكن تلبية بعض حاجات المصالح
+    المتعاقدة من قبل المؤسسات الصغيرة أو الصغيرة جدا أو
+    المؤسسات الناشئة الحاملة للعلامة، كما هي معرفة في
+    التشريع والتنظيم المعمول بهما، أو من قبل المؤسسات
+    التي تشغل نسبة دنيا يحددها التنظيم من العمال ذوي
+    لا الإعاقات الجسدية، فإنه يجب على المصالح المتعاقدة، إ ّ
+    في الحالات الاستثنائية المبررة قانونا، تخصيص الصفقات
+    لتلبية هذه الحاجات لتلك المؤسسات حصرياً، في ظل احترام
+    أحكام هذا القانون.
+    يجب على المصلحة المتعاقدة تبرير الاستثناء المذكور
+    في الفقرة السابقة، حسب الحالة، في التقرير التقديمي لمشروع
+    الصفقة العمومية.
+    يمكن أن تكون الحاجات المذكورة أعلاه، في حدود عشرين
+    في المائة (20%)، على الأكثر، من الطلب العمومي، حسب
+    الحالة، محل دفتر شروط منفصل أو حصة من دفتر شروط
+    محصص، بغض النظر عن أحكام المادة 16 من هذا القانون.
+  page_ar: 12
+  refers_to:
+  - 16
+  needs_review_ar:
+  - broken word (spaced shadda)
+  - line starts mid-word
+- number: 59
+  text_fr: Lorsque la production nationale ou l’outil national de production sont en mesure de répondre aux besoins à satisfaire du service contractant, ce dernier doit lancer un appel à la concurrence national.
+  page_fr: 12
+  text_ar: |-
+    عندما يكون الإنتاج الوطني أو الأداة الوطنية
+    للإنتاج قادرين على الاستجابة للحاجات الواجب تلبيتها
+    للمصلحة المتعاقدة، فإنه يجب على هذه الأخيرة أن تصدر
+    دعوة وطنية للمنافسة.
+  page_ar: 12
+  refers_to: []
+- number: 60
+  text_fr: |-
+    Lorsque le service contractant lance un appel à la concurrence national et/ou international, sous réserve des exceptions prévues par les dispositions de la présente loi, il doit, selon le cas : — tenir compte, lors de l’établissement des conditions d’éligibilité et du système d’évaluation des offres, des potentialités des entreprises de droit algérien, notamment des petites et moyennes entreprises, pour leur permettre de participer aux procédures de passation des marchés publics, dans le respect des conditions optimales relatives à la qualité, au coût et au délai de réalisation ; — privilégier l’intégration à l’économie nationale et l’importance des lots ou produits sous-traités ou acquis sur le marché algérien ;
+    — prévoir dans le cahier des charges un dispositif relatif au respect et à la préservation de l’environnement et au recours aux énergies nouvelles et renouvelables ; — prévoir dans le cahier des charges un dispositif permettant d’assurer la formation et le transfert technologique et du savoir-faire, en relation avec l’objet du marché ; — prévoir dans le cahier des charges les conditions applicables à la sous-traitance. Quelle que soit la procédure choisie, le service contractant doit prévoir, dans le cahier des charges, des mesures ne permettant de recourir au produit importé que si le produit local équivalent est indisponible ou d’une qualité qui n’est pas conforme aux normes techniques exigées. En outre, le service contractant ne doit permettre de recourir aux soustraitants étrangers que lorsque les entreprises de droit algérien ne sont pas en mesure de répondre à ses besoins.
+  page_fr: 12
+  text_ar: |-
+    عندما تصدر المصلحة المتعاقدة دعوة وطنية
+    و/أو دولية إلى المنافسة، مع مراعاة الحالات الاستثنائية
+    المنصوص عليها في أحكام هذا القانون، فإنه يجب عليها،
+    حسب الحالة، أن :
+    – تأخذ بعين الاعتبار، عند إعداد شروط التأهيل ونظام
+    تقييم العروض، إمكانيات المؤسسات الخاضعة للقانون
+    19 محرّم عام 1445 ه الجزائري، لاسيما المؤسسات الصغيرة والمتوسطة منها، للسماح لها بالمشاركة في إجراءات إبرام الصفقات العمومية، في ظل احترام الشروط المثلى المتعلقة بالجودة والكلفة
+    وآجال الإنجاز،
+    – تعطي الأفضلية للاندماج في الاقتصاد الوطني والأهمية
+    للحصص أو المنتجات التي تكون محل مناولة أو اقتناء في
+    السوق الجزائرية،
+    – تدرج في دفتر الشروط أحكاماً تتعلق باحترام البيئة
+    والمحافظة عليها واللجوء إلى الطاقات الجديدة والمتجددة،
+    – تدرج في دفتر الشروط أحكاماً تسمح بضمان التكوين
+    ونقل التكنولوجيا والمعرفة ذات الصلة بموضوع الصفقة،
+    – تدرج الشروط المطبقة على المناولة في دفتر الشروط.
+    ومهما يكن الإجراء المختار، فإنه يجب على المصلحة
+    المتعاقدة أن تدرج في دفتر الشروط تدابير لا تسمح باللجوء
+    لا إذا كان المنتوج المحلي الذي يعادله للمنتوج المستورد إ ّ
+    غير متوفر أو كانت نوعيته غير مطابقة للمعايير التقنية
+    المطلوبة. وبالإضافة إلى ذلك، لا تسمح المصلحة المتعاقدة
+    لا إذا لم يكن في استطاعة المؤسسات باللجوء للمناولة الأجنبية إ ّ
+    الخاضعة للقانون الجزائري تلبية حاجاتها.
+  page_ar: 12
+  refers_to: []
+  needs_review_ar:
+  - broken word (spaced shadda)
+  - line starts mid-word
+- number: 61
+  text_fr: A l’exception des prestations régies par des règles particulières, les prestations liées aux activités artisanales sont réservées aux artisans nationaux tels que définis par la législation et la réglementation en vigueur, sauf cas d’impossibilité dûment justifiée par le service contractant.
+  page_fr: 13
+  text_ar: |-
+    باستثناء الخدمات الخاضعة لقواعد خاصة،
+    تخصص الخدمات المرتبطة بالنشاطات الحرفية للحرفيين
+    الوطنيين، كما هم معرفون في التشريع والتنظيم المعمول
+    بهما، ما عدا في حالة الاستحالة المبررة قانونا من المصلحة
+    المتعاقدة.
+  page_ar: 13
+  refers_to: []
+- number: 62
+  text_fr: Une marge de préférence est accordée aux produits d’origine algérienne et/ou aux entreprises de droit algérien dont le capital est détenu majoritairement par des nationaux résidents. Section 2 De la promotion de l’emploi et de l’insertion professionnelle
+  page_fr: 13
+  text_ar: |-
+    يمنح هامش أفضلية للمنتجات ذات المنشأ
+    الجزائري و/أو للمؤسسات الخاضعة للقانون الجزائري التي
+    يحوز أغلبية رأسمالها جزائريون مقيمون.
+    القسم الثاني
+    ترقية الشغل والإدماج المهني
+  page_ar: 13
+  refers_to: []
+- number: 63
+  text_fr: Les cahiers des charges des appels d'offres nationaux, sous toutes leurs formes, doivent prévoir des conditions minimales de participation liées à la promotion de l'emploi et à l'insertion professionnelle, notamment dans les domaines liés aux aspects administratifs, juridiques, financiers, techniques et environnementaux, en plus des conditions de pré-éligibilité liées à l'objet du marché.
+  page_fr: 13
+  text_ar: |-
+    يجب أن تنص دفاتر الشروط المتعلقة بالدعوة
+    لجميع أشكال طلبات العروض الوطنية على شروط دنيا
+    للمشاركة تتعلق بترقية الشغل والإدماج المهني، لا سيما
+    في المجالات المتعلقة بالجوانب الإدارية والقانونية والمالية
+    والتقنية والبيئية، زيادة على شروط التأهيل الأولي المتعلقة
+    بموضوع الصفقة.
+  page_ar: 13
+  refers_to: []
+- number: 64
+  text_fr: |-
+    Les cahiers des charges des appels à la concurrence internationaux doivent prévoir, pour les soumissionnaires ou sous-traitants étrangers, un seuil minimum d’insertion professionnelle de la main-d’œuvre nationale et des cadres nationaux qualifiés afin de leur permettre de développer des compétences et d’acquérir des expériences. Ce seuil est inclus dans le système d’évaluation des offres techniques pour l’article 63 ci-dessus, et le présent article. Les services compétents veillent à l’application de ces mesures après la conclusion du marché jusqu’ à la réception provisoire du projet.
+    13
+    Chapitre 4 Des règles de probité
+  page_fr: 12
+  text_ar: |-
+    يجب أن تنص دفاتر شروط دعوات المنافسة
+    الدولية، بالنسبة للمتعهدين أو المناولين الأجانب، على الالتزام
+    بحد أدنى من الإدماج المهني لليد العاملة المحلية والإطارات
+    المؤهلة الوطنية قصد تمكينها من تطوير المهارات واكتساب
+    الخبرات.
+    ّ
+    13
+    يتم إدراج هذا الحد في نظام تقييم العروض التقنية
+    بالنسبة للمادة 63 أعلاه وهذه المادة. وتسهر المصالح
+    المختصة في هذا المجال على تطبيق هذه التدابير بعد إبرام
+    الصفقة إلى غاية الاستلام المؤقت للمشروع.
+    الفصل الرابع
+    قواعد النزاهة
+  page_ar: 13
+  refers_to: []
+- number: 65
+  text_fr: Un code d’éthique et de déontologie des agents publics intervenant dans la préparation, la passation, le contrôle, la négociation ou l’exécution des marchés publics est approuvé par décret exécutif, sur proposition du ministre chargé des finances.
+  page_fr: 13
+  text_ar: |-
+    يصادق على مدوّنة أدبيات وأخلاقيات المهنة
+    للأعوان العموميين المتدخلين في تحضير أو إبرام أو مراقبة
+    الصفقات العمومية أو التفاوض بشأنها أو تنفيذها، بموجب
+    مرسوم تنفيذي بناء على اقتراح من الوزير المكلف بالمالية.
+  page_ar: 13
+  refers_to: []
+- number: 66
+  text_fr: Sans préjudice des dispositions législatives en matière d’infractions relatives aux marchés publics, constitue un motif suffisant, permettant au service contractant de prendre toute mesure coercitive, notamment de résilier ou d’annuler le marché public ou l’avenant en cause, la découverte de preuves de partialité ou de corruption avant, durant ou après la procédure de passation d’un marché public ou d’un avenant. Dans ce cadre, l’opérateur économique mis en cause est inscrit, à titre conservatoire, sur la liste des opérateurs économiques interdits de participer aux marchés publics, tenue par les services compétents du ministère chargé des finances. Le partenaire cocontractant est tenu de souscrire une déclaration de probité.
+  page_fr: 13
+  text_ar: |-
+    دون الإخلال بالأحكام التشريعية المتعلقة بالجرائم
+    الخاصة بالصفقات العمومية، يمثل اكتشاف أدلة بوقوع
+    انحياز أو فساد، قبل أو أثناء أو بعد إبرام صفقة عمومية أو
+    ملحق، سبباً كافياً يسمح للمصلحة المتعاقدة باتخاذ أي
+    تدبير ردعي، لا سيما فسخ أو إلغاء الصفقة العمومية أو
+    الملحق المعني.
+    وفي هذا الإطار، يسجل المتعامل الاقتصادي المعني،
+    بصفة تحفظية، في قائمة المتعاملين الاقتصاديين الممنوعين
+    من المشاركة في الصفقات العمومية، الممسوكة من قبل
+    المصالح المختصة للوزارة المكلفة بالمالية.
+    يتعيّن على المتعامل المتعاقد اكتتاب تصريح بالنزاهة.
+  page_ar: 13
+  refers_to: []
+- number: 67
+  text_fr: Lorsque les intérêts privés, directs et/ou indirects, d’un fonctionnaire ou agent public participant à la préparation, la passation, le contrôle, la négociation ou l’exécution d’un marché public, coïncident avec l’intérêt public et sont susceptibles d’influencer l’exercice normal de ses fonctions, il doit aviser, par écrit, son autorité hiérarchique et de se récuser.
+  page_fr: 13
+  text_ar: |-
+    عندما تتعارض المصالح الخاصة المباشرة
+    و/أو غير المباشرة لموظف أو عون عمومي يشارك في
+    تحضير أو إبرام أو مراقبة صفقة عمومية أو التفاوض
+    بشأنها أو تنفيذها، مع المصلحة العامة ويكون من شأن ذلك التأثير في ممارسته لمهامه بشكل عادٍ، فإنه يتعين
+    عليه أن يخبر سلطته السلّمية بذلك، كتابيا، ويتنحى عن
+    هذه المهمة.
+  page_ar: 13
+  refers_to: []
+- number: 68
+  text_fr: La qualité de membre et/ou de rapporteur d’une commission des marchés publics ou d’un jury de concours est incompatible avec celle de membre de la commission d’ouverture des plis et d’évaluation des offres, lorsqu’il s’agit du même dossier.
+  page_fr: 13
+  text_ar: |-
+    تتنافى العضوية في لجنة التحكيم والعضوية
+    و/أو صفة المقرر في لجنة للصفقات العمومية مع العضوية
+    في لجنة فتح الأظرفة وتقييم العروض، عندما يتعلق الأمر
+    بنفس الملف.
+  page_ar: 13
+  refers_to: []
+- number: 69
+  text_fr: Le service contractant ne peut attribuer un marché public, pendant une période de cinq (5) années, sous quelque forme que ce soit, à ses ex-employés qui ont cessé leurs activités, sauf dans les cas prévus par la législation et la réglementation en vigueur.
+  page_fr: 13
+  text_ar: |-
+    لا يمكن للمصلحة المتعاقدة أن تمنح صفقة
+    عمومية ولمدة خمس (5) سنوات، بأي شكل من الأشكال،
+    لموظفيها السابقين الذين توقفوا عن أداء مهامهم إلا في
+    الحالات المنصوص عليها في التشريع والتنظيم المعمول
+    بهما.
+  page_ar: 13
+  refers_to: []
+  needs_review_ar:
+  - line starts mid-word
+- number: 70
+  text_fr: L’opérateur économique qui soumissionne à un marché public qui se trouve en situation de conflit d’intérêts en relation avec le marché considéré, doit tenir informé le service contractant.
+  page_fr: 13
+  text_ar: |-
+    لا يمكن للمتعامل الاقتصادي المتعهد في صفقة
+    عمومية أن يكون في وضعية تعارض مصالح ذي علاقة
+    بالصفقة المعنية. وفي حالة ظهور هذه الوضعية، فإنه يجب
+    عليه إعلام المصلحة المتعاقدة بذلك.
+    ّ
+  page_ar: 13
+  refers_to: []
+  needs_review_ar:
+  - line starts mid-word
+- number: 71
+  text_fr: |-
+    Le titulaire d’un marché public, ayant pris connaissance de certaines informations qui pourraient l’avantager lors de la soumission à un autre marché public, ne peut y participer, sauf s’il prouve que ces informations ne faussent pas le principe de la concurrence. Le service contractant est tenu, dans ce cas, de prouver que les informations communiquées dans le cahier des charges ont rétabli l’égalité de traitement des candidats.
+    TITRE IV DE L’EXECUTION DES MARCHES PUBLICS ET DES DISPOSITIONS CONTRACTUELLES
+  page_fr: 13
+  text_ar: |-
+    لا يمكن لصاحب صفقة عمومية اطلع على بعض المعلومات التي من شأنها أن تمنحه امتيازاً عند
+    لا تقديم تعهده في صفقة عمومية أخرى، المشاركة في ذلك، إ ّ
+    إذا أثبت أن المعلومات التي بحوزته لا تمس بمبدأ المنافسة.
+    وفي هذه الحالة، يجب على المصلحة المتعاقدة أن تثبت أن
+    المعلومات المبلغّ ة في دفتر الشروط تبقي المساواة بين
+    المرشحين.
+    الباب الرابع
+    تنفيذ الصفقات العمومية والأحكام التعاقدية
+    الفصل الأول
+    البيانات الإلزامية والأسعار وكيفيات الدفع
+    القسم الأول
+    البيانات الإلزامية
+  page_ar: 14
+  refers_to: []
+  needs_review_ar:
+  - broken word (spaced shadda)
+  - line starts mid-word
+- number: 72
+  text_fr: |-
+    Tout marché public doit viser la présente loi ainsi que la législation et la réglementation en vigueur en relation. Section 2
+    Lorsqu’il est estimé nécessaire de soumettre le marché ou l’avenant au contrôle du coût de revient, cette décision relève de la compétence du service contractant.
+    Des prix
+    Section 3
+  page_fr: 14
+  text_ar: |-
+    يجب أن تشير كل صفقة عمومية إلى هذا القانون
+    وإلى التشريع والتنظيم ذوي الصلة.
+    القسم الثاني
+    الأسعار
+  page_ar: 14
+  refers_to: []
+- number: 73
+  text_fr: 'La rémunération du partenaire cocontractant intervient selon les modalités suivantes : — à prix global et forfaitaire ; — à prix unitaire ; — à prix mixte ; — sur dépenses contrôlées. Le service contractant peut privilégier la rémunération du marché selon la formule à prix global et forfaitaire, dans le respect des prix.'
+  page_fr: 14
+  text_ar: |-
+    يدفع أجر المتعامل المتعاقد وفق الكيفيات
+    الآتية :
+    – بالسعر الإجمالي والجزافي،
+    – بسعر الوحدة،
+    – بسعر مختلط،
+    – بناء على النفقات المراقبة.
+    يمكن للمصلحة المتعاقدة، مع مراعاة احترام الأسعار،
+    تفضيل دفع مستحقات الصفقة وفق صيغة السعر الإجمالي
+    والجزافي.
+    لا للمراجعة.
+  page_ar: 14
+  refers_to: []
+  needs_review_ar:
+  - line starts mid-word
+- number: 74
+  text_fr: |-
+    Le prix peut être ferme ou révisable. Le prix peut être aussi actualisable.
+    Des modalités de paiement
+  page_fr: 14
+  text_ar: |-
+    يمكن أن يكون السعر ثابتاً أو قاب ً
+    كما يمكن أن يكون السعر قابلا للتحيين.
+    لا للمراجعة، يجب أن تحدد الصفقة عندما يكون السعر قاب ً
+    صيغة أو صيغ مراجعته، وكذلك كيفيات تطبيق هذه الصيغة
+    أو الصيغ الخاصة بالمراجعة.
+  page_ar: 14
+  refers_to: []
+  needs_review_ar:
+  - line starts mid-word
+- number: 75
+  text_fr: 'Ne peuvent faire l’objet d’une actualisation ou d’une révision des prix : — les marchés publics, objet de consultation dont les montants ne dépassent pas les seuils prévus à l’article 18 de la présente loi ;'
+  page_fr: 14
+  text_ar: |-
+    لا يمكن أن تكون محل تحيين أو مراجعة
+    أسعار :
+    – الصفقات العمومية محل استشارة التي لا تتجاوز الحدود
+    المنصوص عليها في المادة 18 من هذا القانون،
+    – الصفقات العمومية التي يقل أجلها عن ثلاثة (3) أشهر،
+    – في الفترة التي تغطيها صلاحية العرض.
+    19 محرّم عام 1445 ه 6 غشت سنة 2023 م
+  page_ar: 14
+  refers_to:
+  - 18
+  needs_review_ar:
+  - line starts mid-word
+- number: 76
+  text_fr: |-
+    Les soumissionnaires restent engagés par leurs offres pendant un délai de quatre-vingt-dix (90) jours augmenté de la durée de préparation des offres, à compter de la date de la séance d'ouverture des plis.
+    Les prestations, objet de l’avenant, peuvent couvrir des prestations complémentaires entrant dans l’objet global du marché public. Section 2
+  page_fr: 14
+  text_ar: |-
+    يبقى المتعهدون ملزمين بعروضهم خلال فترة
+    تسعين (90) يوما زائد فترة تحضير العروض ابتداء من تاريخ
+    جلسة فتح الأظرفة.
+  page_ar: 14
+  refers_to: []
+- number: 77
+  text_fr: |-
+    En cas de retard imputable au partenaire cocontractant dans l’exécution du marché, les prestations réalisées après le délai contractuel d’exécution sont payées sur la base des prix applicables par référence au prix, éventuellement, actualisé ou révisé calculé à la fin du délai contractuel.
+    De la sous-traitance
+    — les marchés publics dont le délai est inférieur à trois (3) mois ;
+  page_fr: 14
+  text_ar: |-
+    في حالة ما إذا تسبب المتعامل المتعاقد في
+    تأخير تنفيذ الصفقة، يدفع مقابل الخدمات المنجزة بعد الأجل
+    التعاقدي للتنفيذ المتفق عليه، على أساس الأسعار المطبقة
+    اعتمادا على السعر الذي يحتمل أن يكون قد تم تحيينه أو
+    مراجعته، محسوبا في نهاية الأجل التعاقدي.
+  page_ar: 14
+  refers_to: []
+- number: 78
+  text_fr: |-
+    Le marché dont les prestations sont exécutées en dépenses contrôlées doit indiquer la nature, le mode de décompte et la valeur des divers éléments qui concourent à la détermination du prix à payer.
+    Chapitre 1er Des mentions obligatoires, des prix et des modalités de paiement Section 1 Des mentions obligatoires
+  page_fr: 14
+  text_ar: |-
+    بالنسبة للصفقة التي تؤدّى خدماتها في
+    شكل نفقات مراقبة، يجب أن تبيّن طبيعة مختلف العناصر
+    التي تساعد في تحديد السعر الواجب دفعه، وكيفية حسابها
+    وقيمها.
+  page_ar: 14
+  refers_to: []
+- number: 79
+  text_fr: Le service contractant doit prévoir, dans le cahier des charges et/ou dans le marché, une clause obligeant le titulaire d’un marché public de lui communiquer tout renseignement ou document permettant de contrôler les coûts de revient des prestations objet du marché et/ou de ses avenants.
+  page_fr: 14
+  text_ar: |-
+    يجب على المصلحة المتعاقدة أن تدرج في
+    دفتر الشروط و/أو في الصفقة، بنداً يلزم صاحب الصفقة
+    العمومية بإبلاغها بكل معلومة أو وثيقة تسمح بمراقبة
+    أسعار تكلفة الخدمات موضوع الصفقة و/أو ملاحقها.
+    يكون قرار إخضاع الصفقة أو الملحق لمراقبة سعر
+    التكلفة من اختصاص المصلحة المتعاقدة، عندما يكون ذلك
+    ضرورياً.
+    القسم الثالث
+    كيفيات الدفع
+  page_ar: 13
+  refers_to: []
+- number: 80
+  text_fr: |-
+    Le règlement financier du marché s’opère par versement d’avances et/ou d’acomptes et par des règlements pour solde. Le service contractant est tenu de procéder au mandatement des acomptes ou du solde dans les délais, à compter de la réception de la situation ou de la facture. Le défaut de paiement des comptes dans le délai au profit du partenaire cocontractant, ouvre droit au bénéfice d’intérêts moratoires conformément aux modalités et aux procédures en vigueur. Chapitre 2
+    Lorsque le prix est révisable, le marché doit prévoir la (ou les) formule (s) de révision de prix ainsi que les modalités de mise en œuvre de la (ou des) dite(s) formule(s) de révision.
+    De l’avenant et de la sous-traitance Section 1 De l’avenant
+  page_fr: 14
+  text_ar: |-
+    تتم التسوية المالية للصفقة بدفع التسبيقات
+    و/أو الدفع على الحساب، وبالتسويات على رصيد الحساب.
+    ين على المصلحة المتعاقدة أن تقوم بصرف الدفعات يتع ّ
+    على الحساب أو التسوية النهائية في آجالها، ابتداء من استلام
+    الكشف أو الفاتورة.
+    يخوّل عدم تسديد الدفعات على الحساب في أجله للمتعامل المتعاقد، الحق في الاستفادة من فوائد التأخير طبقا للكيفيات
+    والإجراءات المعمول بها.
+    الفصل الثاني
+    الملحق والمناولة
+    القسم الأول
+    الملحق
+  page_ar: 14
+  refers_to: []
+  needs_review_ar:
+  - broken word (spaced shadda)
+- number: 81
+  text_fr: |-
+    Le service contractant peut recourir à la conclusion d’avenants au marché public conclus dans le cadre des dispositions de la présente loi.
+    — au titre de la période couverte par les délais de validité de l’offre.
+    L’avenant constitue un document contractuel accessoire au marché public qui, dans tous les cas, est conclu lorsqu’il a pour objet l’augmentation ou la diminution des prestations et/ou la modification d’une ou de plusieurs clauses contractuelles du marché public.
+  page_fr: 14
+  text_ar: |-
+    يمكن للمصلحة المتعاقدة أن تلجأ إلى إبرام
+    ملاحق للصفقة العمومية المبرمة في إطار أحكام هذا القانون.
+    يشكل الملحق وثيقة تعاقدية تابعة للصفقة العمومية،
+    ويبرم في جميع الحالات إذا كان هدفه زيادة الخدمات أو
+    تقليلها و/ أو تعديل بند أو عدة بنود تعاقدية في الصفقة
+    العمومية.
+    ويمكن أن تغطي الخدمات، موضوع الملحق، خدمات تكميلية
+    تدخل في الموضوع الإجمالي للصفقة العمومية.
+    19 محرّم عام 1445 ه القسم الثاني المناولة
+  page_ar: 14
+  refers_to: []
+- number: 82
+  text_fr: |-
+    Par un contrat de sous-traitance, le partenaire cocontractant peut confier à un sous-traitant l’exécution d’une partie du marché public, qui ne peut dépasser quarante pour cent (40 %) du montant de ce marché public.
+    Les entreprises étrangères qui soumissionnent seules, sauf impossibilité dûment justifiée, doivent sous-traiter, au minimum, trente pour cent (30 %) du montant initial du marché à des entreprises de droit algérien.
+    15
+    Chapitre 4 De la réception du marché et des litiges nés de son exécution Section 1
+    Chapitre 3 Des garanties, des pénalités financières et du nantissement Section 1
+    De la réception
+  page_fr: 14
+  text_ar: |-
+    يمكن للمتعامل المتعاقد منح تنفيذ جزء
+    من الصفقة العمومية لمناول بواسطة عقد مناولة،
+    حيث لا يمكن أن تتجاوز المناولة أربعين في المائة (40 %)
+    من مبلغ الصفقة العمومية.
+    بالنسبة للمؤسسات الأجنبية التي تقدم تعهدات بمفردها،
+    ما لم يكن هناك ما يبرر استحالة ذلك، يجب أن تتعاقد بموجب
+    المناولة على ما لا يقل عن ثلاثين في المائة (30 %) من المبلغ
+    الأولي للصفقة مع مؤسسات خاضعة للقانون الجزائري.
+    الفصل الثالث
+    الضمانات والعقوبات المالية والرهن الحيازي
+    القسم الأول
+    الضمانات
+  page_ar: 15
+  refers_to: []
+- number: 83
+  text_fr: Le service contractant doit veiller à ce que soient réunies les garanties nécessaires permettant les meilleures conditions de choix de ses partenaires et/ou les meilleures conditions d’exécution du marché. Les garanties à constituer et les modalités de leur restitution sont fixées, selon le cas, dans les cahiers des charges ou dans les dispositions contractuelles du marché public par référence aux dispositions législatives ou réglementaires en vigueur. Section 2 Des pénalités financières
+  page_fr: 15
+  text_ar: |-
+    يجب على المصلحة المتعاقدة أن تحرص على
+    توفر الضمانات الضرورية التي تتيح أحسن الشروط لاختيار
+    المتعاملين معها و/أو أحسن الشروط لتنفيذ الصفقة.
+    تحدد الضمانات الواجب توفرها وكذا كيفيات استرجاعها،
+    حسب الحالة، في دفاتر الشروط أو في الأحكام التعاقدية للصفقة
+    العمومية، استنادا إلى الأحكام التشريعية أو التنظيمية
+    المعمول بها.
+    القسم الثاني
+    العقوبات المالية
+  page_ar: 15
+  refers_to: []
+- number: 84
+  text_fr: La non-exécution par le partenaire cocontractant dans les délais prévus ou l’exécution non conforme des obligations contractuelles, entraîne l’application de pénalités financières par le service contractant. La dispense de paiement des pénalités de retard relève de la responsabilité du service contractant. Elle intervient lorsque le retard n’est pas imputable au partenaire cocontractant. En cas de force majeure, les délais sont suspendus et les retards ne donnent pas lieu à l’application des pénalités de retard, dans les limites fixées par les ordres d’arrêt et de reprise de services pris en conséquence par le service contractant. Dans les deux cas la dispense des pénalités de retard donne lieu à l’établissement d’un certificat administratif de la part du service contractant. Section 3 Du nantissement
+  page_fr: 15
+  text_ar: |-
+    ينجرّ عن عدم تنفيذ الالتزامات التعاقدية من
+    قبل المتعامل المتعاقد في الآجال المقررة أو تنفيذها غير
+    المطابق، فرض عقوبات مالية من قبل المصلحة المتعاقدة.
+    يعود قرار الإعفاء من دفع العقوبات المالية بسبب التأخير،
+    إلى مسؤولية المصلحة المتعاقدة. ويطبق هذا الإعفاء عندما
+    لا يكون التأخير قد تسبب فيه المتعامل المتعاقد.
+    في حالة القوة القاهرة، تعلق الآجال ولا يترتب على التأخير
+    فرض عقوبات مالية بسبب التأخير، ضمن الحدود المسطرة
+    في أوامر توقيف واستئناف الخدمة التي تتخذها المصلحة
+    المتعاقدة نتيجة لذلك.
+    وفي كلتا الحالتين، يترتب على الإعفاء من العقوبات المالية
+    بسبب التأخير، تحرير شهادة إدارية من المصلحة المتعاقدة.
+    القسم الثالث
+    الرهن الحيازي
+  page_ar: 15
+  refers_to: []
+  needs_review_ar:
+  - line starts mid-word
+- number: 85
+  text_fr: |-
+    Les marchés publics et leurs avenants sont susceptibles de nantissement.
+    Section 2 Du règlement amiable des litiges
+  page_fr: 15
+  text_ar: |-
+    الصفقات العمومية وملاحقها قابلة للرهن
+    الحيازي.
+    ّ
+    15
+    الفصل الرابع
+    استلام الصفقة والنزاعات الناشئة عن تنفيذها
+    القسم الأول
+    الاستلام
+  page_ar: 15
+  refers_to: []
+- number: 86
+  text_fr: |-
+    A l’achèvement de l’exécution de l’objet du marché public, le partenaire cocontractant est tenu d’informer, par écrit, le service contractant en précisant sa date.
+    Des garanties Il est procédé à la réception provisoire et/ou définitive.
+  page_fr: 15
+  text_ar: |-
+    عند الانتهاء من تنفيذ موضوع الصفقة العمومية،
+    يجب على المتعامل المتعاقد إعلام المصلحة المتعاقدة كتابياً
+    بتاريخ انتهائها.
+    يتم الشروع في الاستلام المؤقت و/أو النهائي.
+    القسم الثاني
+    التسوية الودية للنزاعات
+  page_ar: null
+  refers_to: []
+- number: 87
+  text_fr: 'Les litiges nés à l’occasion de l’exécution du marché public sont réglés dans le cadre de la loi algérienne. Le service contractant doit rechercher une solution amiable pour le règlement de ces litiges, chaque fois que cette solution permet : — de retrouver un équilibre des charges incombant à chacune des parties ; — d’aboutir à une réalisation, plus rapide de l’objet du marché public ; — d’obtenir un règlement définitif, plus rapide et moins couteux. Le service contractant doit prévoir, dans le cahier des charges, le recours au dispositif de règlement à l’amiable des litiges.'
+  page_fr: 15
+  text_ar: |-
+    تسوى النزاعات التي تطرأ عند تنفيذ الصفقة
+    العمومية في إطار أحكام القانون الجزائري. ويجب على
+    المصلحة المتعاقدة أن تبحث عن حل ودي لهذه النزاعات
+    كلّما كان من شأن هذا الحل أن يسمح بما يأتي :
+    – إيجاد التوازن للتكاليف المترتبة على كل طرف من
+    الطرفين،
+    – التوصل إلى أسرع إنجاز لموضوع الصفقة،
+    – الحصول على تسوية نهائية أسرع وبأقل تكلفة.
+    يجب على المصلحة المتعاقدة أن تدرج في دفتر الشروط
+    اللجوء إلى إجراء التسوية الودية للنزاعات.
+  page_ar: 15
+  refers_to: []
+- number: 88
+  text_fr: Il est institué un comité de règlement amiable des litiges nés de l’exécution des marchés publics conclus avec des partenaires cocontractants nationaux, auprès de chaque ministère et de chaque wilaya.
+  page_fr: 15
+  text_ar: |-
+    تنشأ لجنة للتسوية الودية للنزاعات الناجمة
+    عن تنفيذ الصفقات العمومية المبرمة مع المتعاملين المتعاقدين
+    الوطنيين، على مستوى كل وزارة وولاية.
+  page_ar: 15
+  refers_to: []
+- number: 89
+  text_fr: Le recours par les services contractants, dans le cadre du règlement des litiges nés de l’exécution des marchés publics conclus avec des partenaires cocontractants étrangers, à une instance arbitrale internationale est soumis, sur proposition du ministre concerné, à l’accord préalable pris en réunion du Gouvernement ; dans le cas des marchés publics conclus par le Parlement par ses deux chambres, le recours à une instance arbitrale internationale est soumis à l’accord préalable de leurs bureaux. Section 3 De la résiliation
+  page_fr: 15
+  text_ar: |-
+    في إطار تسوية النزاعات التي تطرأ عند تنفيذ
+    الصفقات العمومية المبرمة مع متعاملين متعاقدين أجانب،
+    يخضع لجوء المصالح المتعاقدة إلى هيئة تحكيم دولية
+    للموافقة المسبقة أثناء اجتماع الحكومة، بناء على اقتراح
+    من الوزير المعني، وفي حالة الصفقات المبرمة من طرف
+    البرلمان بغرفتيه، يخضع اللجوء إلى هيئة تحكيم دولية
+    للموافقة المسبقة لمكتبيهما.
+    القسم الثالث
+    الفسخ
+  page_ar: 15
+  refers_to: []
+- number: 90
+  text_fr: |-
+    En cas de non exécution de ses obligations, le partenaire cocontractant est mis en demeure par le service contractant, d’avoir à remplir ses engagements contractuels dans un délai déterminé.
+    Faute par le partenaire cocontractant de remédier à la carence qui lui est imputable dans le délai fixé par la mise en demeure, le service contractant peut, unilatéralement, procéder à la résiliation du marché public, si le partenaire cocontractant ne répond pas à une deuxième mise en demeure dans un délai déterminé. Il peut, également, prononcer une résiliation partielle du marché.
+  page_fr: 15
+  text_ar: |-
+    إذا لم ينفذ المتعامل المتعاقد التزاماته، توجه
+    له المصلحة المتعاقدة إعذاراً للوفاء بالتزاماته التعاقدية في
+    أجل محدد.
+    وإذا لم يتدارك المتعامل المتعاقد تقصيره في الأجل الذي
+    حدده الإعذار، فإن المصلحة المتعاقدة يمكنها أن تقوم بفسخ
+    الصفقة العمومية من جانب واحد إذا لم يستجب المتعامل
+    ن في أجل محدد. ويمكنها كذلك المتعاقد مجددا لإعذار ثا ٍ
+    القيام بفسخ جزئي للصفقة.
+    ّ
+  page_ar: 15
+  refers_to: []
+- number: 91
+  text_fr: Lorsqu’elle est justifiée par un motif d’intérêt général, le service contractant peut procéder à une résiliation unilatérale du marché public, même sans faute du partenaire cocontractant.
+  page_fr: 16
+  text_ar: يمكن للمصلحة المتعاقدة القيام بفسخ الصفقة العمومية من جانب واحد، عندما يكون ذلك مبرّراً بسبب المصلحة العامة، حتى بدون خطأ من المتعامل المتعاقد.
+  page_ar: 16
+  refers_to: []
+- number: 92
+  text_fr: Outre la résiliation unilatérale visée aux articles 90 et 91 de la présente loi, il peut être également procédé à la résiliation contractuelle du marché public, lorsqu’elle est motivée par des circonstances indépendantes de la volonté du partenaire cocontractant, dans les conditions expressément prévues à cet effet.
+  page_fr: 16
+  text_ar: |-
+    زيادة على الفسخ من جانب واحد المذكور في المادتين 90 و91 من هذا القانون، يمكن القيام أيضا بالفسخ التعاقدي للصفقة العمومية، عندما يكون ذلك مبرّراً بظروف
+    خارجة عن إرادة المتعامل المتعاقد، حسب الشروط المنصوص
+    عليها صراحة لهذا الغرض.
+  page_ar: 16
+  refers_to:
+  - 90
+  - 91
+- number: 93
+  text_fr: |-
+    Le service contractant ne peut se voir opposer la résiliation du marché public, lors de la mise en œuvre par ses soins, des clauses contractuelles de garanties et/ou des poursuites tendant à la réparation du préjudice qu’il a subi par la faute de son partenaire cocontractant. En outre, les surcoûts induits par le nouveau marché public sont supportés par ce dernier. En cas de résiliation d’un marché public en cours d’exécution, en commun accord, le document de résiliation signé des deux parties doit prévoir la reddition des comptes établis en fonction des travaux exécutés, des travaux restant à effectuer, et de la mise en œuvre, d’une manière générale, de l’ensemble des clauses du marché public. TITRE V
+    Sont soumis aux règles de procédures prévues par le présent article, les services contractants cités à l’article 9 et tout autre organisme visé aux articles 12 à 14 de la présente loi. Chapitre 1er Du contrôle interne
+  page_fr: 16
+  text_ar: |-
+    لا يمكن الاعتراض على تطبيق البنود التعاقدية
+    المتعلقة بالضمان و/أو المتابعات الرامية إلى إصلاح الضرر
+    الذي لحق المصلحة المتعاقدة بسبب خطأ المتعامل المتعاقد
+    معها بحجة فسخ الصفقة. وزيادة على ذلك، يتحمل هذا
+    الأخير التكاليف الإضافية التي تنجم عن الصفقة الجديدة.
+    وفي حالة فسخ صفقة عمومية جارية التنفيذ باتفاق
+    مشترك، يوقّع الطرفان وثيقة الفسخ التي يجب أن تنص
+    على تقديم الحسابات المعدة تبعاً للأشغال المنجزة والأشغال
+    الباقي تنفيذها وكذلك تطبيق مجموع بنود الصفقة العمومية
+    بصفة عامة.
+    الباب الخامس
+    رقابة الصفقات العمومية
+  page_ar: 16
+  refers_to: []
+  needs_review_ar:
+  - line starts mid-word
+- number: 94
+  text_fr: |-
+    Les marchés publics conclus par le service contractant sont soumis aux contrôles prévus par la présente loi, qui s’exercent sur les marchés publics quel que soit leur type, sous la forme de contrôle interne, de contrôle externe et de contrôle de tutelle.
+    Les dossiers qui relèvent des attributions des commissions des marchés publics sont soumis au contrôle a posteriori, conformément aux dispositions législatives et réglementaires en vigueur. Section 1
+  page_fr: 16
+  text_ar: |-
+    تخضع الصفقات العمومية التي تبرمها
+    المصلحة المتعاقدة للرقابة المنصوص عليها في هذا القانون
+    التي تمارس على كل الصفقات العمومية مهما كان نوعها،
+    في شكل رقابة داخلية ورقابة خارجية ورقابة الوصاية.
+  page_ar: 16
+  refers_to: []
+- number: 95
+  text_fr: |-
+    Le service contractant doit établir, au début de chaque exercice budgétaire :
+    De la commission des marchés publics
+    — la liste de tous les marchés publics conclus durant l’exercice précédent ainsi que les noms des entreprises ou groupements d’entreprises attributaires ;
+  page_fr: 16
+  text_ar: |-
+    يجب على المصلحة المتعاقدة أن تعدّ، في
+    بداية كل سنة مالية :
+    – قائمة بكل الصفقات العمومية المبرمة خلال السنة
+    المالية السابقة، وكذا أسماء المؤسسات أو تجمّعات المؤسسات
+    الحائزة عليها،
+    – البرنامج التقديري لمشاريع الصفقات العمومية التي
+    يتعيّن إطلاقها خلال السنة المالية المعنية، الذي يمكن أن
+    يعدل إذا اقتضى الأمر ذلك، أثناء نفس السنة المالية.
+    ويجب أن تنشر المعلومات السالفة الذكر إجبارياً، في
+    الموقع الإلكتروني للمصلحة المتعاقدة والبوابة الإلكترونية
+    للصفقات العمومية. وتعفى من هذا الإجراء الصفقات العمومية
+    ذات الطابع الخاص التي لا يمكن نشرها.
+    يتم إرسال نسخة من هذه المعلومات إلى المصالح المعنية
+    بوزارة المالية وفقًا للإجراءات والآجال المحددة بموجب قرار
+    من الوزير المكلف بالمالية.
+    تخضع للقواعد الإجرائية المنصوص عليها في هذه المادة،
+    المصالح المتعاقدة المذكورة في المادة 9 وكل هيئة مذكورة
+    في المواد 12 إلى 14 من هذا القانون.
+    19 محرّم عام 1445 ه 6 غشت سنة 2023 م
+    الفصل الأول
+    الرقابة الداخلية
+  page_ar: 16
+  refers_to: []
+- number: 96
+  text_fr: Dans le cadre du contrôle interne, le service contractant constitue une ou plusieurs commissions permanentes, dénommée « commission d’ouverture des plis et d’évaluation des offres ». Cette commission est composée de fonctionnaires qualifiés relevant du service contractant, choisis pour leur compétence. Chapitre 2 Du contrôle externe
+  page_fr: 16
+  text_ar: |-
+    في إطار الرقابة الداخلية، تحدث المصلحة
+    المتعاقدة، لجنة دائمة واحدة أو أكثر، تسمّى “لجنة فتح
+    الأظرفة وتقييم العروض”.
+    وتتشكل هذه اللجنة من موظفين مؤهلين تابعين للمصلحة
+    المتعاقدة، يختارون لكفاءتهم.
+    الفصل الثاني
+    الرقابة الخارجية
+  page_ar: 16
+  refers_to: []
+- number: 97
+  text_fr: |-
+    Le contrôle externe est assuré par un organe externe de contrôle, dénommé « commission des marchés publics ». Le contrôle externe exercé par la commission des marchés publics, est un contrôle a priori. Il a pour finalité de vérifier la régularité et la conformité des marchés publics à la législation et à la réglementation en vigueur. Le contrôle externe tend, également, à vérifier si l’engagement du service contractant correspond à une action régulièrement programmée.
+    DU CONTRÔLE DES MARCHES PUBLICS
+  page_fr: 16
+  text_ar: |-
+    تمارس الرقابة الخارجية من طرف هيئة رقابة
+    تسمّى “لجنة الصفقات العمومية”.
+    الرقابة الخارجية التي تمارسها لجنة الصفقات العمومية
+    هي رقابة قبلية. وتتمثل غايتها في التحقق من صحة ومطابقة
+    الصفقات العمومية للتشريع والتنظيم المعمول بهما.
+    وترمي الرقابة الخارجية أيضاً إلى التحقق من مطابقة
+    التزام المصلحة المتعاقدة للعمل المبرمج بكيفية نظامية.
+    وتخضع الملفات التي تدخل ضمن اختصاص لجان الصفقات
+    للرقابة البعدية، طبقا للأحكام التشريعية والتنظيمية
+    المعمول بها.
+    القسم الأول
+    لجنة الصفقات العمومية
+  page_ar: 16
+  refers_to: []
+- number: 98
+  text_fr: |-
+    Le contrôle externe a priori des marchés publics, s’exerce dans la limite des seuils de compétence des commissions des marchés publics.
+    — le programme prévisionnel des projets de marchés publics à lancer durant l’exercice considéré, qui pourrait être modifié, le cas échéant, au cours du même exercice. Les informations précitées doivent être publiées obligatoirement sur le site internet du service contractant et sur le portail électronique des marchés publics. Les marchés publics revêtant un caractère spécifique, ne pouvant être publiés, sont dispensés de cette formalité. Une copie de ces informations est communiquée aux services concernés du ministère des finances, selon les modalités et échéances fixées par arrêté du ministre chargé des finances.
+    La commission des marchés publics est un centre de décision en matière de contrôle des marchés publics relevant de sa compétence. A ce titre, elle peut accorder le visa ou le refuser. En cas de refus, celui-ci doit être motivé. Le visa délivré par la commission des marchés publics s’impose au service contractant, au contrôleur budgétaire et au comptable assignataire, sauf en cas de constatation d’une non-conformité à des dispositions législatives, auquel cas, le contrôleur budgétaire et le comptable assignataire sont tenus seulement d’informer, par écrit, l’organe de contrôle externe a priori des marchés publics concerné.
+    Le refus de visa par la commission des marchés publics ou le conseil national des marchés publics, peut faire l’objet d’un passer outre, par décision motivée, conformément aux modalités et procédures prévues.
+  page_fr: 16
+  text_ar: |-
+    تمارس الرقابة الخارجية القبلية للصفقات
+    العمومية، في حدود مستويات اختصاص لجان الصفقات
+    العمومية.
+    لجنة الصفقات العمومية هي مركز اتخاذ القرار بخصوص
+    مراقبة الصفقات العمومية المندرجة ضمن نطاق اختصاصها.
+    وبهذه الصفة، يمكنها منح التأشيرة أو رفضها. وفي حالة
+    الرفض، يجب أن يكون الرفض معللا.
+    تفرض التأشيرة التي تسلّمها لجنة الصفقات العمومية،
+    على المصلحة المتعاقدة والمراقب الميزانياتي والمحاسب
+    لا في حالة معاينة عدم مطابقة ذلك لأحكام تشريعية، المكلف، إ ّ
+    وفي هذه الحالة، فإنه يجب على المراقب الميزانياتي والمحاسب
+    المكلف، فقط، أن يعلما كتابياً هيئة الرقابة الخارجية
+    القبلية للصفقات العمومية المعنية.
+    يترتب على رفض لجنة الصفقات العمومية أو المجلس
+    الوطني للصفقات العمومية منح التأشيرة، إمكانية تجاوزه
+    بمقرر معلل يتخذ حسب الكيفيات والإجراءات المحددة.
+    19 محرّم عام 1445 ه
+  page_ar: 16
+  refers_to: []
+  needs_review_ar:
+  - broken word (spaced shadda)
+  - line starts mid-word
+- number: 99
+  text_fr: Le règlement intérieur-type applicable aux organes de contrôle externe a priori des marchés publics est approuvé par décret exécutif, sur proposition du ministre des finances. La commission des marchés publics doit adapter son règlement intérieur au règlement-type cité ci-dessus.
+  page_fr: 17
+  text_ar: |-
+    تتم المصادقة على النظام الداخلي النموذجي المطبق على هيئات الرقابة الخارجية القبلية للصفقات العمومية بموجب مرسوم تنفيذي بناء على اقتراح من وزير
+    المالية.
+    يجب على لجنة الصفقات العمومية تكييف نظامها الداخلي
+    مع النظام الداخلي النموذجي المذكور أعلاه.
+  page_ar: 17
+  refers_to: []
+- number: 100
+  text_fr: |-
+    Le contrôle des marchés publics de l’Assemblée Populaire Nationale et du Conseil de la Nation s’exerce, selon les règles édictées par leurs règlements intérieurs, dans le respect des dispositions de la présente loi. Section 2 De la commission des marchés publics du service contractant
+    17
+    Le Conseil national adopte le règlement intérieur-type prévu à l’article 99 de la présente loi, il a pour mission : — de consulter, d'assister, d'étudier et d'examiner toute question qui lui est soumise en matière de marchés publics par le ministre chargé des finances ; — de proposer, en relation avec les services compétents, et de donner son avis, selon le cas, sur tout projet de texte à caractère législatif ou réglementaire concernant les marchés publics et autres contrats publics ; — de proposer, en relation avec les services compétents, les projets de mesures susceptibles d’être généralisées, édictant les instructions et la conduite à tenir afin d'améliorer et de rationaliser la gestion des marchés publics, et prescrivant les règles de bonnes pratiques en la matière ; — de proposer, en relation avec les services compétents, les mesures de toute nature, notamment d'ordre juridique, visant à promouvoir les principes cités à l’article 5 de la présente loi, et permettant une meilleure utilisation des capacités nationales de production et de services ;
+  page_fr: 17
+  text_ar: |-
+    تمارس الرقابة على الصفقات العمومية للمجلس
+    الشعبي الوطني ولمجلس الأمة وفق القواعد التي يسنها
+    النظام الداخلي لكل منهما، مع احترام أحكام هذا القانون.
+    القسم الثاني
+    لجنة الصفقات العمومية للمصلحة المتعاقدة
+  page_ar: 17
+  refers_to:
+  - 5
+  - 99
+- number: 101
+  text_fr: |-
+    Il est institué, auprès de chaque service contractant, une commission des marchés publics du service contractant, compétente pour examiner les projets de cahiers des charges, de marchés et d’avenants et, le cas échéant, d’examiner les recours selon les modalités fixées par l’article 56 de la présente loi.
+    — de donner un avis, préalablement à leur adoption, sur les cahiers des clauses administratives générales, les cahiers des prescriptions techniques communes et les modèles de marchés-types de travaux, de fournitures, d’études et de services ;
+    Section 3
+    — de donner un avis sur les litiges nés de l’exécution des marchés publics conclus avec des partenaires cocontractants étrangers ;
+    De la commission sectorielle des marchés publics
+  page_fr: 17
+  text_ar: |-
+    تحدث لدى كل مصلحة متعاقدة، لجنة صفقات
+    عمومية للمصلحة المتعاقدة، تختص بدراسة مشاريع دفاتر
+    الشروط والصفقات والملاحق، ومعالجة الطعون، عند الاقتضاء،
+    حسب الكيفيات المحددة في المادة 56 من هذا القانون.
+    القسم الثالث
+    اللجنة القطاعية للصفقات العمومية
+  page_ar: 17
+  refers_to:
+  - 56
+- number: 102
+  text_fr: Il est institué, auprès de chaque département ministériel, une commission sectorielle des marchés publics. Chapitre 3 Du contrôle de tutelle
+  page_fr: 17
+  text_ar: |-
+    تحدث لدى كل دائرة وزارية لجنة قطاعية
+    للصفقات العمومية.
+    الفصل الثالث
+    رقابة الوصاية
+  page_ar: 17
+  refers_to: []
+- number: 103
+  text_fr: Le contrôle de tutelle a pour finalité, au sens de la présente loi, de vérifier la conformité des marchés passés par le service contractant aux objectifs d’efficacité et d’économie et de s’assurer que l’opération, objet du marché, entre, effectivement, dans le cadre des programmes et priorités assignés au secteur. Lorsque le service contractant est soumis à une autorité de tutelle, celle-ci arrête un schéma-type portant organisation et missions du contrôle des marchés conclus par le service contractant sous tutelle. TITRE VI DU CONSEIL NATIONAL DES MARCHES PUBLICS, DE LA NUMERISATION ET DU RECENSEMENT ECONOMIQUE EN MATIERE DE MARCHES PUBLICS Chapitre 1er Du Conseil national des marchés publics
+  page_fr: 17
+  text_ar: |-
+    تتمثل غاية رقابة الوصاية، في مفهوم هذا
+    القانون، في التحقق من مطابقة الصفقات التي تبرمها المصلحة
+    المتعاقدة لأهداف الفعالية والاقتصاد، والتأكد من كون
+    العملية، موضوع الصفقة، تدخل فعلا في إطار البرامج والأولويات
+    المرسومة للقطاع.
+    وعندما تكون المصلحة المتعاقدة خاضعة لسلطة الوصاية،
+    تضع ذات السلطة مخططاً نموذجياً يتضمن تنظيم ومهام
+    الرقابة على الصفقات التي تبرمها المصلحة المتعاقدة تحت
+    الوصاية.
+    الباب السادس
+    المجلس الوطني للصفقات العمومية، والرقمنة،
+    والإحصاء الاقتصادي في مجال الصفقات العمومية
+    الفصل الأول
+    المجلس الوطني للصفقات العمومية
+  page_ar: 17
+  refers_to: []
+- number: 104
+  text_fr: |-
+    Il est institué, auprès du ministre chargé des finances, un Conseil national des marchés publics, désigné ci-après le « Conseil national ».
+    — de se prononcer, dans le cadre du contrôle de la régularité des procédures de passation et d’attribution des marchés d’importance nationale, sur tout projet de cahier des charges, de marché public et d’avenant et, le cas échéant, de recours, selon les seuils fixés ; — d’effectuer annuellement, en coordination avec les services concernés, un recensement économique des marchés publics ; — d’analyser, en relation avec les services compétents, les données relatives aux aspects économiques et techniques des marchés publics et de faire des recommandations au Gouvernement. La composition, l'organisation et le fonctionnement du Conseil national des marchés publics, sont fixés par voie réglementaire. Chapitre 2 De la numérisation en matière de marchés publics Section 1 Du portail électronique des marchés publics
+  page_fr: 17
+  text_ar: |-
+    ينشأ مجلس وطني للصفقات العمومية لدى
+    الوزير المكلف بالمالية، يدعى في صلب النص “المجلس
+    الوطني”.
+    ّ
+    17
+    يصادق المجلس الوطني على النظام الداخلي النموذجي
+    المذكور في المادة 99 من هذا القانون، وتتمثل مهامه في :
+    – الاستشارة والمساعدة والدراسة وفحص أي مسألة
+    تعرض عليه في مجال الصفقات العمومية من قبل الوزير
+    المكلف بالمالية،
+    – اقتراح، بالاتصال مع المصالح المختصة، وإبداء الرأي،
+    حسب الحالة، في أي مشروع نص ذي طابع تشريعي أو
+    تنظيمي بشأن الصفقات العمومية والعقود العمومية الأخرى،
+    – اقتراح، بالاتصال مع المصالح المختصة، مشاريع
+    الإجراءات التي يحتمل تعميمها، وإصدار التعليمات والسلوك
+    الواجب اتباعه لتحسين تسيير الصفقات العمومية وترشيدها،
+    وتحديد قواعد الممارسة السليمة في هذا الشأن،
+    – اقتراح، بالاتصال مع المصالح المختصة، تدابير من
+    أي طبيعة، لا سيما ذات الطبيعة القانونية، التي تهدف إلى
+    ترقية المبادئ المذكورة في المادة 5 من هذا القانون، والسماح
+    باستخدام أفضل للقدرات الوطنية للإنتاج والخدمات،
+    – إبداء الرأي، قبل المصادقة، في دفاتر البنود الإدارية
+    العامة ودفاتر التعليمات التقنية المشتركة ونماذج عقود
+    الصفقات العمومية المرجعية للأشغال واللوازم والدراسات
+    والخدمات،
+    – إبداء الرأي في النزاعات الناتجة عن تنفيذ الصفقات
+    العمومية المبرمة مع المتعاملين المتعاقدين الأجانب،
+    – البت، في إطار رقابة صحة إجراءات إبرام ومنح الصفقات
+    ذات الأهمية الوطنية، في أي مشروع دفتر شروط، وصفقة
+    عمومية وملحق، والطعون عند الاقتضاء، وفقاً للحدود
+    المحددة،
+    – إجراء إحصاء اقتصادي سنوي للصفقات العمومية،
+    بالتنسيق مع المصالح المعنية،
+    – تحليل البيانات المتعلقة بالجوانب الاقتصادية والتقنية
+    للصفقات العمومية، بالاتصال مع المصالح المعنية وتقديم
+    توصيات للحكومة.
+    تحدد تشكيلة المجلس الوطني للصفقات العمومية
+    وتنظيميه وعمله عن طريق التنظيم.
+    الفصل الثاني
+    الرقمنة في مجال الصفقات العمومية
+    القسم الأول
+    البوابة الإلكترونية للصفقات العمومية
+  page_ar: 17
+  refers_to:
+  - 5
+  - 99
+- number: 105
+  text_fr: Il est institué un portail électronique des marchés publics dont la gestion est assurée par les services compétents du ministère chargé des finances. Le contenu et les modalités de gestion du portail sont fixés par arrêté du ministre chargé des finances.
+  page_fr: 17
+  text_ar: |-
+    تؤسس بوابة إلكترونية للصفقات العمومية
+    تسيّرها المصالح المختصة للوزارة المكلفة بالمالية.
+    ّ يحدد محتوى البوابة وكيفيات تسييرها بموجب قرار من الوزير المكلف بالمالية.
+  page_ar: 17
+  refers_to: []
+- number: 106
+  text_fr: |-
+    Les informations et documents qui transitent via le portail électronique des marchés publics sont utilisés pour constituer une base de données, dans le respect des dispositions législatives et réglementaires en vigueur. A ce titre, les dossiers de candidature des soumissionnaires sont archivés et utilisés lors des procédures ultérieures.
+    Les dispositions de la présente loi ne s’appliquent pas aux marchés publics relatifs à l’acquisition et à la réalisation des moyens et des infrastructures liés à la sécurité et à la défense nationale, qui demeurent régies par un dispositif réglementaire pris sur proposition du ministre de la défense nationale.
+    De l’échange des informations par voie électronique
+    Le contrôle des marchés publics de la défense nationale relève des commissions instituées auprès du ministre de la défense nationale, qui fixe leur composition et leur fonctionnement.
+  page_fr: 18
+  text_ar: |-
+    تستعمل المعلومات والوثائق التي تمر عبر
+    البوابة الإلكترونية لتشكيل قاعدة بيانات، في ظل احترام
+    الأحكام التشريعية والتنظيمية المعمول بها.
+    وبهذه الصفة، يتم حفظ ملفات الترشيحات للمتعهدين
+    لاستعمالها في الإجراءات اللاحقة.
+    القسم الثاني
+    تبادل المعلومات بالطريقة الإلكترونية
+  page_ar: 18
+  refers_to: []
+- number: 107
+  text_fr: Les services contractants doivent mettre les documents de l’appel à la concurrence à la disposition des candidats ou des soumissionnaires aux marchés publics par voie électronique, selon un échéancier fixé par arrêté du ministre chargé des finances.
+  page_fr: 18
+  text_ar: |-
+    يجب على المصالح المتعاقدة أن تضع وثائق
+    الدعوة إلى المنافسة تحت تصرف المتعهدين أو المرشحين
+    للصفقات العمومية بالطريقة الالكترونية، حسب جدول
+    زمني يحدد بموجب قرار من الوزير المكلف بالمالية.
+    يجب على المرشحين أو المتعهدين للصفقات العمومية
+    الرد على الدعوة إلى المنافسة بالطريقة الإلكترونية، حسب
+    الجدول الزمني المذكور سابقا.
+    يمكن أن تكون كل عملية خاصة بالإجراءات على دعامة
+    ورقية محل تكييف مع الإجراءات على الطريقة الإلكترونية.
+    القسم الثالث
+    الإحصاء الاقتصادي في مجال الصفقات العمومية
+  page_ar: 18
+  refers_to: []
+- number: 108
+  text_fr: |-
+    Un recensement économique des marchés publics conclus est effectué annuellement par les services compétents du ministère des finances. Les services contractants sont tenus de répondre à ce recensement.
+    Les commissions instituées en vertu des dispositions antérieures à la présente loi, continuent à examiner les dossiers qui relèvent de leurs compétences, jusqu’à la mise en place des commissions et comités institués par la présente loi. Les marchés publics pour lesquels un avis d’appel d’offres a été transmis pour publication ou une consultation a été lancée, avant l’entrée en vigueur de la présente loi, demeurent régis, pour leur passation, par les dispositions du décret présidentiel n° 15-247 du 2 Dhou El Hidja 1436 correspondant au 16 septembre 2015 portant réglementation des marchés publics et des délégations de service public.
+    DISPOSITIONS PARTICULIERES ET TRANSITOIRES
+    Les marchés publics notifiés antérieurement à l’entrée en vigueur de la présente loi demeurent régis, pour leur exécution, par les dispositions du décret présidentiel n° 15-247 du 2 Dhou El Hidja 1436 correspondant au 16 septembre 2015 susvisé.
+  page_fr: 18
+  text_ar: |-
+    يتم إجراء إحصاء اقتصادي للصفقات العمومية
+    المبرمة، سنويًا، من قبل المصالح المختصة لوزارة المالية.
+    يجب على المصالح المتعاقدة الاستجابة لهذا الإحصاء.
+    الباب السابع
+    أحكام خاصة وانتقالية
+  page_ar: 18
+  refers_to: []
+- number: 109
+  text_fr: 'Les marchés publics relevant du ministère de la défense nationale ne sont pas obligatoirement soumis aux dispositions de la présente loi, en matière :'
+  page_fr: 18
+  text_ar: |-
+    لا تخضع الصفقات العمومية المتعلقة بوزارة
+    الدفاع الوطني، وجوبا، لأحكام هذا القانون، في مجال :
+    – فتح الأظرفة في جلسة عامة،
+    – نشر أو تبليغ المعلومات والوثائق المنصوص عليها
+    في المادة 95 من هذا القانون، التي تقتضي الحفاظ على
+    مصالح الدفاع الوطني وأمن الدولة،
+    – وضع وثائق الدعوة إلى المنافسة في متناول المرشحين
+    والمتعهدين بالوسائل الإلكترونية، طبقا لأحكام المادة 107
+    من هذا القانون،
+    – إخضاع الصفقات العمومية لرقابة مشروعية إجراءات
+    الإبرام والمنح التي يمارسها المجلس الوطني للصفقات
+    العمومية.
+    19 محرّم عام 1445 ه 6 غشت سنة 2023 م
+    لا تطبق أحكام هذا القانون على الصفقات العمومية المتعلقة
+    باقتناء وإنجاز الوسائل والمنشآت المتعلقة بالأمن والدفاع
+    الوطني، وتبقى خاضعة لأحكام تنظيمية بناء على اقتراح
+    من وزير الدفاع الوطني.
+    تختص برقابة الصفقات العمومية للدفاع الوطني، لجان
+    تنشأ لدى وزير الدفاع الوطني الذي يحدد تشكيلتها وسيرها.
+  page_ar: 18
+  refers_to:
+  - 95
+  - 107
+  needs_review_ar:
+  - line starts mid-word
+- number: 110
+  text_fr: |-
+    Les cahiers des charges visés par les commissions des marchés publics compétentes, avant la date d’entrée en vigueur de la présente loi, continuent à produire leurs effets jusqu’au parachèvement de la procédure d’attribution du marché.
+    Les candidats ou soumissionnaires aux marchés publics sont tenus de répondre aux appels à la concurrence par voie électronique, selon l’échéancier précité.
+    Si le service contractant décide de mettre les cahiers des charges précités en conformité avec les dispositions de la présente loi, il doit, dans ce cas, les soumettre à l’examen de la commission des marchés compétente.
+    Section 2
+    Toute opération spécifique aux procédures sur support papier peut faire l’objet d’une adaptation aux procédures par voie électronique. Section 3 Du recensement économique en matière de marchés publics
+  page_fr: 18
+  text_ar: |-
+    تستمر دفاتر الشروط المؤشر عليها من
+    لجان الصفقات العمومية المختصة، قبل تاريخ بداية سريان
+    هذا القانون، في ترتيب آثارها إلى غاية اكتمال إجراءات
+    منح الصفقة.
+    وإذا قررت المصلحة المتعاقدة إجراء مطابقة دفاتر
+    الشروط المذكورة أعلاه مع أحكام هذا القانون، فإنه يجب
+    عليها، في هذه الحالة، تقديمها إلى لجنة الصفقات المختصة
+    لدراستها.
+    تستمر اللجان المنشأة بموجب الأحكام السابقة لهذا القانون
+    بدراسة الملفات التي هي من اختصاصها حتى تنصيب
+    اللجان المنشأة بموجب هذا القانون.
+    تبقى الصفقات العمومية التي تم إرسال إعلان طلبات
+    العروض المتعلقة بها للنشر أو شرع في الاستشارة بشأنها،
+    قبل بدء سريان هذا القانون، خاضعة في إبرامها لأحكام
+    المرسوم الرئاسي رقم 15-247 المؤرخ في 2 ذي الحجة عام
+    1436 الموافق 16 سبتمبر سنة 2015 والمتضمن تنظيم
+    الصفقات العمومية وتفويضات المرفق العام.
+    وتبقى الصفقات العمومية المبلغة قبل سريان هذا القانون،
+    خاضعة في تنفيذها لأحكام المرسوم الرئاسي رقم 15–247
+    المؤرخ في 2 ذي الحجة عام 1436 الموافق 16 سبتمبر سنة
+    2015 والمذكور أعلاه.
+  page_ar: 18
+  refers_to: []
+- number: 111
+  text_fr: |-
+    Les modalités d’application des dispositions de la présente loi sont définies, en tant que de besoin, par voie réglementaire.
+    TITRE VII
+    — d'ouverture des plis en séance publique ; — de la publication ou de la communication des informations et des documents prévus à l’article 95 de la présente loi, nécessitant la préservation des intérêts de la défense nationale et de la sécurité de l'Etat ; — de la mise à disposition des candidats et des soumissionnaires, par voie électronique, des documents d’appel à la concurrence, prévus à l’article 107 de la présente loi ; — de la soumission des marchés publics au contrôle de la régularité des procédures de passation et d’attribution, exercé par le Conseil national des marchés publics.
+  page_fr: 18
+  text_ar: |-
+    تحدد كيفيات تطبيق أحكام هذا القانون، عند
+    الحاجة، عن طريق التنظيم.
+  page_ar: 18
+  refers_to:
+  - 95
+  - 107
+- number: 112
+  text_fr: Les dispositions contraires à la présente loi sont abrogées. Les dispositions qui relèvent du domaine réglementaire restent applicables jusqu’à la publication des nouveaux textes réglementaires pris en application de la présente loi.
+  page_fr: 18
+  text_ar: |-
+    تلغى الأحكام المخالفة لهذا القانون، وتبقى
+    الأحكام التي تدخل ضمن المجال التنظيمي سارية المفعول
+    إلى غاية نشر النصوص التنظيمية الجديدة المتخذة تطبيقا
+    لأحكام هذا القانون.
+  page_ar: 18
+  refers_to: []
+- number: 113
+  text_fr: La présente loi sera publiée au Journal officiel de la République algérienne démocratique et populaire. Fait à Alger, le 18 Moharram 1445 correspondant au 5 août 2023. Abdelmadjid TEBBOUNE.
+  page_fr: 18
+  text_ar: |-
+    ينشر هذا القانون في الجريدة الرّسميةّ للجمهوريّة الجزائريّة الدّيمقراطيّة الشّعبيّة.
+    حرّر بالجزائر في 18 محرّم عام 1445 الموافق 5 غشت
+    سنة 2023.
+    عبد المجيد تبون
+  page_ar: 18
+  refers_to: []
