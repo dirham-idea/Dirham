@@ -182,3 +182,36 @@ async def test_missing_provider_config_yields_error(api, monkeypatch):
 async def test_unauthenticated_request_is_rejected(api):
     resp = await api.post("/chat/stream", json={"message": "hi"})
     assert resp.status_code == 401
+
+
+async def test_law_answer_ends_with_its_citations_checked(api, fake_llm, monkeypatch):
+    """FR-LAW-11: a citation of a returned article with its real words is
+    verified; one of an article no tool returned is reported unverified."""
+    from app.services import law_tools
+
+    article = {
+        "article_id": "DZ-LOI-18-07-art-7", "article": "7", "law_title": "Loi 18-07",
+        "text_fr": "Le traitement ne peut être effectué qu'avec le consentement exprès de la personne concernée.",
+        "text_ar": None,
+    }
+
+    async def fake_search_law(identity, query, **kw):
+        return {"articles": [article]}
+
+    monkeypatch.setitem(chat_agent.TOOL_FUNCTIONS, "search_law", fake_search_law)
+    fake_llm.rounds = [
+        [_tool_call(0, name="search_law", call_id="c1", arguments='{"query": "consentement"}')],
+        [_content("L'article 7 de la loi 18-07 [[DZ-LOI-18-07-art-7: « qu'avec le consentement exprès de la personne concernée »]]"),
+         _content(" et [[DZ-LOI-90-11-art-20]].")],
+    ]
+
+    await register(api)
+    events = _parse_sse((await api.post("/chat/stream", json={"message": "Faut-il un consentement ?"})).text)
+
+    assert [e["event"] for e in events][-2:] == ["citations", "done"]
+    cites = events[-2]["data"]["citations"]
+    assert [(c["id"], c["verified"]) for c in cites] == [("DZ-LOI-18-07-art-7", True), ("DZ-LOI-90-11-art-20", False)]
+    assert cites[0]["source"]["law_title"] == "Loi 18-07"
+    assert law_tools.NOT_COVERED  # the prompt's "not covered" wording exists
+    tools_offered = {t["function"]["name"] for t in chat_agent.TOOLS}
+    assert {"search_law", "get_law_article", "search_journal"} <= tools_offered

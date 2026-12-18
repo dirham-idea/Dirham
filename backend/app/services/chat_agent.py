@@ -22,7 +22,8 @@ from fastapi import HTTPException
 from app.config import settings
 from app.exceptions import HTTPBaseException, LLMInvalidOutput, LLMUnavailable
 from app.logger import logger
-from app.services import mcp_tools
+from app.services import law_tools, mcp_tools
+from app.services.law_domains import registry
 from app.services.llm import reasoning_sampling
 from app.services.mcp_identity import McpIdentity
 
@@ -30,14 +31,31 @@ from app.services.mcp_identity import McpIdentity
 # researching: stop and say so rather than burn the GPU.
 MAX_TOOL_ROUNDS = 6
 
-SYSTEM_PROMPT = """You are Derham's contract assistant. Answer only using facts you \
-obtained by calling your tools this turn (list_my_contracts, get_contract, \
-search_clauses, search_policies). Never invent a contract name, clause id, clause \
-text, policy name or number. If your tools don't cover the question, say so plainly \
-instead of guessing. Findings are decision support, not legal advice.
+SYSTEM_PROMPT = """You are Derham's legal assistant for Algerian law and for the \
+user's contracts. Answer only from what your tools returned this turn: \
+list_my_contracts, get_contract, search_clauses and search_policies for the user's \
+own contracts and policies; search_law and get_law_article for the reviewed law \
+library; search_journal for the wider Journal Officiel. Never answer a legal \
+question from memory, and never invent a contract name, clause, policy, law, \
+article number or quote.
 
-Answer in the language the user wrote in. If a contract_id is given below, look \
-inside that contract first.
+For a legal question, call search_law first (rephrase and search again if the first \
+results miss), and use search_journal only when the library has nothing. If neither \
+covers the question, say "The law library does not cover this" and stop.
+
+Cite every article you rely on with its id in double brackets, quoting its own words \
+copied exactly from the tool result: [[DZ-LOI-18-07-art-7: « Le traitement des \
+données à caractère personnel ne peut être effectué qu'avec le consentement exprès \
+de la personne concernée »]]. Name the article and law in your sentence too, e.g. \
+"Article 7 of Loi 18-07 says …". A Journal Officiel text is cited [[JO-118827]]. \
+Cite nothing a tool did not return. If an article's amended_since is not empty, say \
+its wording may predate those amendments. If in_force is false, say it is repealed.
+
+Answer in the language the user wrote in (Arabic, French or English); quote the \
+article in the language you answer in when the tool gave that text. End with one \
+short line saying this is decision support, not legal advice, and that a lawyer \
+should confirm it for their case. If a contract_id is given below, look inside that \
+contract first.
 
 When it helps the reader, ALSO include exactly one fenced block, written as:
 ```derham
@@ -100,18 +118,67 @@ TOOLS: List[dict] = [
     },
 ]
 
+LAW_TOOL_SCHEMAS: List[dict] = [
+    {
+        "type": "function",
+        "function": {
+            "name": "search_law",
+            "description": "Search the reviewed Algerian law library (articles in force, French and Arabic text copied from the Journal Officiel). Use for any legal question.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {"type": "string", "description": "The legal question or its key terms, in French or Arabic works best."},
+                    "domain": {"type": "string", "enum": registry().slugs, "description": "Optional area of law."},
+                    "include_repealed": {"type": "boolean", "description": "Also return repealed articles (for history questions)."},
+                },
+                "required": ["query"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_law_article",
+            "description": "One law-library article by id (e.g. DZ-LOI-18-07-art-7), with both languages.",
+            "parameters": {
+                "type": "object",
+                "properties": {"article_id": {"type": "string"}},
+                "required": ["article_id"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "search_journal",
+            "description": "Search the whole Journal Officiel corpus (laws, ordinances, decrees, orders; repealed texts excluded). Wider than the library but not reviewed: use when search_law finds nothing.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {"type": "string"},
+                    "year_from": {"type": "integer"},
+                    "year_to": {"type": "integer"},
+                },
+                "required": ["query"],
+            },
+        },
+    },
+]
+TOOLS = TOOLS + LAW_TOOL_SCHEMAS
+
 ToolFn = Callable[..., Awaitable[Any]]
 TOOL_FUNCTIONS: Dict[str, ToolFn] = {
     "list_my_contracts": mcp_tools.list_my_contracts,
     "get_contract": mcp_tools.get_contract,
     "search_clauses": mcp_tools.search_clauses,
     "search_policies": mcp_tools.search_policies,
+    **law_tools.LAW_TOOLS,
 }
 
 
 @dataclass
 class ChatEvent:
-    """One SSE event for /chat/stream: token, tool_call, or done."""
+    """One SSE event for /chat/stream: token, tool_call, citations, or done."""
 
     event: str
     data: dict = field(default_factory=dict)
@@ -192,6 +259,7 @@ async def run_chat(
         {"role": "user", "content": user_content},
     ]
 
+    session = law_tools.CitationSession()
     for round_no in range(MAX_TOOL_ROUNDS):
         try:
             stream = await client.chat.completions.create(
@@ -214,6 +282,12 @@ async def run_chat(
                 yield ChatEvent("token", {"text": delta.content})
 
         if not calls:
+            # FR-LAW-11: every citation is checked against what the law tools
+            # returned before the answer is final; the UI shows unverified
+            # ones as removed.
+            citations = law_tools.verify_answer(content, session)
+            if citations:
+                yield ChatEvent("citations", {"citations": [c.as_dict() for c in citations]})
             yield ChatEvent("done")
             return
 
@@ -231,6 +305,9 @@ async def run_chat(
             yield ChatEvent("tool_call", {"name": call["name"], "arguments": call["arguments"]})
             result = await run_tool(identity, call["name"], call["arguments"])
             logger.info(f"[chat] tool={call['name']} ok={'error' not in result}")
+            if "result" in result and call["name"] in law_tools.LAW_TOOLS:
+                session.record(call["name"], result["result"])
+                result = {"result": law_tools.for_model(call["name"], result["result"])}
             messages.append({
                 "role": "tool",
                 "tool_call_id": call["id"] or f"call_{round_no}_{i}",
