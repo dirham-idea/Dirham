@@ -23,6 +23,34 @@ export interface RoundFinding {
   title: string | null;
   severity: string | null;
   clause_ids: string[];
+  reason?: string | null;
+  previous_decision?: string | null;
+  previous_decision_by?: string | null;
+}
+
+export interface ClauseChange {
+  kind: "unchanged" | "modified" | "removed" | "added";
+  from_clause_id: string | null;
+  to_clause_id: string | null;
+  similarity: number | null;
+  before: string | null;
+  after: string | null;
+}
+
+export interface RoundTimelineRow {
+  id: string;
+  from_version: number;
+  to_version: number;
+  status: string;
+  comparable: boolean;
+  computed_at: string;
+  counts: Record<string, number>;
+  requirement_counts: Record<RequirementResultStatus, number>;
+  requirement_check: "done" | "failed" | "none";
+  unrequested_changes: number;
+  uploaded_at: string | null;
+  uploaded_by: string | null;
+  approval_status: ApprovalStatus | null;
 }
 
 export interface RoundReport {
@@ -51,7 +79,8 @@ export interface RoundReport {
     by_status: Record<string, RoundFinding[]>;
   };
   new_risks: RoundFinding[];
-  unrequested_changes: { kind: string; from_clause_id: string | null; to_clause_id: string | null }[];
+  unrequested_changes: ClauseChange[];
+  clause_changes: ClauseChange[];
 }
 
 export const approvalsActions = {
@@ -70,6 +99,14 @@ export const approvalsActions = {
       status,
       comment: comment ?? null,
     });
+  },
+
+  listRounds(contractId: string): Promise<RoundTimelineRow[]> {
+    return api.get<RoundTimelineRow[]>(`/contract/${contractId}/rounds`);
+  },
+
+  getRound(contractId: string, toVersion: number): Promise<RoundReport> {
+    return api.get<RoundReport>(`/contract/${contractId}/rounds/${toVersion}`);
   },
 
   getLatestRound(contractId: string): Promise<RoundReport | null> {
