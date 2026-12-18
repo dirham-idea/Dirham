@@ -23,6 +23,9 @@ if ! grep -q '^NEO4J_PASSWORD=.' .env; then
   printf '\nNEO4J_PASSWORD=%s\n' "$(openssl rand -hex 24)" >> .env
 fi
 
+# The tag running now, kept after this deploy as the rollback image.
+PREV_TAG=$(docker inspect -f '{{.Config.Image}}' derham-backend 2>/dev/null | sed 's/.*://' || true)
+
 echo "==> pulling images for tag $TAG"
 # GHCR pulls over this box's IPv6 route sometimes die mid-layer
 # ("connection reset by peer"); retry instead of failing the deploy.
@@ -69,6 +72,20 @@ for path in / /api/openapi.json; do
     || { echo "ERROR: https://$DOMAIN$path not served by Caddy" >&2; exit 1; }
 done
 echo "vhost is up"
+
+# Every deploy pulls a ~2 GB backend image and none was ever removed: about
+# twenty deploys filled the 96 GB disk and the next pull failed mid-layer.
+# Keep this tag and the previous one (rollback); only Derham's own images,
+# which GHCR still holds, are touched.
+echo "==> removing old Derham images (keeping $TAG and ${PREV_TAG:-none})"
+docker images --format '{{.Repository}}:{{.Tag}}' \
+  | grep '^ghcr.io/dirham-idea/derham-' \
+  | while read -r ref; do
+      tag=${ref##*:}
+      if [ "$tag" != "$TAG" ] && [ "$tag" != "$PREV_TAG" ]; then
+        docker rmi "$ref" >/dev/null 2>&1 && echo "removed $ref" || true
+      fi
+    done
 
 echo "==> deploy $TAG complete"
 docker compose -f docker-compose.yml -f docker-compose.prod.yml \
