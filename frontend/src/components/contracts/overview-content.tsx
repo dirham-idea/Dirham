@@ -1,3 +1,4 @@
+import { MandatoryChecklistCard } from "@/components/contracts/mandatory-checklist";
 import {
   ArrowSquareOutIcon,
   CalendarBlankIcon,
@@ -300,6 +301,10 @@ export function OverviewContent({
           <p className="text-xs text-muted-foreground mt-1">Version {contract.version || 1}</p>
         </motion.div>
       </div>
+
+      {contract.law_check?.checklist && (
+        <MandatoryChecklistCard checklist={contract.law_check.checklist} />
+      )}
 
       {contract._id && (
         <OriginalDocumentCard

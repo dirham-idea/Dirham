@@ -2,6 +2,7 @@ import { SparkleIcon, WarningIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { motion } from "motion/react";
 import { findingsForClause, type Clause, type ComplianceFinding } from "@/actions/contracts";
+import { articleLabel } from "@/actions/drafting";
 
 interface ClauseItemProps {
   clause: Clause;
@@ -56,6 +57,14 @@ export function ClauseItem({
           <span className="text-sm font-title text-muted-foreground font-bold">
             #{index + 1} {clause.heading}
           </span>
+          {clause.articles?.map((a) => (
+            <span
+              key={a.article_id}
+              className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-blue-500/10 text-blue-700"
+            >
+              {articleLabel(a.article_id)}
+            </span>
+          ))}
           {clause.type && (
             <span className="text-xs font-medium px-2 py-1 rounded bg-primary/10 text-primary">
               {clause.type}
