@@ -1,6 +1,40 @@
 import { api } from "./api";
 
-export type ChatEventType = "token" | "tool_call" | "error" | "done";
+export type ChatEventType = "token" | "tool_call" | "citations" | "error" | "done";
+
+/** A law article the chat's law tools returned (FR-LAW-11). */
+export interface ChatLawSource {
+  article_id?: string;
+  article?: string;
+  law_id?: string;
+  law_title?: string | null;
+  jo_ref?: string | null;
+  in_force?: boolean;
+  wording_of?: string | null;
+  amended_since?: string[];
+  text_fr?: string | null;
+  text_ar?: string | null;
+  source_url_fr?: string | null;
+  source_url_ar?: string | null;
+  // A Journal Officiel text (search_journal)
+  text_id?: string;
+  title?: string | null;
+  heading?: string | null;
+  year?: number | null;
+  source_url?: string | null;
+  excerpt?: string | null;
+}
+
+/** One citation marker of the answer, checked by the backend against what
+ * the law tools returned this turn. */
+export interface ChatCitation {
+  marker: string;
+  id: string;
+  quote: string | null;
+  verified: boolean;
+  reason: string | null;
+  source: ChatLawSource | null;
+}
 
 export interface ChatEvent {
   type: ChatEventType;
@@ -9,6 +43,8 @@ export interface ChatEvent {
   // tool_call
   name?: string;
   arguments?: string;
+  // citations
+  citations?: ChatCitation[];
   // error
   message?: string;
   code?: number;

@@ -22,7 +22,7 @@ function welcomeMessage(): Message {
     id: "welcome",
     role: "assistant",
     content:
-      "Ask about your contracts or your policy library. Answers cite the contract, clause or policy they come from.",
+      "Ask about Algerian law, your contracts or your policy library. Every answer cites the article, clause or policy it comes from, and each law citation is checked against the official text.",
     timestamp: new Date(),
   };
 }
@@ -73,6 +73,8 @@ function RouteComponent() {
         if (event.type === "tool_call" && event.name) {
           toolCalls.push({ name: event.name, arguments: event.arguments });
           updateAssistant({ toolCalls: [...toolCalls] });
+        } else if (event.type === "citations") {
+          updateAssistant({ citations: event.citations ?? [] });
         } else if (event.type === "token" && event.text) {
           rawContent += event.text;
           const { text: displayText, richBlock } = parseRichBlock(rawContent);

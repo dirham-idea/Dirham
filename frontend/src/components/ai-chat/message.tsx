@@ -1,6 +1,8 @@
 import { UserIcon, WrenchIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { motion } from "motion/react";
 import { RichBlockView } from "./rich-block";
+import { CitationText } from "./citation-text";
+import { LawSources } from "./law-sources";
 import type { Message } from "./types";
 
 interface MessageProps {
@@ -13,8 +15,17 @@ function toolCallLabel(name: string): string {
     get_contract: "Reading the contract",
     search_clauses: "Searching the clauses",
     search_policies: "Searching your policies",
+    search_law: "Searching the law library",
+    get_law_article: "Reading the law article",
+    search_journal: "Searching the Journal Officiel",
   };
   return labels[name] || `Calling ${name}`;
+}
+
+const LAW_TOOLS = new Set(["search_law", "get_law_article", "search_journal"]);
+
+function usedLaw(message: Message): boolean {
+  return !!message.citations?.length || !!message.toolCalls?.some((c) => LAW_TOOLS.has(c.name));
 }
 
 export function ChatMessage({ message }: MessageProps) {
@@ -60,7 +71,11 @@ export function ChatMessage({ message }: MessageProps) {
           )}
 
           <div className="text-sm whitespace-pre-wrap" aria-live={message.isStreaming ? "polite" : undefined}>
-            {message.content}
+            <CitationText
+              text={message.content}
+              citations={message.citations}
+              checking={!!message.isStreaming}
+            />
             {message.isStreaming && (
               <span className="inline-block w-1.5 h-3.5 ml-0.5 -mb-0.5 bg-current animate-pulse" />
             )}
@@ -74,6 +89,14 @@ export function ChatMessage({ message }: MessageProps) {
           )}
 
           {message.richBlock && <RichBlockView block={message.richBlock} />}
+
+          {!!message.citations?.length && <LawSources citations={message.citations} />}
+
+          {usedLaw(message) && !message.isStreaming && (
+            <p className="mt-2 text-[11px] text-muted-foreground">
+              Decision support, not legal advice. A qualified lawyer makes the decision for your case.
+            </p>
+          )}
         </motion.div>
         <div className="text-xs text-muted-foreground mt-1 px-1">
           {message.timestamp.toLocaleTimeString([], {
