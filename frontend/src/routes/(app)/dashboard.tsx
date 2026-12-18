@@ -3,7 +3,7 @@ import { useHeader } from "@/stores/header";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { FileArrowUpIcon, NotePencilIcon, ScanIcon } from "@phosphor-icons/react";
+import { FileArrowUpIcon, NotePencilIcon, PlusIcon, ScanIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { ReviewRegister } from "@/components/dashboard/review-register";
 import { AttentionQueue } from "@/components/dashboard/attention-queue";
@@ -52,11 +52,19 @@ function RouteComponent() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {/* Dark ink on orange: white on orange is 2.1:1 (DESIGN.md, the orange rule). */}
+          {/* The sidebar's ＋, spelled out: the one place that offers every way
+              to start, drafting from a law template included.
+              Dark ink on orange: white on orange is 2.1:1 (DESIGN.md, the orange rule). */}
           <Button asChild className="text-zinc-950 hover:text-zinc-950">
+            <Link to="/contracts/create">
+              <PlusIcon aria-hidden weight="bold" />
+              New contract
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
             <Link to="/contracts/create/upload">
-              <FileArrowUpIcon aria-hidden weight="bold" />
-              Upload a contract
+              <FileArrowUpIcon aria-hidden />
+              Upload
             </Link>
           </Button>
           <Button asChild variant="outline">
