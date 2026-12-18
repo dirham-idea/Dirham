@@ -11,6 +11,7 @@ import {
   ProhibitIcon,
   SealCheckIcon,
   SignatureIcon,
+  UploadSimpleIcon,
   WarningCircleIcon,
 } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,7 @@ import {
 } from "@/components/ui/dialog";
 import PolicySelector from "@/components/upload/policy-selector";
 import { SignaturePad } from "@/components/contracts/signature-pad";
+import { UploadVersionDialog } from "@/components/contracts/upload-version-dialog";
 import {
   contractActions,
   ContractStatus,
@@ -111,6 +113,7 @@ export function TreatmentBanner({ contractId, contract }: TreatmentBannerProps) 
   const [signingOpen, setSigningOpen] = useState(false);
   const [signatureDataUrl, setSignatureDataUrl] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [versionOpen, setVersionOpen] = useState(false);
 
   const { data: treatment, isLoading } = useTreatmentStatus(contractId);
   const { data: org } = useQuery({
@@ -302,6 +305,26 @@ export function TreatmentBanner({ contractId, contract }: TreatmentBannerProps) 
           );
         })}
 
+        {/* FR-REV-01: the counterparty's next version goes into this
+            contract. Never on a signed one: changes after signature are
+            amendments. */}
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={!canEdit || contract.status === ContractStatus.SIGNED}
+          title={
+            !canEdit
+              ? "Requires Editor role or higher"
+              : contract.status === ContractStatus.SIGNED
+                ? "A signed contract can't get a new version: record changes as an amendment"
+                : undefined
+          }
+          onClick={() => setVersionOpen(true)}
+        >
+          <UploadSimpleIcon className="size-4 mr-1.5" />
+          Upload new version
+        </Button>
+
         {/* FR-SIGN-02: available regardless of status — an unsigned
             contract exports without a signature block, a signed one
             includes it. */}
@@ -314,6 +337,13 @@ export function TreatmentBanner({ contractId, contract }: TreatmentBannerProps) 
           Export PDF
         </Button>
       </div>
+
+      <UploadVersionDialog
+        contractId={contractId}
+        currentVersion={contract.version}
+        open={versionOpen}
+        onOpenChange={setVersionOpen}
+      />
 
       <Dialog open={signingOpen} onOpenChange={setSigningOpen}>
         <DialogContent>
