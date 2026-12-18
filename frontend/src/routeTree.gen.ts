@@ -13,11 +13,8 @@ import { Route as RegisterRouteImport } from './routes/register'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as NotFoundRouteImport } from './routes/not-found'
 import { Route as LoginRouteImport } from './routes/login'
-import { Route as LawyerRouteRouteImport } from './routes/lawyer/route'
 import { Route as appRouteRouteImport } from './routes/(app)/route'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as LawyerIndexRouteImport } from './routes/lawyer/index'
-import { Route as LawyerNewRouteImport } from './routes/lawyer/new'
 import { Route as appSettingsRouteImport } from './routes/(app)/settings'
 import { Route as appProfileRouteImport } from './routes/(app)/profile'
 import { Route as appPoliciesRouteImport } from './routes/(app)/policies'
@@ -27,7 +24,6 @@ import { Route as appDashboardRouteImport } from './routes/(app)/dashboard'
 import { Route as appAiChatRouteImport } from './routes/(app)/ai-chat'
 import { Route as appProjectsIndexRouteImport } from './routes/(app)/projects.index'
 import { Route as appContractsIndexRouteImport } from './routes/(app)/contracts.index'
-import { Route as LawyerCasesIdRouteImport } from './routes/lawyer/cases.$id'
 import { Route as appProjectsIdRouteImport } from './routes/(app)/projects.$id'
 import { Route as appContractsIdRouteImport } from './routes/(app)/contracts.$id'
 import { Route as appContractsCreateIndexRouteImport } from './routes/(app)/contracts.create.index'
@@ -55,11 +51,6 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
-const LawyerRouteRoute = LawyerRouteRouteImport.update({
-  id: '/lawyer',
-  path: '/lawyer',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const appRouteRoute = appRouteRouteImport.update({
   id: '/(app)',
   getParentRoute: () => rootRouteImport,
@@ -68,16 +59,6 @@ const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
-} as any)
-const LawyerIndexRoute = LawyerIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => LawyerRouteRoute,
-} as any)
-const LawyerNewRoute = LawyerNewRouteImport.update({
-  id: '/new',
-  path: '/new',
-  getParentRoute: () => LawyerRouteRoute,
 } as any)
 const appSettingsRoute = appSettingsRouteImport.update({
   id: '/settings',
@@ -124,11 +105,6 @@ const appContractsIndexRoute = appContractsIndexRouteImport.update({
   path: '/contracts/',
   getParentRoute: () => appRouteRoute,
 } as any)
-const LawyerCasesIdRoute = LawyerCasesIdRouteImport.update({
-  id: '/cases/$id',
-  path: '/cases/$id',
-  getParentRoute: () => LawyerRouteRoute,
-} as any)
 const appProjectsIdRoute = appProjectsIdRouteImport.update({
   id: '/projects/$id',
   path: '/projects/$id',
@@ -163,7 +139,6 @@ const appContractsCreateDraftRoute = appContractsCreateDraftRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/lawyer': typeof LawyerRouteRouteWithChildren
   '/login': typeof LoginRoute
   '/not-found': typeof NotFoundRoute
   '/onboarding': typeof OnboardingRoute
@@ -175,11 +150,8 @@ export interface FileRoutesByFullPath {
   '/policies': typeof appPoliciesRoute
   '/profile': typeof appProfileRoute
   '/settings': typeof appSettingsRoute
-  '/lawyer/new': typeof LawyerNewRoute
-  '/lawyer/': typeof LawyerIndexRoute
   '/contracts/$id': typeof appContractsIdRoute
   '/projects/$id': typeof appProjectsIdRoute
-  '/lawyer/cases/$id': typeof LawyerCasesIdRoute
   '/contracts': typeof appContractsIndexRoute
   '/projects': typeof appProjectsIndexRoute
   '/contracts/create/draft': typeof appContractsCreateDraftRoute
@@ -200,11 +172,8 @@ export interface FileRoutesByTo {
   '/policies': typeof appPoliciesRoute
   '/profile': typeof appProfileRoute
   '/settings': typeof appSettingsRoute
-  '/lawyer/new': typeof LawyerNewRoute
-  '/lawyer': typeof LawyerIndexRoute
   '/contracts/$id': typeof appContractsIdRoute
   '/projects/$id': typeof appProjectsIdRoute
-  '/lawyer/cases/$id': typeof LawyerCasesIdRoute
   '/contracts': typeof appContractsIndexRoute
   '/projects': typeof appProjectsIndexRoute
   '/contracts/create/draft': typeof appContractsCreateDraftRoute
@@ -216,7 +185,6 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/(app)': typeof appRouteRouteWithChildren
-  '/lawyer': typeof LawyerRouteRouteWithChildren
   '/login': typeof LoginRoute
   '/not-found': typeof NotFoundRoute
   '/onboarding': typeof OnboardingRoute
@@ -228,11 +196,8 @@ export interface FileRoutesById {
   '/(app)/policies': typeof appPoliciesRoute
   '/(app)/profile': typeof appProfileRoute
   '/(app)/settings': typeof appSettingsRoute
-  '/lawyer/new': typeof LawyerNewRoute
-  '/lawyer/': typeof LawyerIndexRoute
   '/(app)/contracts/$id': typeof appContractsIdRoute
   '/(app)/projects/$id': typeof appProjectsIdRoute
-  '/lawyer/cases/$id': typeof LawyerCasesIdRoute
   '/(app)/contracts/': typeof appContractsIndexRoute
   '/(app)/projects/': typeof appProjectsIndexRoute
   '/(app)/contracts/create/draft': typeof appContractsCreateDraftRoute
@@ -244,7 +209,6 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/lawyer'
     | '/login'
     | '/not-found'
     | '/onboarding'
@@ -256,11 +220,8 @@ export interface FileRouteTypes {
     | '/policies'
     | '/profile'
     | '/settings'
-    | '/lawyer/new'
-    | '/lawyer/'
     | '/contracts/$id'
     | '/projects/$id'
-    | '/lawyer/cases/$id'
     | '/contracts'
     | '/projects'
     | '/contracts/create/draft'
@@ -281,11 +242,8 @@ export interface FileRouteTypes {
     | '/policies'
     | '/profile'
     | '/settings'
-    | '/lawyer/new'
-    | '/lawyer'
     | '/contracts/$id'
     | '/projects/$id'
-    | '/lawyer/cases/$id'
     | '/contracts'
     | '/projects'
     | '/contracts/create/draft'
@@ -296,7 +254,6 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/(app)'
-    | '/lawyer'
     | '/login'
     | '/not-found'
     | '/onboarding'
@@ -308,11 +265,8 @@ export interface FileRouteTypes {
     | '/(app)/policies'
     | '/(app)/profile'
     | '/(app)/settings'
-    | '/lawyer/new'
-    | '/lawyer/'
     | '/(app)/contracts/$id'
     | '/(app)/projects/$id'
-    | '/lawyer/cases/$id'
     | '/(app)/contracts/'
     | '/(app)/projects/'
     | '/(app)/contracts/create/draft'
@@ -324,7 +278,6 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   appRouteRoute: typeof appRouteRouteWithChildren
-  LawyerRouteRoute: typeof LawyerRouteRouteWithChildren
   LoginRoute: typeof LoginRoute
   NotFoundRoute: typeof NotFoundRoute
   OnboardingRoute: typeof OnboardingRoute
@@ -361,13 +314,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/lawyer': {
-      id: '/lawyer'
-      path: '/lawyer'
-      fullPath: '/lawyer'
-      preLoaderRoute: typeof LawyerRouteRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/(app)': {
       id: '/(app)'
       path: ''
@@ -381,20 +327,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
-    }
-    '/lawyer/': {
-      id: '/lawyer/'
-      path: '/'
-      fullPath: '/lawyer/'
-      preLoaderRoute: typeof LawyerIndexRouteImport
-      parentRoute: typeof LawyerRouteRoute
-    }
-    '/lawyer/new': {
-      id: '/lawyer/new'
-      path: '/new'
-      fullPath: '/lawyer/new'
-      preLoaderRoute: typeof LawyerNewRouteImport
-      parentRoute: typeof LawyerRouteRoute
     }
     '/(app)/settings': {
       id: '/(app)/settings'
@@ -458,13 +390,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/contracts'
       preLoaderRoute: typeof appContractsIndexRouteImport
       parentRoute: typeof appRouteRoute
-    }
-    '/lawyer/cases/$id': {
-      id: '/lawyer/cases/$id'
-      path: '/cases/$id'
-      fullPath: '/lawyer/cases/$id'
-      preLoaderRoute: typeof LawyerCasesIdRouteImport
-      parentRoute: typeof LawyerRouteRoute
     }
     '/(app)/projects/$id': {
       id: '/(app)/projects/$id'
@@ -551,26 +476,9 @@ const appRouteRouteWithChildren = appRouteRoute._addFileChildren(
   appRouteRouteChildren,
 )
 
-interface LawyerRouteRouteChildren {
-  LawyerNewRoute: typeof LawyerNewRoute
-  LawyerIndexRoute: typeof LawyerIndexRoute
-  LawyerCasesIdRoute: typeof LawyerCasesIdRoute
-}
-
-const LawyerRouteRouteChildren: LawyerRouteRouteChildren = {
-  LawyerNewRoute: LawyerNewRoute,
-  LawyerIndexRoute: LawyerIndexRoute,
-  LawyerCasesIdRoute: LawyerCasesIdRoute,
-}
-
-const LawyerRouteRouteWithChildren = LawyerRouteRoute._addFileChildren(
-  LawyerRouteRouteChildren,
-)
-
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   appRouteRoute: appRouteRouteWithChildren,
-  LawyerRouteRoute: LawyerRouteRouteWithChildren,
   LoginRoute: LoginRoute,
   NotFoundRoute: NotFoundRoute,
   OnboardingRoute: OnboardingRoute,
