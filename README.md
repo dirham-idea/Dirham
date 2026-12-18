@@ -74,8 +74,8 @@ backend   FastAPI · Beanie (MongoDB) · agno agents                            
    ├─ MinIO        original files
    ├─ Qdrant       policy clause embeddings (768-dim)
    ├─ NATS JetStream ─► worker (extraction + compliance jobs, one at a time)
-   ├─ Ollama       qwen3:14b · qwen2.5:7b · nomic-embed-text (on the host by default; always used for embeddings)
-   ├─ NVIDIA Brev  optional primary LLM — Qwen3.8-27B-FP8 via vLLM, falls back to Ollama
+   ├─ Ollama       qwen3:14b · qwen2.5:7b · bge-m3 (on the host by default; dense embeddings when Brev is off)
+   ├─ NVIDIA Brev  optional primary LLM — Qwen3.8-27B-FP8 via vLLM, plus bge-m3 dense/sparse + reranker; falls back to Ollama
    └─ NVIDIA NIM   hosted OCR for scans
 ```
 
@@ -103,8 +103,9 @@ make brev-down                  # deletes it when you're done (the idle guard do
 ```bash
 brev login && make brev-env     # then paste the shared key over BREV_LLM_API_KEY in .env
 make brev-use p=brev
-make brev-tunnel                # host :8001 -> instance :8000
+make brev-tunnel                # host :8001 -> instance :8000 (LLM), :8002-8004 -> bge-m3 dense/sparse + reranker
 make doctor                     # "Brev vLLM reachable" = you're on Brev; /health/llm shows active: "brev"
+make policies-reindex           # once after upgrading to bge-m3: re-embed policies (DROP=1 also deletes the old 768-dim collection)
 ```
 
 GPU profiles (`BREV_PROFILE`, never a multi-GPU type or over $3.30/hr — NFR-11):
@@ -115,7 +116,7 @@ GPU profiles (`BREV_PROFILE`, never a multi-GPU type or over $3.30/hr — NFR-11
 | `a100` (default) | A100 80 GB | 1.62–1.80 | Daily demo prep, rehearsals |
 | `h100` | H100 80 GB | 3.00–3.28 | The live demo slot only |
 
-Budget guardrails: an idle instance (`BREV_IDLE_MINUTES`, default 30) or one past `BREV_MAX_HOURS` (default 12) is deleted automatically; `make brev-status` shows the running total against `BREV_BUDGET_USD` (default $100 — enough for a 4-day to 1-week demo push on the default profiles, NFR-11). `make brev-smoke` runs the live API checks (auth, strict JSON schema, reasoning, tool calls) and the EN/AR accuracy eval (`backend/scripts/brev_eval.py`) against the running stack. If Brev is unreachable, every agent falls back to local Ollama; with no fallback models pulled you get a typed error, never a fake result.
+Budget guardrails: an idle instance (`BREV_IDLE_MINUTES`, default 30) or one past `BREV_MAX_HOURS` (default 12) is deleted automatically; `make brev-status` shows the running total against `BREV_BUDGET_USD` (default $100 — enough for a 4-day to 1-week demo push on the default profiles, NFR-11). `make brev-smoke` runs the live API checks (auth, strict JSON schema, reasoning, tool calls, and the bge-m3 embedding/reranker checks: an Arabic clause must land closest to its French counterpart) and the EN/AR accuracy eval (`backend/scripts/brev_eval.py`) against the running stack. If Brev is unreachable, every agent falls back to local Ollama; with no fallback models pulled you get a typed error, never a fake result.
 
 ### Local Ollama
 
@@ -123,13 +124,13 @@ Budget guardrails: an idle instance (`BREV_IDLE_MINUTES`, default 30) or one pas
 |---|---|---|
 | `OLLAMA_MODEL` | `qwen3:14b` | Clause extraction and compliance agents |
 | `SUGGESTIONS_OLLAMA_MODEL` | `qwen2.5:7b` | Live clause suggestions, classifier |
-| `OLLAMA_EMBED_MODEL` | `nomic-embed-text` | Policy embeddings. **Must be 768-dim.** Changing it means re-indexing policies. |
+| `OLLAMA_EMBED_MODEL` | `bge-m3` | Dense policy embeddings when Brev is off (1024-dim, the same model as on Brev). Changing it means `make policies-reindex`. |
 | `OLLAMA_BASE_URL` | `http://host.docker.internal:11434` | Where the models live |
 
 - **Local (default):** `make llm-setup` installs Ollama on your machine and pulls the three models. The containers reach it through `host.docker.internal`. This also works on Linux, via `extra_hosts: host-gateway`, as long as Ollama listens on `0.0.0.0`.
 - **Ollama in Docker:** set `OLLAMA_BASE_URL=http://ollama:11434`, run `make up-ollama`, then pull the models once with `docker exec derham-ollama ollama pull qwen3:14b` (repeat for the other two).
 - **A remote GPU box:** run Ollama there with `OLLAMA_HOST=0.0.0.0` and set `OLLAMA_BASE_URL=http://<ip>:11434`.
-- **Ollama Cloud:** set `OLLAMA_BASE_URL=https://ollama.com` and `OLLAMA_API_KEY=…`, and pick cloud model ids. Embeddings still need an endpoint that serves `nomic-embed-text`.
+- **Ollama Cloud:** set `OLLAMA_BASE_URL=https://ollama.com` and `OLLAMA_API_KEY=…`, and pick cloud model ids. Embeddings still need an endpoint that serves `bge-m3`.
 
 ### Other hosted providers
 

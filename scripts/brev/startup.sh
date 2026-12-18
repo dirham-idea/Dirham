@@ -6,7 +6,8 @@
 # the environment — never edit the placeholders by hand, edit brev.sh's `up`.
 #
 # Starts vLLM serving the configured model behind an OpenAI-compatible API,
-# and an idle watchdog that deletes the instance once it's no longer earning
+# three small vLLM pooling servers for bge-m3 dense / sparse embeddings and
+# the bge-reranker-v2-m3 reranker (FR-LAW-01), and an idle watchdog that deletes the instance once it's no longer earning
 # its keep (PRD FR-AI-12, NFR-11).
 set -euo pipefail
 
@@ -18,6 +19,10 @@ BREV_PROFILE="__BREV_PROFILE__"
 BREV_IDLE_MINUTES="__BREV_IDLE_MINUTES__"
 BREV_MAX_HOURS="__BREV_MAX_HOURS__"
 BREV_INSTANCE_NAME="__BREV_INSTANCE_NAME__"
+BREV_EMBED_HF_MODEL="__BREV_EMBED_HF_MODEL__"
+BREV_EMBED_HF_REVISION="__BREV_EMBED_HF_REVISION__"
+BREV_RERANK_HF_MODEL="__BREV_RERANK_HF_MODEL__"
+BREV_RERANK_HF_REVISION="__BREV_RERANK_HF_REVISION__"
 BREV_API_KEY="__BREV_API_KEY__"  # the Brev CLI's own key (NOT the vLLM key) — only used by the watchdog to self-delete
 
 # The startup script isn't guaranteed to run as root on every provider.
@@ -36,7 +41,9 @@ $SUDO mkdir -p "$CACHE_DIR"
 MAX_MODEL_LEN=131072
 EXTRA_FLAGS=()
 case "$BREV_PROFILE" in
-  a6000) MAX_MODEL_LEN=65536 ;;
+  # 48 GB, and the pooling servers below take ~15% of it: 32k keeps one
+  # max-length sequence inside the KV cache that's left.
+  a6000) MAX_MODEL_LEN=32768 ;;
   h100)  EXTRA_FLAGS+=(--kv-cache-dtype fp8) ;;
 esac
 
@@ -47,6 +54,43 @@ KEY_FILE=$(mktemp)
 chmod 600 "$KEY_FILE"
 printf 'VLLM_API_KEY=%s\n' "$BREV_LLM_API_KEY" >"$KEY_FILE"
 
+# bge-m3 dense, bge-m3 sparse and the reranker: vLLM serves one pooling task
+# per process (since v0.21), so each is its own container on its own port
+# (8010/8011/8012, tunnelled to 8002/8003/8004 by `make brev-tunnel`). They
+# start first and each takes a small, fixed GPU share; vLLM checks that share
+# against the memory free at its own start, so the LLM below starts last and
+# leaves them room (0.80 instead of 0.90).
+POOLING_GPU_SHARE=0.05
+start_pooling() {
+  local name="$1" port="$2" model="$3" revision="$4"; shift 4
+  $SUDO docker run -d --name "$name" --gpus all --ipc=host --restart unless-stopped \
+    -p "$port:8000" \
+    --env-file "$KEY_FILE" \
+    -v "$CACHE_DIR:/root/.cache/huggingface" \
+    "$BREV_VLLM_IMAGE" \
+    --model "$model" --revision "$revision" --runner pooling \
+    --gpu-memory-utilization "$POOLING_GPU_SHARE" "$@"
+}
+start_pooling bge-m3-dense 8010 "$BREV_EMBED_HF_MODEL" "$BREV_EMBED_HF_REVISION" \
+  --served-model-name bge-m3 \
+  --hf-overrides '{"architectures": ["BgeM3EmbeddingModel"]}' --pooler-config.task embed
+start_pooling bge-m3-sparse 8011 "$BREV_EMBED_HF_MODEL" "$BREV_EMBED_HF_REVISION" \
+  --served-model-name bge-m3 \
+  --hf-overrides '{"architectures": ["BgeM3EmbeddingModel"]}' --pooler-config.task token_classify
+start_pooling bge-reranker 8012 "$BREV_RERANK_HF_MODEL" "$BREV_RERANK_HF_REVISION" \
+  --served-model-name bge-reranker-v2-m3
+
+# Wait (bounded) until each pooling server answers /health, so its memory is
+# allocated before the LLM measures what's free. A pooling server that never
+# comes up must not keep the LLM from starting: chat/extraction still work,
+# and /health/llm reports the missing embedder.
+for port in 8010 8011 8012; do
+  for _ in $(seq 1 60); do
+    curl -fsS -m 2 "http://localhost:$port/health" >/dev/null 2>&1 && break
+    sleep 5
+  done
+done
+
 # --language-model-only: Qwen3.8 ships a vision encoder we never use — skipping
 # it frees VRAM for KV cache (tightest on the 48 GB a6000 tier).
 $SUDO docker run -d --name vllm --gpus all --ipc=host --restart unless-stopped \
@@ -55,7 +99,7 @@ $SUDO docker run -d --name vllm --gpus all --ipc=host --restart unless-stopped \
   -v "$CACHE_DIR:/root/.cache/huggingface" \
   "$BREV_VLLM_IMAGE" \
   --model "$BREV_HF_MODEL" --revision "$BREV_HF_REVISION" --served-model-name qwen3.8-27b \
-  --max-model-len "$MAX_MODEL_LEN" --max-num-seqs 8 --gpu-memory-utilization 0.90 \
+  --max-model-len "$MAX_MODEL_LEN" --max-num-seqs 8 --gpu-memory-utilization 0.80 \
   --language-model-only \
   --reasoning-parser qwen3 --enable-auto-tool-choice --tool-call-parser qwen3_xml \
   --speculative-config '{"method":"mtp","num_speculative_tokens":3}' \
