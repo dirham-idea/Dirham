@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { AnimatePresence, motion, useInView, useReducedMotion } from "motion/react";
+import { motion, useInView, useReducedMotion } from "motion/react";
 import {
   ArrowRightIcon,
   BookOpenTextIcon,
@@ -44,7 +44,7 @@ const CITATION: ChatCitation = {
 };
 
 // Where art. 44's highlight sits on the page image (fractions of its size).
-const FOCUS = { x: 77, y: 20.5 };
+const FOCUS = { x: 74, y: 20.5 };
 const ZOOM = 2.2;
 
 // The replay: 0 question, 1 tool call, 2 answer streaming, 3 citation
@@ -96,7 +96,7 @@ function streamed(chars: number): string {
 function ChatReplay({ step, chars }: { step: number; chars: number }) {
   const checking = step < 3;
   return (
-    <div className="relative rounded-2xl border border-[#d6dae3] bg-[#eff2f9] p-4 shadow-[0_1px_2px_rgba(16,18,28,.05),0_28px_60px_-28px_rgba(31,41,72,.38)] md:p-5">
+    <div className="relative rounded-2xl border border-[#d6dae3] bg-[#eff2f9] p-4 pb-12 shadow-[0_1px_2px_rgba(16,18,28,.05),0_28px_60px_-28px_rgba(31,41,72,.38)] md:p-5 md:pb-14">
       <div className="mb-4 flex items-center justify-between">
         <p className="flex items-center gap-2 text-[13px] font-semibold text-[#1d1f26]">
           <BookOpenTextIcon size={16} className="text-[#ca3500]" />
@@ -109,34 +109,36 @@ function ChatReplay({ step, chars }: { step: number; chars: number }) {
         </span>
       </div>
 
+      {/* Every part is laid out from the start and only fades in, so the
+          section keeps its final height while the replay plays. */}
       <div className="space-y-3">
-        <AnimatePresence>
-          {step >= 0 && (
-            <motion.div
-              initial={{ opacity: 0, x: 16 }}
-              animate={{ opacity: 1, x: 0 }}
-              className="ml-auto w-fit max-w-[85%] rounded-2xl bg-primary px-4 py-2 text-[13.5px] text-primary-foreground"
-            >
-              {QUESTION}
-            </motion.div>
-          )}
-        </AnimatePresence>
+        <motion.div
+          initial={false}
+          animate={step >= 0 ? { opacity: 1, x: 0 } : { opacity: 0, x: 16 }}
+          className="ml-auto w-fit max-w-[85%] rounded-2xl bg-primary px-4 py-2 text-[13.5px] text-primary-foreground"
+        >
+          {QUESTION}
+        </motion.div>
 
-        {step >= 1 && (
-          <motion.div
-            initial={{ opacity: 0, x: -16 }}
-            animate={{ opacity: 1, x: 0 }}
-            className="flex gap-2.5"
-          >
-            <img src="/logo-square.svg" alt="" className="size-7 shrink-0" />
-            <div className="min-w-0 flex-1 rounded-2xl border border-[#eceef2] bg-white px-4 py-3">
-              <p className="mb-2 flex items-center gap-1.5 text-[11.5px] text-[#7a7d86]">
-                <WrenchIcon size={12} />
-                Searching the law library
-                {step < 2 && <CircleNotchIcon size={12} className="animate-spin" />}
-              </p>
+        <motion.div
+          initial={false}
+          animate={step >= 1 ? { opacity: 1, x: 0 } : { opacity: 0, x: -16 }}
+          className="flex gap-2.5"
+        >
+          <img src="/logo-square.svg" alt="" className="size-7 shrink-0" />
+          <div className="min-w-0 flex-1 rounded-2xl border border-[#eceef2] bg-white px-4 py-3">
+            <p className="mb-2 flex items-center gap-1.5 text-[11.5px] text-[#7a7d86]">
+              <WrenchIcon size={12} />
+              Searching the law library
+              {step < 2 && <CircleNotchIcon size={12} className="animate-spin" />}
+            </p>
+            <div className="grid text-[13.5px] text-[#2a2c33] *:col-start-1 *:row-start-1">
+              {/* The full answer holds the space; the streamed copy sits on it. */}
+              <div aria-hidden className="invisible">
+                <CitationText text={ANSWER} citations={[CITATION]} checking={false} />
+              </div>
               {step >= 2 && (
-                <div className="text-[13.5px] text-[#2a2c33]">
+                <div>
                   <CitationText
                     text={streamed(chars)}
                     citations={checking ? undefined : [CITATION]}
@@ -144,39 +146,33 @@ function ChatReplay({ step, chars }: { step: number; chars: number }) {
                   />
                 </div>
               )}
-
-              <AnimatePresence>
-                {step >= 4 && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="mt-3 space-y-1.5 rounded-lg border border-[#eceef2] bg-[#fafbfd] p-3"
-                  >
-                    <p className="flex items-center gap-1.5 text-[12px] font-semibold text-[#1d1f26]">
-                      <span className="grid size-4 place-items-center rounded bg-orange-500/10 text-[10px] text-orange-700">1</span>
-                      <GavelIcon size={13} className="text-[#ca3500]" />
-                      Article 44 — Loi 18-07
-                    </p>
-                    <p className="line-clamp-2 text-[11.5px] leading-relaxed text-[#6b6e78]">{ARTICLE_TEXT}</p>
-                    <p className="flex items-center gap-3 text-[11px] font-medium">
-                      <span className={`inline-flex items-center gap-1 text-primary ${step === 4 ? "animate-pulse" : ""}`}>
-                        <FileTextIcon size={12} />
-                        View the page
-                      </span>
-                      <span className="text-[#9a9ca4]">JO n°34 du 10 juin 2018</span>
-                    </p>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-
-              {step >= 3 && (
-                <p className="mt-2 text-[10.5px] text-[#9a9ca4]">
-                  Decision support, not legal advice. A qualified lawyer makes the decision for your case.
-                </p>
-              )}
             </div>
-          </motion.div>
-        )}
+
+            <motion.div
+              initial={false}
+              animate={step >= 4 ? { opacity: 1, y: 0 } : { opacity: 0, y: 8 }}
+              className="mt-3 space-y-1.5 rounded-lg border border-[#eceef2] bg-[#fafbfd] p-3"
+            >
+              <p className="flex items-center gap-1.5 text-[12px] font-semibold text-[#1d1f26]">
+                <span className="grid size-4 place-items-center rounded bg-orange-500/10 text-[10px] text-orange-700">1</span>
+                <GavelIcon size={13} className="text-[#ca3500]" />
+                Article 44 — Loi 18-07
+              </p>
+              <p className="line-clamp-2 text-[11.5px] leading-relaxed text-[#6b6e78]">{ARTICLE_TEXT}</p>
+              <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-medium">
+                <span className={`inline-flex items-center gap-1 whitespace-nowrap text-primary ${step === 4 ? "animate-pulse" : ""}`}>
+                  <FileTextIcon size={12} />
+                  View the page
+                </span>
+                <span className="text-[#9a9ca4]">JO n°34 du 10 juin 2018</span>
+              </p>
+            </motion.div>
+
+            <p className={`mt-2 text-[10.5px] text-[#9a9ca4] transition-opacity duration-500 ${step >= 3 ? "opacity-100" : "opacity-0"}`}>
+              Decision support, not legal advice. A qualified lawyer makes the decision for your case.
+            </p>
+          </div>
+        </motion.div>
       </div>
     </div>
   );
@@ -206,7 +202,7 @@ function JoPage({ open, reduce }: { open: boolean; reduce: boolean }) {
         </span>
         <span className="text-[10.5px] text-[#7a7d86]">joradp.dz</span>
       </figcaption>
-      <div className="relative h-[300px] overflow-hidden bg-[#f6f7fa] md:h-[360px]">
+      <div className="relative h-[210px] overflow-hidden bg-[#f6f7fa] md:h-[240px]">
         {/* Opens on the whole page, then zooms onto the highlight: `top` is a
             share of the frame's height, `y` a share of the image's own. */}
         <motion.img
@@ -216,7 +212,7 @@ function JoPage({ open, reduce }: { open: boolean; reduce: boolean }) {
           initial={false}
           animate={
             zoomed
-              ? { width: `${ZOOM * 100}%`, left: `${50 - FOCUS.x * ZOOM}%`, top: "30%", y: `-${FOCUS.y}%` }
+              ? { width: `${ZOOM * 100}%`, left: `${50 - FOCUS.x * ZOOM}%`, top: "42%", y: `-${FOCUS.y}%` }
               : { width: "100%", left: "0%", top: "0%", y: "0%" }
           }
           transition={{ duration: reduce ? 0 : 1.3, ease: [0.22, 1, 0.36, 1] }}
@@ -277,7 +273,9 @@ function AskTheLaw() {
 
         <div ref={stage} className="relative">
           <ChatReplay step={step} chars={chars} />
-          <div className="relative -mt-6 ml-auto w-[88%] md:-mt-10 md:w-[72%] lg:absolute lg:-right-6 lg:-bottom-24 lg:mt-0 lg:w-[58%]">
+          {/* The page lands under the answer, over the chat's bottom edge only,
+              so the quote and its source card stay readable. */}
+          <div className="relative z-10 -mt-8 ml-auto w-[92%] md:-mt-10 md:w-[78%] lg:-mr-8">
             <JoPage open={step >= 5} reduce={reduce} />
           </div>
         </div>

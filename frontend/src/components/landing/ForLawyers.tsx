@@ -79,7 +79,7 @@ function ForLawyers() {
                 <div className="space-y-2 border-t border-[#eceef2] pt-3">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-[12px] font-medium text-[#1d1f26]">Lawyers listed for this area of law</p>
-                    <span className="rounded-full border border-dashed border-[#e0a46a] bg-[#fff8ec] px-2 py-0.5 text-[10.5px] font-medium text-[#ca3500]">
+                    <span className="shrink-0 whitespace-nowrap rounded-full border border-dashed border-[#e0a46a] bg-[#fff8ec] px-2 py-0.5 text-[10.5px] font-medium text-[#ca3500]">
                       Preview of your listing
                     </span>
                   </div>
