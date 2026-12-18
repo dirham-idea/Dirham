@@ -11,6 +11,9 @@ source_url_fr: https://www.joradp.dz/FTP/jo-francais/2018/F2018034.pdf
 source_url_ar: https://www.joradp.dz/FTP/jo-arabe/2018/A2018034.pdf
 corpus_text_id: 098850
 consolidated: false
+# Public-order law (penal sanctions, art. 54 ff.): a contract can't set it
+# aside. To be confirmed by the reviewer with the rest of the file.
+default_nature: imperative
 relations:
 - kind: amended_by
   law_id: DZ-LOI-25-11
@@ -1028,6 +1031,15 @@ articles:
   needs_review_ar:
   - broken word (spaced shadda)
   - line starts mid-word
+  mandatory_elements:
+  - key: processor_acts_on_instructions
+    element: The processor acts only on the controller's instructions
+    applies_when: One party processes personal data on behalf of the other (sous-traitance), e.g. hosting, IT services, payroll or call-centre work on the other party's data
+    quote: le sous-traitant n’agit que sous la seule instruction du responsable du traitement
+  - key: processor_security_obligations
+    element: The processor is bound by the security obligations of article 38
+    applies_when: One party processes personal data on behalf of the other (sous-traitance), e.g. hosting, IT services, payroll or call-centre work on the other party's data
+    quote: dans le respect des obligations prévues à l’article 38
 - number: 40
   text_fr: Le responsable du traitement ainsi que les personnes qui, dans l’exercice de leurs fonctions, ont eu connaissance de données à caractère personnel, sont tenues au respect du secret professionnel même après avoir cessé d’exercer leurs fonctions, sous peine des sanctions prévues par la législation en vigueur.
   page_fr: 18

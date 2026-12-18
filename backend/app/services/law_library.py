@@ -96,6 +96,30 @@ class NumericLimit(BaseModel):
         return self
 
 
+Nature = Literal["imperative", "suppletive"]
+
+
+class MandatoryElement(BaseModel):
+    """Something a contract must contain because this article says so
+    (FR-LAW-15). The checklist agent answers present/absent per element;
+    a missing one becomes a `missing_mandatory` finding citing `quote`."""
+    key: str = Field(pattern=r"^[a-z0-9_]+$")
+    element: str  # what must be in the contract, as a reader would say it
+    applies_when: str  # e.g. "one party processes personal data on behalf of the other"
+    quote: str  # verbatim from the article: the finding's citation
+    categories: List[str] = []  # contract categories it applies to; empty = every contract of the domain
+
+    @field_validator("categories")
+    @classmethod
+    def _known_categories(cls, v: List[str]) -> List[str]:
+        from app.services.segmenter import ContractCategory
+        known = {c.value for c in ContractCategory}
+        unknown = [c for c in v if c not in known]
+        if unknown:
+            raise ValueError(f"unknown contract categories {unknown} (known: {sorted(known)})")
+        return v
+
+
 def _squash(text: str) -> str:
     return re.sub(r"\s+", " ", text or "").strip()
 
@@ -109,6 +133,11 @@ class LawArticle(BaseModel):
     refers_to: List[int] = []  # other articles of the same law it cites
     topics: List[str] = []
     numeric_limits: List[NumericLimit] = []
+    # imperative (d'ordre public: a contract can't set it aside) or
+    # suppletive (applies unless the contract says otherwise, FR-LAW-14).
+    # Unset = the law's default_nature.
+    nature: Optional[Nature] = None
+    mandatory_elements: List[MandatoryElement] = []
     needs_review_ar: List[str] = []  # extraction defects the reviewer must fix
     # Domains this article also belongs to, beyond its law's (FR-FIELD-01),
     # e.g. a labor-code article on personal data in `data`.
@@ -128,6 +157,9 @@ class LawArticle(BaseModel):
         for limit in self.numeric_limits:
             if not any(_squash(limit.quote) in _squash(t) for t in (self.text_fr, self.text_ar) if t):
                 raise ValueError(f"article {self.number}: numeric limit quote is not in the article text: {limit.quote!r}")
+        for el in self.mandatory_elements:
+            if not any(_squash(el.quote) in _squash(t) for t in (self.text_fr, self.text_ar) if t):
+                raise ValueError(f"article {self.number}: mandatory element {el.key!r} quote is not in the article text: {el.quote!r}")
         return self
 
 
@@ -149,6 +181,8 @@ class LawSource(BaseModel):
     # False until the text is consolidated with its amendments: retrieval
     # must then say which amending laws are not folded in yet.
     consolidated: bool = False
+    # The nature of its articles unless one says otherwise (FR-LAW-14).
+    default_nature: Optional[Nature] = None
     relations: List[RelatedLaw] = []
     review: Review = Review()
     articles: List[LawArticle]
@@ -175,6 +209,9 @@ class LawSource(BaseModel):
         for lang in LANGS:
             if any(getattr(a, f"text_{lang}") for a in self.articles) and not getattr(self, f"source_url_{lang}"):
                 raise ValueError(f"articles have {lang} text but source_url_{lang} is missing (FR-LAW-04)")
+        keys = [el.key for a in self.articles for el in a.mandatory_elements]
+        if len(keys) != len(set(keys)):
+            raise ValueError(f"duplicate mandatory element keys {sorted({k for k in keys if keys.count(k) > 1})}")
         known = set(numbers)
         for a in self.articles:
             unknown = [r for r in a.refers_to if r not in known]
@@ -193,6 +230,10 @@ def article_id(law_id: str, number: int) -> str:
 
 def point_id(law_id: str, number: int, lang: str, version: int = 1) -> str:
     return str(uuid.uuid5(_POINT_NAMESPACE, f"{article_id(law_id, number)}:v{version}:{lang}"))
+
+
+def article_nature(law: "LawSource", article: "LawArticle") -> Optional[str]:
+    return article.nature or law.default_nature
 
 
 def article_domains(law: "LawSource", article: "LawArticle") -> List[str]:
@@ -265,6 +306,7 @@ def passages(law: LawSource) -> List[Passage]:
                     "in_force": not any(r.kind == "repealed_by" for r in law.relations),
                     "topics": a.topics,
                     "domains": article_domains(law, a),
+                    "nature": article_nature(law, a),
                     "text": text,
                     "law_title": getattr(law, f"title_{lang}"),
                     "law_kind": law.kind,
@@ -387,6 +429,9 @@ def graph_statements(law: LawSource) -> List[Tuple[str, Dict[str, Any]]]:
                 # Neo4j properties can't hold maps: the rule engine reads it back as JSON.
                 "numeric_limits_json": json.dumps([lim.model_dump() for lim in a.numeric_limits], ensure_ascii=False)
                 if a.numeric_limits else None,
+                "nature": article_nature(law, a),
+                "mandatory_elements_json": json.dumps([el.model_dump() for el in a.mandatory_elements], ensure_ascii=False)
+                if a.mandatory_elements else None,
             },
         }
         for a in law.articles

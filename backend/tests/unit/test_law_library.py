@@ -76,6 +76,52 @@ def test_numeric_limits_must_quote_the_article_and_travel_to_the_graph_as_json()
     assert dict(lib.graph_statements(_law())[2:3])[lib._Q_ARTICLES]["articles"][0]["props"]["numeric_limits_json"] is None
 
 
+_EL = {"key": "processor_acts_on_instructions", "element": "The processor acts only on instructions",
+       "applies_when": "processing on behalf of the other party", "quote": "n’agit que sous la seule instruction"}
+
+
+@pytest.mark.parametrize("articles, message", [
+    ([{"number": 1, "text_fr": "Le sous-traitant n'agit que sur ordre.", "mandatory_elements": [_EL]}],
+     "mandatory element 'processor_acts_on_instructions' quote is not in the article text"),
+    ([{"number": 1, "text_fr": "il n’agit que sous la seule instruction du responsable", "mandatory_elements": [_EL]},
+      {"number": 2, "text_fr": "il n’agit que sous la seule instruction du responsable", "mandatory_elements": [_EL]}],
+     "duplicate mandatory element keys ['processor_acts_on_instructions']"),
+    ([{"number": 1, "text_fr": "il n’agit que sous la seule instruction", "mandatory_elements": [{**_EL, "categories": ["Leasing"]}]}],
+     "unknown contract categories ['Leasing']"),
+    ([{"number": 1, "text_fr": "a", "nature": "dispositive"}], "Input should be 'imperative' or 'suppletive'"),
+])
+def test_invalid_natures_and_mandatory_elements_are_rejected(articles, message):
+    with pytest.raises(ValidationError) as e:
+        _law(articles=articles)
+    assert message in str(e.value)
+
+
+def test_nature_and_mandatory_elements_travel_to_the_graph_and_the_payload(embedder):
+    import json
+
+    law = _law(default_nature="imperative", articles=[
+        {"number": 1, "text_fr": "le sous-traitant n’agit que sous la seule instruction du responsable",
+         "mandatory_elements": [{**_EL, "categories": ["Commercial"]}]},
+        {"number": 2, "text_fr": "Sauf convention contraire, le prix est payable comptant.", "nature": "suppletive"},
+    ])
+    one, two = dict(lib.graph_statements(law)[2:3])[lib._Q_ARTICLES]["articles"]
+    assert (one["props"]["nature"], two["props"]["nature"]) == ("imperative", "suppletive")
+    assert json.loads(one["props"]["mandatory_elements_json"]) == [{**_EL, "categories": ["Commercial"]}]
+    assert two["props"]["mandatory_elements_json"] is None
+    assert [p.payload["nature"] for p in lib.passages(law)] == ["imperative", "suppletive"]
+    assert dict(lib.graph_statements(_law())[2:3])[lib._Q_ARTICLES]["articles"][0]["props"]["nature"] is None
+
+
+def test_the_seeded_loi_18_07_is_imperative_and_lists_the_processor_contract_elements():
+    from pathlib import Path
+
+    law = lib.load_law_file(Path(lib.__file__).parents[1] / "law_corpus" / "dz" / "loi-18-07.yaml")
+    assert law.default_nature == "imperative"
+    (art,) = [a for a in law.articles if a.mandatory_elements]
+    assert art.number == 39
+    assert [el.key for el in art.mandatory_elements] == ["processor_acts_on_instructions", "processor_security_obligations"]
+
+
 def test_the_seeded_loi_18_07_carries_its_rectification_limit():
     from pathlib import Path
 
