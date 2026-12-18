@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -67,6 +67,8 @@ function StagePill({ label, stage }: { label: string; stage: StageState }) {
 interface TreatmentBannerProps {
   contractId: string;
   contract: ContractDocument;
+  /** Shown at the right end of the action row (e.g. "Ask AI"). */
+  trailing?: ReactNode;
 }
 
 const STATUS_ACTIONS: {
@@ -76,8 +78,8 @@ const STATUS_ACTIONS: {
   requiresAdmin?: boolean;
 }[] = [
   { target: ContractStatus.UNDER_REVIEW, label: "Submit for review", icon: ListChecksIcon },
-  { target: ContractStatus.APPROVED, label: "Approve", icon: SealCheckIcon, requiresAdmin: true },
-  { target: ContractStatus.REJECTED, label: "Reject", icon: ProhibitIcon },
+  { target: ContractStatus.APPROVED, label: "Mark approved", icon: SealCheckIcon, requiresAdmin: true },
+  { target: ContractStatus.REJECTED, label: "Mark rejected", icon: ProhibitIcon },
   { target: ContractStatus.SIGNED, label: "Mark signed", icon: SignatureIcon },
 ];
 
@@ -123,7 +125,7 @@ function downloadBlob(blob: Blob, filename: string) {
   URL.revokeObjectURL(url);
 }
 
-export function TreatmentBanner({ contractId, contract }: TreatmentBannerProps) {
+export function TreatmentBanner({ contractId, contract, trailing }: TreatmentBannerProps) {
   const queryClient = useQueryClient();
   const [runningStage, setRunningStage] = useState<"extract" | "select-policies" | "compliance" | null>(
     null
@@ -300,6 +302,9 @@ export function TreatmentBanner({ contractId, contract }: TreatmentBannerProps) 
       {/* Status actions — always visible so the decision is discoverable,
           each disabled with a reason rather than hidden (PRD FR-UI-05). */}
       <div className="flex flex-wrap items-center gap-2">
+        {allowedTargets.length > 0 && (
+          <span className="text-xs text-muted-foreground me-1">Contract status</span>
+        )}
         {STATUS_ACTIONS.filter((a) => allowedTargets.includes(a.target)).map((action) => {
           const roleOk = action.requiresAdmin ? isAdmin : canEdit;
           const disabledReason = !roleOk
@@ -334,6 +339,7 @@ export function TreatmentBanner({ contractId, contract }: TreatmentBannerProps) 
           )}
           Export PDF
         </Button>
+        {trailing && <div className="ms-auto">{trailing}</div>}
       </div>
 
       <Dialog open={signingOpen} onOpenChange={setSigningOpen}>

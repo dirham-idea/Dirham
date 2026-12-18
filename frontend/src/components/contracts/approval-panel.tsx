@@ -155,9 +155,12 @@ export function ApprovalPanel({ contractId }: ApprovalPanelProps) {
     <div className="p-5 border rounded-xl shadow-island bg-card space-y-3">
       {confirmDialog}
       <div className="flex items-center justify-between">
-        <h3 className="text-sm font-semibold flex items-center gap-2 text-muted-foreground uppercase tracking-wide">
-          Review Status
-        </h3>
+        <div>
+          <h3 className="text-sm font-semibold">Reviewer sign-off</h3>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            The assigned reviewer's decision, recorded once. It doesn't change the contract's status.
+          </p>
+        </div>
         <AssignReviewerDialog contractId={contractId} />
       </div>
 
@@ -177,7 +180,7 @@ export function ApprovalPanel({ contractId }: ApprovalPanelProps) {
               <Textarea
                 value={comment}
                 onChange={(e) => setComment(e.target.value)}
-                placeholder="Optional note..."
+                placeholder="Note for the author (optional)"
                 className="min-h-[44px]"
               />
               <div className="flex gap-2">

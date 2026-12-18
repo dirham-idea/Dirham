@@ -470,23 +470,25 @@ function RouteComponent() {
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
-        <Link to="/ai-chat" search={{ contract: id }}>
-          <Button variant="outline" size="sm">
-            <ChatCircleTextIcon className="size-4 mr-1.5" />
-            Ask AI about this contract
-          </Button>
-        </Link>
-      </div>
-
-      <TreatmentBanner contractId={id} contract={contract} />
+      <TreatmentBanner
+        contractId={id}
+        contract={contract}
+        trailing={
+          <Link to="/ai-chat" search={{ contract: id }}>
+            <Button variant="outline" size="sm">
+              <ChatCircleTextIcon className="size-4 mr-1.5" />
+              Ask AI about this contract
+            </Button>
+          </Link>
+        }
+      />
 
       {/* Tabs */}
       <Tabs
         tabs={[
           { id: "overview", label: "Overview" },
           { id: "clauses", label: "Clauses" },
-              { id: "comments", label: "Comments" },
+          { id: "comments", label: "Comments" },
           { id: "activity", label: "Activity" },
           { id: "versions", label: "Versions" },
           { id: "edit", label: "Edit" },
@@ -497,11 +499,11 @@ function RouteComponent() {
         <TabContent value="overview" activeTab={activeTab}>
           <div className="space-y-4">
             <PresenceBanner contractId={id} />
-            <ApprovalPanel contractId={id} />
             <OverviewContent
               contract={contract}
               setActiveTab={setActiveTab}
               onNavigateToClause={handleNavigateToClause}
+              decision={<ApprovalPanel contractId={id} />}
             />
           </div>
         </TabContent>
