@@ -82,7 +82,7 @@ export function CheckBasis() {
       </div>
 
       {graphDown ? (
-        <p role="status" className="mt-2 text-sm text-red-700">
+        <p role="status" className="mt-2 text-sm text-rust">
           The law library can't be reached right now, so checks that need it will fail until it is back.
         </p>
       ) : (
@@ -95,7 +95,7 @@ export function CheckBasis() {
             return (
               <li key={d.slug} className="flex items-center gap-3 py-2.5 text-sm">
                 {loaded ? (
-                  <CheckCircleIcon aria-hidden weight="fill" className="size-4 shrink-0 text-green-700" />
+                  <CheckCircleIcon aria-hidden weight="fill" className="size-4 shrink-0 text-ink" />
                 ) : (
                   <CircleDashedIcon aria-hidden className="size-4 shrink-0 text-zinc-500" />
                 )}

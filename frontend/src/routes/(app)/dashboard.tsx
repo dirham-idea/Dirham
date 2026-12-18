@@ -88,6 +88,7 @@ function RouteComponent() {
               <ChecksInProgress contracts={running} />
               {data ? <AttentionQueue items={data.attention} toReview={toReview} /> : <Skeleton className="h-64" />}
               {data ? <ActivityChart days={data.days} /> : <Skeleton className="h-[420px]" />}
+              {data && <RecentActivity contracts={data.contracts} />}
             </div>
             <div className="space-y-5 min-w-0">
               {data ? (
@@ -100,7 +101,6 @@ function RouteComponent() {
                 <Skeleton className="h-64" />
               )}
               <CheckBasis />
-              {data && <RecentActivity contracts={data.contracts} />}
             </div>
           </div>
         </>

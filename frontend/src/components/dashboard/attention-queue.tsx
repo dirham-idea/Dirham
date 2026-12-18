@@ -18,12 +18,12 @@ const REASONS: Record<
   check_failed: {
     text: () => "Check failed: run it again",
     icon: WarningCircleIcon,
-    className: "bg-red-500/10 text-red-700",
+    className: "bg-sev-critical/10 text-rust",
   },
   serious_findings: {
     text: (i) => `${i.serious} serious ${i.serious === 1 ? "finding" : "findings"}`,
     icon: WarningIcon,
-    className: "bg-orange-500/10 text-orange-700",
+    className: "bg-primary/15 text-rust",
   },
   not_checked: {
     text: () => "Not checked yet",
@@ -56,7 +56,7 @@ export function AttentionQueue({ items, toReview }: Props) {
 
       {nothing ? (
         <div className="mt-4 flex items-center gap-3 rounded-lg bg-muted/50 px-4 py-4 text-sm">
-          <SealCheckIcon className="size-5 shrink-0 text-green-700" weight="bold" aria-hidden />
+          <SealCheckIcon className="size-5 shrink-0 text-ink" weight="bold" aria-hidden />
           <p>
             Nothing is waiting on you. Every open contract has been checked and has no serious findings.
           </p>

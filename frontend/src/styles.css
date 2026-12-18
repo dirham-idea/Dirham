@@ -51,6 +51,17 @@
 }
 
 @theme inline {
+  /* Dashboard palette: Derham orange plus one ink. Severity is a single
+     hue from rust (critical) to sand (low), so darker means more serious;
+     every use also carries a label, never colour alone. */
+  --color-ink: #1c2434;
+  --color-ink-soft: #8a909c;
+  --color-rust: #8f2d0c;
+  --color-sev-critical: #7a2810;
+  --color-sev-high: #c2470a;
+  --color-sev-medium: #ff9500;
+  --color-sev-low: #f3cf98;
+  --color-sev-info: #cfd3dc;
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto",
     "Oxygen", "Ubuntu", "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue",
     sans-serif;

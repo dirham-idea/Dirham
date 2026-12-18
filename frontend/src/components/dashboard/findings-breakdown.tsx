@@ -3,15 +3,14 @@ import { motion, useReducedMotion } from "motion/react";
 import { humanize } from "@/lib/format";
 import type { SeverityCounts } from "@/lib/contract-analytics";
 
-// Severity hues follow DESIGN.md (critical red, high orange, medium yellow,
-// low blue, info gray). Each row also carries its name and count, so the
-// colour is never the only cue.
+// One hue, darker for more serious (styles.css --color-sev-*). Each row also
+// carries its name and count, so the colour is never the only cue.
 const LEVELS: { key: keyof SeverityCounts; label: string; bar: string }[] = [
-  { key: "critical", label: "Critical", bar: "bg-red-600" },
-  { key: "high", label: "High", bar: "bg-orange-500" },
-  { key: "medium", label: "Medium", bar: "bg-yellow-400" },
-  { key: "low", label: "Low", bar: "bg-blue-500" },
-  { key: "info", label: "Information", bar: "bg-zinc-400" },
+  { key: "critical", label: "Critical", bar: "bg-sev-critical" },
+  { key: "high", label: "High", bar: "bg-sev-high" },
+  { key: "medium", label: "Medium", bar: "bg-sev-medium" },
+  { key: "low", label: "Low", bar: "bg-sev-low" },
+  { key: "info", label: "Information", bar: "bg-sev-info" },
 ];
 
 interface Props {
@@ -91,7 +90,7 @@ export function FindingsBreakdown({ severity, checkedContracts, domains }: Props
                     </div>
                     <div aria-hidden className="mt-1 h-1.5 rounded-full bg-muted">
                       <motion.div
-                        className="h-full rounded-full bg-foreground/70"
+                        className="h-full rounded-full bg-ink"
                         initial={reduce ? false : { scaleX: 0 }}
                         animate={{ scaleX: d.count / domainMax }}
                         transition={{ duration: reduce ? 0 : 0.6, ease: [0.16, 1, 0.3, 1] }}

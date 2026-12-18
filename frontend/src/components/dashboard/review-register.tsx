@@ -24,7 +24,7 @@ const STAGES: Stage[] = [
     label: "Not yet checked",
     hint: "Waiting for, or running, the compliance check",
     search: { step: "pending", treatment: "untreated" },
-    bar: "bg-zinc-300",
+    bar: "bg-sev-info",
     ink: "text-foreground",
   },
   {
@@ -40,15 +40,15 @@ const STAGES: Stage[] = [
     label: "Approved or signed",
     hint: "Decided and in force",
     search: { step: "completed" },
-    bar: "bg-green-700",
-    ink: "text-green-700",
+    bar: "bg-ink",
+    ink: "text-ink",
   },
   {
     key: "rejected",
     label: "Rejected",
     hint: "Decided against",
     search: { step: "discarded" },
-    bar: "bg-zinc-500",
+    bar: "bg-ink-soft",
     ink: "text-foreground",
   },
 ];
