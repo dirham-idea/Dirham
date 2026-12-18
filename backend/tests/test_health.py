@@ -152,6 +152,7 @@ class TestLlmHealthEndpoint:
     def _no_qdrant_check(self, monkeypatch):
         monkeypatch.setattr(health, "_check_qdrant", lambda: _ok({"reachable": True}))
         monkeypatch.setattr(health, "_check_hermes", lambda: _ok({"reachable": False, "error": "not configured"}))
+        monkeypatch.setattr(health, "_check_embeddings", lambda: _ok({"provider": "ollama", "model": "bge-m3"}))
 
     async def test_brev_up_reports_active_brev(self, monkeypatch):
         monkeypatch.setattr(settings, "LLM_PROVIDER", "brev")
@@ -222,3 +223,51 @@ class TestLlmHealthEndpoint:
 
 async def _ok(value: dict) -> dict:
     return value
+
+
+class TestEmbeddingsHealth:
+    """FR-LAW-01: /health/llm reports the bge-m3 embedder and reranker."""
+
+    async def test_brev_reports_each_pooling_server_without_the_key(self, monkeypatch):
+        monkeypatch.setattr(settings, "EMBED_PROVIDER", "brev")
+        monkeypatch.setattr(settings, "BREV_LLM_API_KEY", "super-secret-key")
+        monkeypatch.setattr(settings, "EMBED_DENSE_URL", "http://dense")
+        monkeypatch.setattr(settings, "EMBED_SPARSE_URL", "http://sparse")
+        monkeypatch.setattr(settings, "RERANK_URL", "http://rerank")
+
+        async def check(url):
+            return {"reachable": url != "http://sparse", "host": url}
+
+        monkeypatch.setattr(health, "_check_vllm_server", check)
+        result = await health._check_embeddings()
+
+        assert result["provider"] == "brev"
+        assert result["dense"]["reachable"] is True
+        assert result["sparse"]["reachable"] is False
+        assert result["reranker"]["reachable"] is True and result["reranker"]["model"] == settings.RERANK_MODEL
+        assert "super-secret-key" not in str(result)
+
+    async def test_vllm_server_down_is_reported_as_unreachable(self, monkeypatch):
+        monkeypatch.setattr(
+            health.httpx, "AsyncClient", lambda timeout=5: _FakeAsyncClient(error=ConnectionError("refused"))
+        )
+        result = await health._check_vllm_server("http://dense")
+        assert result == {"reachable": False, "host": "http://dense", "error": "refused"}
+
+    async def test_ollama_reports_dense_only_and_missing_model(self, monkeypatch):
+        monkeypatch.setattr(settings, "EMBED_PROVIDER", "ollama")
+        monkeypatch.setattr(settings, "OLLAMA_EMBED_MODEL", "bge-m3")
+        monkeypatch.setattr(health, "_check_ollama", lambda: _ok({"reachable": True, "models_available": ["qwen3:14b"]}))
+
+        result = await health._check_embeddings()
+
+        assert result["dense"]["reachable"] is False and "not pulled" in result["dense"]["error"]
+        assert result["sparse"]["reachable"] is False
+        assert result["reranker"]["reachable"] is False
+
+    async def test_ollama_with_bge_m3_pulled_is_reachable(self, monkeypatch):
+        monkeypatch.setattr(settings, "EMBED_PROVIDER", "ollama")
+        monkeypatch.setattr(settings, "OLLAMA_EMBED_MODEL", "bge-m3")
+        monkeypatch.setattr(health, "_check_ollama", lambda: _ok({"reachable": True, "models_available": ["bge-m3:latest"]}))
+        result = await health._check_embeddings()
+        assert result["dense"] == {"reachable": True, "host": settings.OLLAMA_BASE_URL}
