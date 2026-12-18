@@ -27,12 +27,16 @@ import {
   signedOn,
 } from "@/components/contracts/law-citation";
 import { cn } from "@/lib/utils";
+import { LawDomainReport } from "@/components/contracts/law-domain-report";
 
 interface ContractLawProps {
   contract: ContractDocument;
   selectedArticleId?: string;
   onSelectArticle: (articleId: string | undefined) => void;
   onNavigateToClause?: (clauseId: string) => void;
+  // FR-FIELD-06: "Apply fix" opens the clause rewrite (diff → confirm, FR-AI-07).
+  onRewriteClause?: (clauseId: string) => void;
+  canEdit?: boolean;
 }
 
 type Link = { from: string; to: string; kind: "retrieved" | "cited" | "refers" | "amends" };
@@ -56,7 +60,14 @@ function articleKey(id: string) {
  * compliance check used — clauses → articles retrieved for them →
  * articles they refer to (or limits a rule cited) — with each article's
  * official text, references and findings. */
-export function ContractLaw({ contract, selectedArticleId, onSelectArticle, onNavigateToClause }: ContractLawProps) {
+export function ContractLaw({
+  contract,
+  selectedArticleId,
+  onSelectArticle,
+  onNavigateToClause,
+  onRewriteClause,
+  canEdit = false,
+}: ContractLawProps) {
   const { data, isLoading, isError, error, refetch, isFetching } = useContractLaw(contract._id);
 
   if (isLoading) return <LawSkeleton />;
@@ -86,16 +97,26 @@ export function ContractLaw({ contract, selectedArticleId, onSelectArticle, onNa
     );
   }
   return (
-    <LawSlice
-      contract={contract}
-      articles={data.articles}
-      edges={data.edges}
-      findings={data.findings}
-      lawCheck={data.law_check}
-      selectedArticleId={selectedArticleId}
-      onSelectArticle={onSelectArticle}
-      onNavigateToClause={onNavigateToClause}
-    />
+    <div className="flex flex-col gap-4">
+      <LawDomainReport
+        contract={contract}
+        articles={new Map(data.articles.map((a) => [a.article_id, a]))}
+        canEdit={canEdit}
+        onRewriteClause={onRewriteClause}
+        onNavigateToClause={onNavigateToClause}
+        onOpenArticle={onSelectArticle}
+      />
+      <LawSlice
+        contract={contract}
+        articles={data.articles}
+        edges={data.edges}
+        findings={data.findings}
+        lawCheck={data.law_check}
+        selectedArticleId={selectedArticleId}
+        onSelectArticle={onSelectArticle}
+        onNavigateToClause={onNavigateToClause}
+      />
+    </div>
   );
 }
 

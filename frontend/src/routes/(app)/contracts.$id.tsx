@@ -571,6 +571,11 @@ function RouteComponent() {
             selectedArticleId={lawArticle}
             onSelectArticle={openLawArticle}
             onNavigateToClause={handleNavigateToClause}
+            canEdit={myOrg?.role === "admin" || myOrg?.role === "editor"}
+            onRewriteClause={(clauseId) => {
+              const clause = contract.clauses?.find((c) => String(c.clause_id) === clauseId);
+              if (clause) handleRegenerateClause(clause);
+            }}
           />
         </TabContent>
 
