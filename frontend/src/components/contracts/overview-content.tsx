@@ -8,6 +8,7 @@ import {
   FileMagnifyingGlassIcon,
   InfoIcon,
   ListBulletsIcon,
+  RulerIcon,
   ShieldCheckIcon,
   ShieldIcon,
   ShieldWarningIcon,
@@ -17,6 +18,8 @@ import {
 } from "@phosphor-icons/react";
 import { contractActions, type ContractDocument, type ComplianceFinding, type Clause } from "@/actions/contracts";
 import { getStatusColor, getStatusLabel } from "@/lib/contract-status";
+import { useContractLaw } from "@/actions/hooks/use-contracts";
+import { LawCitation } from "@/components/contracts/law-citation";
 import { formatDate } from "date-fns";
 import { useState, useEffect } from "react";
 import { motion } from "motion/react";
@@ -36,13 +39,21 @@ interface OverviewContentProps {
   // Jumps to the Clauses tab and scrolls/highlights the clause a finding
   // is attached to (FR-UI-03: risks deep-link to their clause).
   onNavigateToClause?: (clauseId: string) => void;
+  // Opens the Law tab on a cited article (FR-LAW-08).
+  onOpenLawArticle?: (articleId: string) => void;
 }
 
 export function OverviewContent({
   contract,
   setActiveTab,
   onNavigateToClause,
+  onOpenLawArticle,
 }: OverviewContentProps) {
+  // Article details for law citations (law, JO ref, dates, links), fetched
+  // only when some finding cites law.
+  const citesLaw = (contract.risks ?? []).some((r) => r.law_references?.length);
+  const law = useContractLaw(contract._id, citesLaw);
+  const lawArticles = new Map((law.data?.articles ?? []).map((a) => [a.article_id, a]));
   const [expandedRisks, setExpandedRisks] = useState<Set<string>>(new Set());
   const [showAllRisks, setShowAllRisks] = useState(false);
   const [severityFilter, setSeverityFilter] = useState<string | null>(null);
@@ -50,13 +61,13 @@ export function OverviewContent({
   const getSeverityColor = (severity: string) => {
     switch (severity?.toLowerCase()) {
       case "critical":
-        return "bg-red-500/10 text-red-600 border-red-500/20";
+        return "bg-red-500/10 text-red-700 border-red-500/20";
       case "high":
-        return "bg-orange-500/10 text-orange-600 border-orange-500/20";
+        return "bg-orange-500/10 text-orange-700 border-orange-500/20";
       case "medium":
-        return "bg-yellow-500/10 text-yellow-600 border-yellow-500/20";
+        return "bg-yellow-500/10 text-yellow-700 border-yellow-500/20";
       case "low":
-        return "bg-blue-500/10 text-blue-600 border-blue-500/20";
+        return "bg-blue-500/10 text-blue-700 border-blue-500/20";
       default:
         return "bg-muted text-muted-foreground border-border";
     }
@@ -106,9 +117,19 @@ export function OverviewContent({
     low: groupedRisks.low?.length || 0,
   };
 
-  const visibleRisks = severityFilter
-    ? contract.risks?.filter((r) => r.severity.toLowerCase() === severityFilter) || []
-    : contract.risks || [];
+  // Most severe first: the collapsed list shows three, and the agents' order
+  // (with rule-engine findings appended) would otherwise hide a high finding.
+  const severityRank = (r: ComplianceFinding) => {
+    const i = (SEVERITIES as readonly string[]).indexOf(r.severity.toLowerCase());
+    return i === -1 ? SEVERITIES.length : i;
+  };
+  const visibleRisks = (
+    severityFilter
+      ? contract.risks?.filter((r) => r.severity.toLowerCase() === severityFilter) || []
+      : contract.risks || []
+  )
+    .slice()
+    .sort((a, b) => severityRank(a) - severityRank(b));
 
   const toggleSeverityFilter = (severity: string) => {
     setSeverityFilter((current) => (current === severity ? null : severity));
@@ -298,8 +319,8 @@ export function OverviewContent({
 
         {!hasRisks ? (
           <div className="flex items-center gap-3 py-6 text-muted-foreground">
-            <div className="size-9 rounded-full bg-emerald-500/10 flex items-center justify-center shrink-0">
-              <ShieldCheckIcon className="size-4 text-emerald-600" />
+            <div className="size-9 rounded-full bg-green-500/10 flex items-center justify-center shrink-0">
+              <ShieldCheckIcon className="size-4 text-green-700" />
             </div>
             <p className="text-sm">
               No compliance risks found in this contract yet.
@@ -371,6 +392,24 @@ export function OverviewContent({
                               <span className="text-xs text-muted-foreground">
                                 {risk.domain}
                               </span>
+                              {risk.source === "rule_engine" && (
+                                <span
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-muted text-foreground"
+                                  title="Found by a deterministic check of a limit stated in law, not by the AI"
+                                >
+                                  <RulerIcon className="size-3.5" />
+                                  Legal limit
+                                </span>
+                              )}
+                              {risk.uncited && (
+                                <span
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-amber-500/10 text-amber-700"
+                                  title="The law it cited could not be verified, so the citation was removed"
+                                >
+                                  <WarningIcon className="size-3.5" />
+                                  Legal basis not verified
+                                </span>
+                              )}
                             </div>
                             <h4 className="text-sm font-semibold mb-1 w-full text-start">
                               {risk.title}
@@ -458,6 +497,43 @@ export function OverviewContent({
                             </div>
                           )}
 
+                        {/* Legal basis (FR-LAW-08): only citations the backend verified */}
+                        {risk.law_references && risk.law_references.length > 0 && (
+                          <div>
+                            <h5 className="text-xs font-semibold text-muted-foreground mb-1.5 uppercase">
+                              Legal basis
+                            </h5>
+                            <div className="flex flex-col gap-1.5">
+                              {risk.law_references.map((ref, idx) => (
+                                <LawCitation
+                                  key={`${ref.article_id}-${idx}`}
+                                  reference={ref}
+                                  article={lawArticles.get(ref.article_id)}
+                                  onOpen={onOpenLawArticle}
+                                />
+                              ))}
+                              {law.isError && (
+                                <p className="text-xs text-muted-foreground">
+                                  Couldn't load the article details.{" "}
+                                  <button
+                                    type="button"
+                                    onClick={() => law.refetch()}
+                                    className="font-medium text-orange-700 hover:underline"
+                                  >
+                                    Retry
+                                  </button>
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                        {risk.uncited && (
+                          <p className="text-xs text-amber-700 bg-amber-500/10 rounded-lg p-2">
+                            This finding cited law, but the cited article or quote did not match the
+                            official text given to the check, so the citation was removed. Treat its legal basis as unverified.
+                          </p>
+                        )}
+
                         {/* Remediation Actions */}
                         {risk.remediation_actions &&
                           risk.remediation_actions.length > 0 && (
@@ -473,7 +549,7 @@ export function OverviewContent({
                                       key={idx}
                                       className="flex items-start gap-2 p-2 bg-blue-500/10 rounded text-xs border border-blue-500/20"
                                     >
-                                      <CheckCircleIcon className="size-3 text-blue-600 mt-0.5 shrink-0" />
+                                      <CheckCircleIcon className="size-3 text-blue-700 mt-0.5 shrink-0" />
                                       <div className="flex-1">
                                         <div className="font-medium text-blue-700">
                                           {action.action_type.replace(
@@ -492,14 +568,16 @@ export function OverviewContent({
                           )}
 
                         {/* Business Consequence */}
-                        <div>
-                          <h5 className="text-xs font-semibold text-muted-foreground mb-1.5 uppercase">
-                            Business Impact
-                          </h5>
-                          <div className="p-2 bg-red-500/10 rounded text-xs border border-red-500/20 text-red-700">
-                            {risk.business_consequence}
+                        {risk.business_consequence && (
+                          <div>
+                            <h5 className="text-xs font-semibold text-muted-foreground mb-1.5 uppercase">
+                              Business Impact
+                            </h5>
+                            <div className="p-2 bg-red-500/10 rounded text-xs border border-red-500/20 text-red-700">
+                              {risk.business_consequence}
+                            </div>
                           </div>
-                        </div>
+                        )}
                       </div>
                     )}
                   </div>

@@ -92,12 +92,21 @@ export enum AnalysisSource {
   TARIFF_AGENT = "tariff_agent",
   EXTERNAL_REVIEW_AGENT = "external_review_agent",
   ORCHESTRATOR = "orchestrator",
+  // Deterministic numeric law limits (FR-LAW-07): no LLM involved.
+  RULE_ENGINE = "rule_engine",
 }
 
 export interface PolicyReference {
   policy_name: string;
   requirement: string;
   section?: string;
+}
+
+// FR-LAW-06: a law article a finding relies on. Only citations that passed
+// the backend's check (article given for the clause, quote in its text) remain.
+export interface LawReference {
+  article_id: string;
+  quote?: string | null;
 }
 
 export interface AffectedClause {
@@ -126,6 +135,9 @@ export interface ComplianceFinding {
   remediation_actions: RemediationAction[];
   business_consequence?: string;
   source: AnalysisSource;
+  law_references?: LawReference[];
+  // It cited law and none of its citations could be verified.
+  uncited?: boolean;
 }
 
 // FR-AI-07: a proposed clause rewrite, returned by /clauses/{id}/regenerate
@@ -188,6 +200,7 @@ export interface ContractDocument {
   metrics?: ComplianceMetrics;
   executive_summary?: string;
   recommendation?: string;
+  law_check?: LawCheck | null;
   extraction: StageState;
   compliance: StageState;
   // Present only while clause extraction or the compliance check is still
@@ -202,6 +215,71 @@ export interface ContractDocument {
     result: unknown;
     error: string | null;
   } | null;
+}
+
+// FR-LAW-05..07: the law part of the last compliance check.
+export interface LawCheck {
+  jurisdiction: string | null;
+  articles: number;
+  skipped: string | null;
+  failed: boolean;
+  rule_findings: number;
+  citations: {
+    checked: number;
+    kept: number;
+    dropped: number;
+    dropped_details: { finding_id: string; article_id: string; reason: string }[];
+    uncited: string[];
+  };
+  used?: { article_id: string; role: string; clause_ids: string[]; replaced: string | null }[];
+}
+
+// FR-LAW-08: GET /contract/{id}/law — the graph slice the check used.
+export interface LawSliceArticle {
+  article_id: string;
+  law_id: string;
+  number: number | null;
+  text_fr: string | null;
+  text_ar: string | null;
+  source_url_fr: string | null;
+  source_url_ar: string | null;
+  review_status: "draft" | "machine_verified" | "reviewed" | null;
+  in_force: boolean | null;
+  needs_review_ar: string[] | null;
+  law_label: string | null;
+  law_title: string | null;
+  jo_ref: string | null;
+  signature_date: string | null;
+  consolidated: boolean | null;
+  amended_by: string[];
+  repealed: boolean;
+  role: "retrieved" | "referenced" | "cited";
+  clause_ids: string[];
+  replaced: string | null;
+}
+
+export interface LawSliceEdge {
+  from: string;
+  to: string;
+  type: "REFERS_TO" | "AMENDED_BY";
+}
+
+export interface LawSliceFinding {
+  finding_id: string;
+  title: string;
+  severity: Severity;
+  source: AnalysisSource;
+  uncited: boolean;
+  clause_ids: string[];
+  cites: string[];
+}
+
+export interface ContractLawSlice {
+  checked: boolean;
+  law_check: LawCheck | null;
+  articles: LawSliceArticle[];
+  edges: LawSliceEdge[];
+  findings: LawSliceFinding[];
 }
 
 // FR-PIPE-06: the one consolidated treatment state — the UI reads this
@@ -288,6 +366,11 @@ export const contractActions = {
   // Get a single contract by ID
   async getContract(id: string): Promise<ContractDocument> {
     return api.get<ContractDocument>(`/contract/${id}`);
+  },
+
+  // FR-LAW-08: the law the last compliance check used.
+  async getContractLaw(id: string): Promise<ContractLawSlice> {
+    return api.get<ContractLawSlice>(`/contract/${id}/law`);
   },
 
   // FR-PIPE-06: the one consolidated treatment state.

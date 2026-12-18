@@ -22,6 +22,7 @@ export const contractKeys = {
   detail: (id: string) => [...contractKeys.details(), id] as const,
   stats: () => [...contractKeys.all, "stats"] as const,
   versions: (id: string) => [...contractKeys.detail(id), "versions"] as const,
+  law: (id: string) => [...contractKeys.detail(id), "law"] as const,
 };
 
 // Hook to get list of contracts
@@ -61,6 +62,17 @@ export function useContract(id: string) {
     queryKey: contractKeys.detail(id),
     queryFn: () => contractActions.getContract(id),
     enabled: !!id,
+  });
+}
+
+// Hook to get the law slice the last compliance check used (FR-LAW-08)
+export function useContractLaw(id: string, enabled = true) {
+  return useQuery({
+    queryKey: contractKeys.law(id),
+    queryFn: () => contractActions.getContractLaw(id),
+    enabled: !!id && enabled,
+    // The backend already retries the graph once; show "graph down" quickly.
+    retry: 1,
   });
 }
 
