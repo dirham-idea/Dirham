@@ -167,6 +167,9 @@ class Settings(BaseSettings):
     LLM_REASONING_REGENERATION: str = "low"
     # Drafting policies from fetched pages is paraphrase, not judgement.
     LLM_REASONING_DISCOVERY: str = "off"
+    # AI Chat answers from tool results; a little thinking helps it pick
+    # the right tool without making every turn slow.
+    LLM_REASONING_CHAT: str = "low"
 
     # --- Brev instance lifecycle (scripts/brev.sh only; the app never reads
     # these — they exist so .env is the single source of truth) -----------
