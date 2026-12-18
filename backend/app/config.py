@@ -143,6 +143,8 @@ class Settings(BaseSettings):
     # Ollama's context window. Its small default silently drops the start of
     # a longer prompt instead of failing (#45).
     OLLAMA_NUM_CTX: int = 16384
+    # Pages of a scan sent to the OCR service at the same time.
+    OCR_CONCURRENCY: int = 4
     # Same model as EMBED_MODEL on Brev, so Ollama's dense vectors live in the
     # same space and can stand in for Brev's when it is down (FR-LAW-01).
     OLLAMA_EMBED_MODEL: str = "bge-m3"

@@ -1,10 +1,13 @@
 import base64
 import io
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from docx import Document
+from docx.table import Table
 from pdfminer.high_level import extract_text as pdfminer_extract_text
 from PIL import Image
 import pypdfium2 as pdfium
+import pypdfium2.raw as pdfium_c
 import requests
 from app.config import settings, Config
 from app.exceptions import ExtractionFailed
@@ -81,82 +84,86 @@ class DocumentExtractor:
         print(f"Processing digital DOCX file: {file_path.name}")
         try:
             document = Document(file_path)
-            full_text = []
-
-            for paragraph in document.paragraphs:
-                full_text.append(paragraph.text)
-
-            for table in document.tables:
-                for row in table.rows:
-                    row_text = " | ".join(cell.text for cell in row.cells)
-                    full_text.append(f"\n---TABLE ROW---\n{row_text}")
-
-            return "\n\n".join(full_text)
+            blocks = []
+            # Paragraphs and tables in document order (tables used to be
+            # appended after all the text, away from their clause), with no
+            # marker text of our own: clause text is cut from this verbatim.
+            for block in document.iter_inner_content():
+                if isinstance(block, Table):
+                    blocks.extend(" | ".join(cell.text for cell in row.cells) for row in block.rows)
+                else:
+                    blocks.append(block.text)
+            return "\n\n".join(blocks)
         except Exception as e:
             raise ExtractionFailed(f"Error extracting DOCX text: {e}") from e
 
     def _extract_pdf(self, file_path: Path) -> str:
-        """Extracts text from a PDF, falling back to OCR if digital text is insufficient."""
+        """The PDF's own text layer, page by page, OCRing only the pages that
+        have none (a scan, or a scanned page inside a digital PDF).
 
-        ocr_config = self.config.ocr
-
-        # 1. Try Digital Extraction
+        pdfium reads text about 20 times faster than pdfminer and keeps
+        Arabic in logical order (pdfminer returned each Arabic line
+        reversed). pdfminer stays as the fallback for a PDF pdfium can't
+        open."""
+        min_chars = self.config.ocr.min_text_length
         try:
-            digital_text = pdfminer_extract_text(file_path)
-
-            # Check if digital text length is sufficient (i.e., not a scanned document)
-            if len(digital_text.strip()) >= ocr_config.min_text_length:
-                print(f"PDF is digital (length {len(digital_text.strip())}), using fast extraction.")
-                return digital_text
-
-            print(f"Digital text length ({len(digital_text.strip())}) is too short. Falling back to OCR.")
+            pdf = pdfium.PdfDocument(file_path)
         except Exception as e:
-            # Catch exceptions from pdfminer (e.g., malformed PDF)
-            print(f"Digital extraction failed ({e}). Falling back to OCR.")
-
-        # 2. OCR Extraction
-        return self._ocr_pdf(file_path)
-
-    def _ocr_pdf(self, file_path: Path) -> str:
-        """Renders each PDF page to an image and OCRs it via NVIDIA NIM."""
-
-        ocr_config = self.config.ocr
-        full_ocr_text = []
+            print(f"pdfium could not open the PDF ({e}); trying pdfminer.")
+            try:
+                text = pdfminer_extract_text(file_path)
+            except Exception as e2:
+                raise ExtractionFailed(f"Error reading PDF: {e2}") from e2
+            if len(text.strip()) < min_chars:
+                raise ExtractionFailed("This PDF has no readable text and could not be opened for OCR.")
+            return text
 
         try:
-            # Load PDF document
-            pdf_document = pdfium.PdfDocument(file_path)
-
-            # Calculate scale factor for DPI (e.g., 300 dpi / 72 base dpi)
-            base_scale = ocr_config.dpi / 72.0
-
-            for page_index in range(len(pdf_document)):
-                print(f"Processing Page {page_index + 1} with NVIDIA NIM OCR...")
-                page = pdf_document.get_page(page_index)
-
-                # A tall/combined page (e.g. several photos stacked onto one
-                # PDF page) at a fixed DPI can render far beyond the OCR
-                # model's effective resolution, which silently returns zero
-                # detections instead of an error. Cap the scale so the
-                # longest rendered side stays within a size the model
-                # actually reads text at.
-                page_width_pt, page_height_pt = page.get_size()
-                longest_side_pt = max(page_width_pt, page_height_pt)
-                scale = min(base_scale, MAX_OCR_DIMENSION_PX / longest_side_pt)
-
-                # Render page to a PIL Image object
-                bitmap = page.render(scale=scale)
-                pil_image = bitmap.to_pil()
-
-                page_text = self._nim_ocr(pil_image)
-                full_ocr_text.append(page_text)
-
-            return "\n\n---PAGE BREAK---\n\n".join(full_ocr_text)
-
+            pages = [_page_text(pdf[i]) for i in range(len(pdf))]
+            total = sum(len(t.strip()) for t in pages)
+            if total < min_chars:
+                to_ocr = list(range(len(pages)))  # a scan
+            else:
+                # A page with (almost) no text but an image is a scanned page.
+                to_ocr = [i for i, t in enumerate(pages) if len(t.strip()) < min_chars and _has_image(pdf[i])]
+            if to_ocr:
+                print(f"PDF: OCR for {len(to_ocr)} of {len(pages)} page(s), text layer for the rest.")
+                for i, text in zip(to_ocr, self._ocr_pdf_pages(pdf, to_ocr)):
+                    pages[i] = text
+            else:
+                print(f"PDF is digital ({total} chars, {len(pages)} pages), using its text layer.")
+            return "\n\n".join(t.strip("\n") for t in pages if t.strip())
         except ExtractionFailed:
             raise
         except Exception as e:
-            raise ExtractionFailed(f"Error during PDF OCR extraction: {e}") from e
+            raise ExtractionFailed(f"Error during PDF extraction: {e}") from e
+        finally:
+            pdf.close()
+
+    def _ocr_pdf_pages(self, pdf, page_indexes: list) -> list:
+        """OCRs the given pages concurrently (OCR_CONCURRENCY requests at a
+        time) and returns their texts in order. Pages are rendered one at a
+        time here (pdfium is not thread-safe) and kept only as JPEG bytes."""
+        base_scale = self.config.ocr.dpi / 72.0
+        tiles = []  # (page position, jpeg bytes)
+        for position, index in enumerate(page_indexes):
+            page = pdf[index]
+            # A tall/combined page (e.g. several photos stacked onto one
+            # PDF page) at a fixed DPI can render far beyond the OCR
+            # model's effective resolution, which silently returns zero
+            # detections instead of an error. Cap the scale so the
+            # longest rendered side stays within a size the model
+            # actually reads text at.
+            width_pt, height_pt = page.get_size()
+            scale = min(base_scale, MAX_OCR_DIMENSION_PX / max(width_pt, height_pt))
+            image = page.render(scale=scale).to_pil()
+            tiles.extend((position, _jpeg(tile)) for tile in _tiles(image))
+        texts = self._ocr_many([data for _, data in tiles])
+        by_page = [[] for _ in page_indexes]
+        for (position, _), text in zip(tiles, texts):
+            if text:
+                by_page[position].append(text)
+        return ["\n".join(parts) for parts in by_page]
 
     def _ocr_image(self, file_path: Path) -> str:
         """OCRs a scanned/photographed document image via NVIDIA NIM."""
@@ -173,46 +180,30 @@ class DocumentExtractor:
             raise ExtractionFailed(f"Error during image OCR extraction: {e}") from e
 
     def _nim_ocr(self, pil_image: Image.Image) -> str:
-        """
-        OCRs one page image via NVIDIA NIM, tiling it first if it's unusually
-        tall (e.g. several photos stacked onto one PDF page). The model
-        silently returns zero detections — not an error — once an image's
-        internal downsampling shrinks the text below legibility, which
-        happens well before MAX_OCR_DIMENSION_PX on a very tall/sparse image.
-        Splitting into normally-proportioned chunks keeps each chunk's text
-        at a size the model actually reads.
-        """
-        width, height = pil_image.size
-        if width == 0 or height / width <= TALL_ASPECT_THRESHOLD:
-            return self._nim_ocr_single(pil_image)
+        """OCRs one page image via NVIDIA NIM, tiling it first if it is
+        unusually tall (see _tiles)."""
+        return "\n".join(t for t in self._ocr_many([_jpeg(tile) for tile in _tiles(pil_image)]) if t)
 
-        tile_height = round(width * TILE_ASPECT)
-        overlap = round(tile_height * TILE_OVERLAP_RATIO)
-        step = max(1, tile_height - overlap)
-
-        texts = []
-        y = 0
-        while True:
-            bottom = min(y + tile_height, height)
-            tile_text = self._nim_ocr_single(pil_image.crop((0, y, width, bottom)))
-            if tile_text:
-                texts.append(tile_text)
-            if bottom >= height:
-                break
-            y += step
-
-        return "\n".join(texts)
+    def _ocr_many(self, images: list) -> list:
+        """OCR texts for JPEG images, in order, OCR_CONCURRENCY at a time:
+        pages used to go one after another, so a 10-page scan waited for 10
+        round-trips in a row. The first failure fails the whole document."""
+        if not images:
+            return []
+        if len(images) == 1:
+            return [self._nim_request(images[0])]
+        with ThreadPoolExecutor(max_workers=max(1, settings.OCR_CONCURRENCY)) as pool:
+            return list(pool.map(self._nim_request, images))
 
     def _nim_ocr_single(self, pil_image: Image.Image) -> str:
-        """Sends one page image (or tile of one) to the NVIDIA nemoretriever-ocr NIM and returns its text in reading order."""
+        """OCRs one image (or tile) with NIM and returns its text in reading order."""
+        return self._nim_request(_jpeg(pil_image))
 
+    def _nim_request(self, jpeg: bytes) -> str:
         if not settings.NVIDIA_NIM_API_KEY:
             raise ExtractionFailed("NVIDIA_NIM_API_KEY is not configured.")
 
-        buffer = io.BytesIO()
-        pil_image.save(buffer, format="PNG")
-        encoded_image = base64.b64encode(buffer.getvalue()).decode("utf-8")
-
+        encoded_image = base64.b64encode(jpeg).decode("utf-8")
         try:
             response = requests.post(
                 NVIDIA_NIM_OCR_URL,
@@ -223,7 +214,7 @@ class DocumentExtractor:
                 },
                 json={
                     "input": [
-                        {"type": "image_url", "url": f"data:image/png;base64,{encoded_image}"}
+                        {"type": "image_url", "url": f"data:image/jpeg;base64,{encoded_image}"}
                     ],
                     "merge_levels": ["paragraph"],
                 },
@@ -245,3 +236,44 @@ class DocumentExtractor:
 
         detections.sort(key=reading_order)
         return "\n".join(d["text_prediction"]["text"] for d in detections)
+
+
+def _page_text(page) -> str:
+    textpage = page.get_textpage()
+    try:
+        return textpage.get_text_bounded()
+    finally:
+        textpage.close()
+
+
+def _has_image(page) -> bool:
+    return any(True for _ in page.get_objects(filter=[pdfium_c.FPDF_PAGEOBJ_IMAGE], max_depth=2))
+
+
+def _tiles(pil_image: Image.Image) -> list:
+    """The image itself, or, when it is unusually tall (e.g. several photos
+    stacked onto one PDF page), page-shaped overlapping tiles of it. The
+    model silently returns zero detections, not an error, once its internal
+    downsampling shrinks the text below legibility, which happens well
+    before MAX_OCR_DIMENSION_PX on a very tall image."""
+    width, height = pil_image.size
+    if width == 0 or height / width <= TALL_ASPECT_THRESHOLD:
+        return [pil_image]
+    tile_height = round(width * TILE_ASPECT)
+    step = max(1, tile_height - round(tile_height * TILE_OVERLAP_RATIO))
+    tiles, y = [], 0
+    while True:
+        bottom = min(y + tile_height, height)
+        tiles.append(pil_image.crop((0, y, width, bottom)))
+        if bottom >= height:
+            return tiles
+        y += step
+
+
+def _jpeg(pil_image: Image.Image) -> bytes:
+    """JPEG instead of PNG: a 300 dpi page is several MB as PNG and a few
+    hundred KB as JPEG at this quality, which is what the upload to the
+    OCR service spends its time on."""
+    buffer = io.BytesIO()
+    pil_image.convert("RGB").save(buffer, format="JPEG", quality=90)
+    return buffer.getvalue()

@@ -63,3 +63,117 @@ def test_image_ocr_wraps_unexpected_failure(extractor, monkeypatch, tmp_path):
 
     with pytest.raises(ExtractionFailed):
         extractor.extract(image_path)
+
+
+# --- Fast path: text layer, per-page OCR, concurrent OCR -------------------
+
+import threading
+import time
+
+import pypdfium2 as pdfium
+from docx import Document as DocxDocument
+
+FIXTURE_PDF = Path(__file__).resolve().parent.parent / "fixtures" / "pdf" / "digital_fr_ar.pdf"
+COLOURS = [(255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 0)]
+
+
+def _scan_pdf(path, colours):
+    """An image-only PDF, one solid colour per page (no text layer)."""
+    pages = [Image.new("RGB", (620, 877), c) for c in colours]
+    pages[0].save(path, save_all=True, append_images=pages[1:])
+    return path
+
+
+def _colour_name(jpeg: bytes) -> str:
+    import io
+    r, g, b = Image.open(io.BytesIO(jpeg)).convert("RGB").getpixel((5, 5))
+    return {(1, 0, 0): "red", (0, 1, 0): "green", (0, 0, 1): "blue", (1, 1, 0): "yellow"}[
+        (int(r > 128), int(g > 128), int(b > 128))
+    ]
+
+
+class _FakeNim:
+    def __init__(self, delay=0.0):
+        self.delay, self.calls, self.active, self.peak = delay, 0, 0, 0
+        self._lock = threading.Lock()
+
+    def __call__(self, _self, jpeg):
+        with self._lock:
+            self.calls += 1
+            self.active += 1
+            self.peak = max(self.peak, self.active)
+        time.sleep(self.delay)
+        with self._lock:
+            self.active -= 1
+        return f"page {_colour_name(jpeg)}"
+
+
+def test_digital_pdf_uses_its_text_layer_without_ocr(extractor, monkeypatch):
+    monkeypatch.setattr(DocumentExtractor, "_nim_request", lambda *_: pytest.fail("no OCR for a digital PDF"))
+    text = extractor.extract(FIXTURE_PDF)
+    assert "Article 2 - Durée" in text
+    # Arabic in logical order (pdfminer returned it reversed: "ةدالما")
+    assert "يلتزم" in text and "مزتلي" not in text
+
+
+def test_scanned_pdf_pages_are_ocred_concurrently_and_kept_in_order(extractor, monkeypatch, tmp_path):
+    fake = _FakeNim(delay=0.2)
+    monkeypatch.setattr(DocumentExtractor, "_nim_request", lambda self, jpeg: fake(self, jpeg))
+    monkeypatch.setattr(extractor_module.settings, "OCR_CONCURRENCY", 4)
+    started = time.monotonic()
+    text = extractor.extract(_scan_pdf(tmp_path / "scan.pdf", COLOURS))
+    elapsed = time.monotonic() - started
+    assert text.split("\n\n") == ["page red", "page green", "page blue", "page yellow"]
+    assert fake.calls == 4 and fake.peak > 1
+    assert elapsed < 4 * 0.2  # not one page after another
+    assert "PAGE BREAK" not in text
+
+
+def test_only_the_scanned_page_of_a_mixed_pdf_is_ocred(extractor, monkeypatch, tmp_path):
+    fake = _FakeNim()
+    monkeypatch.setattr(DocumentExtractor, "_nim_request", lambda self, jpeg: fake(self, jpeg))
+    mixed = pdfium.PdfDocument(FIXTURE_PDF)
+    mixed.import_pages(pdfium.PdfDocument(_scan_pdf(tmp_path / "annex.pdf", [(0, 0, 255)])))
+    mixed.save(tmp_path / "mixed.pdf")
+    text = extractor.extract(tmp_path / "mixed.pdf")
+    assert fake.calls == 1
+    assert "Article 1 - Objet" in text and text.endswith("page blue")
+
+
+def test_an_ocr_failure_fails_the_whole_scan(extractor, monkeypatch, tmp_path):
+    def _boom(_self, _jpeg):
+        raise ExtractionFailed("NVIDIA NIM OCR request failed: 429")
+
+    monkeypatch.setattr(DocumentExtractor, "_nim_request", _boom)
+    with pytest.raises(ExtractionFailed, match="429"):
+        extractor.extract(_scan_pdf(tmp_path / "scan.pdf", COLOURS[:2]))
+
+
+def test_ocr_sends_jpeg(extractor, monkeypatch):
+    monkeypatch.setattr(extractor_module.settings, "NVIDIA_NIM_API_KEY", "test-key")
+    sent = {}
+
+    class _Response:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"data": []}
+
+    def _post(url, headers, json, timeout):
+        sent["url"] = json["input"][0]["url"]
+        return _Response()
+
+    monkeypatch.setattr(extractor_module.requests, "post", _post)
+    extractor._nim_ocr_single(Image.new("RGB", (10, 10)))
+    assert sent["url"].startswith("data:image/jpeg;base64,")
+
+
+def test_docx_keeps_tables_in_place_and_adds_no_markers(extractor, tmp_path):
+    doc = DocxDocument()
+    doc.add_paragraph("Article 1 - Prix")
+    table = doc.add_table(rows=1, cols=2)
+    table.rows[0].cells[0].text, table.rows[0].cells[1].text = "Lot 1", "100 DA"
+    doc.add_paragraph("Article 2 - Durée")
+    doc.save(tmp_path / "c.docx")
+    assert extractor.extract(tmp_path / "c.docx") == "Article 1 - Prix\n\nLot 1 | 100 DA\n\nArticle 2 - Durée"
