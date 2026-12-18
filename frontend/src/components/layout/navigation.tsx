@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { BookOpenTextIcon, BriefcaseIcon, BuildingsIcon, ChatCircleDotsIcon, ClipboardTextIcon, GearIcon, PlusIcon, ScalesIcon, SignOutIcon, SquaresFourIcon, UserIcon } from "@phosphor-icons/react";
+import { BookOpenTextIcon, BuildingsIcon, ChatCircleDotsIcon, ClipboardTextIcon, GearIcon, PlusIcon, ScalesIcon, SignOutIcon, SquaresFourIcon, UserIcon } from "@phosphor-icons/react";
 import logo from "@/assets/logo-square.svg";
 import { NavItem } from "@/components/layout/nav-item";
 import { logout } from "@/actions/auth";
@@ -37,11 +37,6 @@ const topNavItems = [
     icon: BookOpenTextIcon,
     label: "Ask the law",
     to: "/law-assistant",
-  },
-  {
-    icon: BriefcaseIcon,
-    label: "Lawyers",
-    to: "/lawyers",
   },
   {
     icon: GearIcon,

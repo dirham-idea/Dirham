@@ -1,6 +1,5 @@
 import { useRef, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { BriefcaseIcon } from "@phosphor-icons/react";
+import { createFileRoute } from "@tanstack/react-router";
 import { useHeader } from "@/stores/header";
 import { MessageList } from "@/components/ai-chat/message-list";
 import { SuggestedQuestions } from "@/components/ai-chat/suggested-questions";
@@ -19,13 +18,13 @@ function welcomeMessage(): Message {
     id: "welcome",
     role: "assistant",
     content:
-      "Ask any question about Algerian law, in Arabic, French or English. I answer from the law library and the Journal Officiel only: every article I rely on is quoted, checked against the official text, and opens on its real page in the Journal Officiel. When your situation needs a lawyer, I suggest lawyers listed for that area of law.",
+      "Ask any question about Algerian law, in Arabic, French or English. I answer from the law library and the Journal Officiel only: every article I rely on is quoted, checked against the official text, and opens on its real page in the Journal Officiel.",
     timestamp: new Date(),
   };
 }
 
 // Same chat engine as the contract chat, but its own conversation and its
-// own tools: only the law and the lawyer directory, never a contract
+// own tools: only the law, never a contract
 // (FR-LAW-17).
 function RouteComponent() {
   useHeader("Ask the law");
@@ -48,10 +47,6 @@ function RouteComponent() {
           General questions about Algerian law. Not about a contract of yours? This is the place; for a contract, use the
           contract chat.
         </p>
-        <Link to="/lawyers" className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline">
-          <BriefcaseIcon className="size-4" aria-hidden />
-          Find a lawyer
-        </Link>
       </div>
 
       <MessageList messages={messages} />

@@ -1,8 +1,7 @@
 import { api } from "./api";
 
-import type { Lawyer } from "./lawyers";
 
-export type ChatEventType = "token" | "tool_call" | "citations" | "lawyers" | "error" | "done";
+export type ChatEventType = "token" | "tool_call" | "citations" | "error" | "done";
 
 export type ChatMode = "contracts" | "law";
 
@@ -54,8 +53,6 @@ export interface ChatEvent {
   arguments?: string;
   // citations
   citations?: ChatCitation[];
-  // lawyers (the law assistant's suggestions)
-  lawyers?: Lawyer[];
   // error
   message?: string;
   code?: number;
