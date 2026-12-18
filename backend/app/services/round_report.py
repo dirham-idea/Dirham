@@ -41,3 +41,20 @@ def build_report(round_: ReviewRound) -> dict[str, Any]:
         "unrequested_changes": round_.unrequested_changes,
         "clause_changes": round_.clause_changes,
     }
+
+
+def round_summary(round_: ReviewRound) -> dict[str, Any]:
+    """One row of the rounds timeline (FR-REV-07)."""
+    req_counts = Counter(r.get("status") for r in round_.requirement_results)
+    return {
+        "id": str(round_.id),
+        "from_version": round_.from_version,
+        "to_version": round_.to_version,
+        "status": round_.status,
+        "comparable": round_.comparable,
+        "computed_at": round_.computed_at.isoformat(),
+        "counts": {s: Counter(f.get("status") for f in round_.findings).get(s, 0) for s in FINDING_STATUSES},
+        "requirement_counts": {s: req_counts.get(s, 0) for s in REQUIREMENT_STATUSES},
+        "requirement_check": (round_.requirement_check or {"status": "none"}).get("status"),
+        "unrequested_changes": len(round_.unrequested_changes),
+    }

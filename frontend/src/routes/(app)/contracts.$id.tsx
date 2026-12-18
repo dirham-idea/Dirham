@@ -37,6 +37,7 @@ import { PresenceBanner } from "@/components/contracts/presence-banner";
 import { TreatmentBanner } from "@/components/contracts/treatment-banner";
 import { ContractLaw } from "@/components/contracts/contract-law";
 import { OwnerRequirements } from "@/components/review/owner-requirements";
+import { ContractRounds } from "@/components/review/contract-rounds";
 import { organizationsActions } from "@/actions/organizations";
 import type { Clause } from "@/actions/contracts";
 import {
@@ -184,6 +185,7 @@ function RouteComponent() {
       { id: "comments", label: "Comments" },
       { id: "activity", label: "Activity" },
       { id: "versions", label: "Versions" },
+      { id: "rounds", label: "Rounds" },
       { id: "edit", label: "Edit" },
     ],
     defaultTab: "overview",
@@ -506,6 +508,8 @@ function RouteComponent() {
           { id: "comments", label: "Comments" },
           { id: "activity", label: "Activity" },
           { id: "versions", label: "Versions" },
+          { id: "rounds", label: "Rounds" },
+      { id: "rounds", label: "Rounds" },
           { id: "edit", label: "Edit" },
         ]}
         activeTab={activeTab}
@@ -619,6 +623,15 @@ function RouteComponent() {
         {/* Versions Tab */}
         <TabContent value="versions" activeTab={activeTab}>
           <ContractVersions contractId={id} highlightedVersion={highlightVersion} />
+        </TabContent>
+
+        {/* Rounds Tab (FR-REV-07) */}
+        <TabContent value="rounds" activeTab={activeTab}>
+          <ContractRounds
+            contractId={id}
+            clauses={contract.clauses ?? []}
+            canEdit={myOrg?.role === "admin" || myOrg?.role === "editor"}
+          />
         </TabContent>
 
         {/* Edit Tab */}
