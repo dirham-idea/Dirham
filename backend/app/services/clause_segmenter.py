@@ -12,6 +12,9 @@ schema. Here a clause's text is always a slice of the source:
   opening words, for documents with no usable numbering. An anchor that
   isn't in the source is an error, never a guess.
 - `coverage` measures how much of the document the clauses hold.
+
+Text before the first clause is kept as a "Preamble" clause (parties,
+recitals), so nothing in the document is dropped by the split itself.
 """
 
 import re
@@ -131,13 +134,11 @@ def segment_by_numbering(text: str) -> List[Span]:
         return []
 
     spans: List[Span] = []
-    if text[: starts[0][0]].strip():
-        spans.append(Span("0", "Preamble", 0, 0, starts[0][0], preamble=True))
     for i, (start, path, rest) in enumerate(starts):
         end = starts[i + 1][0] if i + 1 < len(starts) else len(text)
         has_body = "\n" in text[start:end].strip()
         spans.append(Span(".".join(map(str, path)), _heading(rest, has_body), len(path), start, end))
-    return spans
+    return with_preamble(text, spans)
 
 
 def _normalized(text: str):
@@ -191,16 +192,31 @@ def spans_from_anchors(text: str, anchors: Sequence[Anchor], offset: int = 0) ->
     return spans
 
 
+def _chars(text: str) -> int:
+    return sum(1 for ch in text if not ch.isspace())
+
+
 def coverage(text: str, spans: Sequence[Span]) -> float:
-    """Share of the document's non-space characters inside real clauses
-    (the code-made preamble doesn't count)."""
-    total = sum(1 for ch in text if not ch.isspace())
+    """Share of the document's non-space characters held by the clauses."""
+    total = _chars(text)
     if not total:
         return 0.0
-    covered = sum(
-        1 for s in spans if not s.preamble for ch in text[s.start:s.end] if not ch.isspace()
-    )
-    return round(min(1.0, covered / total), 4)
+    return round(min(1.0, sum(_chars(text[s.start:s.end]) for s in spans) / total), 4)
+
+
+def preamble_share(text: str, spans: Sequence[Span]) -> float:
+    """Share of the document before the first clause. A large one means the
+    numbering that was found is probably not the contract's clauses."""
+    total = _chars(text)
+    head = sum(_chars(text[s.start:s.end]) for s in spans if s.preamble)
+    return head / total if total else 0.0
+
+
+def with_preamble(text: str, spans: List[Span]) -> List[Span]:
+    """Keep the text before the first clause as a Preamble clause."""
+    if spans and text[: spans[0].start].strip():
+        return [Span("0", "Preamble", 0, 0, spans[0].start, preamble=True)] + spans
+    return spans
 
 
 def clause_text(text: str, span: Span) -> str:

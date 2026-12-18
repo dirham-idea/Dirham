@@ -6,7 +6,16 @@ from pydantic import BaseModel, Field
 from agno.agent import Agent
 from app.config import settings
 from app.exceptions import ExtractionFailed, LLMInvalidOutput, LLMTimeout, LLMUnavailable
-from app.services.clause_segmenter import Anchor, clause_text, coverage, segment_by_numbering, spans_from_anchors
+from app.services.clause_segmenter import (
+    Anchor,
+    Span,
+    clause_text,
+    coverage,
+    preamble_share,
+    segment_by_numbering,
+    spans_from_anchors,
+    with_preamble,
+)
 from app.services.llm import agent_model_kwargs, classify_llm_error, structured_content
 from app.logger import logger
 
@@ -125,8 +134,16 @@ def _anchor_spans(contract_text: str) -> tuple:
         result = structured_content(response, AnchorResult, "ClauseAnchors")
         category = category or result.category
         anchors = [Anchor(a.clause_id, a.heading, a.level, a.anchor) for a in result.clauses]
-        spans.extend(spans_from_anchors(piece, anchors, offset=offset))
-    return spans, category
+        found = spans_from_anchors(piece, anchors, offset=offset)
+        if found and spans:
+            # Text before this window's first anchor ends the previous
+            # window's last clause.
+            last = spans[-1]
+            spans[-1] = Span(last.clause_id, last.heading, last.level, last.start, found[0].start)
+        spans.extend(found)
+    if spans:
+        spans[-1].end = len(contract_text)
+    return with_preamble(contract_text, spans), category
 
 
 def extract_clauses(contract_text: str) -> ClauseExtractionResult:
@@ -141,8 +158,10 @@ def extract_clauses(contract_text: str) -> ClauseExtractionResult:
     spans = segment_by_numbering(contract_text)
     method = ExtractionMethod.NUMBERING
     category: Optional[ContractCategory] = None
-    if spans and coverage(contract_text, spans) < settings.EXTRACTION_MIN_COVERAGE:
-        logger.info("[extraction] numbering covers %.0f%% only; asking for anchors", 100 * coverage(contract_text, spans))
+    if spans and preamble_share(contract_text, spans) > 0.5:
+        # Most of the document comes before the "numbering" found: likely a
+        # short numbered list inside unnumbered clauses.
+        logger.info("[extraction] numbering starts late in the document; asking for anchors")
         spans = []
     if spans:
         try:

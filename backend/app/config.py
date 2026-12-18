@@ -210,8 +210,9 @@ class Settings(BaseSettings):
     # with think: False) — only meaningful for LLM_PROVIDER=brev.
     LLM_REASONING_EXTRACTION: str = "off"
     # Clause extraction (#45): below this share of the document inside
-    # clauses, extraction fails. Unnumbered documents go to the LLM in
-    # windows of at most EXTRACTION_WINDOW_CHARS.
+    # clauses, extraction fails (a safety net: clauses are cut from the
+    # source, so text is only lost by a bug). Unnumbered documents go to the
+    # LLM in windows of at most EXTRACTION_WINDOW_CHARS.
     EXTRACTION_MIN_COVERAGE: float = 0.8
     EXTRACTION_WINDOW_CHARS: int = 12000
     LLM_REASONING_CLASSIFIER: str = "off"

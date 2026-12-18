@@ -116,10 +116,19 @@ def test_offset_places_window_spans_in_the_whole_document():
     assert (spans[0].start, spans[0].end) == (100, 112)
 
 
-def test_coverage_ignores_the_preamble():
+def test_coverage_counts_every_clause_including_the_preamble():
     text = "Title here.\n1. A\nx\n2. B\ny"
     spans = segment_by_numbering(text)
-    assert coverage(text, spans) == pytest.approx(len("1.Ax2.By") / len("Titlehere.1.Ax2.By"), abs=1e-3)
+    assert coverage(text, spans) == 1.0
+    assert coverage(text, spans[1:]) == pytest.approx(len("1.Ax2.By") / len("Titlehere.1.Ax2.By"), abs=1e-3)
+
+
+def test_numbering_that_starts_late_falls_back_to_anchors(monkeypatch):
+    text = ("Unnumbered recitals that go on and on. " * 20) + "\n1. one\n2. two"
+    _FakeAgent.outputs = [_anchor_result("Unnumbered recitals that go on")]
+    monkeypatch.setattr(segmenter, "Agent", _FakeAgent)
+    r = segmenter.extract_clauses(text)
+    assert r.method == segmenter.ExtractionMethod.ANCHORS and r.coverage == 1.0
 
 
 # --- extract_clauses, with the LLM stubbed -----------------------------------
@@ -178,18 +187,26 @@ def test_a_paraphrased_anchor_fails_the_extraction(monkeypatch):
         segmenter.extract_clauses("The Employee shall work forty hours a week.")
 
 
-def test_skipped_text_fails_on_coverage(monkeypatch):
-    text = ("Recitals that go on and on. " * 20) + "\nThe Employer shall pay the salary monthly."
+def test_text_before_the_first_anchor_is_kept_as_a_preamble(monkeypatch):
+    text = "Between A and B.\nThe Employer shall pay the salary monthly."
     _FakeAgent.outputs = [_anchor_result("The Employer shall pay")]
     monkeypatch.setattr(segmenter, "Agent", _FakeAgent)
-    with pytest.raises(ExtractionFailed, match="could be split into clauses"):
-        segmenter.extract_clauses(text)
+    r = segmenter.extract_clauses(text)
+    assert [(c.clause_id, c.text) for c in r.clauses] == [("0", "Between A and B."), ("1", text.split("\n")[1])]
+
+
+def test_low_coverage_fails_the_extraction(monkeypatch):
+    monkeypatch.setattr(segmenter, "classify_category", lambda text: None)
+    monkeypatch.setattr(segmenter, "coverage", lambda text, spans: 0.5)
+    with pytest.raises(ExtractionFailed, match="Only 50% of the document"):
+        segmenter.extract_clauses((FIXTURES / "contract_en.txt").read_text())
 
 
 def test_long_unnumbered_contract_is_sent_in_windows(monkeypatch):
     monkeypatch.setattr(segmenter.settings, "EXTRACTION_WINDOW_CHARS", 60)
     first, second = "The Employee shall work forty hours a week.", "The Employer shall pay the salary monthly."
     text = f"{first}\n\n{second}"
+    # the second window's text before its anchor ("\n" only here) joins clause 1
     _FakeAgent.outputs = [_anchor_result("The Employee shall"), _anchor_result("The Employer shall")]
     monkeypatch.setattr(segmenter, "Agent", _FakeAgent)
     r = segmenter.extract_clauses(text)
