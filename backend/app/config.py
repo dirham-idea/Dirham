@@ -227,6 +227,16 @@ class Settings(BaseSettings):
     # Brev was faster than "low" (17 s vs 26 s on an Arabic CDD) and kept the
     # values in the contract's language ("low" translated them to English).
     LLM_REASONING_FACTS: str = "off"
+    # Legal reasoning + mandatory-elements checklist (FR-LAW-14/15, #10):
+    # real legal judgment over the retrieved articles.
+    LLM_REASONING_LAW: str = "medium"
+    # Clause + article text per reasoning call; a clause always fits alone.
+    LEGAL_REASONING_BATCH_CHARS: int = 8000
+    # Reasoning/checklist calls in flight at once. vLLM on Brev serves them in
+    # parallel; set 1 for a local Ollama, which runs one at a time.
+    LEGAL_REASONING_CONCURRENCY: int = 2
+    # Contract text per checklist call; longer contracts are read in windows.
+    LEGAL_CHECKLIST_WINDOW_CHARS: int = 24000
     LLM_REASONING_REGENERATION: str = "low"
     # Drafting policies from fetched pages is paraphrase, not judgement.
     LLM_REASONING_DISCOVERY: str = "off"
