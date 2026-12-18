@@ -140,8 +140,25 @@ class Settings(BaseSettings):
     # (extraction/compliance, which run once per submission, not per keystroke
     # pause). Measured comparable output quality at ~2x the throughput.
     SUGGESTIONS_OLLAMA_MODEL: str = "qwen2.5:7b"
-    OLLAMA_EMBED_MODEL: str = "nomic-embed-text"
+    # Same model as EMBED_MODEL on Brev, so Ollama's dense vectors live in the
+    # same space and can stand in for Brev's when it is down (FR-LAW-01).
+    OLLAMA_EMBED_MODEL: str = "bge-m3"
     NVIDIA_NIM_API_KEY: Optional[str] = None
+
+    # --- Embeddings + reranker (bge-m3, FR-LAW-01) ---------------------------
+    # brev | ollama. Unset follows LLM_PROVIDER: brev when the LLM is on Brev,
+    # otherwise local Ollama (dense only — Ollama has no sparse/rerank head).
+    EMBED_PROVIDER: Optional[str] = None
+    # One vLLM pooling server per task on the Brev instance (vLLM serves one
+    # pooling task per process since v0.21), each behind its own tunnel port.
+    EMBED_DENSE_URL: str = "http://host.docker.internal:8002"
+    EMBED_SPARSE_URL: str = "http://host.docker.internal:8003"
+    RERANK_URL: str = "http://host.docker.internal:8004"
+    EMBED_MODEL: str = "bge-m3"
+    RERANK_MODEL: str = "bge-reranker-v2-m3"
+    EMBED_DIM: int = 1024
+    EMBED_TIMEOUT: int = 60
+    POLICY_COLLECTION: str = "template_clauses_bge_m3"
 
     # --- NVIDIA Brev (vLLM, OpenAI-compatible) ------------------------------
     # The org's own GPU instance, reached through `brev port-forward`

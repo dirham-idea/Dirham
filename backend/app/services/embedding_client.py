@@ -1,0 +1,193 @@
+"""bge-m3 dense + sparse embeddings and bge-reranker-v2-m3 scores (FR-LAW-01).
+
+On Brev each task is its own vLLM pooling server (one task per process since
+vLLM v0.21): dense on /v1/embeddings, sparse via the token_classify task on
+/pooling (paired with /tokenize, since the scores carry no token ids), and
+rerank on /v1/rerank. Locally, Ollama serves the same bge-m3 for dense only.
+
+Every failure raises a typed LLM error (FR-AI-04): an unreachable embedder
+must never look like "no matching clauses" (NFR-01).
+"""
+from dataclasses import dataclass
+from typing import Any, Dict, List, Optional, Sequence
+
+import httpx
+
+from app.config import settings
+from app.exceptions import LLMInvalidOutput, LLMUnavailable
+from app.logger import logger
+from app.services.llm import classify_llm_error
+
+# XLM-RoBERTa specials in bge-m3's vocabulary: <s>, <pad>, </s>, <unk>.
+# FlagEmbedding drops them from the lexical weights, and so do we.
+SPECIAL_TOKEN_IDS = frozenset({0, 1, 2, 3})
+
+
+@dataclass(frozen=True)
+class SparseVector:
+    indices: List[int]
+    values: List[float]
+
+
+@dataclass(frozen=True)
+class RerankResult:
+    index: int
+    score: float
+
+
+def embed_provider() -> str:
+    provider = (settings.EMBED_PROVIDER or "").lower()
+    if provider:
+        return provider
+    return "brev" if settings.LLM_PROVIDER.lower() == "brev" else "ollama"
+
+
+def _headers() -> Dict[str, str]:
+    key = settings.BREV_LLM_API_KEY
+    return {"Authorization": f"Bearer {key}"} if key else {}
+
+
+async def _post(url: str, payload: dict) -> Any:
+    try:
+        async with httpx.AsyncClient(timeout=settings.EMBED_TIMEOUT) as client:
+            resp = await client.post(url, json=payload, headers=_headers())
+    except Exception as e:
+        raise classify_llm_error(e)
+    if resp.status_code >= 500 or resp.status_code in (401, 403, 404):
+        raise LLMUnavailable(f"Embedding endpoint {url} answered HTTP {resp.status_code}")
+    if resp.status_code >= 400:
+        raise LLMInvalidOutput(f"Embedding endpoint {url} rejected the request (HTTP {resp.status_code})")
+    try:
+        return resp.json()
+    except ValueError:
+        raise LLMInvalidOutput(f"Embedding endpoint {url} returned non-JSON")
+
+
+def parse_dense(body: Any, expected: int) -> List[List[float]]:
+    try:
+        rows = sorted(body["data"], key=lambda d: d.get("index", 0))
+        vectors = [[float(x) for x in row["embedding"]] for row in rows]
+    except (KeyError, TypeError, ValueError):
+        raise LLMInvalidOutput("Dense embedding response has an unexpected shape")
+    if len(vectors) != expected:
+        raise LLMInvalidOutput(f"Asked for {expected} dense embeddings, got {len(vectors)}")
+    for v in vectors:
+        if len(v) != settings.EMBED_DIM:
+            raise LLMInvalidOutput(f"Dense embedding has {len(v)} dims, expected EMBED_DIM={settings.EMBED_DIM}")
+    return vectors
+
+
+def lexical_weights(token_ids: Sequence[int], scores: Sequence[Any]) -> SparseVector:
+    """Turn per-token scores into bge-m3 lexical weights: specials dropped,
+    the max weight kept per token id, non-positive weights dropped (as
+    FlagEmbedding does).
+
+    vLLM returns one score per token, either for every token /tokenize
+    returned or only for the non-special ones (its docs say the latter), so
+    both alignments are accepted; anything else is a shape we don't trust.
+    """
+    flat = [float(s[0]) if isinstance(s, (list, tuple)) else float(s) for s in scores]
+    ids = list(token_ids)
+    if len(flat) != len(ids):
+        ids = [i for i in ids if i not in SPECIAL_TOKEN_IDS]
+        if len(flat) != len(ids):
+            raise LLMInvalidOutput(
+                f"Sparse scores ({len(flat)}) do not line up with the {len(token_ids)} tokens of the input"
+            )
+    best: Dict[int, float] = {}
+    for token_id, weight in zip(ids, flat):
+        if token_id in SPECIAL_TOKEN_IDS or weight <= 0:
+            continue
+        if weight > best.get(token_id, 0.0):
+            best[token_id] = weight
+    indices = sorted(best)
+    return SparseVector(indices=indices, values=[best[i] for i in indices])
+
+
+async def _embed_dense_brev(texts: List[str]) -> List[List[float]]:
+    body = await _post(
+        f"{settings.EMBED_DENSE_URL}/v1/embeddings",
+        {"model": settings.EMBED_MODEL, "input": texts},
+    )
+    return parse_dense(body, len(texts))
+
+
+async def _embed_dense_ollama(texts: List[str]) -> List[List[float]]:
+    body = await _post(
+        f"{settings.OLLAMA_BASE_URL}/api/embed",
+        {"model": settings.OLLAMA_EMBED_MODEL, "input": texts},
+    )
+    try:
+        data = {"data": [{"index": i, "embedding": e} for i, e in enumerate(body["embeddings"])]}
+    except (KeyError, TypeError):
+        raise LLMInvalidOutput("Ollama embedding response has an unexpected shape")
+    return parse_dense(data, len(texts))
+
+
+async def embed_dense(texts: List[str]) -> List[List[float]]:
+    if not texts:
+        return []
+    if embed_provider() == "ollama":
+        return await _embed_dense_ollama(texts)
+    try:
+        return await _embed_dense_brev(texts)
+    except LLMUnavailable as e:
+        # Same model, same vector space: a Brev outage falls back to local
+        # Ollama like the agents do (FR-AI-11), and says so.
+        if settings.LLM_FALLBACK_PROVIDER.lower() != "ollama":
+            raise
+        logger.warning("[embedding] Brev dense embeddings unreachable, falling back to Ollama: %s", e.message)
+        return await _embed_dense_ollama(texts)
+
+
+async def embed_sparse(texts: List[str]) -> Optional[List[SparseVector]]:
+    """Sparse vectors from Brev, or None when the provider has no sparse head
+    (Ollama). An unreachable Brev raises: callers decide whether dense-only
+    is acceptable, and must say so."""
+    if not texts:
+        return []
+    if embed_provider() == "ollama":
+        return None
+    body = await _post(
+        f"{settings.EMBED_SPARSE_URL}/pooling",
+        {"model": settings.EMBED_MODEL, "task": "token_classify", "input": texts},
+    )
+    try:
+        rows = body["data"]
+        if len(rows) != len(texts):
+            raise LLMInvalidOutput(f"Asked for {len(texts)} sparse embeddings, got {len(rows)}")
+        scores = [row["data"] for row in rows]
+    except (KeyError, TypeError):
+        raise LLMInvalidOutput("Sparse embedding response has an unexpected shape")
+
+    vectors: List[SparseVector] = []
+    for text, token_scores in zip(texts, scores):
+        tok = await _post(f"{settings.EMBED_SPARSE_URL}/tokenize", {"model": settings.EMBED_MODEL, "prompt": text})
+        try:
+            token_ids = tok["tokens"]
+        except (KeyError, TypeError):
+            raise LLMInvalidOutput("Tokenize response has an unexpected shape")
+        vectors.append(lexical_weights(token_ids, token_scores))
+    return vectors
+
+
+async def rerank(query: str, documents: List[str], top_n: Optional[int] = None) -> List[RerankResult]:
+    """Scores for documents against query, best first. Brev only: there is
+    no local reranker, so a non-Brev provider raises instead of returning an
+    unranked list that would look ranked."""
+    if not documents:
+        return []
+    if embed_provider() != "brev":
+        raise LLMUnavailable("The reranker runs on Brev only (EMBED_PROVIDER=brev)")
+    payload: Dict[str, Any] = {"model": settings.RERANK_MODEL, "query": query, "documents": documents}
+    if top_n is not None:
+        payload["top_n"] = top_n
+    body = await _post(f"{settings.RERANK_URL}/v1/rerank", payload)
+    try:
+        results = [RerankResult(index=int(r["index"]), score=float(r["relevance_score"])) for r in body["results"]]
+    except (KeyError, TypeError, ValueError):
+        raise LLMInvalidOutput("Rerank response has an unexpected shape")
+    if any(r.index < 0 or r.index >= len(documents) for r in results):
+        raise LLMInvalidOutput("Rerank response points at a document that was not sent")
+    return sorted(results, key=lambda r: r.score, reverse=True)
+
