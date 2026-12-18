@@ -233,14 +233,19 @@ class Settings(BaseSettings):
     EXTRACTION_WINDOW_CHARS: int = 12000
     LLM_REASONING_CLASSIFIER: str = "off"
     LLM_REASONING_SUGGESTIONS: str = "off"
-    LLM_REASONING_COMPLIANCE: str = "medium"
+    # Compliance + tariff agents. Measured on Brev on a 10-clause BTP
+    # subcontract, one call: medium 144 s / 12 findings, low 93 s / 9 (every
+    # blocking one kept: approval, pay-when-paid, retention, copy to the
+    # contracting authority), off 15 s / 3 (misses too much).
+    LLM_REASONING_COMPLIANCE: str = "low"
     # Contract facts (FR-LAW-13, #4): reading values off clauses. "off" on
     # Brev was faster than "low" (17 s vs 26 s on an Arabic CDD) and kept the
     # values in the contract's language ("low" translated them to English).
     LLM_REASONING_FACTS: str = "off"
     # Legal reasoning + mandatory-elements checklist (FR-LAW-14/15, #10):
-    # real legal judgment over the retrieved articles.
-    LLM_REASONING_LAW: str = "medium"
+    # real legal judgment over the retrieved articles. On the same contract
+    # low gave the same verdicts as medium (1 void, 7 ok) in 32 s vs 49 s.
+    LLM_REASONING_LAW: str = "low"
     # Clause + article text per reasoning call; a clause always fits alone.
     LEGAL_REASONING_BATCH_CHARS: int = 8000
     # Reasoning/checklist calls in flight at once. 0 = LLM_PARALLEL_CALLS
