@@ -36,8 +36,6 @@ def _sse(event: str, data: dict) -> str:
 async def chat_stream(
     message: str = Body(..., embed=True),
     contract_id: Optional[str] = Body(None, embed=True),
-    # "contracts" (the AI Chat) or "law" (the law assistant, FR-LAW-17).
-    mode: Literal["contracts", "law"] = Body("contracts", embed=True),
     history: Optional[List[ChatTurn]] = Body(None, embed=True),
     user: User = Depends(get_current_user),
 ):
@@ -49,7 +47,7 @@ async def chat_stream(
         started = time.monotonic()
         try:
             async for ev in chat_agent.run_chat(
-                identity, message, contract_id, mode=mode,
+                identity, message, contract_id,
                 history=[t.model_dump() for t in history or []],
             ):
                 yield _sse(ev.event, ev.data)
