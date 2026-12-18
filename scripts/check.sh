@@ -39,11 +39,13 @@ frontend() {
 }
 
 compose() {
-  echo "▶ compose: dev + prod config valid"
+  echo "▶ compose: dev + prod + deploy config valid"
   cd "$ROOT"
   [ -f .env ] || { cp .env.example .env; trap 'rm -f "$ROOT/.env"' EXIT; }
   docker compose -f docker-compose.yml config -q
   docker compose -f docker-compose.yml -f docker-compose.prod.yml config -q
+  # The VPS deploy overlay ships on every merge to main (cd.yml): validate it too.
+  IMAGE_TAG=check docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.deploy.yml config -q
   echo "  compose OK"
 }
 

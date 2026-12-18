@@ -153,6 +153,7 @@ class TestLlmHealthEndpoint:
         monkeypatch.setattr(health, "_check_qdrant", lambda: _ok({"reachable": True}))
         monkeypatch.setattr(health, "_check_hermes", lambda: _ok({"reachable": False, "error": "not configured"}))
         monkeypatch.setattr(health, "_check_embeddings", lambda: _ok({"provider": "ollama", "model": "bge-m3"}))
+        monkeypatch.setattr(health.LawGraph, "health", lambda: _ok({"configured": True, "reachable": True, "schema_ready": True}))
 
     async def test_brev_up_reports_active_brev(self, monkeypatch):
         monkeypatch.setattr(settings, "LLM_PROVIDER", "brev")
@@ -271,3 +272,17 @@ class TestEmbeddingsHealth:
         monkeypatch.setattr(health, "_check_ollama", lambda: _ok({"reachable": True, "models_available": ["bge-m3:latest"]}))
         result = await health._check_embeddings()
         assert result["dense"] == {"reachable": True, "host": settings.OLLAMA_BASE_URL}
+
+
+class TestGraphHealth:
+    """FR-LAW-03 (#23): the law graph's reachability is in /health/graph and /health/llm."""
+
+    async def test_graph_endpoint_and_llm_health_report_neo4j(self, monkeypatch):
+        status = {"configured": True, "reachable": False, "error": "ServiceUnavailable"}
+        monkeypatch.setattr(health.LawGraph, "health", lambda: _ok(status))
+        monkeypatch.setattr(health, "_check_qdrant", lambda: _ok({"reachable": True}))
+        monkeypatch.setattr(health, "_check_hermes", lambda: _ok({"reachable": False}))
+        monkeypatch.setattr(health, "_check_embeddings", lambda: _ok({"provider": "ollama", "model": "bge-m3"}))
+        monkeypatch.setattr(health, "_check_provider", lambda p: _ok({"reachable": True}))
+        assert await health.graph_health() == status
+        assert (await health.llm_health())["graph"] == status

@@ -4,6 +4,7 @@ from qdrant_client import AsyncQdrantClient
 
 from app.config import settings
 from app.services.embedding_client import embed_provider
+from app.services.law_graph import LawGraph
 
 router = APIRouter(prefix="/health", tags=["Health"])
 
@@ -184,6 +185,12 @@ async def _check_provider(provider: str) -> dict:
     return await _check_hosted_provider(provider)
 
 
+@router.get("/graph")
+async def graph_health():
+    """Law graph (Neo4j, FR-LAW-03) reachability. Never a credential."""
+    return await LawGraph.health()
+
+
 @router.get("/llm")
 async def llm_health():
     """Reachability of the configured LLM provider, its fallback and Qdrant
@@ -197,6 +204,7 @@ async def llm_health():
     qdrant_status = await _check_qdrant()
     hermes_status = await _check_hermes()
     embeddings_status = await _check_embeddings()
+    graph_status = await LawGraph.health()
 
     model = settings.OLLAMA_MODEL if provider == "ollama" else None
     if provider in _HOSTED_MODEL_BY_PROVIDER:
@@ -226,6 +234,7 @@ async def llm_health():
         "llm": llm_status,
         "qdrant": qdrant_status,
         "hermes": hermes_status,
+        "graph": graph_status,
         "primary": {
             "reachable": primary_reachable,
             "model": model,

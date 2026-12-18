@@ -40,6 +40,7 @@ dependencies = [
     "mcp>=1.9.0",
     "pycrdt>=0.14.6",
     "pycrdt-websocket>=0.16.5",
+    "neo4j>=6.4.1",
 ]
 
 [project.optional-dependencies]

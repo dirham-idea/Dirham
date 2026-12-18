@@ -161,6 +161,13 @@ class Settings(BaseSettings):
     POLICY_COLLECTION: str = "template_clauses_bge_m3"
     # The Journal Officiel corpus (#41): ~480k index entries + full-text chunks.
     JO_COLLECTION: str = "jo_corpus_bge_m3"
+    # Law graph (#23, FR-LAW-03). Internal network only; unset password
+    # disables the graph instead of failing startup (services/law_graph.py).
+    NEO4J_URI: str = "bolt://neo4j:7687"
+    NEO4J_USER: str = "neo4j"
+    NEO4J_PASSWORD: Optional[str] = None
+    NEO4J_DATABASE: str = "neo4j"
+    NEO4J_TIMEOUT: float = 5.0
     # Hybrid retrieval (#22, FR-LAW-02): dense + sparse fused with RRF this many
     # deep, reranked, then kept at or above RETRIEVAL_MIN_SCORE (the reranker's
     # 0–1 relevance), at most RETRIEVAL_TOP_K. The cut-off is deliberately low
