@@ -304,6 +304,7 @@ export interface ContractDocument {
   // FR-COMP-09: which laws the contract touches, read at extraction.
   jurisdictions?: JurisdictionsRecord | null;
   routing_plan?: RoutingPlan | null;
+  law_domains?: Record<string, LawDomainRun> | null;
   // "drafted": written from a law template (#30), which then also repairs it.
   source?: string | null;
   template?: { template_id: string; version: number } | null;
@@ -491,6 +492,8 @@ export interface TreatmentStatus {
   compliance: StageState;
   treated: boolean;
   next_action: TreatmentAction;
+  // FR-FIELD-05 (#50): one status per law domain of the last check.
+  law_domains?: Record<string, LawDomainStatus>;
   active_job: ContractDocument["active_job"];
 }
 
@@ -846,4 +849,21 @@ export interface RoutingPlan {
   stale?: boolean;
   routed_at?: string;
   error?: string;
+}
+
+export type LawDomainStatus = "pending" | "running" | "done" | "failed" | "stale" | "not_covered";
+
+// FR-FIELD-05 (#50): each law domain's run in the last check.
+export interface LawDomainRun {
+  status: LawDomainStatus;
+  clause_ids: string[];
+  articles: number;
+  skipped?: string | null;
+  findings: number;
+  reasoning?: string | null;
+  checklist?: string | null;
+  error?: string | null;
+  duration_s?: number;
+  stale?: boolean;
+  finished_at?: string;
 }
