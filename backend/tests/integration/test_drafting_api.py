@@ -70,7 +70,7 @@ async def test_drafting_creates_a_contract_already_checked_by_its_template(api, 
     assert contract.compliance.status == "done"
     assert {r["finding_id"] for r in contract.risks} == {"CHK-cdd-chantier-duree", "LIM-cdd-chantier-essai_mois"}
     assert contract.compliance_score == body["compliance_score"] < 1
-    assert contract.law_check["checklist"]["present"] == 1
+    assert contract.law_check["template_checklist"]["present"] == 1
     motif = next(c for c in contract.clauses if c.elements == ["motif"])
     assert "OPGI-2026-14" in motif.text
     assert motif.articles[0]["article_id"] == "DZ-LOI-90-11-art-12"

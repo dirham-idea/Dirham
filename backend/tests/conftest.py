@@ -46,6 +46,15 @@ def no_fact_extraction_llm(monkeypatch):
 
     monkeypatch.setattr(jobs, "extract_facts", _unreachable)
 
+    # Same for the legal reasoning and checklist agents (#10).
+    from app.services import legal_reasoning
+
+    def _no_model(*args, **kwargs):
+        raise LLMUnavailable("no LLM in tests")
+
+    monkeypatch.setattr(legal_reasoning, "_reason_batch", _no_model)
+    monkeypatch.setattr(legal_reasoning, "_check_window", _no_model)
+
 
 @pytest.fixture
 async def db():

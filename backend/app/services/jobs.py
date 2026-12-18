@@ -18,6 +18,7 @@ from app.services.compliance_check import check_compliance, convert_clauses_for_
 from app.services.embedding import TextDocumentProcessor
 from app.services.extractor import DocumentExtractor
 from app.services.fact_extractor import extract_facts, schemas_for
+from app.services.law_domains import registry as law_domain_registry
 from app.services.llm import llm_call_timeout
 from app.services.law_graph import LawGraph
 from app.services.contract_templates import check_contract
@@ -333,9 +334,15 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
         # thread (see resolve_policy_context).
         policy_context = await resolve_policy_context(job.policy_ids, clauses) if job.policy_ids else None
         # Law for the jurisdiction (FR-LAW-05), resolved here for the same reason.
-        law = await resolve_law_context(clauses, TextDocumentProcessor._require_client(), LawGraph.driver)
-        # FR-LAW-07 (#10): the mandatory elements of this kind of contract,
-        # checked in code against the same template that drafts it.
+        # Its law domains pick the mandatory-elements checklist (FR-LAW-15).
+        domains = law_domain_registry().domains_for_contract(contract.category, [c.text for c in clauses])
+        law = await resolve_law_context(
+            clauses, TextDocumentProcessor._require_client(), LawGraph.driver,
+            domains=domains, category=contract.category,
+        )
+        # FR-LAW-07 (#10): when the contract's category has a law template,
+        # its mandatory elements are also checked in code, against the same
+        # template that drafts it (kept apart from the agents' checklist).
         checklist, checklist_findings = check_contract(clauses, getattr(contract, "category", None))
         result = await asyncio.to_thread(
             check_compliance,
@@ -351,7 +358,7 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
             rule_findings=evaluate_law_limits(clauses, law.limits) + checklist_findings,
         )
         if checklist:
-            result.law_check = {**(result.law_check or {}), "checklist": checklist}
+            result.law_check = {**(result.law_check or {}), "template_checklist": checklist}
 
         findings = [finding.model_dump() for finding in result.findings]
         compliance_score = result.metrics.overall_score

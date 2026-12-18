@@ -45,7 +45,7 @@ def _no_law(monkeypatch):
     the graph write is a no-op, unless a test replaces them."""
     recorded = []
 
-    async def _resolve(clauses, qdrant, driver_factory, jurisdiction=None):
+    async def _resolve(clauses, qdrant, driver_factory, jurisdiction=None, **kw):
         return LawContext(jurisdiction="DZ", skipped="no DZ law is imported yet (make law-import)")
 
     async def _record(org_id, contract_id, findings, law, driver_factory):
@@ -480,7 +480,7 @@ async def test_law_context_is_resolved_on_the_job_loop_and_labelled_as_law(db, m
         source_url="https://www.joradp.dz/x.pdf#page=17", review_status="draft", score=0.9, role="retrieved",
     )])
 
-    async def _resolve(clauses, qdrant, driver_factory, jurisdiction=None):
+    async def _resolve(clauses, qdrant, driver_factory, jurisdiction=None, **kw):
         seen["loop"] = asyncio.get_running_loop()
         seen["law_clauses"] = [c.clause_id for c in clauses]
         return law
@@ -537,7 +537,7 @@ async def test_numeric_law_limits_become_stored_rule_findings(db, monkeypatch):
     from app.services import compliance_check as cc
     from app.services.rule_engine import LawLimit
 
-    async def _resolve(clauses, qdrant, driver_factory, jurisdiction=None):
+    async def _resolve(clauses, qdrant, driver_factory, jurisdiction=None, **kw):
         return LawContext(jurisdiction="DZ", limits=[LawLimit(
             article_id="DZ-LOI-18-07-art-35", law_title="Loi 18-07", number=35, topic="data.rectification_delay",
             max=10, unit="day", quote="dans un délai de dix (10) jours de sa saisine")])

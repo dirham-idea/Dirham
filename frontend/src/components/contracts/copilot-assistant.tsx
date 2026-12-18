@@ -151,11 +151,14 @@ export function CopilotAssistant({
                     key={f.finding_id}
                     className={`text-sm p-2.5 rounded-lg border ${SEVERITY_STYLE[f.severity] || SEVERITY_STYLE.info}`}
                   >
-                    <div className="flex items-center gap-1.5 font-medium capitalize">
-                      <WarningIcon className="size-3.5" />
-                      {f.severity} · {f.title}
+                    <div className="flex items-center gap-1.5 font-medium">
+                      <WarningIcon className="size-3.5 shrink-0" />
+                      {/* Only the severity is capitalized: titles keep their own case (French headings). */}
+                      <span>
+                        <span className="capitalize">{f.severity}</span> · {f.title}
+                      </span>
                     </div>
-                    <p className="mt-0.5 text-xs opacity-90">{f.description}</p>
+                    <p dir="auto" className="mt-0.5 text-xs opacity-90">{f.description}</p>
                   </li>
                 ))}
               </ul>

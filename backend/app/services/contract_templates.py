@@ -582,7 +582,8 @@ def rule_check_result(template: ContractTemplate, findings: List[Dict[str, Any]]
         "failed_checks": [],
         "law_check": {
             "scope": "template",
-            "checklist": checklist,
+            # Not "checklist": that key is the legal review agents' report (FR-LAW-15).
+            "template_checklist": checklist,
             "rule_findings": len(objs),
             "used": [{"article_id": a, "role": "cited", "clause_ids": sorted(c), "replaced": False}
                      for a, c in used.items()],
