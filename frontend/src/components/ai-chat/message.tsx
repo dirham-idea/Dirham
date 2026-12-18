@@ -3,6 +3,7 @@ import { motion } from "motion/react";
 import { RichBlockView } from "./rich-block";
 import { CitationText } from "./citation-text";
 import { LawSources } from "./law-sources";
+import { LawyerCard } from "@/components/lawyers/lawyer-card";
 import type { Message } from "./types";
 
 interface MessageProps {
@@ -18,11 +19,12 @@ function toolCallLabel(name: string): string {
     search_law: "Searching the law library",
     get_law_article: "Reading the law article",
     search_journal: "Searching the Journal Officiel",
+    suggest_lawyers: "Looking for lawyers in this area",
   };
   return labels[name] || `Calling ${name}`;
 }
 
-const LAW_TOOLS = new Set(["search_law", "get_law_article", "search_journal"]);
+const LAW_TOOLS = new Set(["search_law", "get_law_article", "search_journal", "suggest_lawyers"]);
 
 function usedLaw(message: Message): boolean {
   return !!message.citations?.length || !!message.toolCalls?.some((c) => LAW_TOOLS.has(c.name));
@@ -91,6 +93,18 @@ export function ChatMessage({ message }: MessageProps) {
           {message.richBlock && <RichBlockView block={message.richBlock} />}
 
           {!!message.citations?.length && <LawSources citations={message.citations} />}
+
+          {!!message.lawyers?.length && (
+            <div className="mt-3 border-t pt-3 space-y-2">
+              <p className="text-xs font-medium text-foreground">Lawyers listed for this area of law</p>
+              {message.lawyers.map((l) => (
+                <LawyerCard key={l.id} lawyer={l} compact />
+              ))}
+              <p className="text-[11px] text-muted-foreground">
+                Listed by the lawyers themselves in the Derham directory, those whose bar membership was checked first.
+              </p>
+            </div>
+          )}
 
           {usedLaw(message) && !message.isStreaming && (
             <p className="mt-2 text-[11px] text-muted-foreground">

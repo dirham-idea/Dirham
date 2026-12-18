@@ -1,6 +1,15 @@
 import { api } from "./api";
 
-export type ChatEventType = "token" | "tool_call" | "citations" | "error" | "done";
+import type { Lawyer } from "./lawyers";
+
+export type ChatEventType = "token" | "tool_call" | "citations" | "lawyers" | "error" | "done";
+
+export type ChatMode = "contracts" | "law";
+
+export interface ChatTurn {
+  role: "user" | "assistant";
+  content: string;
+}
 
 /** A law article the chat's law tools returned (FR-LAW-11). */
 export interface ChatLawSource {
@@ -45,6 +54,8 @@ export interface ChatEvent {
   arguments?: string;
   // citations
   citations?: ChatCitation[];
+  // lawyers (the law assistant's suggestions)
+  lawyers?: Lawyer[];
   // error
   message?: string;
   code?: number;
@@ -64,7 +75,11 @@ export const chatActions = {
    * isolation decision), so a drop just ends the stream; the caller
    * should surface that as an error the user can retry.
    */
-  async *streamChat(message: string, contractId?: string): AsyncGenerator<ChatEvent> {
+  async *streamChat(
+    message: string,
+    options: { contractId?: string; mode?: ChatMode; history?: ChatTurn[] } = {},
+  ): AsyncGenerator<ChatEvent> {
+    const { contractId, mode = "contracts", history = [] } = options;
     const parseEvent = (block: string): ChatEvent | null => {
       const lines = block.split("\n");
       let eventType: string | null = null;
@@ -85,7 +100,7 @@ export const chatActions = {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message, contract_id: contractId ?? null }),
+      body: JSON.stringify({ message, contract_id: contractId ?? null, mode, history }),
     });
 
     if (!response.ok || !response.body) {
