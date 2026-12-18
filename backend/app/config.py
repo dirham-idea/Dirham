@@ -148,6 +148,14 @@ class Settings(BaseSettings):
     # Clause extraction jobs the worker runs at once, in their own lane
     # beside the one-at-a-time compliance lane (app/worker.py).
     EXTRACTION_CONCURRENCY: int = 2
+    # Compliance checks (and policy discovery) at once in the worker. 0 = auto:
+    # 1 on a local Ollama (one model on one machine), 3 on Brev or a hosted
+    # API, whose servers batch concurrent requests.
+    COMPLIANCE_JOB_CONCURRENCY: int = 0
+    # LLM calls one check makes at once (its agents, and each agent's own
+    # batches). 0 = auto: 1 on Ollama, 4 elsewhere. vLLM on Brev serves up to
+    # 8 sequences together, so calls made one by one leave the GPU idle.
+    LLM_PARALLEL_CALLS: int = 0
     # Same model as EMBED_MODEL on Brev, so Ollama's dense vectors live in the
     # same space and can stand in for Brev's when it is down (FR-LAW-01).
     OLLAMA_EMBED_MODEL: str = "bge-m3"
@@ -223,21 +231,30 @@ class Settings(BaseSettings):
     # LLM in windows of at most EXTRACTION_WINDOW_CHARS.
     EXTRACTION_MIN_COVERAGE: float = 0.8
     EXTRACTION_WINDOW_CHARS: int = 12000
+    # Review rounds (FR-REV-03, #78): a clause of the new version is the
+    # same clause, modified, when its text (and heading) is at least this
+    # similar to one of the previous version (difflib ratio, 0..1).
+    ROUND_CLAUSE_MATCH_THRESHOLD: float = 0.6
     LLM_REASONING_CLASSIFIER: str = "off"
     LLM_REASONING_SUGGESTIONS: str = "off"
-    LLM_REASONING_COMPLIANCE: str = "medium"
+    # Compliance + tariff agents. Measured on Brev on a 10-clause BTP
+    # subcontract, one call: medium 144 s / 12 findings, low 93 s / 9 (every
+    # blocking one kept: approval, pay-when-paid, retention, copy to the
+    # contracting authority), off 15 s / 3 (misses too much).
+    LLM_REASONING_COMPLIANCE: str = "low"
     # Contract facts (FR-LAW-13, #4): reading values off clauses. "off" on
     # Brev was faster than "low" (17 s vs 26 s on an Arabic CDD) and kept the
     # values in the contract's language ("low" translated them to English).
     LLM_REASONING_FACTS: str = "off"
     # Legal reasoning + mandatory-elements checklist (FR-LAW-14/15, #10):
-    # real legal judgment over the retrieved articles.
-    LLM_REASONING_LAW: str = "medium"
+    # real legal judgment over the retrieved articles. On the same contract
+    # low gave the same verdicts as medium (1 void, 7 ok) in 32 s vs 49 s.
+    LLM_REASONING_LAW: str = "low"
     # Clause + article text per reasoning call; a clause always fits alone.
     LEGAL_REASONING_BATCH_CHARS: int = 8000
-    # Reasoning/checklist calls in flight at once. vLLM on Brev serves them in
-    # parallel; set 1 for a local Ollama, which runs one at a time.
-    LEGAL_REASONING_CONCURRENCY: int = 2
+    # Reasoning/checklist calls in flight at once. 0 = LLM_PARALLEL_CALLS
+    # (1 on a local Ollama, which runs one at a time).
+    LEGAL_REASONING_CONCURRENCY: int = 0
     # Contract text per checklist call; longer contracts are read in windows.
     LEGAL_CHECKLIST_WINDOW_CHARS: int = 24000
     LLM_REASONING_REGENERATION: str = "low"

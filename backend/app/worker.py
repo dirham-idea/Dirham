@@ -21,6 +21,9 @@ from qdrant_client import AsyncQdrantClient
 
 from app.config import settings
 from app.minio import init_minio_client
+from app.models.contract_analysis import ContractAnalysis
+from app.models.review_round import ReviewRound
+from app.models.contract_version import ContractVersion
 from app.models.activity import ActivityLog
 from app.models.documentUploaded import ContractDocument
 from app.models.integrations import Integration, IntegrationSyncLog
@@ -31,6 +34,7 @@ from app.models.policy import Template
 from app.models.user import User
 from app.services.embedding import TextDocumentProcessor
 from app.services.law_graph import LawGraph
+from app.services.llm import compliance_job_concurrency
 from app.services.jetstream import STREAM_NAME, SUBJECT_PREFIX, ensure_stream
 from app.services.jobs import (
     run_compliance_check_job,
@@ -42,13 +46,13 @@ CONSUMER_NAME = "contract-pipeline-worker"
 EXTRACTION_CONSUMER_NAME = "contract-extraction-worker"
 
 # Two lanes, each with its own durable consumer. Heavy jobs (compliance,
-# policy discovery) run strictly one at a time: they are long LLM calls, and
-# two at once on a single local Ollama was observed overheating the machine
-# and pushing agents past their timeout. Clause extraction is light now
-# (#45: numbering is split by code, then one small classifier call; OCR is
-# remote), so it gets its own lane and a new upload no longer waits minutes
-# behind someone's compliance check.
-MAX_CONCURRENT_JOBS = 1
+# policy discovery) run compliance_job_concurrency() at a time: one on a local
+# Ollama, where two at once was observed overheating the machine and pushing
+# agents past their timeout; a few on Brev or a hosted API, which batch
+# concurrent requests, so one user's check no longer waits behind another's.
+# Clause extraction is light now (#45: numbering is split by code, then one
+# small classifier call; OCR is remote), so it gets its own lane and a new
+# upload no longer waits minutes behind someone's compliance check.
 HEAVY_SUBJECTS = [f"{SUBJECT_PREFIX}.compliance_check", f"{SUBJECT_PREFIX}.discover_policies"]
 EXTRACTION_SUBJECT = f"{SUBJECT_PREFIX}.extract_clauses"
 
@@ -89,6 +93,11 @@ WORKER_DOCUMENT_MODELS = [
     Invite,
     Integration,
     IntegrationSyncLog,
+    # Extraction snapshots a version's clauses and compliance stores each
+    # analysis (FR-REV-02).
+    ContractVersion,
+    ContractAnalysis,
+    ReviewRound,
 ]
 
 
@@ -219,7 +228,7 @@ async def main() -> None:
 
     print("Worker started, waiting for jobs...")
     await asyncio.gather(
-        _run_lane(js, CONSUMER_NAME, HEAVY_SUBJECTS, MAX_CONCURRENT_JOBS, stop),
+        _run_lane(js, CONSUMER_NAME, HEAVY_SUBJECTS, compliance_job_concurrency(), stop),
         _run_lane(js, EXTRACTION_CONSUMER_NAME, [EXTRACTION_SUBJECT], settings.EXTRACTION_CONCURRENCY, stop),
     )
 

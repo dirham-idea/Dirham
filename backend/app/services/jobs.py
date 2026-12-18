@@ -10,6 +10,11 @@ from beanie.operators import In
 from app import exceptions
 from app.config import get_config
 from app.minio import DocumentBucket
+from app.logger import logger
+from app.models.contract_analysis import ContractAnalysis
+from app.models.review_round import ReviewRound
+from app.services.round_reconciliation import fingerprint
+from app.services.versioning import attach_clauses_snapshot, clauses_snapshot, record_review_round
 from app.models.documentUploaded import ContractStatus, StageStatus
 from app.models.job import JobStatus, JobType, ProcessingJob
 from app.repositories.contract import ContractRepository
@@ -265,6 +270,11 @@ async def run_extract_clauses_job(job_id: str, contract_id: str) -> None:
             update_fields["category"] = result.category.value
         await contract.update({"$set": update_fields})
         await _set_stage(contract, "extraction", StageStatus.DONE)
+        # FR-REV-02: the clauses of this version, kept for comparison with
+        # the next one. The contract's version is not bumped by extraction.
+        await attach_clauses_snapshot(
+            contract_id, contract.version, clauses_data, contract.created_by or "", content,
+        )
 
         await _mark(
             job,
@@ -360,7 +370,13 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
         if checklist:
             result.law_check = {**(result.law_check or {}), "template_checklist": checklist}
 
+        previous_risks = list(contract.risks or [])
         findings = [finding.model_dump() for finding in result.findings]
+        # FR-REV-03: each finding's identity across versions, from the
+        # clauses it was computed on (its finding_id is per run).
+        snapshot = [c.model_dump() for c in clauses_snapshot(contract.clauses)]
+        for finding in findings:
+            finding["fingerprint"] = fingerprint(finding, snapshot)
         compliance_score = result.metrics.overall_score
         facts = await facts_task
 
@@ -385,6 +401,46 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
             }
         })
         await _set_stage(contract, "compliance", StageStatus.DONE, policy_ids=job.policy_ids)
+        # FR-REV-02: the same analysis, kept per version, so the next check
+        # (or the next version's) never erases it.
+        analysis = ContractAnalysis(
+            contract_id=contract_id,
+            org_id=getattr(contract, "org_id", None),
+            version=contract.version,
+            job_id=str(job.id),
+            policy_ids=job.policy_ids or [],
+            findings=findings,
+            compliance_score=compliance_score,
+            compliance_score_version=result.metrics.score_version,
+            metrics=result.metrics.model_dump(),
+            executive_summary=result.executive_summary,
+            recommendation=result.recommendation,
+            required_actions=result.required_actions,
+            failed_checks=result.failed_checks,
+            law_check=result.law_check,
+            policy_check=result.policy_check,
+            facts=facts,
+            clauses_snapshot=snapshot,
+        )
+        await analysis.insert()
+        # FR-REV-03/04: the follow-up with the previous version. A bug here
+        # must not undo a finished check, and must not pass for "nothing
+        # changed" either: the round is stored as failed, with its error.
+        try:
+            # A clause fix marks the findings it addressed on the contract
+            # (repositories/contract.update_clause), read before this check
+            # replaced them.
+            addressed = {
+                f["fingerprint"]: f["addressed_in_version"]
+                for f in previous_risks if f.get("fingerprint") and f.get("addressed_in_version")
+            }
+            await record_review_round(analysis, addressed)
+        except Exception as round_error:  # noqa: BLE001
+            logger.exception("Review round reconciliation failed for %s", contract_id)
+            await ReviewRound(
+                contract_id=contract_id, org_id=analysis.org_id, from_version=0, to_version=analysis.version,
+                to_analysis_id=str(analysis.id), status="failed", error=str(round_error),
+            ).insert()
 
         org_id = getattr(contract, "org_id", None)
         await record_findings(org_id, contract_id, result.findings, law, LawGraph.driver)

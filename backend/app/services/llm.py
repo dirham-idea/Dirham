@@ -194,6 +194,23 @@ def llm_call_timeout() -> int:
     return settings.BREV_LLM_TIMEOUT if settings.LLM_PROVIDER.lower() == "brev" else settings.LLM_TIMEOUT
 
 
+def llm_parallel_calls() -> int:
+    """LLM calls one job may have in flight. A local Ollama runs one model
+    on one machine, where parallel calls only queue (and overheated it);
+    Brev's vLLM and the hosted APIs batch them, so calls made one by one
+    leave them idle."""
+    if settings.LLM_PARALLEL_CALLS > 0:
+        return settings.LLM_PARALLEL_CALLS
+    return 1 if settings.LLM_PROVIDER.lower() == "ollama" else 4
+
+
+def compliance_job_concurrency() -> int:
+    """Compliance checks the worker runs at once (same reasoning as above)."""
+    if settings.COMPLIANCE_JOB_CONCURRENCY > 0:
+        return settings.COMPLIANCE_JOB_CONCURRENCY
+    return 1 if settings.LLM_PROVIDER.lower() == "ollama" else 3
+
+
 def structured_content(response: Any, schema: type, agent_name: str) -> Any:
     """agno returns the raw text instead of a `schema` instance when the
     model's output doesn't parse into `output_schema` (truncated or

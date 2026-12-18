@@ -14,6 +14,9 @@ import { contractActions, type ContractVersionEntry } from "@/actions/contracts"
 import { extractErrorMessage } from "@/actions/api";
 
 function describeChange(entry: ContractVersionEntry): string {
+  // FR-REV-02: the record extraction writes for a version that had none,
+  // to keep that version's clauses.
+  if (entry.source === "extraction") return "Clauses extracted";
   // FR-REV-01: a version uploaded as a new review round.
   if (entry.source === "upload") {
     const what = entry.file_name ? `New version uploaded: ${entry.file_name}` : "New version pasted as text";

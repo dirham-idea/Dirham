@@ -1,8 +1,14 @@
 import difflib
 import hashlib
+from dataclasses import asdict
 from typing import Any, Optional
 
-from app.models.contract_version import ContractVersion
+from app.models.contract_analysis import ContractAnalysis
+from app.models.contract_version import ClauseSnapshot, ContractVersion
+from app.models.review_round import ReviewRound
+from app.config import settings
+from app.services import round_reconciliation as rr
+from app.services.rule_engine import normalize
 
 
 def compute_content_hash(content: Optional[str]) -> str:
@@ -100,3 +106,124 @@ def file_for_version(
     if ordered:
         return ordered[0].previous_file_id
     return current_file_id
+
+
+def clause_text_hash(text: Optional[str]) -> str:
+    """SHA-256 of a clause's normalized text (rule_engine.normalize, the one
+    the citation checks use): case, accents, Arabic diacritics, apostrophes
+    and whitespace do not make two clause texts differ."""
+    return hashlib.sha256(normalize(text or "").encode()).hexdigest()
+
+
+def clauses_snapshot(clauses: Optional[list[Any]]) -> list[ClauseSnapshot]:
+    """The snapshot of a contract's clauses (model objects or dicts)."""
+    out = []
+    for c in clauses or []:
+        get = c.get if isinstance(c, dict) else (lambda k, _c=c: getattr(_c, k, None))
+        text = get("text") or ""
+        out.append(ClauseSnapshot(
+            clause_id=str(get("clause_id")), heading=get("heading"), text=text, text_hash=clause_text_hash(text),
+        ))
+    return out
+
+
+async def attach_clauses_snapshot(
+    contract_id: str,
+    version: int,
+    clauses: Optional[list[Any]],
+    author_id: str,
+    content: Optional[str],
+) -> ContractVersion:
+    """Records the clauses extraction produced for `version` (FR-REV-02) on
+    that version's record. A version with no record yet (the first upload,
+    or a status change bumped the number) gets one, marked
+    `source="extraction"`, so every analysed version has a snapshot."""
+    snapshot = clauses_snapshot(clauses)
+    entry = await ContractVersion.find_one(
+        ContractVersion.contract_id == contract_id, ContractVersion.version == version
+    )
+    if entry:
+        entry.clauses_snapshot = snapshot
+        await entry.save()
+        return entry
+    entry = ContractVersion(
+        contract_id=contract_id,
+        version=version,
+        content_hash=compute_content_hash(content),
+        author_id=author_id,
+        changed_fields=[],
+        source="extraction",
+        clauses_snapshot=snapshot,
+    )
+    await entry.insert()
+    return entry
+
+
+def _as_dicts(items: list[Any]) -> list[dict[str, Any]]:
+    return [asdict(i) for i in items]
+
+
+async def record_review_round(
+    analysis: ContractAnalysis, addressed: Optional[dict[str, int]] = None
+) -> Optional[ReviewRound]:
+    """Reconciles `analysis` with the latest analysis of an earlier version
+    of the same contract (FR-REV-03/04) and stores the round. None when the
+    contract has no earlier version analysed: there is no round yet.
+
+    Earlier rounds' resolved fingerprints make a returning finding a
+    `regression`. `addressed` maps a previous finding's fingerprint to the
+    version whose clause fix addressed it (set on the contract's findings,
+    not on the stored analysis). Owner decisions and requirements arrive
+    with #79."""
+    previous = await ContractAnalysis.find(
+        ContractAnalysis.contract_id == analysis.contract_id,
+        ContractAnalysis.version < analysis.version,
+    ).sort("-version", "-checked_at").first_or_none()
+    if previous is None:
+        return None
+
+    base = dict(
+        contract_id=analysis.contract_id, org_id=analysis.org_id,
+        from_version=previous.version, to_version=analysis.version,
+        from_analysis_id=str(previous.id), to_analysis_id=str(analysis.id),
+    )
+    if previous.clauses_snapshot is None or analysis.clauses_snapshot is None:
+        findings = _as_dicts([
+            rr.FindingStatus(
+                status=rr.NEW, fingerprint=f.get("fingerprint") or rr.fingerprint(f, analysis.clauses_snapshot or []),
+                finding_id=f.get("finding_id"), title=f.get("title"),
+                severity=rr._plain(f.get("severity")) or None,
+                clause_ids=[str(a.get("clause_id")) for a in f.get("affected_clauses") or []],
+            )
+            for f in analysis.findings
+        ])
+        round_ = ReviewRound(
+            **base, comparable=False, reason="No previous analysis to compare: it was made before review rounds.",
+            findings=findings, counts={rr.NEW: len(findings)} if findings else {},
+        )
+        await round_.insert()
+        return round_
+
+    earlier = await ReviewRound.find(
+        ReviewRound.contract_id == analysis.contract_id, ReviewRound.status == "done"
+    ).to_list()
+    earlier_resolved = {f["fingerprint"] for r in earlier for f in r.findings if f.get("status") == rr.RESOLVED}
+
+    previous_findings = [
+        {**f, "addressed_in_version": (addressed or {}).get(f.get("fingerprint") or "")}
+        if (addressed or {}).get(f.get("fingerprint") or "") else f
+        for f in previous.findings
+    ]
+    result = rr.reconcile(
+        previous_findings, previous.clauses_snapshot, analysis.findings, analysis.clauses_snapshot,
+        threshold=settings.ROUND_CLAUSE_MATCH_THRESHOLD, earlier_resolved=earlier_resolved,
+    )
+    round_ = ReviewRound(
+        **base,
+        findings=_as_dicts(result.findings),
+        clause_changes=_as_dicts(result.clause_changes),
+        unrequested_changes=_as_dicts(result.unrequested_changes),
+        counts=result.counts(),
+    )
+    await round_.insert()
+    return round_
