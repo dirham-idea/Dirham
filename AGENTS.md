@@ -50,7 +50,7 @@ docker-compose.yml  dev stack · docker-compose.prod.yml = prod overrides
 | Seed starter policies | `make seed` |
 | Everything | `make help` |
 
-URLs: web http://localhost:3001 · API docs http://localhost:8000/docs · MinIO http://localhost:9003 · Qdrant http://localhost:6333/dashboard.
+URLs: web http://localhost:3001 · API docs http://localhost:8000/docs · MinIO http://localhost:9003 · Qdrant http://localhost:6333/dashboard · Neo4j Browser http://localhost:7474 (user `neo4j`, `NEO4J_PASSWORD`).
 
 ## Model layer (how the AI is wired today)
 
@@ -74,7 +74,8 @@ URLs: web http://localhost:3001 · API docs http://localhost:8000/docs · MinIO 
   - `OLLAMA_BASE_URL`: default is the host's Ollama at `host.docker.internal:11434`. Point it at a remote GPU box, or at `https://ollama.com` plus `OLLAMA_API_KEY` for Ollama Cloud.
   - `BREV_LLM_MODEL`/`BREV_LLM_BASE_URL`/`BREV_LLM_API_KEY`/`BREV_LLM_TIMEOUT`: the Brev vLLM endpoint. Never log or print `BREV_LLM_API_KEY`.
 - A raw/failed/timed-out agent call raises `LLMUnavailable`/`LLMTimeout`/`LLMInvalidOutput` (`app/exceptions.py`, FR-AI-04) — use `services.llm.classify_llm_error(e)` to map a caught exception to one of these rather than swallowing it.
-- `GET /health/llm` (`api/health.py`) reports `provider`, `primary`/`fallback`/`active` reachability (never a key), `embeddings` (dense/sparse/reranker reachability), plus the legacy `model`/`embed_model`/`llm`/`qdrant` fields (FR-AI-05).
+- `GET /health/llm` (`api/health.py`) reports `provider`, `primary`/`fallback`/`active` reachability (never a key), `embeddings` (dense/sparse/reranker reachability), `graph` (Neo4j reachability), plus the legacy `model`/`embed_model`/`llm`/`qdrant` fields (FR-AI-05). `GET /health/graph` returns the graph block alone.
+- **Law graph (FR-LAW-03, #23):** Neo4j 5.26 (`neo4j` compose service, 512 MB heap + 256 MB page cache in a 1 GB limit, unpublished on the VPS). `services/law_graph.py`'s `LawGraph` is initialized in both `main.py` and `worker.py`; startup never fails on it (an unset `NEO4J_PASSWORD` or a down Neo4j only disables the graph and shows in health). Code that needs it calls `await LawGraph.driver()`, which retries once and raises `LLMUnavailable` rather than returning nothing. Constraints: unique `Jurisdiction.code`, `Law.law_id`, `Article.article_id`, `Topic.key`. On the VPS, `scripts/deploy.sh` writes a random `NEO4J_PASSWORD` into `.env` on the first deploy; Neo4j applies it only when its volume is first created, so never rotate it by editing `.env` alone.
 - Streaming suggestions (`/suggestions/generate/stream`) works with `LLM_PROVIDER ∈ {ollama, brev, openai-compatible}` — Ollama via the raw `ollama` client, the other two via `openai.AsyncOpenAI(stream=True)`, both feeding the same NDJSON line parser. A connection failure before the first token falls back to Ollama; a failure after tokens were already sent yields a `StreamedError` instead.
 - OCR for scans is hosted NVIDIA NIM (`NVIDIA_NIM_API_KEY`).
 - **AI Chat (FR-AI-10):** `POST /chat/stream` (`app/api/chat.py`) runs a tool-calling loop inside the backend (`services/chat_agent.py`), streaming from the active provider's OpenAI-compatible endpoint (`brev`, `openai-compatible` or Ollama's `/v1`; reasoning `LLM_REASONING_CHAT`). Tools are the plain functions in `app/services/mcp_tools.py`, run as the logged-in caller with the same access checks as the REST API; refusals go back to the model as `{"error": …}`. It replaced the Hermes Agent bridge: Hermes's `identity_header` is fixed at connect time (not per request), so it could not scope tools per user. `services/mcp_bridge.py` and the `hermes` compose profile are no longer used by the chat.
