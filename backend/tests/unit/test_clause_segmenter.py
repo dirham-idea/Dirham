@@ -211,6 +211,44 @@ def test_long_unnumbered_contract_is_sent_in_windows(monkeypatch):
     monkeypatch.setattr(segmenter, "Agent", _FakeAgent)
     r = segmenter.extract_clauses(text)
     assert [c.text for c in r.clauses] == [first, second] and _FakeAgent.outputs == []
+    # both windows called their clause "1": ids are made unique again
+    assert [c.clause_id for c in r.clauses] == ["1", "2"]
+
+
+def test_body_lines_starting_with_a_keyword_are_not_clauses():
+    text = "Article 1 - Objet\nTexte.\nSection headings are for convenience only.\nArticle 2 - Prix\nTexte."
+    assert [(s.clause_id, s.heading) for s in segment_by_numbering(text)] == [("1", "Objet"), ("2", "Prix")]
+
+
+def test_a_numbered_list_inside_an_article_stays_in_it():
+    text = "Article 1 - Obligations\nLe Prestataire doit :\n1. livrer ;\n2. installer.\nArticle 2 - Prix\n100 DA.\nArticle 3 - Fin\nx"
+    spans = segment_by_numbering(text)
+    assert [s.clause_id for s in spans] == ["1", "2", "3"]
+    assert "2. installer." in clause_text(text, spans[0])
+
+
+def test_articles_with_numbered_sub_clauses():
+    text = "Article 1 - Objet\n1.1 a\n1.2 b\nArticle 2 - Prix\n2.1 c"
+    assert [(s.clause_id, s.level) for s in segment_by_numbering(text)] == [("1", 1), ("1.1", 2), ("1.2", 2), ("2", 1), ("2.1", 2)]
+
+
+def test_arabic_ordinals_past_the_tenth():
+    ordinals = ["الأولى", "الثانية", "الثالثة", "الرابعة", "الخامسة", "السادسة", "السابعة",
+                "الثامنة", "التاسعة", "العاشرة", "الحادية عشرة", "الثانية عشرة"]
+    text = "\n".join(f"المادة {o}: عنوان\nنص." for o in ordinals)
+    spans = segment_by_numbering(text)
+    assert [s.clause_id for s in spans] == [str(i) for i in range(1, 13)]
+    assert spans[10].heading == "عنوان"
+
+
+def test_anchors_match_other_quote_styles_and_dropped_arabic_marks():
+    text = "L’Employé doit travailler.\nL'Employeur « paie » le salaire.\nأُبرم هذا العقد بين الطرفين."
+    spans = spans_from_anchors(text, [
+        Anchor("1", None, 1, "L'employé doit"),
+        Anchor("2", None, 1, 'L’Employeur "paie" le'),
+        Anchor("3", None, 1, "أبرم هذا العقد"),
+    ])
+    assert [clause_text(text, s) for s in spans] == text.split("\n")
 
 
 def test_windows_cut_at_blank_lines_and_cover_everything():
@@ -219,3 +257,28 @@ def test_windows_cut_at_blank_lines_and_cover_everything():
     assert "".join(p for _, p in pieces) == text
     assert all(text[o:o + len(p)] == p for o, p in pieces)
     assert pieces[0][1] == "aaaa\n\n"
+
+
+def test_a_table_of_contents_does_not_take_the_clause_numbers():
+    text = (
+        "CONTRAT\n\nSOMMAIRE\nArticle 1 - Objet\nArticle 2 - Durée\n\n"
+        "Article 1 - Objet\nLe présent contrat a pour objet la maintenance.\n"
+        "Article 2 - Durée\nLe contrat est conclu pour douze mois.\n"
+    )
+    spans = segment_by_numbering(text)
+    assert [s.clause_id for s in spans] == ["0", "1", "2"]
+    assert "SOMMAIRE" in clause_text(text, spans[0])
+    assert clause_text(text, spans[1]) == "Article 1 - Objet\nLe présent contrat a pour objet la maintenance."
+
+
+def test_a_line_that_introduces_a_list_is_not_a_heading():
+    text = (FIXTURES / "contract_en.txt").read_text()
+    assert {s.clause_id: s.heading for s in segment_by_numbering(text)}["3.2"] is None
+
+
+def test_page_footers_and_amounts_at_a_line_start_are_body_text():
+    text = (
+        "1. Objet\nLe contrat porte sur la maintenance.\n2. Durée\nLa durée est de\n3 / 12\n"
+        "mois renouvelables.\n2.1 Renouvellement\nIl est tacite.\n3. Prix\nLe prix est de\n4 000 DA par mois.\n4. Fin\nx"
+    )
+    assert [s.clause_id for s in segment_by_numbering(text)] == ["1", "2", "2.1", "3", "4"]

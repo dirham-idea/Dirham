@@ -143,6 +143,11 @@ def _anchor_spans(contract_text: str) -> tuple:
         spans.extend(found)
     if spans:
         spans[-1].end = len(contract_text)
+    if len({s.clause_id for s in spans}) < len(spans):
+        # Each window restarts an unnumbered document at "1", and clause
+        # edits and regeneration find a clause by its id: number them again.
+        for i, span in enumerate(spans, start=1):
+            span.clause_id = str(i)
     return with_preamble(contract_text, spans), category
 
 
