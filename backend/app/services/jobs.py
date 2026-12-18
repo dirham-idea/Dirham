@@ -25,13 +25,21 @@ from app.services.compliance_check import check_compliance, convert_clauses_for_
 from app.services.embedding import TextDocumentProcessor
 from app.services.extractor import DocumentExtractor
 from app.services.fact_extractor import extract_facts, schemas_for
+from app.services.domain_analysis import (
+    clauses_for,
+    domain_name,
+    domain_order,
+    merge_runs,
+    rescore_with_domain,
+    run_domain,
+    run_domains,
+)
 from app.services.law_coordinator import route_clauses
 from app.services.law_domains import registry as law_domain_registry
 from app.services.llm import llm_call_timeout
 from app.services.law_graph import LawGraph
 from app.services.contract_templates import check_contract
-from app.services.rule_engine import evaluate_law_limits
-from app.services.law_retrieval import decide_coverage, format_law_context, record_findings, resolve_law_context
+from app.services.law_retrieval import LawContext, decide_coverage, format_law_context, record_findings, resolve_law_context
 from app.services.segmenter import extract_clauses
 from app.services.policy_discovery import (
     draft_policies,
@@ -351,6 +359,55 @@ async def _contract_jurisdictions(contract, clauses: list) -> dict:
     return merged
 
 
+def _clause_dicts(clauses) -> list:
+    return [{"clause_id": str(c.clause_id), "heading": c.heading, "text": c.text} for c in clauses]
+
+
+async def _current_routing_plan(contract, clauses) -> dict:
+    """The routing plan of these clauses: the stored one while it is done
+    and current, otherwise a new one (stored too)."""
+    plan = getattr(contract, "routing_plan", None) or {}
+    ids = {str(c.clause_id) for c in clauses}
+    if plan.get("status") == "done" and not plan.get("stale") and set(plan.get("clauses") or {}) == ids:
+        return plan
+    plan = await _routing_plan(contract, _clause_dicts(clauses), contract.category)
+    await contract.update({"$set": {"routing_plan": plan}})
+    return plan
+
+
+async def _law_by_domain(job, contract, clauses, coverage):
+    """(merged law context, per-domain legal results, rule findings,
+    law_domains record). A failed routing is a failed law check, never a
+    base-only analysis (FR-FIELD-02, NFR-01)."""
+    reg = law_domain_registry()
+    plan = await _current_routing_plan(contract, clauses)
+    if plan.get("status") != "done":
+        reason = f"routing clauses to law domains failed ({plan.get('error') or 'unknown error'})"
+        law = LawContext(jurisdiction=settings.LAW_JURISDICTION, coverage=coverage.kind,
+                         not_covered_law=coverage.not_covered_law, coverage_reason=coverage.reason,
+                         skipped=reason, failed=True)
+        skipped = {"status": "skipped", "reason": reason}
+        legal = {"findings": [], "reasoning": dict(skipped), "checklist": dict(skipped),
+                 "failed_checks": [f"Law domain routing: {plan.get('error') or 'failed'}"]}
+        return law, legal, [], None
+
+    async def progress(message: str) -> None:
+        await _mark(job, progress=40, stage_message=message)
+
+    runs = await run_domains(
+        domain_order(plan["clauses"], reg), plan["clauses"], clauses, reg, progress=progress,
+        resolve=resolve_law_context, qdrant=TextDocumentProcessor._require_client(),
+        graph_driver_factory=LawGraph.driver, category=contract.category, coverage=coverage,
+    )
+    crashed = [r for r in runs if r.exception is not None]
+    if runs and len(crashed) == len(runs):
+        # Every domain hit the same outage (e.g. the law index is down): the
+        # check did not run at all, so the job fails, as before domains.
+        raise crashed[0].exception
+    merged = merge_runs(runs, reg, settings.LAW_JURISDICTION)
+    return merged["law"], merged["legal"], merged["rule_findings"], {r.slug: r.record() for r in runs}
+
+
 async def _routing_plan(contract, clauses: list, category) -> dict:
     """FR-FIELD-02: the clause → domains plan, or a failed record."""
     started = datetime.now(timezone.utc).isoformat()
@@ -421,15 +478,12 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
         # the shared Mongo/Qdrant clients can't be used from check_compliance's
         # thread (see resolve_policy_context).
         policy_context = await resolve_policy_context(job.policy_ids, clauses) if job.policy_ids else None
-        # Law for the jurisdiction (FR-LAW-05), resolved here for the same reason.
-        # Its law domains pick the mandatory-elements checklist (FR-LAW-15).
-        domains = law_domain_registry().domains_for_contract(contract.category, [c.text for c in clauses])
         # FR-LAW-09/16: the contract's governing law decides what is checked.
         coverage = decide_coverage(getattr(contract, "jurisdictions", None), settings.LAW_JURISDICTION)
-        law = await resolve_law_context(
-            clauses, TextDocumentProcessor._require_client(), LawGraph.driver,
-            domains=domains, category=contract.category, coverage=coverage,
-        )
+        # FR-FIELD-04 (#50): the law pipeline runs per law domain of the
+        # routing plan (#49), each with its clauses and its own articles,
+        # resolved here on the worker's loop like the policies.
+        law, domain_legal, law_rule_findings, law_domains = await _law_by_domain(job, contract, clauses, coverage)
         # FR-LAW-07 (#10): when the contract's category has a law template,
         # its mandatory elements are also checked in code, against the same
         # template that drafts it (kept apart from the agents' checklist).
@@ -444,8 +498,11 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
             law_skipped=law.skipped,
             law_failed=law.failed,
             law=law,
-            # FR-LAW-07: deterministic, before and independent of the agents.
-            rule_findings=evaluate_law_limits(clauses, law.limits) + checklist_findings,
+            # FR-LAW-07: deterministic, before and independent of the agents
+            # (per domain, against each domain's own limits).
+            rule_findings=law_rule_findings + checklist_findings,
+            domain_legal=domain_legal,
+            law_domains=law_domains,
         )
         if checklist:
             result.law_check = {**(result.law_check or {}), "template_checklist": checklist}
@@ -486,6 +543,7 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
                 "law_check": result.law_check,
                 "policy_check": result.policy_check,
                 "facts": facts,
+                "law_domains": law_domains,
             }
         })
         await _set_stage(contract, "compliance", StageStatus.DONE, policy_ids=job.policy_ids)
@@ -577,6 +635,49 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
         await _set_stage(contract, "compliance", StageStatus.FAILED, error=str(e), policy_ids=job.policy_ids)
         await _mark(job, status=JobStatus.FAILED, error=f"Compliance check failed: {e}")
         await _notify_creator(contract, f'Compliance check failed for "{contract.file_name}"')
+
+
+async def run_law_domain_job(job_id: str, contract_id: str) -> None:
+    """FR-FIELD-05: re-runs one law domain of the last check (its Retry),
+    and swaps only that domain's findings and failed checks on the contract."""
+    job = await ProcessingJob.get(PydanticObjectId(job_id))
+    if not job:
+        return
+    slug = (job.params or {}).get("domain", "")
+    contract = await ContractRepository.get_contract_by_id(PydanticObjectId(contract_id))
+    if not contract:
+        await _mark(job, status=JobStatus.FAILED, error="Contract not found")
+        return
+    plan = contract.routing_plan or {}
+    if slug not in (contract.law_domains or {}) or plan.get("status") != "done" or plan.get("stale"):
+        await _mark(job, status=JobStatus.FAILED, error="Run a full check: this domain's last result no longer matches the contract")
+        return
+    reg = law_domain_registry()
+    name = domain_name(slug, reg)
+    await _mark(job, status=JobStatus.RUNNING, progress=20, stage_message=f"{name}: rechecking")
+    try:
+        clauses = convert_clauses_for_compliance(contract.clauses)
+        coverage = decide_coverage(getattr(contract, "jurisdictions", None), settings.LAW_JURISDICTION)
+        run = await run_domain(
+            slug, clauses_for(slug, plan["clauses"], clauses, reg), clauses,
+            resolve=resolve_law_context, qdrant=TextDocumentProcessor._require_client(),
+            graph_driver_factory=LawGraph.driver, category=contract.category, coverage=coverage,
+        )
+        update = rescore_with_domain(contract, run, reg, clauses_snapshot(contract.clauses))
+        await contract.update({"$set": update})
+        analysis = await ContractAnalysis.find(
+            ContractAnalysis.contract_id == contract_id, ContractAnalysis.version == contract.version,
+        ).sort("-checked_at", "-_id").first_or_none()
+        if analysis:
+            await analysis.update({"$set": {
+                "findings": update["risks"], "compliance_score": update["compliance_score"],
+                "recommendation": update["recommendation"], "failed_checks": update["failed_checks"],
+                "law_check": update["law_check"],
+            }})
+        await _mark(job, status=JobStatus.COMPLETED, progress=100, stage_message=f"{name}: {run.status}",
+                    result={"domain": slug, "status": run.status, "error": run.error})
+    except Exception as e:  # noqa: BLE001
+        await _mark(job, status=JobStatus.FAILED, error=f"{name} recheck failed: {e}")
 
 
 async def run_requirement_check_job(job_id: str, contract_id: str) -> None:

@@ -221,3 +221,6 @@ def _mark_facts_stale(contract) -> None:
     # The routing plan was made from the same clauses (FR-FIELD-02).
     if contract.routing_plan:
         contract.routing_plan = {**contract.routing_plan, "stale": True}
+    # And each law domain's analysis of them (FR-FIELD-05).
+    if contract.law_domains:
+        contract.law_domains = {slug: {**rec, "stale": True} for slug, rec in contract.law_domains.items()}

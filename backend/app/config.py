@@ -200,6 +200,10 @@ class Settings(BaseSettings):
     # FR-FIELD-02 (#49): a clause whose best domain the router scores below
     # this goes to every candidate domain instead of the one it guessed.
     LAW_ROUTING_MIN_CONFIDENCE: float = 0.6
+    # FR-FIELD-04/NFR-05 (#50): law domains analysed at once. Honored only on
+    # brev / openai-compatible (vLLM batches parallel requests); Ollama always
+    # runs one domain at a time.
+    LAW_DOMAIN_CONCURRENCY: int = 1
     LAW_TOP_K_PER_CLAUSE: int = 3
     LAW_CONTEXT_MAX_ARTICLES: int = 12
     # Law graph (#23, FR-LAW-03). Internal network only; unset password
