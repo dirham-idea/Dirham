@@ -23,6 +23,32 @@ services:
       - derham_net
     restart: "no"
 
+  # Dirham Avocat (lawyer/): the lawyer's phone app, its own product. It only
+  # talks to the backend; nothing is shared with frontend/.
+  lawyer:
+    image: node:20-alpine
+    container_name: derham-lawyer
+    working_dir: /app
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: development
+      CI: "true"
+    command: >
+      sh -c "corepack enable &&
+             pnpm install --frozen-lockfile || pnpm install &&
+             pnpm exec vite --host 0.0.0.0 --port 3012"
+    ports:
+      - "3012:3012"
+    volumes:
+      - ./lawyer:/app
+      - lawyer_node_modules:/app/node_modules
+    depends_on:
+      - backend
+    networks:
+      - derham_net
+    restart: "no"
+
   backend:
     build:
       context: ./backend
@@ -231,6 +257,7 @@ volumes:
   mongo_data:
   qdrant_data:
   frontend_node_modules:
+  lawyer_node_modules:
   nats_data:
 
 networks:

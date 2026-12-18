@@ -26,6 +26,7 @@ backend/            FastAPI + Beanie (MongoDB) + agno agents — see backend/AGE
   app/worker.py     NATS JetStream consumer: runs extraction/compliance jobs, 1 at a time
 frontend/           React 19 + Vite 7 + TanStack Router/Query + Tailwind v4 + shadcn/ui — see frontend/AGENTS.md
   DESIGN.md         the design system (tokens, components, states, motion, a11y, voice): read before any UI work
+lawyer/             Dirham Avocat: the lawyer's phone app (PWA), its own product, talks only to the backend — see lawyer/AGENTS.md
 docs/PRD.md         product requirements (source of truth)
 scripts/            check.sh (CI), doctor.sh, llm.sh — called by the Makefile
 docker-compose.yml  dev stack · docker-compose.prod.yml = prod overrides
@@ -50,7 +51,7 @@ docker-compose.yml  dev stack · docker-compose.prod.yml = prod overrides
 | Seed starter policies | `make seed` |
 | Everything | `make help` |
 
-URLs: web http://localhost:3001 · API docs http://localhost:8000/docs · MinIO http://localhost:9003 · Qdrant http://localhost:6333/dashboard · Neo4j Browser http://localhost:7474 (user `neo4j`, `NEO4J_PASSWORD`).
+URLs: web http://localhost:3001 · lawyer app http://localhost:3012 · API docs http://localhost:8000/docs · MinIO http://localhost:9003 · Qdrant http://localhost:6333/dashboard · Neo4j Browser http://localhost:7474 (user `neo4j`, `NEO4J_PASSWORD`).
 
 ## Model layer (how the AI is wired today)
 
