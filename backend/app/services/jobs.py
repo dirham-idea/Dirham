@@ -18,6 +18,7 @@ from app.services.compliance_check import check_compliance, convert_clauses_for_
 from app.services.embedding import TextDocumentProcessor
 from app.services.extractor import DocumentExtractor
 from app.services.fact_extractor import extract_facts, schemas_for
+from app.services.law_domains import registry as law_domain_registry
 from app.services.llm import llm_call_timeout
 from app.services.law_graph import LawGraph
 from app.services.rule_engine import evaluate_law_limits
@@ -332,7 +333,12 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
         # thread (see resolve_policy_context).
         policy_context = await resolve_policy_context(job.policy_ids, clauses) if job.policy_ids else None
         # Law for the jurisdiction (FR-LAW-05), resolved here for the same reason.
-        law = await resolve_law_context(clauses, TextDocumentProcessor._require_client(), LawGraph.driver)
+        # Its law domains pick the mandatory-elements checklist (FR-LAW-15).
+        domains = law_domain_registry().domains_for_contract(contract.category, [c.text for c in clauses])
+        law = await resolve_law_context(
+            clauses, TextDocumentProcessor._require_client(), LawGraph.driver,
+            domains=domains, category=contract.category,
+        )
         result = await asyncio.to_thread(
             check_compliance,
             clauses=clauses,

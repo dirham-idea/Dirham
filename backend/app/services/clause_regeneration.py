@@ -57,13 +57,23 @@ def _clause_findings(contract: ContractDocument, clause_id: str) -> list[dict]:
     return findings
 
 
+def _finding_line(f: dict) -> str:
+    line = f"- [{f.get('finding_id')}] ({f.get('severity')}) {f.get('title')}: {f.get('description')}"
+    # A law finding carries the article it rests on and, from the legal
+    # review (FR-LAW-14), a compliant wording: both guide the rewrite, which
+    # the user still confirms on a diff (FR-AI-07).
+    for ref in f.get("law_references") or []:
+        if ref.get("quote"):
+            line += f"\n  Law {ref.get('article_id')}: « {ref['quote']} »"
+    if f.get("proposed_text"):
+        line += f"\n  Proposed compliant wording: {f['proposed_text']}"
+    return line
+
+
 def _build_prompt(clause_text: str, heading: Optional[str], findings: list[dict], policy_context: Optional[str]) -> str:
     findings_block = "None."
     if findings:
-        findings_block = "\n".join(
-            f"- [{f.get('finding_id')}] ({f.get('severity')}) {f.get('title')}: {f.get('description')}"
-            for f in findings
-        )
+        findings_block = "\n".join(_finding_line(f) for f in findings)
 
     policy_block = "None provided."
     if policy_context:

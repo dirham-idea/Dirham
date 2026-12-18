@@ -17,6 +17,7 @@ from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 import asyncio
 
 from app.services.law_citations import validate_citations
+from app.services.legal_reasoning import run_checklist, run_legal_reasoning
 from app.services.compliance_score import SCORE_VERSION, count_severities, recommend, score_findings, summarize
 
 
@@ -62,6 +63,8 @@ class AnalysisSource(str, Enum):
     COMPLIANCE_AGENT = "compliance_agent"
     TARIFF_AGENT = "tariff_agent"
     RULE_ENGINE = "rule_engine"  # deterministic numeric law limits (FR-LAW-07)
+    LEGAL_REASONING_AGENT = "legal_reasoning_agent"  # per-clause verdicts over retrieved law (FR-LAW-14)
+    LAW_CHECKLIST = "law_checklist"  # mandatory elements the law requires (FR-LAW-15)
     EXTERNAL_REVIEW_AGENT = "external_review_agent"
     ORCHESTRATOR = "orchestrator"
 
@@ -110,6 +113,11 @@ class ComplianceFinding(BaseModel):
     source: AnalysisSource
     # It cited law, and no citation survived the check (FR-LAW-06).
     uncited: bool = False
+    # Legal reasoning / checklist (FR-LAW-14/15): void | reducible_by_judge |
+    # missing_mandatory, and the clause rewritten to comply. The rewrite is
+    # applied only through regenerate → diff → confirm (FR-AI-07).
+    legal_verdict: Optional[str] = None
+    proposed_text: Optional[str] = None
 
 class ComplianceMetrics(BaseModel):
     """Detailed metrics about the compliance check"""
@@ -575,6 +583,35 @@ def check_compliance(
                 logger.error(f"{name} agent error: {e}")
                 failed_checks.append(f"{name}: {e}")
 
+    # Legal reasoning per clause and the mandatory-elements checklist, over
+    # the law given to the check only (FR-LAW-14/15). They need law: none
+    # when it was skipped, and a failure is a failed check (FR-COMP-05).
+    legal_objects: List[ComplianceFinding] = []
+    reasoning_report: Dict[str, Any] = {"status": "skipped", "reason": law_skipped or "no law article was retrieved"}
+    checklist_report: Dict[str, Any] = {"status": "skipped", "reason": law_skipped or "no law article was retrieved"}
+    if law is not None and not law_skipped:
+        for run, source, key in (
+            (run_legal_reasoning, AnalysisSource.LEGAL_REASONING_AGENT, "reasoning"),
+            (run_checklist, AnalysisSource.LAW_CHECKLIST, "checklist"),
+        ):
+            try:
+                found, report, failed = run(clauses, law)
+            except Exception as e:  # a bug, not a model failure: still a failed check, never "ok"
+                logger.error(f"{source.value} crashed: {type(e).__name__}: {e}")
+                found, report, failed = [], {"status": "failed", "error": type(e).__name__}, [f"{source.value}: {type(e).__name__}"]
+            failed_checks += failed
+            if report["status"] in ("done", "partial"):
+                agents_used.append(source)
+            for data in found:
+                try:
+                    legal_objects.append(ComplianceFinding(**data))
+                except Exception as e:
+                    failed_checks.append(f"{source.value}: invalid finding ({type(e).__name__})")
+            if key == "reasoning":
+                reasoning_report = report
+            else:
+                checklist_report = report
+
     if not agents_used:
         # Every agent timed out or errored — no analysis actually happened.
         # Scoring zero findings would say 1.0 ("fully compliant") without a
@@ -610,6 +647,10 @@ def check_compliance(
     # is written, survive. Then the deterministic numeric-limit findings
     # (FR-LAW-07), whose citations are the limits' own quotes.
     citations = validate_citations(findings_objects, law)
+    # A legal finding is its citation: verified above already, and one that
+    # still loses it is dropped, never shown without its legal basis.
+    validate_citations(legal_objects, law)
+    findings_objects.extend(f for f in legal_objects if not f.uncited)
     rule_objects = []
     for data in rule_findings or []:
         try:
@@ -665,6 +706,12 @@ def check_compliance(
 
     if rule_objects:
         summary += f" {len(rule_objects)} clause(s) exceed a limit set by law."
+    legal_kept = [f for f in legal_objects if not f.uncited]
+    if legal_kept:
+        summary += f" The legal review found {len(legal_kept)} problem(s) under the law."
+    if reasoning_report.get("suppletive_downgraded"):
+        summary += (f" {reasoning_report['suppletive_downgraded']} departure(s) from a suppletive article were kept as allowed,"
+                    " since the parties may set those aside.")
     if citations.dropped:
         summary += (f" {len(citations.dropped)} law citation(s) could not be verified and were removed"
                     f"{f'; {len(citations.uncited)} finding(s) are left without a verified legal basis' if citations.uncited else ''}.")
@@ -679,9 +726,10 @@ def check_compliance(
         # not take a policy-only check for a legal one.
         summary += f" Law was not checked: {law_skipped}."
 
-    # A partial result, or a breached legal limit, is never eligible for
-    # APPROVE, whatever the score says.
-    recommendation = recommend(overall_score, counts, failed_checks=len(failed_checks), rule_findings=len(rule_objects))
+    # A partial result, a breached legal limit or a legal-review finding is
+    # never eligible for APPROVE, whatever the score says.
+    recommendation = recommend(overall_score, counts, failed_checks=len(failed_checks),
+                               rule_findings=len(rule_objects) + len(legal_kept))
     if not policy_ids and law_skipped:
         # Neither a selected policy nor the law was checked: nothing the
         # findings could be grounded in, so never recommend approval.
@@ -712,6 +760,8 @@ def check_compliance(
             "failed": law_failed,
             "citations": citations.as_dict(),
             "rule_findings": len(rule_objects),
+            "reasoning": reasoning_report,
+            "checklist": checklist_report,
         },
         policy_check={
             "selected": len(policy_ids or []),
