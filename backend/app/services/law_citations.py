@@ -34,13 +34,20 @@ class CitationReport:
                 "dropped_details": self.dropped, "uncited": self.uncited}
 
 
+def _squash(text: str) -> str:
+    # Spacing never decides a match: the JO's PDF text has stray spaces
+    # ("1.000. 000 DA") and line breaks that a faithful quote drops.
+    return re.sub(r"\s+", "", text)
+
+
 def quote_matches(quote: Optional[str], *texts: Optional[str]) -> bool:
     pieces = [normalize(p) for p in re.split(r"\.{3,}|…|\[\.\.\.\]", quote or "")]
     pieces = [p.strip(" .,;:-") for p in pieces if p.strip(" .,;:-")]
     if not pieces or sum(len(p) for p in pieces) < MIN_QUOTE_CHARS:
         return False
+    pieces = [_squash(p) for p in pieces]
     for text in texts:
-        norm, pos = normalize(text or ""), 0
+        norm, pos = _squash(normalize(text or "")), 0
         for piece in pieces:
             at = norm.find(piece, pos)
             if at < 0:

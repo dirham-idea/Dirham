@@ -19,6 +19,7 @@ import {
   NatureChip,
   ReviewChip,
   SourceLinks,
+  articleNumber,
   articleTitle,
   langProps,
   lawIdLabel,
@@ -515,7 +516,7 @@ function ArticlePanel({
         <div className="flex items-center gap-x-3 gap-y-1 flex-wrap text-xs text-muted-foreground">
           {article.jo_ref && <span>{article.jo_ref}</span>}
           {signed && <span>Signed {signed}</span>}
-          <SourceLinks article={article} />
+          <SourceLinks article={article} title={`Article ${articleNumber(article)} — ${article.law_label ?? lawIdLabel(article.law_id)}`} />
         </div>
         {article.wording_of && (
           <Notice tone="gray" icon={<InfoIcon className="size-4 shrink-0" />}>

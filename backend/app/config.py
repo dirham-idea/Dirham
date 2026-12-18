@@ -184,6 +184,13 @@ class Settings(BaseSettings):
     POLICY_CONTEXT_MAX_CLAUSES: int = 20
     # The Journal Officiel corpus (#41): ~480k index entries + full-text chunks.
     JO_COLLECTION: str = "jo_corpus_bge_m3"
+    # The real Journal Officiel page behind a citation (FR-LAW-18): the PDF is
+    # fetched from these hosts only (never a URL from elsewhere, SSRF), kept on
+    # disk, and its page rendered as an image with the quote highlighted.
+    JO_PAGE_HOSTS: str = "www.joradp.dz,joradp.dz"
+    JO_PAGE_CACHE_DIR: str = "/tmp/derham-jo-pages"
+    JO_PAGE_MAX_BYTES: int = 60_000_000
+    JO_PAGE_TIMEOUT: int = 60
     # Law library articles (#24): one point per article version and language.
     LAW_COLLECTION: str = "law_articles_bge_m3"
     # Law in compliance checks (#25, FR-LAW-05). Contracts have no

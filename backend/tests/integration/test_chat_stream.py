@@ -182,3 +182,95 @@ async def test_missing_provider_config_yields_error(api, monkeypatch):
 async def test_unauthenticated_request_is_rejected(api):
     resp = await api.post("/chat/stream", json={"message": "hi"})
     assert resp.status_code == 401
+
+
+async def test_law_answer_ends_with_its_citations_checked(api, fake_llm, monkeypatch):
+    """FR-LAW-11: a citation of a returned article with its real words is
+    verified; one of an article no tool returned is reported unverified."""
+    from app.services import law_tools
+
+    article = {
+        "article_id": "DZ-LOI-18-07-art-7", "article": "7", "law_title": "Loi 18-07",
+        "text_fr": "Le traitement ne peut être effectué qu'avec le consentement exprès de la personne concernée.",
+        "text_ar": None,
+    }
+
+    async def fake_search_law(identity, query, **kw):
+        return {"articles": [article]}
+
+    monkeypatch.setitem(chat_agent.TOOL_FUNCTIONS, "search_law", fake_search_law)
+    fake_llm.rounds = [
+        [_tool_call(0, name="search_law", call_id="c1", arguments='{"query": "consentement"}')],
+        [_content("L'article 7 de la loi 18-07 [[DZ-LOI-18-07-art-7: « qu'avec le consentement exprès de la personne concernée »]]"),
+         _content(" et [[DZ-LOI-90-11-art-20]].")],
+    ]
+
+    await register(api)
+    events = _parse_sse((await api.post("/chat/stream", json={"message": "Faut-il un consentement ?"})).text)
+
+    assert [e["event"] for e in events][-2:] == ["citations", "done"]
+    cites = events[-2]["data"]["citations"]
+    assert [(c["id"], c["verified"]) for c in cites] == [("DZ-LOI-18-07-art-7", True), ("DZ-LOI-90-11-art-20", False)]
+    assert cites[0]["source"]["law_title"] == "Loi 18-07"
+    assert law_tools.NOT_COVERED  # the prompt's "not covered" wording exists
+    tools_offered = {t["function"]["name"] for t in chat_agent.TOOLS}
+    assert {"search_law", "get_law_article", "search_journal"} <= tools_offered
+
+
+async def test_law_assistant_has_only_law_tools_and_suggests_listed_lawyers(api, fake_llm, monkeypatch):
+    """FR-LAW-17/19: the law assistant never reaches a contract tool, and the
+    lawyers its tool returned come back as their own event."""
+    from app.models.lawyer import LawyerProfile
+
+    await LawyerProfile(user_id="l1", full_name="Maître Data", bar="Barreau d'Alger", wilaya="Alger",
+                        domains=["data"]).insert()
+    fake_llm.rounds = [
+        [_tool_call(0, name="list_my_contracts", call_id="c1", arguments="{}"),
+         _tool_call(1, name="suggest_lawyers", call_id="c2", arguments='{"domain": "data", "wilaya": "Alger"}')],
+        [_content("Voici un avocat.")],
+    ]
+
+    await register(api)
+    resp = await api.post("/chat/stream", json={
+        "message": "J'ai besoin d'un avocat", "mode": "law", "contract_id": "abc",
+        "history": [{"role": "user", "content": "Bonjour"}, {"role": "assistant", "content": "Bonjour !"}],
+    })
+    events = _parse_sse(resp.text)
+
+    offered = {t["function"]["name"] for t in chat_agent.MODES["law"][1]}
+    assert offered == {"search_law", "get_law_article", "search_journal", "suggest_lawyers"}
+    first_call = fake_llm.calls[0]
+    assert "Algerian law assistant" in first_call[0]["content"]
+    assert [m["role"] for m in first_call] == ["system", "user", "assistant", "user"]
+    assert "contract_id" not in first_call[-1]["content"]
+    tool_results = [json.loads(m["content"]) for m in fake_llm.calls[1] if m["role"] == "tool"]
+    assert "error" in tool_results[0] and "result" not in tool_results[0]
+    assert [x["full_name"] for x in tool_results[1]["result"]["lawyers"]] == ["Maître Data"]
+    assert [e["event"] for e in events][-2:] == ["lawyers", "done"]
+    assert events[-2]["data"]["lawyers"][0]["full_name"] == "Maître Data"
+
+
+async def test_unknown_chat_mode_is_rejected(api):
+    await register(api)
+    assert (await api.post("/chat/stream", json={"message": "x", "mode": "admin"})).status_code == 422
+
+
+async def test_citations_written_beside_a_tool_call_are_checked_too(api, fake_llm, monkeypatch):
+    """The model may write its answer and call a tool in the same round; the
+    whole text the user saw is checked, not only the last round's."""
+    async def fake_search_law(identity, query, **kw):
+        return {"articles": [{"article_id": "DZ-LOI-90-11-art-20", "article": "20", "law_title": "Loi 90-11",
+                              "text_fr": "Durant la période d'essai la relation de travail peut être résiliée à tout moment.",
+                              "text_ar": None}]}
+
+    monkeypatch.setitem(chat_agent.TOOL_FUNCTIONS, "search_law", fake_search_law)
+    fake_llm.rounds = [
+        [_tool_call(0, name="search_law", call_id="c1", arguments='{"query": "essai"}')],
+        [_content("[[DZ-LOI-90-11-art-20: « la relation de travail peut être résiliée à tout moment »]]"),
+         _tool_call(0, name="suggest_lawyers", call_id="c2", arguments='{"domain": "labor"}')],
+        [_content("Aucun avocat listé.")],
+    ]
+    await register(api)
+    events = _parse_sse((await api.post("/chat/stream", json={"message": "essai ?", "mode": "law"})).text)
+    [cites] = [e["data"]["citations"] for e in events if e["event"] == "citations"]
+    assert [(c["id"], c["verified"]) for c in cites] == [("DZ-LOI-90-11-art-20", True)]
