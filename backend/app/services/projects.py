@@ -37,6 +37,10 @@ def avenant_insight(obligations: Iterable[Obligation], contract_amount: float, t
         "threshold": threshold,
         "headroom": max(0.0, threshold - share),
         "needs_review": share >= threshold,
+        "items": [
+            {"label": o.label, "amount": o.amount or 0, "date": o.due_date, "contract_id": o.contract_id}
+            for o in sorted(avenants, key=lambda o: o.due_date or datetime.min)
+        ],
         "law_ref": "Décret présidentiel 15-247, art. 136",
     }
 
