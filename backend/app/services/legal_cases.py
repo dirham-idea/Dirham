@@ -20,7 +20,7 @@ from app.config import settings
 from app.logger import logger
 from app.models.documentUploaded import ContractDocument, ContractStatus, StageState, StageStatus
 from app.models.legal_case import CaseStatus, Highlight, LegalCase
-from app.models.project import Project
+from app.models.project import ContractRole, Project
 from app.services import legal_case_catalog as cat
 from app.services.llm import agent_model_kwargs, classify_llm_error, structured_content
 
@@ -203,6 +203,7 @@ async def open_case(case: LegalCase, user_id: str, lawyer_name: str) -> tuple[Pr
             extraction_coverage=1.0,
             status=ContractStatus.DRAFT,
             project_id=str(project.id),
+            project_role=ContractRole.CASE_DOCUMENT.value,
             counterparty=opponent if opponent != "?" else None,
         )
         await doc.insert()

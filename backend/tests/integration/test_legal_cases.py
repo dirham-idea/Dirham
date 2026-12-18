@@ -56,7 +56,9 @@ async def test_case_flow_from_notes_to_chantier(api, make_client, monkeypatch):
     project = await Project.get(PydanticObjectId(res.json()["project_id"]))
     assert project.client == "Karim Benali" and project.name == "Karim Benali c/ SARL Batimed"
     docs = await ContractDocument.find(ContractDocument.project_id == str(project.id)).to_list()
-    assert len(docs) == 5 and all(d.org_id == project.org_id for d in docs)
+    assert len(docs) == 5 and all(d.org_id == project.org_id and d.project_role == "case_document" for d in docs)
+    dash = (await api.get(f"/projects/{project.id}")).json()
+    assert dash["tree"]["case_document"] == 5
     mandat = next(d for d in docs if d.template["template_id"] == "mandat")
     assert "Maître Amel Haddad" in mandat.content and "Karim Benali" in mandat.content
     assert (await api.post(f"/legal-cases/{case_id}/open")).status_code == 409

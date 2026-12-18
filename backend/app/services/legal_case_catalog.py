@@ -72,7 +72,8 @@ COMMON_FIELDS: tuple[CaseField, ...] = (
     CaseField("opponent_address", "Adresse de la partie adverse", "عنوان الخصم", "place"),
     CaseField("facts_summary", "Exposé des faits", "ملخص الوقائع", "fact", required=True),
     CaseField("client_request", "Demande du client", "طلب الموكل", "claim", required=True),
-    CaseField("court", "Juridiction compétente", "الجهة القضائية المختصة", "place"),
+    # The city of the competent court: templates say "tribunal de {{court}}".
+    CaseField("court", "Ville du tribunal compétent", "مقر المحكمة المختصة", "place"),
     CaseField("fee_amount", "Honoraires convenus (DA)", "الأتعاب المتفق عليها", "amount"),
 )
 
@@ -88,7 +89,7 @@ TEMPLATES: dict[str, DocumentTemplate] = {t.template_id: t for t in (
         Section("Nature de l'affaire", "{{case_type_label}}"),
         Section("Exposé des faits", "{{facts_summary}}"),
         Section("Demande du client", "{{client_request}}"),
-        Section("Juridiction envisagée", "{{court}}"),
+        Section("Juridiction envisagée", "Tribunal de {{court}}"),
     )),
     DocumentTemplate("convention_honoraires", "Convention d'honoraires", "اتفاقية الأتعاب", (
         Section("Parties", "Entre Maître {{lawyer_name}}, avocat(e), d'une part,\net {{client_name}}, demeurant {{client_address}}, ci-après « le client », d'autre part."),
@@ -99,7 +100,7 @@ TEMPLATES: dict[str, DocumentTemplate] = {t.template_id: t for t in (
     )),
     DocumentTemplate("mandat", "Mandat de représentation", "وكالة", (
         Section("Mandant", "Je soussigné(e) {{client_name}}, demeurant {{client_address}},"),
-        Section("Objet du mandat", "donne mandat à Maître {{lawyer_name}}, avocat(e), pour me représenter, m'assister et accomplir en mon nom tous actes de procédure dans l'affaire m'opposant à {{opponent_name}}, devant {{court}} et, le cas échéant, devant les juridictions d'appel et de cassation."),
+        Section("Objet du mandat", "donne mandat à Maître {{lawyer_name}}, avocat(e), pour me représenter, m'assister et accomplir en mon nom tous actes de procédure dans l'affaire m'opposant à {{opponent_name}}, devant le tribunal de {{court}} et, le cas échéant, devant les juridictions d'appel et de cassation."),
         Section("Actes réservés", "Le désistement, l'acquiescement, la transaction et l'aveu ne peuvent être faits qu'avec mon accord écrit."),
         Section("Signature", "Fait à {{city}}, le {{today}}.\n\nLe mandant : {{client_name}}"),
     )),
@@ -110,7 +111,7 @@ TEMPLATES: dict[str, DocumentTemplate] = {t.template_id: t for t in (
         Section("Signature", _SIGN),
     )),
     DocumentTemplate("requete_introductive", "Requête introductive d'instance", "عريضة افتتاح الدعوى", (
-        Section("Juridiction", "À Monsieur le Président de {{court}}"),
+        Section("Juridiction", "À Monsieur le Président du tribunal de {{court}}"),
         Section("Demandeur", "{{client_name}}, demeurant {{client_address}}, ayant pour avocat Maître {{lawyer_name}}."),
         Section("Défendeur", "{{opponent_name}}, demeurant {{opponent_address}}."),
         Section("Exposé sommaire des faits", "{{facts_summary}}"),
