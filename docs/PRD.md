@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | Derham: AI-assisted contract lifecycle management (CLM) |
-| **Version** | 4.1 |
+| **Version** | 4.2 |
 | **Last updated** | 2026-12-18 |
 | **Source of truth** | This file defines **what** Derham must do. **Progress lives only in GitHub issues** (open = to do, closed = done). This PRD never tracks issue or implementation status. If an issue and this PRD disagree, this PRD wins until someone updates it. |
 | **Repo** | `wailbentafat/Contract-Lifecycle-Management` |
@@ -41,7 +41,7 @@ Derham takes a contract from upload to a signed decision:
 1. It reads the document (DOCX, PDF, scan or pasted text).
 2. It breaks the text into numbered clauses and classifies the contract type.
 3. It checks those clauses against the organization's own policy library and produces scored, cited findings.
-   - 3b. It checks the clauses against the **law in force** in the contract's jurisdiction (Algeria first), and every legal finding quotes the article it relies on.
+   - 3b. It checks the clauses against the **law in force** in the contract's jurisdiction (Algeria first), and every legal finding quotes the article it relies on. The law check is done by **domain specialists**, each scoped to one field of law, coordinated per clause.
 4. It gives a team a real review workflow: comments, @mentions, a reviewer's sign-off, a tamper-evident activity log, and conflict-safe editing.
 
 Derham is local-first. The AI runs on a self-hosted model (Ollama) rather than a metered API.
@@ -69,6 +69,7 @@ Derham exists to make each review **fast** (automatic extraction and checking), 
 | G-5 | Edits are never lost. Concurrent saves are detected, not silently overwritten. |
 | G-6 | The model can be swapped by configuration: local Ollama by default, hosted providers optional. |
 | G-7 | A reviewer sees which clauses break, or are weakened by, the applicable law, with the article quoted verbatim in Arabic and French, and never an invented citation. |
+| G-8 | Each clause is analysed by the specialist(s) of the field(s) of law it belongs to, and the reviewer sees one report per field, with honest coverage. |
 
 ## 4. Non-goals
 
@@ -277,10 +278,10 @@ Design: [`docs/superpowers/specs/2026-12-18-legal-engine-design.md`](superpowers
 | ID | Requirement |
 |---|---|
 |  FR-LAW-01 | THE SYSTEM SHALL embed law articles and policy clauses with a multilingual model (`bge-m3`, dense + sparse) so Arabic, French and English text retrieve each other. Embedding and reranking SHALL be served next to the LLM; when unreachable THE SYSTEM SHALL raise `LLMUnavailable`, never return an empty retrieval. Supersedes FR-POL-02's `nomic-embed-text` model. |
-|  FR-LAW-02 | THE SYSTEM SHALL retrieve by hybrid search (dense + sparse fused with RRF), rerank with a multilingual reranker, and keep only results above a configurable score threshold. |
+|  FR-LAW-02 | THE SYSTEM SHALL retrieve by hybrid search (dense + sparse fused with RRF), rerank with a multilingual reranker, and keep only results above a configurable score threshold. Law retrieval SHALL be scoped per law domain (FR-FIELD-04), not per document category. |
 |  FR-LAW-03 | THE SYSTEM SHALL store the law graph in Neo4j: jurisdictions, laws (with Journal Officiel reference and `source_url`), versioned articles, topics, and `REFERS_TO`, `AMENDED_BY`, `REPEALED_BY`, `COVERS` relations. Neo4j SHALL be reachable only on the internal network. |
 |  FR-LAW-04 | THE SYSTEM SHALL ship an Algerian law library (Labour law 90-11, Civil Code contracts book, Commercial Code, personal data law 18-07), imported article by article from official sources by an idempotent importer. Every article SHALL store the official `source_url`; no article text SHALL be generated. |
-|  FR-LAW-05 | WHEN a compliance check runs THE SYSTEM SHALL retrieve law for the contract's jurisdiction alongside the selected policies, expand it through the graph to the version in force plus referenced articles, and SHALL NOT cite a repealed or superseded article as current. |
+|  FR-LAW-05 | WHEN a compliance check runs THE SYSTEM SHALL retrieve law for the contract's jurisdiction alongside the selected policies, expand it through the graph to the version in force plus referenced articles, and SHALL NOT cite a repealed or superseded article as current. Law is retrieved per law domain, for the clauses routed to it (FR-FIELD-02, FR-FIELD-04). |
 |  FR-LAW-06 | THE SYSTEM SHALL validate every citation after the LLM: the cited article SHALL be one that was retrieved for that clause and its quote SHALL match the stored text; failing citations SHALL be dropped and counted, never shown as real. |
 |  FR-LAW-07 | THE SYSTEM SHALL evaluate numeric limits stated in law (e.g. trial or notice period) deterministically in the rule engine and report them as findings with their article citation. Resolves FR-COMP-07 (wire the rule engine). |
 |  FR-LAW-08 | THE SYSTEM SHALL show each finding's cited article (law, number, quote in its original language, JO reference, in-force date, source link) and a contract "Law" tab rendering the graph slice the check used. |
@@ -335,6 +336,19 @@ Design: [`docs/superpowers/specs/2026-12-18-legal-engine-design.md`](superpowers
 |  FR-PWA-02 | WHEN offline THE SYSTEM SHALL show an offline screen, never stale contract data presented as current. |
 |  FR-PWA-03 | THE SYSTEM SHALL let a user **scan** a paper contract with the device camera: capture several pages, auto-crop and deskew, reorder or delete pages, then upload them as one multi-page document into the existing OCR path (FR-EXT-02). |
 
+### 8.20 Law domains — `FR-FIELD`
+
+| ID | Requirement |
+|---|---|
+|  FR-FIELD-01 | THE SYSTEM SHALL keep a **registry of law domains**. Each domain has a slug, a name, its law packs, its facts schema, its rules, its mandatory-elements checklist and its retrieval scope. A **base domain** (general contract law, Code civil) SHALL apply to every clause. Adding a domain SHALL be done through data (packs and configuration), not new pipeline code. |
+|  FR-FIELD-02 | WHEN a contract is treated THE SYSTEM SHALL route **each clause** to one or more domains: deterministic signals first (explicit law references, per-domain keywords), then one batched LLM classification with a confidence score. A clause below the confidence threshold SHALL be sent to every candidate domain. The routing plan (clause → domains, confidence, reason) SHALL be stored and shown to the reviewer, and clauses routed to no specialist domain SHALL be reported. A routing failure SHALL raise a typed error, never fall back silently to base-only analysis (NFR-01). |
+|  FR-FIELD-03 | The coordinator SHALL be a coded workflow with a fixed, testable sequence. An LLM SHALL only be used inside bounded steps (classification, fact extraction, reasoning, summary), never to decide which steps run. |
+|  FR-FIELD-04 | Each domain SHALL receive **only** the clauses routed to it and **only** its own articles (filtered by domain, jurisdiction and version in force), and SHALL run its own facts, rules, reasoning and checklist (FR-LAW-13, FR-LAW-07, FR-LAW-14, FR-LAW-15, per domain). |
+|  FR-FIELD-05 | `treatment-status` SHALL report a status per domain (`pending/running/done/failed/stale/not_covered`). A failed domain SHALL be retryable on its own, shown as failed and excluded from results (as FR-COMP-05), without hiding the other domains' results. |
+|  FR-FIELD-06 | THE SYSTEM SHALL aggregate domain results only **after** citation verification (FR-LAW-06, FR-COMP-08). It SHALL merge duplicate findings, arbitrate conflicts between domains (an imperative article prevails over a suppletive one, the higher severity wins, and the conflict stays visible), report coverage per domain, and present **one result per domain**, never a single averaged legal score. A summary MAY be written by an LLM from verified findings only. Fixes SHALL only be proposed, and go through FR-AI-07. |
+|  FR-FIELD-07 | THE SYSTEM SHALL detect **cross-domain risks** from facts combined across domains, through deterministic rules (first: a service or commercial agreement whose facts indicate subordination → risk of requalification as an employment contract). Each such risk SHALL cite the articles it relies on from each domain, and those citations SHALL be verified like any other. |
+|  FR-FIELD-08 | *(Later)* THE SYSTEM SHALL group related documents into a **dossier** (base contract, annexes, amendments), analyse the consolidated version and report contradictions between documents. |
+
 ---
 
 ## 9. Non-functional requirements
@@ -345,8 +359,8 @@ Design: [`docs/superpowers/specs/2026-12-18-legal-engine-design.md`](superpowers
 |  NFR-02 **Tenancy** | Every read and write SHALL be scoped by `org_id`, with roles enforced on the server and ownership never taken from the client. |
 |  NFR-03 **Secrets** | No secrets in git, the frontend bundle or logs. `.env` is untracked, and `.env.example` is the template. |
 |  NFR-04 **Local-first** | The full stack SHALL run on one machine with `make setup && make up`. Hosted AI providers are optional. |
-|  NFR-05 **Throughput** | One LLM job at a time per worker, which keeps the host from overheating. Throughput scales by adding workers or a separate GPU host, not by running jobs concurrently on one Ollama. |
-|  NFR-06 **Latency** | Suggestions: first streamed item < 10 s on the 7B model, < 3 s on Brev's `a100` tier. Compliance: < 5 min for a 30-clause contract on the 14B model, < 3 min on Brev's `a100` tier with `medium` reasoning. Extraction of 20 clauses: < 60 s on Brev's `a100` tier. |
+|  NFR-05 **Throughput** | One LLM job at a time per worker, which keeps the host from overheating. Throughput scales by adding workers or a separate GPU host, not by running jobs concurrently on one Ollama. Concurrency across law domains (FR-FIELD) is a per-provider setting: allowed on Brev/vLLM, which batches parallel requests, and kept at 1 on local Ollama. |
+|  NFR-06 **Latency** | Suggestions: first streamed item < 10 s on the 7B model, < 3 s on Brev's `a100` tier. Compliance: < 5 min for a 30-clause contract on the 14B model, < 3 min on Brev's `a100` tier with `medium` reasoning. Extraction of 20 clauses: < 60 s on Brev's `a100` tier. The routed law analysis of a 30-clause contract over 2 domains SHALL stay within the compliance targets above. |
 |  NFR-07 **Accessibility & responsiveness** | Keyboard reachable. Metric cards collapse to 2 columns on tablet. |
 |  NFR-08 **CI safety** | Every PR SHALL pass `make check` (backend critical lint + import smoke test, frontend typecheck + build, compose config) and `make test`. |
 |  NFR-10 **Tests** | Every backend change SHALL ship unit and/or integration tests (`backend/tests/`, real MongoDB, run in CI). LLM-dependent behavior is NOT tested; agents are stubbed at their boundary. The frontend has no tests by design. |
@@ -393,6 +407,7 @@ backend  (FastAPI · Beanie/Mongo · agno agents)                               
 - **Jobs:** long AI work runs as a JetStream job, never inline in a request.
 - **Status handling:** business status and pipeline state are separate. Never write `rejected` on a pipeline error.
 - **Embeddings:** changing the embedding model or dimension means recreating the Qdrant collection and re-indexing every policy.
+- **Category vs. law domain:** the contract category (FR-EXT-04, the type of document) and the law domain (FR-FIELD, the field of law) are two different axes. A category maps to default domains, and clause routing can add more.
 - **Law text:** article text comes only from the official Journal Officiel (JORADP), is never generated, and a law pack is reviewed by a person before it is published (FR-LAW-04).
 - **NVIDIA Brev:** contract text sent to Brev goes to an org-controlled GPU instance only (never a third-party model API). Request logging stays off on the instance, and the instance's disk is destroyed on `make brev-down`.
 
@@ -407,6 +422,7 @@ backend  (FastAPI · Beanie/Mongo · agno agents)                               
 | `ContractFacts` | contract_id, category, facts[{key, value, unit?, clause_id \| absent}] (FR-LAW-13) |
 | Law graph (Neo4j, not Beanie) | `Jurisdiction`, `Law`, `Article` (FR/AR text, `nature`, numeric limits), `Topic`, org-scoped `Finding`, with `REFERS_TO`, `AMENDED_BY`, `REPEALED_BY`, `COVERS`, `CITES` |
 | Law finding (on the contract) | verdict, article_id, quote, explanation, fix, law-pack version (FR-LAW-14, FR-DEP-04) |
+| `LawDomain` · `RoutingPlan` · `DomainResult` · `CrossDomainRisk` · `ContractFamily` (later) | domain registry entry (FR-FIELD-01); clause → domains with confidence and reason (FR-FIELD-02); per-domain status, findings and coverage (FR-FIELD-05/06); cross-domain risk with its citations (FR-FIELD-07); dossier (FR-FIELD-08) |
 | `ActivityLog` | org_id, contract_id, actor, action, fields, prev_hash, hash |
 | `Comment` · `Approval` · `Notification` · `NotificationPreferences` · `ContractPresence` · `User` | — |
 
@@ -438,7 +454,7 @@ Order matters. Derham's value is *trustworthy* review, so the AI has to stop lyi
 | **M5 Audit trail** (P2) | FR-AUD-* | Builds on the activity hash chain (FR-COL-04). |
 | **M6 Integrations** (P3) | FR-INT-* | Webhooks first, since they unblock every CRM through Zapier or Make. |
 | **M7 Billing** (P3) | FR-BILL-* | Only once there is something worth paying for. Needs M1–M4. |
-| **M8 Algerian law compliance** (P0 for the competition) | FR-LAW-01..10, FR-LAW-13..15, FR-DEP-*, NFR-12 | Cited, versioned law is what makes findings credible for Algerian contracts. Builds on M1 (truthful AI). Scheduled ahead of M5–M7. |
+| **M8 Algerian law compliance** (P0 for the competition) | FR-LAW-01..10, FR-LAW-13..16, FR-FIELD-*, FR-DEP-*, NFR-12 | Cited, versioned law is what makes findings credible for Algerian contracts. Builds on M1 (truthful AI). Scheduled ahead of M5–M7. Delivered domain by domain: **labour law first, in depth**, then commercial law, then the third domain (Q-6). |
 | **M9 Expansion & go-to-market** | FR-LAW-11, FR-LAW-12, FR-DRAFT-*, FR-PROC-*, FR-ONB-*, FR-PLAN-01, FR-BILL-04, FR-LAND-01, FR-PWA-* | Turns the law engine into products for each segment. Competition priority inside M9: FR-LAW-11 (law chat), FR-ONB-01, FR-LAND-01, FR-PWA-01 and FR-PWA-03. |
 
 ## 14. Success metrics
@@ -463,11 +479,14 @@ These are measured after launch; they are not release gates.
 | Q-3 | Rule engine: wire it in as a deterministic pre-check that complements the LLM, or delete it? | Team | Resolved 2026-12-18: wired in as the deterministic law-rules layer (FR-LAW-07, evaluated from `ContractFacts` by FR-LAW-13). |
 | Q-4 | Delete the vendored `backend/blockchain/fabric-samples` and the dead services (`services/{classifier,compliance_with_prompt,consistency_checker}.py`, `repositories/{risk_repo,templates_repo}.py`, `api/risk.py`, empty `api/analytics.py`)? | Team | Open. `services/fabric.py` resolved 2026-09-27 (#48): deleted, no real anchoring built (FR-AUD-05 stays optional/future); the hash chain's internal-only guarantee is now shown in the `/activity/verify` response and the Activity tab, not just a code comment. |
 | Q-5 | Who signs off a law pack before it is published (partner lawyer, law-faculty reviewer)? | Team | Open |
+| Q-6 | Which third law domain? Proposed: personal data protection (Loi 18-07), small and cross-cutting, present in both labour and commercial contracts. Alternatives: public procurement, banking / Islamic finance. | Team | Open |
+| Q-7 | One coordinator job with per-domain sub-stages, or one JetStream job per domain? | Team | Open |
 
 ## 16. Changelog
 
 | Date | Version | Change |
 |---|---|---|
+| 2026-12-18 | 4.2 | Law domain specialization. §1 step 3b and new goal G-8. New §8.20 FR-FIELD-01..08: domain registry, per-clause routing with a stored routing plan, a coded coordinator, per-domain scope, per-domain status, aggregation after citation checks (one result per domain, no averaged legal score), cross-domain risks, dossiers (later). FR-LAW-02 and FR-LAW-05 now retrieve per law domain, not per document category. NFR-05 (per-provider domain concurrency), NFR-06 (2-domain budget), category vs. domain constraint, entities, M8 delivered domain by domain, new Q-6 and Q-7. |
 | 2026-12-18 | 4.1 | Document trust. New FR-POL-06 (official-host allowlist per jurisdiction, HTML and PDF, passage selection, explicit "no official source found") and FR-POL-07 (verbatim source excerpt verified in code). New FR-COMP-08 (policy citation check, `unsourced` findings) and FR-COMP-09 (contract jurisdictions; a coverage gap blocks `approve`). FR-LAW-09 reworded: a foreign governing law gives partial coverage. New FR-LAW-16 (overriding Algerian articles still checked under a foreign governing law; numbered 16 because FR-LAW-11 is the law chat). Three new failure states, SC-02 measured through FR-COMP-08, new SC-06. |
 | 2026-12-18 | 4.0 | Algerian law compliance and product expansion. §1 step 3b, §2 pointer to `docs/BUSINESS.md`, goal G-7. N-3 reworded (law findings are decision support for a lawyer), N-5 (DZD-only billing), N-6 (installable PWA allowed), new N-7 (no fabricated social proof). New FR-LAW-09..15: not-covered reporting, evaluation harness, law chat tools, law change alerts, `ContractFacts`, legal-reasoning agent with verdicts, mandatory-elements checklist. FR-LAW-01..08 were already defined, so the earlier law-library and retrieval drafts are not repeated, and FR-LAW-13..15 replace the drafts' clashing numbers 03, 05 and 07. New §8.15 FR-DEP (on-prem), §8.16 FR-DRAFT, §8.17 FR-PROC, §8.18 FR-ONB/FR-PLAN/FR-LAND, §8.19 FR-PWA; FR-BILL-01 made gateway-neutral, new FR-BILL-04 (DZD gateway). New NFR-12 (data residency), law-text constraint, entities, milestones M8 (renamed, P0) and M9, Q-3 resolved, new Q-5. |
 | 2026-12-18 | 3.9 | New §8.14 Legal engine & law library (FR-LAW-01..08): multilingual hybrid retrieval (`bge-m3` + reranker), Neo4j law graph (new runtime dependency, approved by the team), built-in Algerian law library from official sources, citation validation, deterministic numeric law rules (resolves FR-COMP-07). FR-LAW-01 supersedes FR-POL-02's embedding model. New milestone M8. |
