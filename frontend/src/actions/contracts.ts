@@ -236,6 +236,9 @@ export interface ComplianceFinding {
   // FR-REV-03: the finding's identity across versions (its finding_id is
   // per run). Owner decisions are keyed by it.
   fingerprint?: string;
+  // FR-FIELD-03: the law domain(s) whose specialist found it.
+  law_domain?: string | null;
+  law_domains?: string[];
   // FR-FIELD-07: set only on findings from a cross-domain rule.
   cross_domain?: CrossDomainMatch | null;
 }
@@ -811,6 +814,16 @@ export const contractActions = {
     return api.post(`/contract/${id}/retry`);
   },
 
+  // FR-FIELD-05: re-runs one law domain of the last check.
+  async retryLawDomain(id: string, domain: string): Promise<{ job_id: string }> {
+    return api.post(`/contract/${id}/retry?domain=${encodeURIComponent(domain)}`);
+  },
+
+  // FR-FIELD-06: writes the law report's summary again.
+  async retryLawSummary(id: string): Promise<{ job_id: string }> {
+    return api.post(`/contract/${id}/law-report/summary`);
+  },
+
   // Get dashboard statistics
   async getDashboardStats(): Promise<DashboardStats> {
     const contracts = await this.listContracts({ limit: 1000 });
@@ -917,7 +930,8 @@ export interface LawConflict {
 export interface LawReport {
   version: number;
   domains: Record<string, LawDomainResult>;
-  findings: Record<string, unknown>[];
+  // Merged across domains: a finding found by several lists them all.
+  findings: (ComplianceFinding & { merged_from?: string[] })[];
   conflicts: LawConflict[];
   coverage: "covered" | "partial" | "not_covered" | "failed";
   summary: string | null;

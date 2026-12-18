@@ -726,6 +726,32 @@ async def run_law_domain_job(job_id: str, contract_id: str) -> None:
         await _mark(job, status=JobStatus.FAILED, error=f"{name} recheck failed: {e}")
 
 
+async def run_law_summary_job(job_id: str, contract_id: str) -> None:
+    """FR-FIELD-06: the law report's summary again (its Retry), over the
+    report as stored; the findings are not recomputed."""
+    job = await ProcessingJob.get(PydanticObjectId(job_id))
+    if not job:
+        return
+    contract = await ContractRepository.get_contract_by_id(PydanticObjectId(contract_id))
+    report = (contract.law_report or {}) if contract else {}
+    if not report or report.get("stale"):
+        await _mark(job, status=JobStatus.FAILED, error="Run a full check: the law report no longer matches the contract")
+        return
+    await _mark(job, status=JobStatus.RUNNING, progress=30, stage_message="Writing the summary")
+    try:
+        summary = await asyncio.wait_for(asyncio.to_thread(summarize_law_report, report), timeout=llm_call_timeout() + 30)
+        error = None
+    except asyncio.TimeoutError:
+        summary, error = None, "The summary timed out"
+    except Exception as e:  # noqa: BLE001 - said on the report, which stands without it
+        summary, error = None, getattr(e, "message", None) or f"{type(e).__name__}: {e}"
+    await contract.update({"$set": {"law_report.summary": summary, "law_report.summary_error": error}})
+    if error:
+        await _mark(job, status=JobStatus.FAILED, error=f"Summary failed: {error}")
+    else:
+        await _mark(job, status=JobStatus.COMPLETED, progress=100, stage_message="Done")
+
+
 async def run_requirement_check_job(job_id: str, contract_id: str) -> None:
     """FR-REV-06: re-runs the requirement check of the contract's latest
     round (its Retry), on the clauses and facts the contract has now."""

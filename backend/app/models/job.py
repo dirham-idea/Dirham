@@ -15,6 +15,7 @@ class JobType(str, Enum):
     # Dirham Lawyer: read a case's intake note (params.case_id).
     ANALYZE_INTAKE = "analyze_intake"
     LAW_DOMAIN = "law_domain"  # FR-FIELD-05: re-run one law domain (params.domain)
+    LAW_SUMMARY = "law_summary"  # FR-FIELD-06: write the law report's summary again
 
 
 class JobStatus(str, Enum):

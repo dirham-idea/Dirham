@@ -321,3 +321,28 @@ export function useUpdateClause() {
     },
   });
 }
+
+// FR-FIELD-05/06: retry one failed law domain, or the law report's summary.
+export function useRetryLawDomain(contractId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (domain: string) => contractActions.retryLawDomain(contractId, domain),
+    onSuccess: () => {
+      toast.success("Domain check restarted");
+      invalidateContract(queryClient, contractId);
+    },
+    onError: (error) => toast.error(extractErrorMessage(error) || "Couldn't restart the domain check"),
+  });
+}
+
+export function useRetryLawSummary(contractId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => contractActions.retryLawSummary(contractId),
+    onSuccess: () => {
+      toast.success("Summary requested");
+      invalidateContract(queryClient, contractId);
+    },
+    onError: (error) => toast.error(extractErrorMessage(error) || "Couldn't request the summary"),
+  });
+}
