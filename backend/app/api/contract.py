@@ -31,6 +31,7 @@ from app.services.clause_regeneration import regenerate_clause, regeneration_pol
 from app.services.pdf_export import generate_contract_pdf
 from app.models.contract_analysis import ContractAnalysis
 from app.models.contract_version import ContractVersion
+from app.models.review_round import ReviewRound
 from app.services.versioning import (
     clauses_snapshot,
     contract_file_error,
@@ -767,6 +768,9 @@ async def get_contract_version(
     )
     count = await analyses.count()
     latest = await analyses.sort("-checked_at").first_or_none()
+    round_ = await ReviewRound.find(
+        ReviewRound.contract_id == str(contract_id), ReviewRound.to_version == version
+    ).sort("-computed_at").first_or_none()
     return {
         "version": version,
         "record": (
@@ -788,6 +792,8 @@ async def get_contract_version(
         ),
         "analysis": latest.model_dump(mode="json", exclude={"revision_id"}) if latest else None,
         "analyses_count": count,
+        # FR-REV-03/04: the latest review round that ended at this version.
+        "round": round_.model_dump(mode="json", exclude={"revision_id"}) if round_ else None,
     }
 
 

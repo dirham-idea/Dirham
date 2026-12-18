@@ -37,6 +37,10 @@ class ContractAnalysis(Document):
     law_check: Optional[dict[str, Any]] = None
     policy_check: Optional[dict[str, Any]] = None
     facts: Optional[dict[str, Any]] = None
+    # The clauses these findings were computed on (FR-REV-03): the next
+    # round matches its clauses against these. None on analyses stored
+    # before review rounds existed.
+    clauses_snapshot: Optional[list[dict[str, Any]]] = None
 
     class Settings:
         name = "contract_analyses"

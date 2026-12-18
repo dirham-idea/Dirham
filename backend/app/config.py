@@ -223,6 +223,10 @@ class Settings(BaseSettings):
     # LLM in windows of at most EXTRACTION_WINDOW_CHARS.
     EXTRACTION_MIN_COVERAGE: float = 0.8
     EXTRACTION_WINDOW_CHARS: int = 12000
+    # Review rounds (FR-REV-03, #78): a clause of the new version is the
+    # same clause, modified, when its text (and heading) is at least this
+    # similar to one of the previous version (difflib ratio, 0..1).
+    ROUND_CLAUSE_MATCH_THRESHOLD: float = 0.6
     LLM_REASONING_CLASSIFIER: str = "off"
     LLM_REASONING_SUGGESTIONS: str = "off"
     LLM_REASONING_COMPLIANCE: str = "medium"
