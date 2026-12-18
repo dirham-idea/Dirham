@@ -128,6 +128,19 @@ def _squash(text: str) -> str:
 
 class LawArticle(BaseModel):
     number: int = Field(ge=1)
+    # "bis", "ter", "bis 1": an article an amending law inserted after
+    # `number` (Loi 25-11 adds 41 bis to Loi 18-07).
+    suffix: Optional[str] = Field(None, pattern=r"^(bis|ter|quater|quinquies)( \d+)?$")
+    # The amending law whose wording text_fr/text_ar now is (the article was
+    # rewritten or inserted by it), or that repealed the article. A repealed
+    # article stays in the file, out of force, so an old citation of it can
+    # still be explained.
+    amended_by: Optional[str] = None
+    repealed_by: Optional[str] = None
+    # The JO issue the wording was published in, when it is not the law's
+    # own (an article rewritten or inserted by an amending law).
+    source_url_fr: Optional[str] = None
+    source_url_ar: Optional[str] = None
     text_fr: Optional[str] = None
     text_ar: Optional[str] = None
     page_fr: Optional[int] = None  # PDF page in the JO issue, for the source link
@@ -167,6 +180,13 @@ class LawArticle(BaseModel):
         return self
 
 
+def _article_label(self) -> str:
+    return f"{self.number} {self.suffix}" if self.suffix else str(self.number)
+
+
+LawArticle.label = property(_article_label)  # "41 bis": how the JO numbers it
+
+
 class LawSource(BaseModel):
     law_id: str  # DZ-18-07
     jurisdiction: str = "DZ"
@@ -185,6 +205,10 @@ class LawSource(BaseModel):
     # False until the text is consolidated with its amendments: retrieval
     # must then say which amending laws are not folded in yet.
     consolidated: bool = False
+    # Amending laws whose changes are folded into the articles below. Any
+    # other `amended_by` relation is pending: its articles are cited with
+    # "original text; later amended by …" and `make law-check` lists it.
+    amendments_applied: List[str] = []
     # The nature of its articles unless one says otherwise (FR-LAW-14).
     default_nature: Optional[Nature] = None
     relations: List[RelatedLaw] = []
@@ -206,10 +230,21 @@ class LawSource(BaseModel):
 
     @model_validator(mode="after")
     def _consistent(self):
-        numbers = [a.number for a in self.articles]
-        dupes = sorted({n for n in numbers if numbers.count(n) > 1})
+        labels = [a.label for a in self.articles]
+        dupes = sorted({n for n in labels if labels.count(n) > 1})
         if dupes:
-            raise ValueError(f"duplicate article numbers {dupes}")
+            raise ValueError(f"duplicate article numbers [{', '.join(dupes)}]")
+        numbers = [a.number for a in self.articles]
+        amending = {r.law_id for r in self.relations if r.kind == "amended_by"}
+        repealing = amending | {r.law_id for r in self.relations if r.kind == "repealed_by"}
+        unknown = [x for x in self.amendments_applied if x not in amending]
+        if unknown:
+            raise ValueError(f"amendments_applied {unknown} are not amended_by relations of the law")
+        for a in self.articles:
+            if a.amended_by and a.amended_by not in self.amendments_applied:
+                raise ValueError(f"article {a.label} has the wording of {a.amended_by}, which is not in amendments_applied")
+            if a.repealed_by and a.repealed_by not in repealing:
+                raise ValueError(f"article {a.label} is repealed by {a.repealed_by}, which is not a relation of the law")
         for lang in LANGS:
             if any(getattr(a, f"text_{lang}") for a in self.articles) and not getattr(self, f"source_url_{lang}"):
                 raise ValueError(f"articles have {lang} text but source_url_{lang} is missing (FR-LAW-04)")
@@ -228,12 +263,26 @@ def load_law_file(path: Path) -> LawSource:
     return LawSource.model_validate(yaml.safe_load(Path(path).read_text(encoding="utf-8")))
 
 
-def article_id(law_id: str, number: int) -> str:
-    return f"{law_id}-art-{number}"
+def article_id(law_id: str, number: int, suffix: Optional[str] = None) -> str:
+    return f"{law_id}-art-{number}" + (f"-{suffix.replace(' ', '-')}" if suffix else "")
 
 
-def point_id(law_id: str, number: int, lang: str, version: int = 1) -> str:
-    return str(uuid.uuid5(_POINT_NAMESPACE, f"{article_id(law_id, number)}:v{version}:{lang}"))
+def point_id(law_id: str, number: int, lang: str, version: int = 1, suffix: Optional[str] = None) -> str:
+    return str(uuid.uuid5(_POINT_NAMESPACE, f"{article_id(law_id, number, suffix)}:v{version}:{lang}"))
+
+
+def pending_amendments(law: "LawSource") -> List[str]:
+    """Amending laws not folded into the file's text yet."""
+    return [r.law_id for r in law.relations if r.kind == "amended_by" and r.law_id not in law.amendments_applied]
+
+
+def article_source(law: "LawSource", article: "LawArticle", lang: str) -> Optional[str]:
+    """The JO PDF the article's wording was published in."""
+    return getattr(article, f"source_url_{lang}") or getattr(law, f"source_url_{lang}")
+
+
+def article_in_force(law: "LawSource", article: "LawArticle") -> bool:
+    return not article.repealed_by and not any(r.kind == "repealed_by" for r in law.relations)
 
 
 def article_nature(law: "LawSource", article: "LawArticle") -> Optional[str]:
@@ -295,19 +344,21 @@ def passages(law: LawSource) -> List[Passage]:
             if not text:
                 continue
             out.append(Passage(
-                point_id=point_id(law.law_id, a.number, lang),
-                article_id=article_id(law.law_id, a.number),
+                point_id=point_id(law.law_id, a.number, lang, suffix=a.suffix),
+                article_id=article_id(law.law_id, a.number, a.suffix),
                 number=a.number,
                 lang=lang,
                 text=text,
                 payload={
-                    "article_id": article_id(law.law_id, a.number),
+                    "article_id": article_id(law.law_id, a.number, a.suffix),
                     "law_id": law.law_id,
                     "number": a.number,
+                    "label": a.label,
                     "version": 1,
                     "jurisdiction": law.jurisdiction,
                     "lang": lang,
-                    "in_force": not any(r.kind == "repealed_by" for r in law.relations),
+                    "in_force": article_in_force(law, a),
+                    "wording_of": a.amended_by,
                     "topics": a.topics,
                     "domains": article_domains(law, a),
                     "nature": article_nature(law, a),
@@ -316,11 +367,11 @@ def passages(law: LawSource) -> List[Passage]:
                     "law_kind": law.kind,
                     "law_number": law.number,
                     "jo_ref": law.jo_ref,
-                    "source_url": source_link(getattr(law, f"source_url_{lang}"), getattr(a, f"page_{lang}")),
+                    "source_url": source_link(article_source(law, a, lang), getattr(a, f"page_{lang}")),
                     "review_status": law.review.status,
                     "needs_review": a.needs_review_ar if lang == "ar" else [],
                     "consolidated": law.consolidated,
-                    "amended_by": [r.law_id for r in law.relations if r.kind == "amended_by"],
+                    "amended_by": pending_amendments(law),
                     "embed_model": settings.EMBED_MODEL,
                 },
             ))
@@ -375,8 +426,15 @@ MATCH (l:Law {law_id: $law_id})
 MERGE (l)-[:HAS_ARTICLE]->(a)
 """
 _Q_RESET_EDGES = """
-MATCH (:Law {law_id: $law_id})-[:HAS_ARTICLE]->(:Article)-[r:REFERS_TO|COVERS]->()
+MATCH (:Law {law_id: $law_id})-[:HAS_ARTICLE]->(:Article)-[r:REFERS_TO|COVERS|REPEALED_BY]->()
 DELETE r
+"""
+_Q_ARTICLE_REPEALS = """
+UNWIND $repeals AS rep
+MATCH (a:Article {article_id: rep.article_id})
+MERGE (o:Law {law_id: rep.law_id})
+ON CREATE SET o.stub = true
+MERGE (a)-[:REPEALED_BY]->(o)
 """
 _Q_REFS = """
 UNWIND $refs AS ref
@@ -417,18 +475,19 @@ def graph_statements(law: LawSource) -> List[Tuple[str, Dict[str, Any]]]:
         "domain": law.domain,
         "jo_ref": law.jo_ref, "source_url_fr": law.source_url_fr, "source_url_ar": law.source_url_ar,
         "corpus_text_id": law.corpus_text_id, "consolidated": law.consolidated,
+        "amendments_applied": law.amendments_applied,
         "review_status": law.review.status, "reviewed_by": law.review.reviewed_by,
     }
-    in_force = not any(r.kind == "repealed_by" for r in law.relations)
     articles = [
         {
-            "article_id": article_id(law.law_id, a.number),
+            "article_id": article_id(law.law_id, a.number, a.suffix),
             "props": {
-                "law_id": law.law_id, "number": a.number, "version": 1, "in_force": in_force,
+                "law_id": law.law_id, "number": a.number, "label": a.label, "version": 1,
+                "in_force": article_in_force(law, a), "wording_of": a.amended_by,
                 "domains": article_domains(law, a),
                 "text_fr": a.text_fr, "text_ar": a.text_ar,
-                "source_url_fr": source_link(law.source_url_fr, a.page_fr),
-                "source_url_ar": source_link(law.source_url_ar, a.page_ar),
+                "source_url_fr": source_link(article_source(law, a, "fr"), a.page_fr),
+                "source_url_ar": source_link(article_source(law, a, "ar"), a.page_ar),
                 "review_status": law.review.status, "needs_review_ar": a.needs_review_ar,
                 # Neo4j properties can't hold maps: the rule engine reads it back as JSON.
                 "numeric_limits_json": json.dumps([lim.model_dump() for lim in a.numeric_limits], ensure_ascii=False)
@@ -441,10 +500,16 @@ def graph_statements(law: LawSource) -> List[Tuple[str, Dict[str, Any]]]:
         for a in law.articles
     ]
     refs = [
-        {"src": article_id(law.law_id, a.number), "dst": article_id(law.law_id, r)}
+        {"src": article_id(law.law_id, a.number, a.suffix), "dst": article_id(law.law_id, r)}
         for a in law.articles for r in a.refers_to
     ]
-    topics = [{"article_id": article_id(law.law_id, a.number), "key": t} for a in law.articles for t in a.topics]
+    topics = [{"article_id": article_id(law.law_id, a.number, a.suffix), "key": t} for a in law.articles for t in a.topics]
+    # An article repealed by an amending law points at it, so retrieval and
+    # the checklist drop it like an article of a repealed law (FR-LAW-05).
+    repeals = [
+        {"article_id": article_id(law.law_id, a.number, a.suffix), "law_id": a.repealed_by}
+        for a in law.articles if a.repealed_by
+    ]
     base = {"law_id": law.law_id}
     statements = [
         (_Q_LAW, {**base, "jurisdiction": law.jurisdiction, "domain": law.domain, "props": law_props}),
@@ -453,6 +518,7 @@ def graph_statements(law: LawSource) -> List[Tuple[str, Dict[str, Any]]]:
         (_Q_RESET_EDGES, base),
         (_Q_REFS, {**base, "refs": refs}),
         (_Q_TOPICS, {**base, "topics": topics}),
+        (_Q_ARTICLE_REPEALS, {**base, "repeals": repeals}),
         (_Q_RESET_RELATIONS, base),
     ]
     for kind in RELATION_KINDS:

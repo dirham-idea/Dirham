@@ -158,7 +158,7 @@ def plan_batches(clauses: List[Any], law, max_chars: int) -> List[Batch]:
 
 def _article_block(a) -> str:
     meta = [a.article_id, f"nature {a.nature}" if a.nature else "nature unknown",
-            f"{a.law_title or a.law_id}, article {a.number}"]
+            f"{a.law_title or a.law_id}, article {a.display_number}"]
     body = [f"FR: {a.text_fr}" if a.text_fr else "", f"AR: {a.text_ar}" if a.text_ar else ""]
     return f"[{' | '.join(m for m in meta if m)}]\n" + "\n".join(b for b in body if b)
 
@@ -264,7 +264,7 @@ def _finding(v: Dict[str, Any], n: int) -> Dict[str, Any]:
         # With a proposed wording the card offers the rewrite itself.
         "remediation_actions": [] if v.get("fix") else [{
             "action_type": "revise_clause", "priority": 1,
-            "description": f"Rewrite the clause to comply with article {v['article'].number} of {v['article'].law_title or v['article'].law_id}",
+            "description": f"Rewrite the clause to comply with article {v['article'].display_number} of {v['article'].law_title or v['article'].law_id}",
         }],
         "source": "legal_reasoning_agent",
         "legal_verdict": verdict,
