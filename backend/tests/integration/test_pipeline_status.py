@@ -191,7 +191,7 @@ async def test_extraction_marks_stage_done(db, monkeypatch):
 
         coverage = 1.0
 
-    monkeypatch.setattr(jobs_service, "extract_clauses", lambda content: _FakeResult())
+    monkeypatch.setattr(jobs_service, "extract_clauses", lambda content, classify=True: _FakeResult())
 
     contract = ContractDocument(file_name="nda.txt", file_id="f3", content="v1")
     await contract.insert()
@@ -222,7 +222,7 @@ async def test_extraction_with_zero_clauses_fails_instead_of_treating(db, monkey
 
         coverage = 1.0
 
-    monkeypatch.setattr(jobs_service, "extract_clauses", lambda content: _EmptyResult())
+    monkeypatch.setattr(jobs_service, "extract_clauses", lambda content, classify=True: _EmptyResult())
 
     contract = ContractDocument(file_name="empty.txt", file_id="f4", content="v1")
     await contract.insert()
@@ -265,7 +265,7 @@ async def test_extraction_job_runs_raw_text_extraction_when_content_missing(db, 
         return "the real contract text"
 
     monkeypatch.setattr(jobs_service, "_extract_raw_text", _fake_extract_raw_text)
-    monkeypatch.setattr(jobs_service, "extract_clauses", lambda content: _FakeResult())
+    monkeypatch.setattr(jobs_service, "extract_clauses", lambda content, classify=True: _FakeResult())
 
     contract = ContractDocument(file_name="scan.pdf", file_id="f7", content=None)
     await contract.insert()
@@ -308,7 +308,7 @@ async def test_extraction_job_never_overwrites_content_set_during_ocr(db, monkey
 
     segmented_with = []
 
-    def _fake_extract_clauses(content):
+    def _fake_extract_clauses(content, classify=True):
         segmented_with.append(content)
         return _FakeResult()
 

@@ -282,3 +282,9 @@ def test_page_footers_and_amounts_at_a_line_start_are_body_text():
         "mois renouvelables.\n2.1 Renouvellement\nIl est tacite.\n3. Prix\nLe prix est de\n4 000 DA par mois.\n4. Fin\nx"
     )
     assert [s.clause_id for s in segment_by_numbering(text)] == ["1", "2", "2.1", "3", "4"]
+
+
+def test_no_classifier_call_when_the_user_chose_a_category(monkeypatch):
+    monkeypatch.setattr(segmenter, "classify_category", lambda text: pytest.fail("category already chosen"))
+    r = segmenter.extract_clauses((FIXTURES / "contract_en.txt").read_text(), classify=False)
+    assert r.category is None and r.total_clauses == 31
