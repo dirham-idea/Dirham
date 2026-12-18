@@ -14,11 +14,12 @@ compliance run.
 import re
 from functools import lru_cache
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, Iterable, List, Optional
 
 import yaml
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from app.services.rule_engine import normalize
 from app.services.segmenter import ContractCategory
 
 REGISTRY_PATH = Path(__file__).resolve().parent.parent / "law_corpus" / "domains.yaml"
@@ -108,6 +109,24 @@ class DomainRegistry(BaseModel):
         out = [self.base.slug]
         if category:
             out += [d.slug for d in self.domains if category in d.default_for_categories and not d.is_base]
+        return out
+
+
+    def domains_for_contract(self, category: Optional[str], texts: Iterable[str]) -> List[str]:
+        """`domains_for_category`, plus every domain with no default category
+        (e.g. `data`: any contract can carry data clauses) that one of the
+        texts names through its keywords or law reference patterns. A
+        deterministic first pass; per-clause routing (FR-FIELD-02) refines it."""
+        out = self.domains_for_category(category)
+        folded = [normalize(t) for t in texts if t]
+        for d in self.domains:
+            if d.slug in out or d.default_for_categories:
+                continue
+            words = [normalize(k) for ks in d.keywords.values() for k in ks]
+            if any(w and w in t for t in folded for w in words) or any(
+                re.search(p, t, re.IGNORECASE) for p in d.law_reference_patterns for t in folded
+            ):
+                out.append(d.slug)
         return out
 
 

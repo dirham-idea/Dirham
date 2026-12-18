@@ -6,7 +6,8 @@
 # - default_for_categories: contract categories (segmenter.ContractCategory)
 #   whose clauses go to this domain by default, before per-clause routing.
 # - keywords / law_reference_patterns: deterministic routing signals
-#   (FR-FIELD-02). Patterns are regular expressions, matched case-insensitively.
+#   (FR-FIELD-02). Patterns are regular expressions, matched case-insensitively
+#   on accent-free text. Never a bare number: "04-02" is also a date.
 # - facts_schema: the typed facts model the domain extracts (FR-LAW-13).
 domains:
   - slug: civil
@@ -24,7 +25,6 @@ domains:
       - 'code\s+civil'
       - 'ordonnance\s+(n°\s*)?75-58'
       - 'القانون\s+المدني'
-      - '75-58'
 
   - slug: labor
     name: Labor law
@@ -40,7 +40,6 @@ domains:
     law_reference_patterns:
       - 'loi\s+(n°\s*)?90-11'
       - 'القانون\s+(رقم\s*)?90-11'
-      - '90-11'
 
   - slug: commercial
     name: Commercial law
@@ -57,7 +56,6 @@ domains:
       - 'code\s+de\s+commerce'
       - 'loi\s+(n°\s*)?04-02'
       - 'القانون\s+التجاري'
-      - '04-02'
 
   - slug: data
     name: Personal data protection
@@ -68,10 +66,11 @@ domains:
     # Any contract can carry data clauses: routed by keywords, not by category.
     default_for_categories: []
     keywords:
-      fr: [données à caractère personnel, données personnelles, traitement, responsable du traitement, sous-traitant, transfert, ANPDP]
-      ar: [المعطيات ذات الطابع الشخصي, معالجة, المسؤول عن المعالجة, المعالج من الباطن, نقل, السلطة الوطنية]
-      en: [personal data, processing, data controller, processor, transfer, data protection]
+      # Specific phrases only: a lone "traitement" or "transfert" is in many
+      # contracts that hold no personal data.
+      fr: [données à caractère personnel, données personnelles, responsable du traitement, traitement des données, ANPDP]
+      ar: [المعطيات ذات الطابع الشخصي, المسؤول عن المعالجة, معالجة المعطيات, السلطة الوطنية لحماية المعطيات]
+      en: [personal data, data controller, data processor, data protection]
     law_reference_patterns:
       - 'loi\s+(n°\s*)?18-07'
       - 'القانون\s+(رقم\s*)?18-07'
-      - '18-07'
