@@ -159,6 +159,8 @@ class Settings(BaseSettings):
     EMBED_DIM: int = 1024
     EMBED_TIMEOUT: int = 60
     POLICY_COLLECTION: str = "template_clauses_bge_m3"
+    # The Journal Officiel corpus (#41): ~480k index entries + full-text chunks.
+    JO_COLLECTION: str = "jo_corpus_bge_m3"
 
     # --- NVIDIA Brev (vLLM, OpenAI-compatible) ------------------------------
     # The org's own GPU instance, reached through `brev port-forward`

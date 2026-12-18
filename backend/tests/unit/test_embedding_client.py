@@ -162,6 +162,32 @@ async def test_embed_sparse_rejects_wrong_row_count(monkeypatch):
         await ec.embed_sparse(["x"])
 
 
+async def test_embed_sparse_tokenizes_concurrently_capped_and_in_order(monkeypatch):
+    """/tokenize runs one call per text: they overlap (bulk ingest speed) but
+    never more than TOKENIZE_CONCURRENCY at once, and each text keeps its own
+    token ids even when replies come back out of order."""
+    import asyncio
+
+    monkeypatch.setattr(ec, "TOKENIZE_CONCURRENCY", 3)
+    texts = [f"t{i}" for i in range(8)]
+    in_flight = {"now": 0, "max": 0}
+
+    async def fake_post(url, payload, headers=None):
+        if url.endswith("/pooling"):
+            return {"data": [{"data": [1.0]} for _ in texts]}
+        in_flight["now"] += 1
+        in_flight["max"] = max(in_flight["max"], in_flight["now"])
+        i = int(payload["prompt"][1:])
+        await asyncio.sleep(0.001 * (8 - i))  # later texts answer first
+        in_flight["now"] -= 1
+        return {"tokens": [100 + i]}
+
+    monkeypatch.setattr(ec, "_post", fake_post)
+    vectors = await ec.embed_sparse(texts)
+    assert [v.indices for v in vectors] == [[100 + i] for i in range(8)]
+    assert in_flight["max"] == 3
+
+
 # --- rerank --------------------------------------------------------------------------
 
 async def test_rerank_sorts_best_first(monkeypatch):

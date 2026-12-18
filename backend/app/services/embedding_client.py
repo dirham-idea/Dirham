@@ -8,6 +8,7 @@ rerank on /v1/rerank. Locally, Ollama serves the same bge-m3 for dense only.
 Every failure raises a typed LLM error (FR-AI-04): an unreachable embedder
 must never look like "no matching clauses" (NFR-01).
 """
+import asyncio
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Sequence
 
@@ -21,6 +22,9 @@ from app.services.llm import classify_llm_error
 # XLM-RoBERTa specials in bge-m3's vocabulary: <s>, <pad>, </s>, <unk>.
 # FlagEmbedding drops them from the lexical weights, and so do we.
 SPECIAL_TOKEN_IDS = frozenset({0, 1, 2, 3})
+
+# Concurrent /tokenize calls per sparse batch (see embed_sparse).
+TOKENIZE_CONCURRENCY = 16
 
 
 @dataclass(frozen=True)
@@ -165,17 +169,23 @@ async def embed_sparse(texts: List[str]) -> Optional[List[SparseVector]]:
     except (KeyError, TypeError):
         raise LLMInvalidOutput("Sparse embedding response has an unexpected shape")
 
-    vectors: List[SparseVector] = []
-    for text, token_scores in zip(texts, scores):
-        tok = await _post(
-            f"{settings.EMBED_SPARSE_URL}/tokenize", {"model": settings.EMBED_MODEL, "prompt": text}, _brev_headers()
-        )
+    # /tokenize takes one prompt per call. Sequentially, a batch costs one
+    # round trip per text (~2.5 texts/s through the tunnel on the JO corpus),
+    # so the calls run concurrently, capped, in input order.
+    limit = asyncio.Semaphore(TOKENIZE_CONCURRENCY)
+
+    async def token_ids_of(text: str) -> List[int]:
+        async with limit:
+            tok = await _post(
+                f"{settings.EMBED_SPARSE_URL}/tokenize", {"model": settings.EMBED_MODEL, "prompt": text}, _brev_headers()
+            )
         try:
-            token_ids = tok["tokens"]
+            return tok["tokens"]
         except (KeyError, TypeError):
             raise LLMInvalidOutput("Tokenize response has an unexpected shape")
-        vectors.append(lexical_weights(token_ids, token_scores))
-    return vectors
+
+    all_token_ids = await asyncio.gather(*(token_ids_of(t) for t in texts))
+    return [lexical_weights(ids, token_scores) for ids, token_scores in zip(all_token_ids, scores)]
 
 
 async def rerank(query: str, documents: List[str], top_n: Optional[int] = None) -> List[RerankResult]:
