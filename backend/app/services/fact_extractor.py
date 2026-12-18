@@ -49,6 +49,11 @@ def schemas_for(category: Optional[str], clause_texts: List[str]) -> List[str]:
             names.append(name)
     if "CommonFacts" in names:
         names.remove("CommonFacts")
+    # FR-FIELD-07: the facts a cross-domain rule needs, when its triggers
+    # fire, even if no clause was routed to the rule's domains.
+    from app.services.cross_domain_rules import triggered_schemas
+
+    names += [n for n in triggered_schemas(category, clause_texts) if n not in names and n != "CommonFacts"]
     return ["CommonFacts"] + names
 
 

@@ -34,6 +34,7 @@ from app.services.domain_analysis import (
     run_domain,
     run_domains,
 )
+from app.services.cross_domain_rules import risks as cross_domain_risks
 from app.services.law_aggregator import aggregate, allowed_from_reports, summarize as summarize_law_report
 from app.services.law_coordinator import route_clauses
 from app.services.law_domains import registry as law_domain_registry
@@ -420,7 +421,7 @@ async def _law_report(findings: list, law_domains: dict, law, law_check: Optiona
         law_coverage=(law_check or {}).get("coverage"), law_coverage_reason=(law_check or {}).get("coverage_reason"),
     )
     report["stale"] = False
-    if not report["findings"] and not report["conflicts"]:
+    if not report["findings"] and not report["conflicts"] and not report["cross_domain_risks"]:
         report["summary"], report["summary_error"] = None, None
         return report
     try:
@@ -550,9 +551,20 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
         for finding in findings:
             finding["fingerprint"] = fingerprint(finding, snapshot)
         compliance_score = result.metrics.overall_score
+        facts = await facts_task
+        # FR-FIELD-07: risks from facts combined across domains, raised by
+        # data rules with library-verified citations. A legal risk: the
+        # contract is never eligible for approval with one.
+        cross = cross_domain_risks(facts)
+        for finding in cross:
+            finding["fingerprint"] = fingerprint(finding, snapshot)
+        if cross:
+            findings += cross
+            result.recommendation = "REVIEW_REQUIRED"
+            result.executive_summary += f" {len(cross)} risk(s) appear when the fields of law are read together."
+            result.required_actions = (result.required_actions + [f["title"] for f in cross])[:10]
         # FR-FIELD-06: the law review across domains, from the verified findings.
         law_report = await _law_report(findings, law_domains, law, result.law_check) if law_domains else None
-        facts = await facts_task
 
         # FR-PIPE-09/D-9: compliance completing never moves the contract
         # past under_review on its own — approved/rejected/signed come only

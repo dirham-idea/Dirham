@@ -66,6 +66,7 @@ class AnalysisSource(str, Enum):
     RULE_ENGINE = "rule_engine"  # deterministic numeric law limits (FR-LAW-07)
     LEGAL_REASONING_AGENT = "legal_reasoning_agent"  # per-clause verdicts over retrieved law (FR-LAW-14)
     LAW_CHECKLIST = "law_checklist"  # mandatory elements the law requires (FR-LAW-15)
+    CROSS_DOMAIN_RULE = "cross_domain_rule"  # facts combined across law domains (FR-FIELD-07)
     EXTERNAL_REVIEW_AGENT = "external_review_agent"
     ORCHESTRATOR = "orchestrator"
 
@@ -140,6 +141,8 @@ class ComplianceFinding(BaseModel):
     # FR-FIELD-04: the law domain whose run produced it (law findings only).
     law_domain: Optional[str] = None
     law_domains: List[str] = Field(default_factory=list)  # every domain that raised it
+    # FR-FIELD-07: the rule, the indicators that fired and the domain of each cited article.
+    cross_domain: Optional[Dict[str, Any]] = None
 
 class ComplianceMetrics(BaseModel):
     """Detailed metrics about the compliance check"""

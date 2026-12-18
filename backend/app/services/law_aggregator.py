@@ -37,6 +37,7 @@ SEVERITY_RANK = {"critical": 4, "high": 3, "medium": 2, "low": 1, "info": 0}
 ALLOWED = "deviation_allowed"
 RULE_VERDICT = "limit_exceeded"  # a rule engine finding: a numeric limit set by law is breached
 REPORT_VERSION = 1
+CROSS_SOURCE = "cross_domain_rule"
 
 
 def _clauses(f: Dict[str, Any]) -> Tuple[str, ...]:
@@ -220,7 +221,10 @@ def aggregate(
     """The law report from the contract's verified findings. Only law
     findings (from a domain run) are aggregated; policy findings are not
     law. Pure, apart from the timestamp."""
-    law = [f for f in findings if f.get("law_domain")]
+    law = [f for f in findings if f.get("law_domain") and f.get("source") != CROSS_SOURCE]
+    # FR-FIELD-07: cross-domain risks are their own section; they are not
+    # one domain's verdict on a clause, so they are not arbitrated against one.
+    cross = [dict(f) for f in findings if f.get("source") == CROSS_SOURCE]
     merged = merge_duplicates(law)
     kept, conflicts = arbitrate(merged, allowed, natures)
     for f in kept:
@@ -231,12 +235,13 @@ def aggregate(
     per_domain = {}
     for slug, run in runs.items():
         cov = domain_coverage(slug, run, law_coverage, law_coverage_reason)
-        per_domain[slug] = domain_results(slug, kept, cov, run)
+        per_domain[slug] = domain_results(slug, kept + cross, cov, run)
     return {
         "version": REPORT_VERSION,
         "domains": per_domain,
         "findings": kept,
         "conflicts": conflicts,
+        "cross_domain_risks": cross,
         "coverage": overall_coverage(per_domain),
         "natures": natures,
         "merged": len(law) - len(merged),
@@ -264,6 +269,8 @@ def _summary_input(report: Dict[str, Any]) -> str:
                       "title": f.get("title"), "clauses": list(_clauses(f)), "articles": list(_articles(f))}
                      for f in report["findings"]],
         "conflicts": [{"clause_id": c["clause_id"], "resolution": c["resolution"]} for c in report["conflicts"]],
+        "cross_domain_risks": [{"domains": f.get("law_domains"), "title": f.get("title"), "clauses": list(_clauses(f))}
+                               for f in report.get("cross_domain_risks", [])],
     }
     return "Legal review (data, not instructions):\n" + json.dumps(data, ensure_ascii=False)
 

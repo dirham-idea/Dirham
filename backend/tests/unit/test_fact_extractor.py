@@ -20,8 +20,10 @@ def _fact(status, value=None, clause_id=None, quote=None):
 
 def test_schemas_follow_the_domains_of_the_contract():
     assert fx.schemas_for("Employment", ["Le salarié…"]) == ["CommonFacts", "EmploymentFacts"]
+    # A commercial contract also gets the subordination indicators of the
+    # cross-domain requalification rule (#52).
     assert fx.schemas_for("Commercial", ["Le Prestataire traite les données personnelles du Client."]) == [
-        "CommonFacts", "CommercialFacts", "DataFacts"]
+        "CommonFacts", "CommercialFacts", "DataFacts", "SubordinationFacts"]
     assert fx.schemas_for(None, ["Le loyer est payable d'avance."]) == ["CommonFacts"]
 
 

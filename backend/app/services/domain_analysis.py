@@ -317,7 +317,9 @@ def rescore_with_domain(contract: Any, run: DomainRun, reg: DomainRegistry, snap
     elif run.status == "failed":
         failed_new.append(f"{name}: {run.error or 'failed'}")
 
-    risks = [r for r in (contract.risks or []) if r.get("law_domain") != run.slug] + new
+    # Cross-domain risks (#52) come from facts, not from this domain's run.
+    risks = [r for r in (contract.risks or [])
+             if r.get("law_domain") != run.slug or r.get("source") == "cross_domain_rule"] + new
     failed = [f for f in (contract.failed_checks or [])
               if not (isinstance(f, str) and (f.startswith(f"{name}: ") or f.startswith(f"{name} — ")))] + failed_new
 
