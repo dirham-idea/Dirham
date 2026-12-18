@@ -13,6 +13,7 @@ from app.minio import DocumentBucket
 from app.logger import logger
 from app.models.contract_analysis import ContractAnalysis
 from app.models.review_round import ReviewRound
+from app.services.owner_feedback import apply_requirement_check
 from app.services.round_reconciliation import fingerprint
 from app.services.versioning import attach_clauses_snapshot, clauses_snapshot, record_review_round
 from app.models.documentUploaded import ContractStatus, StageStatus
@@ -201,6 +202,10 @@ async def _fail_orphaned_job(job: ProcessingJob, contract_id: str) -> None:
 
     contract = await ContractRepository.get_contract_by_id(PydanticObjectId(contract_id))
     if not contract:
+        return
+    # Only the two treatment stages live on the contract; a dead
+    # requirement-check job (FR-REV-06) must not mark compliance failed.
+    if job.job_type not in (JobType.EXTRACT_CLAUSES, JobType.COMPLIANCE_CHECK):
         return
     field = "extraction" if job.job_type == JobType.EXTRACT_CLAUSES else "compliance"
     await _set_stage(contract, field, StageStatus.FAILED, error=_ORPHANED_JOB_ERROR)
@@ -434,7 +439,11 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
                 f["fingerprint"]: f["addressed_in_version"]
                 for f in previous_risks if f.get("fingerprint") and f.get("addressed_in_version")
             }
-            await record_review_round(analysis, addressed)
+            round_ = await record_review_round(analysis, addressed)
+            # FR-REV-06: the owner's requirements, checked on this version.
+            # Its own failures end as `not_checked` on the round.
+            if round_ is not None:
+                await apply_requirement_check(round_, contract.clauses, facts)
         except Exception as round_error:  # noqa: BLE001
             logger.exception("Review round reconciliation failed for %s", contract_id)
             await ReviewRound(
@@ -485,6 +494,28 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
         await _set_stage(contract, "compliance", StageStatus.FAILED, error=str(e), policy_ids=job.policy_ids)
         await _mark(job, status=JobStatus.FAILED, error=f"Compliance check failed: {e}")
         await _notify_creator(contract, f'Compliance check failed for "{contract.file_name}"')
+
+
+async def run_requirement_check_job(job_id: str, contract_id: str) -> None:
+    """FR-REV-06: re-runs the requirement check of the contract's latest
+    round (its Retry), on the clauses and facts the contract has now."""
+    job = await ProcessingJob.get(PydanticObjectId(job_id))
+    if not job:
+        return
+    await _mark(job, status=JobStatus.RUNNING, progress=20, stage_message="Checking requirements")
+    contract = await ContractRepository.get_contract_by_id(PydanticObjectId(contract_id))
+    round_ = await ReviewRound.find(
+        ReviewRound.contract_id == contract_id, ReviewRound.status == "done"
+    ).sort("-computed_at").first_or_none()
+    if not contract or round_ is None:
+        await _mark(job, status=JobStatus.FAILED, error="No review round to check")
+        return
+    round_ = await apply_requirement_check(round_, contract.clauses, contract.facts)
+    if round_.requirement_check.get("status") == "failed":
+        await _mark(job, status=JobStatus.FAILED, error=round_.requirement_check.get("error"))
+        return
+    await _mark(job, status=JobStatus.COMPLETED, progress=100, stage_message="Done",
+                result={"requirement_results": round_.requirement_results})
 
 
 async def run_discover_policies_job(job_id: str, contract_id: Optional[str] = None) -> None:
