@@ -682,6 +682,11 @@ def check_compliance(
         law_check={
             "jurisdiction": getattr(law, "jurisdiction", None),
             "articles": len(getattr(law, "articles", []) or []),
+            # The graph slice the check used, for the contract's Law tab (FR-LAW-08).
+            "used": [
+                {"article_id": a.article_id, "role": a.role, "clause_ids": list(a.clause_ids), "replaced": a.replaced}
+                for a in (getattr(law, "articles", []) or [])
+            ],
             "skipped": law_skipped,
             "failed": law_failed,
             "citations": citations.as_dict(),
