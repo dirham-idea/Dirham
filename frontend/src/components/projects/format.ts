@@ -1,4 +1,4 @@
-// French money and date formatting for the chantier screens.
+// French money and date formatting for the dossier (project) screens.
 
 export function formatMDA(value: number, digits = 1): string {
   if (Math.abs(value) >= 1_000_000_000) {

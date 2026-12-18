@@ -1,10 +1,11 @@
 """
-DEMO DATA — the Batimed chantier for the L2 portfolio screen (ideaHack, 19 Dec 2026).
+DEMO DATA — the Batimed chantiers for the L2 portfolio screen (ideaHack, 19 Dec 2026).
 
 Everything this script writes is scripted demo data, not the output of a
 real analysis: one public contract (OPGI-2026-14, 300 logements), 32
 subcontracts, 54 CDDs and 6 supplier orders, with precomputed findings and
-the project's obligations. Every document it writes carries
+the project's obligations, plus two smaller chantiers from
+demo_projects.py. Every document it writes carries
 `demo_seed: True`, and `--remove` deletes exactly those, so it rolls back
 cleanly. See the "Demo data" exception in AGENTS.md.
 
@@ -257,12 +258,22 @@ async def seed(email: str) -> None:
     await org.insert()
     await Membership(user_id=str(user.id), org_id=str(org.id), role=Role.ADMIN).insert()
 
-    project = Project(org_id=str(org.id), created_by=str(user.id), demo_seed=True, **data["project"])
+    from scripts.demo_projects import build_more_projects
+
+    # Batimed's hero chantier first: the Chantiers list shows them in this order.
+    for item in [data, *build_more_projects(now)]:
+        project = await _insert_project(item, org, user)
+        print(f"Seeded {ORG_NAME}: project {project.reference} ({project.id}), {len(item['contracts'])} contracts, "
+              f"for {email}. Open /projects/{project.id}")
+
+
+async def _insert_project(item: dict, org: Organization, user: User) -> Project:
+    project = Project(org_id=str(org.id), created_by=str(user.id), demo_seed=True, **item["project"])
     await project.insert()
 
     done = StageState(status=StageStatus.DONE)
     ids_by_name: dict[str, str] = {}
-    for c in data["contracts"]:
+    for c in item["contracts"]:
         doc = ContractDocument(
             **c, org_id=str(org.id), created_by=str(user.id), project_id=str(project.id),
             extraction=done, compliance=done, demo_seed=True,
@@ -278,9 +289,7 @@ async def seed(email: str) -> None:
             person = o.label.removeprefix("Fin de CDD — ")
             o.contract_id = next((i for n, i in ids_by_name.items() if n.startswith(f"CDD — {person}")), public_id)
     await project.save()
-
-    print(f"Seeded {ORG_NAME}: project {REFERENCE} ({project.id}), {len(data['contracts'])} contracts, "
-          f"for {email}. Open /projects/{project.id}")
+    return project
 
 
 async def main() -> None:

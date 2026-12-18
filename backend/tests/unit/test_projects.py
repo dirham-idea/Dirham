@@ -91,3 +91,39 @@ def test_demo_seed_figures_add_up():
     unpaid = unpaid_insight(obs, data["project"]["late_interest_rate"], NOW)
     assert unpaid["total"] == 41_000_000 and unpaid["oldest_days"] == 74
     assert all(o.origin.value == "seeded" for o in obs)
+
+
+def test_more_demo_projects_tell_their_own_story():
+    from app.models.documentUploaded import ContractDocument
+    from app.models.project import Project
+    from app.services.projects import build_dashboard
+    from scripts.demo_projects import build_more_projects
+    from scripts.seed_demo import build_demo
+
+    hero, lycee, reseau = build_demo(NOW), *build_more_projects(NOW)
+    refs = [d["project"]["reference"] for d in (hero, lycee, reseau)]
+    assert refs == ["OPGI-2026-14", "DEP-TIP-2025-07", "DRE-MED-2026-03"]
+
+    def dash(d):
+        fields = {**d["project"], "obligations": [Obligation(**o) for o in d["project"]["obligations"]]}
+        project = Project.model_construct(id="p", org_id="o", **fields)
+        contracts = [ContractDocument.model_construct(id=str(i), **c) for i, c in enumerate(d["contracts"])]
+        return build_dashboard(project, contracts, NOW)
+
+    ly = dash(lycee)
+    assert ly["avenants"]["needs_review"] and round(ly["avenants"]["share"], 2) == 0.23
+    assert ly["unpaid"]["total"] == 18_600_000 and ly["unpaid"]["oldest_days"] == 21
+    assert (ly["cdds"]["total"], ly["cdds"]["flagged"]) == (14, 2)
+    assert ly["guarantees"]["total"] == 24_000_000
+    assert round(ly["at_stake"]["total"] / 1e6, 1) == 46.4
+
+    re = dash(reseau)
+    assert re["unpaid"]["total"] == 0 and re["cdds"]["flagged"] == 0
+    assert not re["avenants"]["needs_review"] and round(re["avenants"]["share"], 2) == 0.04
+    assert [c["name"] for c in re["contracts"] if c["open_findings"]] == ["Sous-traitance pose de conduites — réseau Médéa"]
+    assert any(d["kind"] == "price_revision" for d in re["deadlines"])
+    assert re["at_stake"]["total"] == 13_000_000
+
+    # Each chantier has its own people, so CDD-end obligations link to the right contract.
+    names = [{c["counterparty"] for c in d["contracts"] if c["project_role"] == "cdd"} for d in (hero, lycee, reseau)]
+    assert not (names[1] & names[2])

@@ -49,7 +49,7 @@ function useLiveInterest(dashboard: ProjectDashboard | undefined): number {
 function RouteComponent() {
   const { id } = Route.useParams();
   const { data, isLoading, error, refetch } = useProjectDashboard(id);
-  useHeader(data ? `Chantier ${data.project.reference}` : "Chantier");
+  useHeader(data ? `Dossier ${data.project.reference}` : "Dossier");
   const liveInterest = useLiveInterest(data);
 
   if (isLoading) {
@@ -62,7 +62,7 @@ function RouteComponent() {
   if (error || !data) {
     return (
       <div className="p-6 border rounded-xl shadow-island bg-card text-center space-y-3">
-        <p className="text-sm text-muted-foreground">Impossible de charger ce chantier.</p>
+        <p className="text-sm text-muted-foreground">Impossible de charger ce dossier.</p>
         <Button variant="outline" className="rounded-full" onClick={() => refetch()}>
           Réessayer
         </Button>
@@ -186,7 +186,7 @@ function Dashboard({ dashboard, liveInterest }: { dashboard: ProjectDashboard; l
           ? `Révision des prix possible ${inDays(revision.days_left)}${
               revision.meta.index_change_pct ? ` : l'acier a pris ${revision.meta.index_change_pct} % depuis la signature.` : "."
             }`
-          : "Prochaines échéances du chantier"
+          : "Prochaines échéances du dossier"
       }
       footnote={revision?.law_ref ?? undefined}
       action={
