@@ -106,6 +106,10 @@ class ContractVersionConflict(HTTPBaseException):
     code = status.HTTP_409_CONFLICT
     message = "This contract was changed by someone else since you loaded it"
 
+class UndecidedCriticalFindings(HTTPBaseException):
+    code = status.HTTP_409_CONFLICT
+    message = "Critical findings of this version have no owner decision yet"
+
 class ContractSigned(HTTPBaseException):
     code = status.HTTP_409_CONFLICT
     message = "This contract is signed. Changes after signature are amendments, not a new version."
