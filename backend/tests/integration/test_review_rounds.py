@@ -105,6 +105,10 @@ async def test_clause_fix_then_recheck_resolves_fixed_and_carries_untouched(api,
     assert round_.unrequested_changes == []  # the only change fixed a finding
     assert [c["kind"] for c in round_.clause_changes if c["kind"] != "unchanged"] == ["modified"]
 
+    body = (await api.get(f"/contract/{contract.id}/versions/{round_.to_version}")).json()
+    assert body["round"]["counts"] == {"resolved": 1, "carried": 1}
+    assert (await api.get(f"/contract/{contract.id}/versions/{round_.from_version}")).json()["round"] is None
+
     stored = await ContractDocument.get(contract.id)
     assert stored.risks[0]["fingerprint"] == statuses["carried"]["fingerprint"]
 
