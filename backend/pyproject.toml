@@ -41,6 +41,7 @@ dependencies = [
     "pycrdt>=0.14.6",
     "pycrdt-websocket>=0.16.5",
     "neo4j>=6.4.1",
+    "pyyaml>=6.0.3",
 ]
 
 [project.optional-dependencies]

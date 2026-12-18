@@ -1,0 +1,1589 @@
+law_id: DZ-LOI-18-07
+jurisdiction: DZ
+kind: loi
+number: 18-07
+title_fr: Relative à la protection des personnes physiques dans le traitement des données à caractère personnel.
+title_ar: يتعلق بحماية الأشخاص الطبيعيين في مجال معالجة المعطيات ذات الطابع الشخصي.
+signature_date: '2018-06-10'
+jo_ref: JO n°34 du 2018-06-10
+source_url_fr: https://www.joradp.dz/FTP/jo-francais/2018/F2018034.pdf
+source_url_ar: https://www.joradp.dz/FTP/jo-arabe/2018/A2018034.pdf
+corpus_text_id: 098850
+consolidated: false
+relations:
+- kind: amended_by
+  law_id: DZ-LOI-25-11
+  title: Loi n° 25-11 du 24 Juillet 2025
+  date: '2025-07-24'
+- kind: implemented_by
+  law_id: DZ-DP-22-187
+  title: Décret présidentiel n° 22-187 du 18 Mai 2022
+  date: '2022-05-18'
+- kind: implemented_by
+  law_id: DZ-DP-23-73
+  title: Décret présidentiel n° 23-73 du 14 Février 2023
+  date: '2023-02-14'
+- kind: implemented_by
+  law_id: DZ-DP-24-118
+  title: Décret présidentiel n° 24-118 du 01 Avril 2024
+  date: '2024-04-01'
+review:
+  status: draft
+  reviewed_by: null
+  notes: 'Split by machine from the JORADP extraction; check every article against the JO PDF before marking reviewed. Problems: ar: 35 articles with extraction defects (needs_review_ar)'
+articles:
+- number: 1
+  text_fr: La présente loi a pour objet de fixer les règles de protection des personnes physiques dans le traitement des données à caractère personnel.
+  page_fr: 11
+  text_ar: |-
+    يهدف هذا القانون إلى تحديد قواعد
+    حماية الأشخاص الطبيعيين في مجال معالجة المعطيات
+    ذات الطابع الشخصي.
+  page_ar: 12
+  refers_to: []
+- number: 2
+  text_fr: Le traitement des données à caractère personnel, quelle que soit son origine ou sa forme, doit se faire dans le cadre du respect de la dignité humaine, de la vie privée, des libertés publiques et ne doit pas porter atteinte aux droits des personnes, à leur honneur et à leur réputation.
+  page_fr: 11
+  text_ar: |-
+    يجب أن تتم معالجة المعطيات ذات الطابع
+    الشخصي، مهما كان مصدرها أو شكلها، في إطار احترام
+    لا الكرامة الإنسانية والحياة الخاصة والحريات العامة وأ ّ
+    تمس بحقوق الأشخاص وشرفهم وسمعتهم.
+  page_ar: 12
+  refers_to: []
+  needs_review_ar:
+  - broken word (spaced shadda)
+  - line starts mid-word
+- number: 3
+  text_fr: |-
+    Aux fins de la présente loi, on entend par : « Données à caractère personnel » : toute information, quel qu'en soit son support, concernant une personne identifiée ou identifiable, ci-dessous dénommée « personne concernée », d’une manière directe ou indirecte, notamment par référence à un numéro d’identification ou à un ou plusieurs éléments spécifiques de son identité physique, physiologique, génétique, biométrique, psychique, économique, culturelle ou sociale ; « Personne concernée » : toute personne physique dont les données à caractère personnel font l’objet d’un traitement ; « Traitement des données à caractère personnel », ci-dessous dénommé « traitement » : toute opération ou tout ensemble d’opérations effectués à l’aide de moyens ou de procédés automatisés ou non et appliquées à des données à caractère personnel, telles que la collecte, l’enregistrement, l’organisation, la conservation, l’adaptation ou la modification, l’extraction, la consultation, l’utilisation, la communication par transmission, la diffusion ou toute autre forme de mise à disposition, le rapprochement ou l’interconnexion, ainsi que le verrouillage, le cryptage, l’effacement ou la destruction ;
+    « Consentement de la personne concernée » : toute manifestation de volonté, en connaissance de cause, par laquelle la personne concernée ou son représentant légal, accepte que ses données personnelles fassent l’objet d’un traitement manuel ou électronique ; « Traitement automatisé » : opérations effectuées en totalité ou en partie à l’aide de procédés automatisés tels que l’enregistrement des données, l’application à ces données d’opérations logiques et/ou arithmétiques, leur modification, effacement, extraction ou diffusion ; « Données sensibles » : données à caractère personnel qui révèlent l’origine raciale ou ethnique, les opinions politiques, les convictions religieuses ou philosophiques ou l’appartenance syndicale de la personne concernée ou qui sont relatives à sa santé y compris ses données génétiques ; « Contenu illicite » : tout contenu contraire aux lois en vigueur, notamment, le contenu à caractère subversif ou pouvant porter atteinte à l’ordre public et le contenu à caractère pornographique ou contraire aux bonnes mœurs ;
+    11
+    « Données génétiques » : toutes données concernant les caractères héréditaires d’un individu ou d’un groupe d’individus apparentés ; « Données dans le domaine de la santé » : toute information concernant l’état physique et/ou mental de la personne concernée, y compris ses données génétiques ; « Fichier » tout ensemble de données structuré et regroupé susceptible d’être consulté selon des critères déterminés ; « Communication électronique » : toute émission, transmission ou réception de signes, de signaux, d’écrits, d’images ou de sons, de données, ou de renseignements de toute nature par fil, voie optique ou électromagnétique ; « Responsable du traitement » : personne physique ou morale, publique ou privée ou toute autre entité qui, seule ou conjointement avec d’autres, détermine les finalités et les moyens du traitement de données ; « Sous-traitant » : toute personne physique ou morale, publique ou privée ou toute autre entité qui traite des données à caractère personnel pour le compte du responsable du traitement ; « Tiers » : toute personne physique ou morale, publique ou privée ou toute autre entité autre que la personne concernée, le responsable du traitement, le sous-traitant et les personnes qui, placés sous l’autorité directe du responsable du traitement ou du sous-traitant, sont habilités à traiter les données ; « Destinataire » : personne physique ou morale, autorité publique, service ou toute autre entité qui reçoit communication des données à caractère personnel ; « Cession ou communication » : toute divulgation ou communication d’une donnée portée à la connaissance d’une personne autre que la personne concernée ;
+    « Interconnexion des données » : tout mécanisme de connexion consistant en la mise en relation de données traitées pour une finalité déterminée avec d’autres données traitées pour des finalités identiques ou non par le même responsable du traitement ou par un ou plusieurs autres responsables de traitement ; « L’Autorité nationale » : autorité nationale de protection des données à caractère personnel prévue dans la présente loi ; « Fournisseur de services » : 1 - toute entité publique ou privée qui offre aux utilisateurs de ses services, la possibilité de communiquer au moyen d’un système informatique et/ou d’un système de télécommunication ; 2- toute autre entité traitant ou stockant des données informatiques pour ce service de communication ou les utilisateurs. « Prospection directe » : toute sollicitation effectuée au moyen de l’envoi de message, quel qu’en soit le support ou la nature, destinée à promouvoir, directement ou indirectement, des biens, des services ou l’image d’une personne vendant des biens ou fournissant des services. « Fermeture des données » : les rendre inaccessibles.
+  page_fr: 11
+  text_ar: |-
+    لأغراض هذا القانون، يقصد بما يأتي :
+    “المعطيات ذات الطابع الشخصي” : كل معلومة
+    بغض النظر عن دعامتها متعلقة بشخص معرف أو قابل
+    للتعرف عليه والمشار إليه أدناه، “الشخص المعني” بصفة
+    مباشرة أو غير مباشرة، لاسيما بالرجوع إلى رقم
+    التعريف أو عنصر أو عدة عناصر خاصة بهويته البدنية أو
+    الفيزيولوجية أو الجينية أو البيومترية أو النفسية أو
+    الاقتصادية أو الثقافية أو الاجتماعية،
+    “الشخص المعني” : كل شخص طبيعي تكون
+    المعطيات ذات الطابع الشخصي المتعلقة به موضوع معالجة،
+    “معالجة المعطيات ذات الطابع الشخصي”
+    المشار إليها أدناه “معالجة” : كل عملية أو مجموعة
+    عمليات منجزة بطرق أو بوسائل آلية أو بدونها على
+    معطيات ذات طابع شخصي، مثل الجمع أو التسجيل أو
+    التنظيم أو الحفظ أو الملاءمة أو التغيير أو الاستخراج أو
+    الاطلاع أو الاستعمال أو الإيصال عن طريق الإرسال أو
+    النشر أو أي شكل آخر من أشكال الإتاحة أو التقريب أو
+    الربط البيني وكذا الإغلاق أو التشفير أو المسح أو الإتلاف،
+    “موافقة الشخص المعني” : كل تعبير عن الإرادة
+    المميزة يقبل بموجبه الشخص المعني أو ممثله الشرعي
+    معالجة المعطيات الشخصية المتعلقة به بطريقة يدوية أو
+    إلكترونية.
+    25 رمضان عام 1439 ه 10 يونيو سنة 2018 م
+    “المعالجة الآلية” : العمليات المنجزة كليا أو جزئيا
+    بواسطة طرق آلية مثل تسجيل المعطيات وتطبيق
+    عمليات منطقية و/أو حسابية على هذه المعطيات أو
+    تغييرها أو مسحها أو استخراجها أو نشرها،
+    “معطيات حساسة” : معطيات ذات طابع شخصي
+    تبين الأصل العرقي أو الإثني أو الآراء السياسية أو
+    القناعات الدينية أو الفلسفية أو الانتماء النقابي للشخص
+    المعني أو تكون متعلقة بصحته بما فيها معطياته الجينية،
+    “مضمون غير شرعي” : كل مضمون مخالف
+    للقوانين السارية لاسيما مضمون ذو طابع تخريبي أو من
+    شأنه المساس بالنظام العام والمضمون ذو الطابع الإباحي
+    أو المنافي للآداب العامة،
+    “معطيات جينية” : كل معطيات متعلقة بالصفات
+    الوراثية لشخص أو عدة أشخاص ذوي قرابة،
+    “معطيات في مجال الصحة” : كل معلومة تتعلق
+    بالحالة البدنية و/أو العقلية للشخص المعني، بما في ذلك
+    معطياته الجينية،
+    “ملف” : كل مجموعة معطيات مهيكلة ومجمعة
+    يمكن الولوج إليها وفق معايير محددة،
+    “الاتصال الإلكتروني” : كل إرسال أو تراسل أو
+    استقبال علامات أو إشارات أو كتابات أو صور أو أصوات
+    أو بيانات أو معلومات، مهما كانت طبيعتها، عبر الأسلاك
+    أو الألياف البصرية أو بطريقة كهرومغناطيسية،
+    “المسؤول عن المعالجة” : شخص طبيعي أو معنوي
+    عمومي أو خاص أو أي كيان آخر يقوم بمفرده أو بالاشتراك
+    مع الغير بتحديد الغايات من معالجة المعطيات ووسائلها،
+    “معالج من الباطن” : كل شخص طبيعي أو معنوي،
+    عمومي أو خاص أو أي كيان آخر يعالج معطيات ذات طابع
+    شخصي لحساب المسؤول عن المعالجة،
+    “الغير” : كل شخص طبيعي أو معنوي، عمومي أو
+    خاص أو أي كيان آخر غير الشخص المعني والمسؤول عن
+    المعالجة والمعالج من الباطن والأشخاص المؤهلون
+    لمعالجة المعطيات الخاضعون للسلطة المباشرة للمسؤول
+    عن المعالجة أو المعالج من الباطن،
+    “المرسل إليه” : الشخص الطبيعي أو المعنوي أو
+    السلطة العمومية أو المصلحة أو أي كيان آخر يتلقى
+    معطيات ذات طابع شخصي،
+    “تنازل أو إيصال” : كل كشف أو إعلام بمعطيات
+    لشخص غير الشخص المعني،
+    “الربط البيني للمعطيات” : أي شكل من أشكال
+    المعالجة التي تتمثل في إقامة ترابط بين معطيات معالجة
+    لغاية محددة مع معطيات أخرى يمسكها مسؤول أو مسؤولون آخرون عن المعالجة أو يمسكها نفس المسؤول لنفس الغرض أو لأغراض أخرى،
+    “السلطة الوطنية” : السلطة الوطنية لحماية
+    المعطيات ذات الطابع الشخصي المنصوص عليها في هذا
+    القانون.
+    “مقدم الخدمات” :
+    1 – أي كيان عام أو خاص يقدم لمستعملي خدماته،
+    القدرة على الاتصال بواسطة منظومة معلوماتية و/ أو نظام
+    للاتصالات،
+    2 – أي كيان آخر يقوم بمعالجة أو تخزين معطيات
+    معلوماتية لفائدة خدمة الاتصال المذكورة أو للمستعملين،
+    “الاستكشاف المباشر” : إرسال أي رسالة، مهما
+    كانت دعامتها وطبيعتها، موجهة للترويج المباشر أو غير
+    المباشر لسلع أو خدمات أو لسمعة شخص يبيع سلعا أو
+    يقدم خدمات.
+    “غلق المعطيات” : جعل الدخول إليها غير ممكن.
+  page_ar: 12
+  refers_to: []
+- number: 4
+  text_fr: 'La présente loi s’applique au traitement automatisé en tout ou en partie des données à caractère personnel, ainsi qu’au traitement non automatisé de données à caractère personnel contenues ou appelées à figurer dans des fichiers manuels. La présente loi s’applique au traitement des données à caractère personnel effectué par des organismes publics ou des personnes privées : 1- lorsqu''il est effectué par une personne physique ou morale dont le responsable est établi sur le territoire algérien ou sur le territoire d’un Etat dont la législation est reconnue équivalente à la législation nationale en matière de protection des données à caractère personnel. Est considéré comme établi en Algérie, le responsable d’un traitement qui exerce une activité sur le territoire algérien dans le cadre d’une installation, quelle que soit sa forme juridique ; 2- lorsque le responsable n''est pas établi sur le territoire algérien mais recourt, à des fins de traitement des données à caractère personnel,
+    à des moyens automatisés ou non, situés sur le territoire algérien, à l''exclusion des traitements qui ne sont utilisés qu''à des fins de transit sur le territoire national. Dans ce cas, le responsable du traitement doit notifier à l’autorité nationale, l''identité de son représentant installé en Algérie qui, sans préjudice de sa responsabilité personnelle, se substitue à lui dans tous ses droits et obligations résultant des dispositions de la présente loi et des textes pris pour son application.'
+  page_fr: 12
+  text_ar: |-
+    يطبق هذا القانون على المعالجة الآلية
+    الكلية أو الجزئية للمعطيات ذات الطابع الشخصي وكذا
+    على المعالجة غير الآلية للمعطيات ذات الطابع الشخصي
+    الواردة أو التي يمكن ورودها في ملفات يدوية.
+    ويطبق هذا القانون على معالجة المعطيات ذات
+    الطابع الشخصي التي تقوم بها الهيئات العمومية أو
+    الخواص :
+    1 – عندما تتم من طرف شخص طبيعي أو معنوي
+    يكون المسؤول عنها مقيما على التراب الوطني أو فوق
+    تراب دولة لها تشريع معادل للتشريع الوطني في مجال
+    المعالجة الآلية للمعطيات ذات الطابع الشخصي.
+    يعتبر مقيما بالجزائر، المسؤول عن المعالجة الذي
+    يمارس نشاطا بالتراب الجزائري في إطار منشأة أيّا كان
+    شكلها القانوني،
+    2 – عندما يكون المسؤول عنها غير مقيم على التراب
+    الوطني ويلجأ بغرض معالجة معطيات ذات طابع شخصي
+    إلى وسائل آلية أو غير آلية توجد فوق التراب الوطني،
+    باستثناء المعالجات التي تستعمل لأغراض العبور فوق
+    التراب الوطني.
+    في هذه الحالة، يجب على المسؤول عن المعالجة، دون
+    الإخلال بمسؤوليته الشخصية، أن يبلّغ السلطة الوطنية
+    ل محلهّ في جميع بهوية ممثله المقيم بالجزائر الذي يح ّ
+    حقوقه والتزاماته الناتجة عن أحكام هذا القانون ونصوصه
+    التطبيقية.
+    ّ
+    13
+  page_ar: 13
+  refers_to: []
+  needs_review_ar:
+  - broken word (spaced shadda)
+- number: 5
+  text_fr: |-
+    Les traitements automatisés de données à caractère personnel ayant pour finalité la recherche ou les études dans le domaine de la santé ainsi que l'évaluation ou l'analyse des pratiques ou des activités de soins ou de prévention sont soumis à la présente loi, à l'exception des :
+    2- recueillies et traitées dans l’intérêt de la défense et de la sécurité nationales ; 3- recueillies et traitées à des fins de prévention, de poursuites et de répression des infractions ainsi que celles contenues dans les bases de données judiciaires lesquelles sont régies par les textes relatifs à leur création et soumises à l’article 10 de la présente loi. TITRE II PRINCIPES FONDAMENTAUX DE PROTECTION DES DONNEES A CARACTERE PERSONNEL Chapitre I De l’accord préalable et de la qualité des données
+  page_fr: 12
+  text_ar: |-
+    تخضع لأحكام هذا القانون المعالجات الآلية
+    للمعطيات ذات الطابع الشخصي المتعلقة بالصحة، التي
+    يكون الغرض منها بحث ودراسة وتقييم وتحليل المعطيات
+    المرتبطة بنشاطات العلاج أو الوقاية، باستثناء :
+    – معالجة المعطيات ذات الطابع الشخصي التي يكون
+    الغرض منها المتابعة العلاجية أو الطبية الفردية للمرضى،
+    – المعالجة التي تسمح بإجراء دراسات انطلاقا من
+    المعطيات التي تم جمعها طبقا لما هو وارد في البند
+    السابق، عندما تتم من قبل القائمين بهذه المتابعة
+    لاستعمالهم الحصري،
+    – المعالجات التي يكون الغرض منها التعويض أو
+    الرقابة من قبل الهيئات المكلفة بالتأمين على المرض،
+    – المعالجات التي تتم داخل مؤسسات الصحة من قبل
+    الأطباء المسؤولين عن المعلومة الطبية.
+  page_ar: null
+  refers_to:
+  - 10
+- number: 6
+  text_fr: |-
+    Sont exclues de l’application de la présente loi, les données à caractère personnel : 1- traitées par une personne physique dans le cadre exclusif de ses activités personnelles ou domestiques, à condition qu’elles ne soient pas destinées à une communication à des tiers ou à la diffusion ;
+    — à l’exécution d’une mission d’intérêt public ou relevant de l’exercice de l’autorité publique, dont est investi le responsable du traitement ou le tiers auquel les données sont communiquées ;
+  page_fr: 12
+  text_ar: |-
+    تستثنى من مجال تطبيق هذا القانون
+    المعطيات ذات الطابع الشخصي :
+    1 – المعالجة من طرف شخص طبيعي لغايات
+    لا تتجاوز الاستعمال الشخصي أو العائلي، شرط عدم
+    إحالتها للغير أو نشرها،
+    2 – المحصل عليها والمعالجة لمصلحة الدفاع والأمن
+    الوطنيين،
+    3 – المحصل عليها والمعالجة لأغراض الوقاية من
+    الجرائم ومتابعة مرتكبيها وقمعها وتلك المحتواة في قواعد
+    البيانات القضائية التي تخضع إلى النص الذي أحدثت
+    بموجبه ولأحكام المادة 10 من هذا القانون.
+    الباب الثاني
+    المبادئ الأساسية لحماية المعطيات ذات الطابع
+    الشخصي
+    الفصل الأول
+    الموافقة المسبقة ونوعية المعطيات
+  page_ar: 13
+  refers_to:
+  - 10
+  needs_review_ar:
+  - line starts mid-word
+- number: 7
+  text_fr: |-
+    Le traitement des données à caractère personnel ne peut être effectué qu’avec le consentement exprès de la personne concernée. Si la personne concernée est incapable ou interdite, le consentement est régi par les règles du droit commun. La personne concernée peut, à tout moment, se rétracter. Les données à caractère personnel objet du traitement ne peuvent être communiquées à un tiers que pour la réalisation de fins directement liées aux fonctions du responsable du traitement et du destinataire et sous réserve du consentement préalable de la personne concernée. Toutefois, ledit consentement n’est pas exigé si le traitement est nécessaire : — au respect d’une obligation légale à laquelle est soumise la personne concernée ou le responsable du traitement ; — à la sauvegarde de la vie de la personne concernée ; — à l’exécution d’un contrat auquel la personne concernée est partie ou à l’exécution de mesures précontractuelles prises à la demande de celle-ci ;
+    — traitements de données à caractère personnel ayant pour fin le suivi thérapeutique ou médical individuel des patients ; — traitements permettant d'effectuer des études à partir des données recueillies en application du point précédent, lorsque ces études sont réalisées par les personnels assurant ce suivi et destinées à leur usage exclusif ;
+    — à la sauvegarde d’intérêts vitaux de la personne concernée, si elle est physiquement ou juridiquement dans l’incapacité de donner son consentement ;
+    — traitements effectués à des fins de remboursement ou de contrôle par les organismes chargés de l'assurance maladie ;
+    — à la réalisation d’un intérêt légitime poursuivi par le responsable du traitement ou par le destinataire, sous réserve de l’intérêt et/ou des droits et libertés fondamentaux de la personne concernée.
+    — traitements effectués au sein des établissements de santé par les médecins responsables de l'information médicale.
+  page_fr: 11
+  text_ar: |-
+    لا يمكن القيام بمعالجة المعطيات ذات
+    لا بالموافقة الصريحة للشخص المعني. الطابع الشخصي إ ّ
+    إذا كان الشخص المعني عديم أو ناقص الأهلية، تخضع
+    الموافقة للقواعد المنصوص عليها في القانون العام.
+    يمكن الشخص المعني أن يتراجع عن موافقته في أي
+    وقت.
+    ّ لا يمكن إطلاع الغير على المعطيات ذات الطابع الشخصي الخاضعة للمعالجة إلاّ من أجل إنجاز الغايات
+    المرتبطة مباشرة بمهام المسؤول عن المعالجة والمرسل
+    إليه وبعد الموافقة المسبقة للشخص المعني.
+    ن موافقة الشخص المعني لا تكون واجبة، إذا غير أ ّ
+    كانت المعالجة ضرورية :
+    – لاحترام التزام قانوني يخضع له الشخص المعني أو
+    المسؤول عن المعالجة،
+    – لحماية حياة الشخص المعني،
+    – لتنفيذ عقد يكون الشخص المعني طرفا فيه أو
+    لتنفيذ إجراءات سابقة للعقد اتخذت بناء على طلبه،
+    – للحفاظ على المصالح الحيوية للشخص المعني، إذا
+    كان من الناحية البدنية أو القانونية غير قادر على التعبير
+    عن رضاه،
+    – لتنفيذ مهمة تدخل ضمن مهام الصالح العام أو ضمن
+    ممارسة مهام السلطة العمومية التي يتولاها المسؤول عن
+    المعالجة أو الغير الذي يتم إطلاعه على المعطيات،
+    – لتحقيق مصلحة مشروعة من قبل المسؤول عن
+    المعالجة أو المرسل إليه مع مراعاة مصلحة الشخص
+    المعني و/ أو حقوقه وحرياته الأساسية.
+  page_ar: 13
+  refers_to: []
+  needs_review_ar:
+  - broken word (spaced shadda)
+  - line starts mid-word
+- number: 8
+  text_fr: Le traitement des données à caractère personnel qui concerne un enfant ne peut s'effectuer qu'après l'obtention du consentement de son représentant légal ou, le cas échéant, de l'autorisation du juge compétent. Le juge peut ordonner le traitement même sans le consentement du représentant légal, lorsque l'intérêt supérieur de l'enfant l'exige. Le juge peut, à tout moment, revenir sur son autorisation.
+  page_fr: 11
+  text_ar: |-
+    لا يمكن القيام بمعالجة المعطيات ذات
+    الطابع الشخصي المتعلقة بطفل إلا بعد الحصول على
+    موافقة ممثله الشرعي أو، عند الاقتضاء، بترخيص من
+    القاضي المختص.
+    يمكن القاضي الأمر بالمعالجة حتى دون موافقة ممثله
+    الشرعي، إذا استدعت المصلحة الفضلى للطفل ذلك.
+    يمكن القاضي العدول في أي وقت عن ترخصيه.
+  page_ar: 14
+  refers_to: []
+  needs_review_ar:
+  - line starts mid-word
+- number: 9
+  text_fr: |-
+    Les données personnelles doivent être : a) traitées de manière licite et loyale ; b) collectées pour des finalités déterminées, explicites et légitimes, et ne peuvent être traitées ultérieurement de façon incompatible avec lesdites finalités ; c) adéquates, pertinentes et non excessives au regard des finalités pour lesquelles elles sont collectées ou traitées ; d) exactes, complètes et, si nécessaire, mises à jour ; e) conservées sous une forme permettant l’identification des personnes concernées pendant une durée n’excédant pas celle nécessaire à la réalisation des finalités pour lesquelles elles ont été collectées ou traitées.
+    13
+    Section I La déclaration
+  page_fr: 13
+  text_ar: |-
+    يجب أن تكون المعطيات الشخصية :
+    أ – معالجة بطريقة مشروعة ونزيهة،
+    ب – مجمعة لغايات محددة، وواضحة ومشروعة
+    لا تعالج لاحقا بطريقة تتنافى مع هذه الغايات، وأ ّ
+    ج – ملائمة ومناسبة وغير مبالغ فيها بالنظر إلى
+    الغايات التي من أجلها تم جمعها أو معالجتها،
+    د – صحيحة وكاملة ومحيّنة إذا اقتضى الأمر،
+    25 رمضان عام 1439 ه 10 يونيو سنة 2018 م
+    ه – محفوظة بشكل يسمح بالتعرف على
+    الأشخاص المعنيين خلال مدة لا تتجاوز المدة اللازمة
+    لإنجاز الأغراض التي من أجلها تم جمعها ومعالجتها.
+    يمكن السلطة الوطنية، في حالة وجود مصلحة
+    مشروعة بناء على طلب من المسؤول عن المعالجة، أن تأذن
+    بحفظ المعطيات ذات الطابع الشخصي لغايات تاريخية أو
+    إحصائية أو علمية بعد المدة المشار إليها في الفقرة (ه) من
+    هذه المادة.
+    يكلف المسؤول عن المعالجة، تحت مراقبة السلطة
+    الوطنية، بضمان احترام أحكام هذه المادة.
+  page_ar: 14
+  refers_to: []
+  needs_review_ar:
+  - broken word (spaced shadda)
+  - line starts mid-word
+- number: 10
+  text_fr: |-
+    Les données à caractère personnel relatives aux infractions, peines et mesures de sûreté, ne peuvent être traitées que par l’autorité judiciaire, les autorités publiques, les personnes morales qui gèrent un service public et les auxiliaires de justice dans le cadre de leurs attributions légales.
+    3. une description de la ou des catégories de personnes concernées et des données ou des catégories de données à caractère personnel s'y rapportant ;
+    Le traitement prévu au présent article doit préciser le responsable du traitement, la finalité du traitement, les personnes concernées, les tiers auxquels ces données peuvent être communiquées, l’origine de ces données, et les mesures à prendre pour assurer la sécurité du traitement.
+  page_fr: 13
+  text_ar: |-
+    لا يمكن معالجة المعطيات ذات الطابع
+    لا الشخصي المتعلقة بالجرائم والعقوبات وتدابير الأمن إ ّ
+    من قبل السلطة القضائية والسلطات العمومية والأشخاص
+    المعنويين الذين يسيّرون مصلحة عمومية، ومساعدي
+    العدالة في إطار اختصاصاتهم القانونية.
+    يجب أن تحدد المعالجة المنصوص عليها في هذه
+    المادة المسؤول عن المعالجة والغاية منها والأشخاص
+    المعنيين بها والغير الذي يحق له الاطلاع على هذه
+    المعلومات ومصدرها والإجراءات الواجب اتخاذها لضمان
+    سلامة المعالجة.
+  page_ar: 14
+  refers_to: []
+  needs_review_ar:
+  - broken word (spaced shadda)
+  - line starts mid-word
+- number: 11
+  text_fr: Aucune décision de justice impliquant une appréciation sur le comportement d’une personne ne peut avoir pour fondement un traitement automatisé de données personnelles destiné à évaluer certains aspects de sa personnalité. Aucune autre décision produisant des effets juridiques à l’égard d’une personne, ne peut être prise sur le seul fondement d’un traitement automatisé de données destiné à définir le profil de l’intéressé ou à évaluer certains aspects de sa personnalité. Ne sont pas considérées comme prises sur le seul fondement d’un traitement automatisé, les décisions prises dans le cadre de la conclusion ou de l’exécution d’un contrat et pour lesquelles la personne concernée a été mise à même de présenter ses observations, ni celles satisfaisant les demandes de la personne concernée. Chapitre II Des procédures préalables au traitement
+  page_fr: 13
+  text_ar: |-
+    لا يمكن أن تؤسس الأحكام القضائية التي
+    تقتضي تقييما لسلوك شخص، على المعالجة الآلية
+    للمعطيات ذات الطابع الشخصي المتضمنة تقييم بعض
+    جوانب شخصيته.
+    لا يمكن كذلك، لأي قرار آخر ينشئ آثارا قانونية تجاه
+    شخص، أن يتخذ فقط بناء على المعالجة الآلية للمعطيات
+    يكون الغرض منها تحديد صفات الشخص المعني أو تقييم
+    بعض جوانب شخصيته.
+    لا تعتبر متخذة بناء على معالجة آلية فقط، القرارات
+    التي تتم في إطار إبرام عقد أو تنفيذه والتي يكون الشخص
+    المعني قد أتيحت له فيها إمكانية تقديم ملاحظاته وكذا
+    القرارات التي تستجيب لطلبات الشخص المعني.
+    الفصل الثاني
+    الإجراءات المسبقة عن المعالجة
+  page_ar: 14
+  refers_to: []
+  needs_review_ar:
+  - line starts mid-word
+- number: 12
+  text_fr: Nonobstant toute disposition législative contraire, toute opération de traitement des données à caractère personnel, est soumise à une déclaration préalable à l’autorité nationale ou à son autorisation conformément aux dispositions prévues par la présente loi.
+  page_fr: 13
+  text_ar: |-
+    ما لم يوجد نص قانوني يقضي بخلاف
+    ذلك، تخضع كل عملية معالجة معطيات ذات طابع شخصي
+    لتصريح مسبق لدى السلطة الوطنية أو لترخيص منها
+    طبقا للأحكام المنصوص عليها في هذا القانون.
+    القسم الأول التصريح
+  page_ar: 14
+  refers_to: []
+- number: 13
+  text_fr: |-
+    La déclaration préalable, qui comporte l'engagement que le traitement sera effectué conformément aux dispositions de la présente loi, est déposée auprès de l’autorité nationale. Elle peut être effectuée par voie électronique. Un récépissé de dépôt est remis ou transmis par voie électronique immédiatement ou, au plus tard, dans les quarante-huit (48) heures. Les traitements relevant du même responsable du traitement et ayant des finalités identiques ou liées entre elles peuvent faire l'objet d’une déclaration unique.
+    Sur demande du responsable du traitement et, s’il existe un intérêt légitime, l’autorité nationale peut autoriser la conservation de données personnelles à des fins historiques, statistiques ou scientifiques au-delà de la période citée au e) du présent article.
+    Le responsable du traitement peut, sous sa responsabilité, mettre en œuvre le traitement, dès réception du récépissé prévu au présent article.
+    Le responsable du traitement est chargé, sous le contrôle de l’autorité nationale, d’assurer le respect des dispositions du présent article.
+    1. le nom et l'adresse du responsable du traitement et, le cas échéant, ceux de son représentant ;
+  page_fr: 13
+  text_ar: |-
+    يودع التصريح المسبق الذي يتضمن
+    الالتزام بإجراء المعالجة وفقا لأحكام هذا القانون، لدى
+    السلطة الوطنية ويمكن تقديمه بالطريق الإلكتروني.
+    يسلم وصل الإيداع أو يرسل بالطريق الإلكتروني،
+    فورا أو في أجل أقصاه 48 ساعة.
+    يمكن أن تكون المعالجات التابعة لنفس المسؤول عن
+    المعالجة والتي تتم لنفس الغرض أو لأغراض مرتبطة محل
+    تصريح واحد.
+    يمكن المسؤول عن المعالجة، تحت مسؤوليته، أن
+    يباشر في عملية المعالجة بمجرد استلامه الوصل
+    المنصوص عليه في هذه المادة.
+  page_ar: 15
+  refers_to: []
+- number: 14
+  text_fr: |-
+    La déclaration doit comprendre :
+    2. la nature, les caractéristiques et la ou les finalités du traitement envisagé ;
+    4. les destinataires, ou les catégories de destinataires auxquels les données sont susceptibles d'être communiquées ; 5. la nature des données dont le transfert vers des pays étrangers est envisagé ; 6. la durée de conservation des données ; 7. le service auprès duquel la personne concernée pourra exercer, le cas échéant, les droits qui lui sont reconnus par les dispositions de la présente loi, ainsi que les mesures prises pour faciliter l'exercice de ceux-ci ; 8. une description générale permettant d'apprécier de façon préliminaire le caractère approprié des mesures prises pour assurer la confidentialité et la sécurité du traitement ; 9. les interconnexions, ou toutes autres formes de rapprochement des données ainsi que leur cession à des tiers ou sous-traitance, sous toute forme, à titre gratuit ou onéreux. Toute modification des informations citées ci-dessus et toute suppression de traitement doivent être portées, sans délai, à la connaissance de l’autorité nationale. En cas de cession d'un fichier de données, le cessionnaire est tenu de remplir les formalités de déclaration prévues par la présente loi.
+  page_fr: 13
+  text_ar: |-
+    يجب أن يتضمن التصريح ما يأتي :
+    1 – اسم وعنوان المسؤول عن المعالجة وعند الاقتضاء
+    اسم وعنوان ممثله،
+    2 – طبيعة المعالجة وخصائصها والغرض أو الأغراض
+    المقصودة منها،
+    3– وصف فئة أو فئات الأشخاص المعنيين
+    والمعطيات أو فئات المعطيات ذات الطابع الشخصي
+    المتعلقة بهم،
+    4 – المرسل إليهم أو فئات المرسل إليهم الذين قد
+    توصل إليهم المعطيات،
+    5– طبيعة المعطيات المعتزم إرسالها إلى دول
+    أجنبية،
+    6 – مدة حفظ المعطيات،
+    7– المصلحة التي يمكن الشخص المعني عند
+    الاقتضاء، أن يمارس لديها الحقوق المخولة له بمقتضى
+    أحكام هذا القانون وكذا الإجراءات المتخذة لتسهيل ممارسة
+    هذه الحقوق،
+    8 – وصف عام يمكّن من تقييم أولي لمدى ملاءمة
+    التدابير المتخذة من أجل ضمان سرّية وأمن المعالجة،
+    9 – الربط البيني أو جميع أشكال التقريب الأخرى
+    بين المعطيات، وكذا التنازل عنها للغير أو معالجتها من
+    الباطن، تحت أي شكل من الأشكال، سواء مجانا أو بمقابل.
+    يجب إخطار السلطة الوطنية فورا بأي تغيير
+    للمعلومات المذكورة أعلاه، أو بأي حذف يطال المعالجة.
+    ّ
+    15
+    في حالة التنازل عن ملف معطيات، يلزم المتنازل له
+    بإتمام إجراءات التصريح المنصوص عليها في هذا القانون.
+  page_ar: 15
+  refers_to: []
+- number: 15
+  text_fr: |-
+    L’autorité nationale fixe la liste des catégories de traitements de données à caractère personnel qui ne sont pas susceptibles de porter atteinte aux droits et libertés des personnes concernées et leur vie privée, qui font l’objet d’une déclaration simplifiée qui doit préciser uniquement les éléments prévus aux 1, 2, 3, 4, 5 et 6 de l'article 14 ci-dessus.
+    L’autorité nationale fixe la liste des traitements non automatisés de données à caractère personnel qui peuvent faire l'objet de la déclaration simplifiée prévue par le présent article.
+    c) le traitement porte sur des données manifestement rendues publiques par la personne concernée, dès lors que son consentement au traitement des données peut être déduit de ses déclarations ;
+  page_fr: 13
+  text_ar: |-
+    تحدد السلطة الوطنية قائمة بأصناف
+    معالجات المعطيات ذات الطابع الشخصي التي ليس من
+    شأنها الإضرار بحقوق وحريات الأشخاص المعنيين
+    وحياتهم الخاصة والتي تكون محل تصريح مبسط يجب أن
+    يشار فيه إلى العناصر المذكورة في البنود 1 و2 و3 و4 و5
+    و6 من المادة 14 أعلاه.
+    تحدد السلطة الوطنية قائمة المعالجات غير الآلية
+    للمعطيات ذات الطابع الشخصي التي يمكن أن تكون
+    موضوع التصريح المبسط المنصوص عليه في هذه المادة.
+  page_ar: 15
+  refers_to: []
+- number: 16
+  text_fr: |-
+    L'obligation de déclaration ne s'applique pas aux traitements ayant pour seul objet la tenue d'un registre qui est ouvert à la consultation du public ou de toute personne justifiant d'un intérêt légitime.
+    d) le traitement est nécessaire à la reconnaissance, l’exercice ou la défense d’un droit en justice et est effectué exclusivement à cette fin ;
+    Toutefois, dans ces cas, il doit être désigné un responsable du traitement des données dont l'identité est rendue publique et notifiée à l’autorité nationale et qui est responsable de l'application des dispositions relatives aux droits des personnes concernées prévues par la présente loi. Le responsable du traitement dispensé de déclaration doit communiquer à toute personne qui en fait la demande, les informations relatives à la finalité du traitement, à l'identité et l’adresse du responsable du traitement, aux données traitées et à leurs destinataires. Section II De l’autorisation
+  page_fr: 14
+  text_ar: |-
+    لا تطبق إلزامية التصريح على المعالجات
+    التي يكون الغرض منها فقط مسك سجل مفتوح ليطلع
+    عليه الجمهور أو كل شخص يثبت أن له مصلحة مشروعة
+    في ذلك.
+    غير أنّه في هذه الحالات، يجب تعيين مسؤول عن
+    معالجة المعطيات يكشف عن هويته للعموم وتبلّغ إلى
+    السلطة الوطنية، ويكون مسؤولا عن تطبيق الأحكام المتعلقة
+    بحقوق الأشخاص المعنيين المنصوص عليها في هذا
+    القانون.
+    يجب على المسؤول عن المعالجة المعفى من
+    التصريح، أن يوصل إلى كل شخص قدم طلبا بذلك
+    المعلومات المتعلقة بالغاية من المعالجة وهوية المسؤول
+    عنها وعنوانه والمعطيات المعالجة والمرسل إليهم .
+    القسم الثاني
+    الترخيص
+  page_ar: 15
+  refers_to: []
+  needs_review_ar:
+  - line starts mid-word
+- number: 17
+  text_fr: Lorsqu’il apparaît à l’autorité nationale, à l'examen de la déclaration qui lui est fournie, que le traitement envisagé présente des dangers manifestes pour le respect et la protection de la vie privée et des libertés et droits fondamentaux des personnes, elle décide de soumettre ledit traitement au régime d'autorisation préalable. La décision de l’autorité nationale doit être motivée et notifiée au responsable du traitement dans les dix (10) jours du dépôt de la déclaration.
+  page_fr: 14
+  text_ar: |-
+    تقرر السلطة الوطنية إخضاع المعالجة
+    المعنية لنظام الترخيص المسبق عندما يتبيّن لها، عند
+    دراسة التصريح المقدم لها، أن المعالجة المعتزم القيام بها
+    تتضمن أخطارا ظاهرة على احترام وحماية الحياة الخاصة
+    والحريات والحقوق الأساسية للأشخاص.
+    يجب أن يكون قرار السلطة الوطنية مسببا وأن يبلّغ
+    إلى المسؤول عن المعالجة في أجل العشرة (10) أيام التي تلي
+    تاريخ إيداع التصريح.
+  page_ar: 15
+  refers_to: []
+- number: 18
+  text_fr: |-
+    Est interdit le traitement des données sensibles. Toutefois, le traitement des données sensibles, peut être autorisé, pour des motifs d’intérêt public indispensable pour garantir l’exercice des fonctions légales ou statutaires du responsable du traitement ou lorsque la personne concernée a donné son consentement exprès, en cas d’une disposition légale qui le consacre ou avec l’autorisation de l’autorité nationale.
+    Le traitement des données sensibles est autorisé aussi dans les cas où : a) le traitement est nécessaire à la défense d’intérêts vitaux de la personne concernée ou d’une autre personne et si la personne concernée se trouve dans l’incapacité physique ou juridique de donner son consentement ; b) le traitement est effectué, avec le consentement de la personne concernée, par une fondation, une association ou un organisme sans but lucratif de caractère politique, philosophique, religieux ou syndical, dans le cadre de ses activités légitimes, à condition que le traitement concerne les seuls membres de cet organisme ou les personnes qui entretiennent avec lui des contacts réguliers liés à sa finalité et que les données ne soient pas communiquées à des tiers sans le consentement des personnes concernées.
+    e) le traitement de données génétiques à l’exclusion de celles effectuées par des médecins ou biologistes et qui sont nécessaires pour l’exercice de la médecine préventive, des diagnostics médicaux et d'administration de soins ou de traitement. En tout état de cause, les mesures de protection des données prévues par la présente loi demeurent garanties.
+  page_fr: 14
+  text_ar: |-
+    تمنع معالجة المعطيات الحساسة.
+    غير أنه يمكن الترخيص بمعالجة المعطيات الحساسة
+    لأسباب تتعلق بالمصلحة العامة وتكون ضرورية لضمان
+    ممارسة المهام القانونية أو النظامية للمسؤول عن
+    المعالجة، أو عندما تتم المعالجة بناء على الموافقة الصريحة
+    ّ للشخص المعني، وفي حالة وجود نص قانوني يقضي بذلك أو بترخيص من السلطة الوطنية.
+    يمنح الترخيص بمعالجة المعطيات الحساسة أيضا،
+    في الحالات الآتية :
+    أ) إذا كانت المعالجة ضرورية لحماية المصالح
+    الحيوية للشخص المعني أو لشخص آخر وفي حالة وجود
+    الشخص المعني في حالة عجز بدني أو قانوني عن الإدلاء
+    بموافقته،
+    ب) تنفيذ المعالجة، بناء على موافقة الشخص
+    المعني، من طرف مؤسسة أو جمعية أو منظمة غير نفعية
+    ذات طابع سياسي أو فلسفي أو ديني أو نقابي، في إطار
+    نشاطاتها الشرعية، شرط أن تخص المعالجة فقط أعضاء
+    هذه المنظمة أو الأشخاص الذين تربطهم بها اتصالات
+    لا ترسل المعطيات إلى الغير دون منتظمة تتعلق بغايتها وأ ّ
+    موافقة الأشخاص المعنيين.
+    ج) إذا كانت المعالجة تخص معطيات صرح بها
+    الشخص المعني علنا عندما يمكن استنتاج موافقته على
+    معالجة المعطيات من تصريحاته.
+    ن المعالجة ضرورية للاعتراف بحق أو د) أ ّ
+    ممارسته أو الدفاع عنه أمام القضاء وأن تكون قد تمت
+    حصريا لهذه الغاية.
+    ه) معالجة المعطيات الجينية، باستثناء تلك
+    التي يقوم بها أطباء أو بيولوجيون والتي تعد ضرورية
+    لممارسة الطب الوقائي، والقيام بتشخيصات طبية
+    وفحوصات أو علاجات.
+    وفي كل الأحوال، تبقى التدابير المنصوص عليها في
+    هذا القانون لحماية هذه المعطيات، مضمونة.
+  page_ar: 15
+  refers_to: []
+  needs_review_ar:
+  - broken word (spaced shadda)
+  - line starts mid-word
+- number: 19
+  text_fr: L’interconnexion de fichiers relevant d’une ou de plusieurs personnes morales gérant un service public et dont les finalités correspondent à des intérêts publics différents doit faire l’objet d’une autorisation de l’autorité nationale. L’interconnexion de fichiers relevant de personnes physiques et dont les finalités principales sont différentes est également soumise à autorisation de l’autorité nationale. L’interconnexion des fichiers doit permettre d’atteindre des objectifs légaux et légitimes pour les responsables des traitements. Elle ne peut entraîner de discrimination ou de réduction des droits, des libertés et des garanties pour les personnes concernées. Les modalités d’application du présent article sont, le cas échéant, fixées par voie réglementaire.
+  page_fr: 14
+  text_ar: |-
+    يتم الربط البيني لملفات تابعة لشخص
+    أو عدة أشخاص معنويين يسيّرون مرفقا عموميا لأغراض
+    مختلفة مرتبطة بالمنفعة العامة، بموجب ترخيص من
+    السلطة الوطنية.
+    يخضع الربط البيني للملفات التابعة للأشخاص
+    الطبيعية الذي يتم لأغراض مختلفة، إلى ترخيص من
+    السلطة الوطنية.
+    يجب أن يسمح الربط البيني للملفات ببلوغ أهداف
+    مشروعة وشرعية بالنسبة للمسؤولين عن المعالجة
+    ولا يمكن أن يتضمن أي تمييز أو تقليص من الحقوق
+    والحريات والضمانات الممنوحة للأشخاص المعنية.
+    تحدد كيفيات تطبيق هذه المادة، عند الاقتضاء، عن
+    طريق التنظيم.
+    25 رمضان عام 1439 ه 10 يونيو سنة 2018 م
+  page_ar: 16
+  refers_to: []
+- number: 20
+  text_fr: La demande d’autorisation doit comprendre les informations prévues à l’article 14 de la présente loi. L’autorité nationale doit rendre sa décision dans un délai de deux (2) mois de sa saisine ; ce délai peut être prorogé, par décision motivée de son président, pour une même durée. Lorsque l’autorité nationale ne s'est pas prononcée dans le délai prévu par le présent article, la demande d'autorisation est réputée rejetée.
+  page_fr: 14
+  text_ar: |-
+    يجب أن يتضمن طلب الترخيص
+    المعلومات المذكورة في المادة 14 من هذا القانون.
+    تتخذ السلطة الوطنية قرارها في أجل شهرين (2) من
+    تاريخ إخطارها، ويمكن تمديد هذا الأجل لنفس المدة بقرار
+    مسبب لرئيسها.
+    يعتبر عدم رد السلطة الوطنية في الأجل المذكور في
+    هذه المادة، رفضا للطلب.
+  page_ar: 16
+  refers_to:
+  - 14
+- number: 21
+  text_fr: |-
+    Les traitements de données à caractère personnel ayant une finalité d'intérêt public de recherche, d'étude ou d'évaluation dans le domaine de la santé sont autorisés par l’autorité nationale, dans le respect des principes définis par la présente loi et en fonction de l'intérêt public que la recherche, l'étude ou l'évaluation présente. L’autorité nationale peut, par décision unique, délivrer à un même demandeur une autorisation pour des traitements répondant à une même finalité, portant sur des catégories de données identiques et ayant des catégories de destinataires identiques.
+    TITRE III DE L’AUTORITE NATIONALE DE PROTECTION DES DONNEES A CARACTERE PERSONNEL
+  page_fr: 14
+  text_ar: |-
+    ترخص السلطة الوطنية بمعالجة
+    المعطيات ذات الطابع الشخصي التي تهدف إلى تحقيق
+    مصلحة عامة للبحث أو الدراسة أو التقييم في مجال
+    الصحة، في إطار احترام المبادئ المنصوص عليها في هذا
+    القانون، وبالنظر إلى المصلحة العامة التي يهدف إلى
+    تحقيقها البحث أو الدراسة أو التقييم.
+    يمكن السلطة الوطنية، إذا كانت المعالجة لها نفس
+    الأغراض وتتعلق بمعطيات مماثلة وبنفس فئات المرسل
+    إليهم، تسليم ترخيص واحد لنفس الطالب.
+    الباب الثالث
+    السلطة الوطنية لحماية المعطيات ذات الطابع
+    الشخصي
+  page_ar: 16
+  refers_to: []
+- number: 22
+  text_fr: |-
+    Il est créé, auprès du Président de la République, une autorité administrative indépendante de protection des données à caractère personnel, désignée ci-après « l’autorité nationale », dont le siège est fixé à Alger. L’autorité nationale jouit de la personnalité morale et de l’autonomie financière et administrative. Le budget de l’autorité nationale est inscrit au budget de l’Etat. Il est soumis au contrôle financier conformément à la législation en vigueur.
+    15
+  page_fr: 15
+  text_ar: |-
+    تنشأ، لدى رئيس الجمهورية، سلطة
+    إدارية مستقلة لحماية المعطيات ذات الطابع الشخصي،
+    يشار إليها أدناه “السلطة الوطنية” يحدد مقرها بالجزائر
+    العاصمة.
+    تتمتع السلطة الوطنية، بالشخصية المعنوية
+    والاستقلال المالي والإداري.
+    تقيد ميزانية السلطة الوطنية في ميزانية الدولة
+    وتخضع للمراقبة المالية طبقا للتشريع المعمول به.
+    تعدّ السلطة الوطنية نظامها الداخلي الذي
+    يحدد، لا سيما كيفيات تنظيمها وسيرها، وتصادق عليه.
+  page_ar: 16
+  refers_to: []
+- number: 23
+  text_fr: |-
+    L’autorité nationale, est composée de : — trois (3) personnalités dont le président, choisies par le Président de la République en raison de leurs compétences dans le domaine d’activité de l’autorité nationale ; — trois (3) magistrats, proposés par le Conseil supérieur de la magistrature, parmi les magistrats de la Cour suprême et du Conseil d’Etat ; — un (1) membre de chacune des chambres du Parlement choisis par leurs présidents, après consultation des présidents des groupes parlementaires ;
+    1° de délivrer les autorisations et de recevoir les déclarations relatives au traitement des données à caractère personnel ; 2° d’informer les personnes concernées et les responsables de traitement de leurs droits et obligations ; 3° de conseiller les personnes et entités qui ont recours aux traitements des données à caractère personnel ou qui procèdent à des essais ou expériences de nature à aboutir à de tels traitements ; 4° de recevoir les réclamations, les recours et les plaintes relatifs à la mise en œuvre des traitements des données à caractère personnel et d’informer leurs auteurs des suites qui leur sont réservées ;
+    — un (1) représentant du Conseil national des droits de l’Homme ;
+    5° d’autoriser, dans les conditions prévues par la présente loi, les transferts transfrontaliers des données à caractère personnel ;
+    — un (1) représentant du ministre de la défense nationale ;
+    6° d’ordonner les modifications nécessaires à la protection des données à caractère personnel traitées ;
+    — un (1) représentant du ministre des affaires étrangères ; — un (1) représentant du ministre chargé de l’intérieur ; — un (1) représentant du ministre de la justice, garde des sceaux ; — un (1) représentant du ministre chargé de la poste, des télécommunications, des technologies et du numérique ; — un (1) représentant du ministre chargé de la santé ; —un (1) représentant du ministre du travail, de l’emploi et de la sécurité sociale. Les membres de l’autorité nationale sont choisis, en raison de leur compétence juridique et/ou technique dans le domaine du traitement des données à caractère personnel. L’autorité nationale peut faire appel à toute personne compétente susceptible de l’aider dans ses travaux. Le président et les membres de l’autorité nationale sont désignés par décret présidentiel pour un mandat de cinq (5) ans renouvelable.
+    7° d’ordonner la fermeture de données, leur retrait ou destruction ; 8° de présenter toute suggestion susceptible de simplifier et d’améliorer le cadre législatif et réglementaire relatif au traitement des données à caractère personnel ; 9° de publier les autorisations accordées et les avis émis dans le registre national cité à l’article 28 de la présente loi ; 10° de développer des relations de coopération avec les autorités étrangères similaires, sous réserve de réciprocité ; 11° de prononcer des sanctions administratives dans les conditions définies par l’article 46 de la présente loi ; 12° d’élaborer des normes dans le domaine de la protection des données à caractère personnel ; 13° d’élaborer des règles de bonne conduite et de déontologie applicables aux traitements des données à caractère personnel. Dans le cadre de l’exercice de ses missions, l’autorité nationale informe le procureur général compétent immédiatement en cas de constatation de faits susceptibles de qualification pénale.
+    L’autorité nationale établit un rapport annuel d’activités et le transmet au Président de la République.
+  page_fr: 15
+  text_ar: |-
+    تتشكل السلطة الوطنية من :
+    – ثلاث (3) شخصيات، من بينهم الرئيس،
+    يختارهم رئيس الجمهورية من بين ذوي الاختصاص في
+    مجال عمل السلطة الوطنية،
+    – ثلاثة (3) قضاة، يقترحهم المجلس الأعلى للقضاء
+    من بين قضاة المحكمة العليا ومجلس الدولة،
+    – عضو عن كل غرفة من البرلمان يتم اختياره من
+    قبل رئيس كل غرفة، بعد التشاور مع رؤساء المجموعات
+    البرلمانية،
+    – ممثل (1) عن المجلس الوطني لحقوق الإنسان، – ممثل (1) عن وزير الدفاع الوطني، – ممثل (1) عن وزير الشؤون الخارجية،
+    – ممثل (1) عن الوزير المكلف بالداخلية،
+    – ممثل (1) عن وزير العدل، حافظ الأختام،
+    – ممثل (1) عن الوزير المكلف بالبريد والمواصلات
+    السلكية واللاسلكية والتكنولوجيات والرقمنة،
+    – ممثل (1) عن الوزير المكلف بالصحة،
+    – ممثل (1) عن وزير العمل والتشغيل والضمان
+    الاجتماعي.
+    يتم اختيار أعضاء السلطة الوطنية، حسب اختصاصهم
+    القانوني و/أو التقني في مجال معالجة المعطيات ذات الطابع
+    الشخصي.
+    يمكن السلطة الوطنية أن تستعين بأي شخص مؤهل،
+    من شأنه مساعدتها في أشغالها.
+    يعين رئيس وأعضاء السلطة الوطنية، بموجب ّ مرسوم رئاسي، لعهدة مدتها خمس (5) سنوات، قابلة
+    للتجديد.
+  page_ar: 16
+  refers_to:
+  - 28
+  - 46
+  needs_review_ar:
+  - broken word (spaced shadda)
+- number: 24
+  text_fr: 'Avant l’installation dans leurs fonctions, les membres de l’autorité nationale prêtent serment devant la Cour d’Alger dans les termes suivants : ‫“أقسم باﷲ العظيم أن أؤدي مهمتي كعضو ﰲ السلطة الوطنية‬ ‫ﳊماية اﳌعطيات ذات الطابع الشخصي بكل استقﻼلية وحياد‬ .”‫ وأن أحافظ عﲆ سّرية اﳌداوﻻت‬،‫وشرف ونزاهة‬'
+  page_fr: 15
+  text_ar: |-
+    يؤدي أعضاء السلطة الوطنية، قبل
+    التنصيب في وظائفهم، اليمين أمام مجلس قضاء الجزائر،
+    في الصيغة الآتية :
+    “أقسم باالله العظيم أن أؤدي مهمتي كعضو في
+    السلطة الوطنية لحماية المعطيات ذات الطابع
+    الشخصي بكل استقلالية وحياد وشرف ونزاهة، وأن
+    أحافظ على سرّية المداولات”.
+  page_ar: 17
+  refers_to: []
+- number: 25
+  text_fr: |-
+    L’autorité nationale est chargée de veiller à ce que le traitement des données à caractère personnel soit mis en œuvre, conformément aux dispositions de la présente loi et de s’assurer que l’utilisation des technologies de l’information et de la communication ne comporte pas de menaces au regard des droits des personnes, des libertés publiques et de la vie privée. A ce titre, elle a pour missions, notamment :
+    L’autorité nationale élabore et adopte son règlement intérieur qui fixe notamment les modalités de son organisation et son fonctionnement.
+  page_fr: 15
+  text_ar: |-
+    تكلف السلطة الوطنية بالسهر على
+    مطابقة معالجة المعطيات ذات الطابع الشخصي لأحكام هذا
+    القانون، وضمان عدم انطواء استعمال تكنولوجيات الإعلام
+    والاتصال على أي أخطار تجاه حقوق الأشخاص والحريات
+    العامة والحياة الخاصة.
+    وتتمثل مهامها، في هذا الصدد، لاسيما في :
+    1 – منح التراخيص وتلقي التصريحات المتعلقة
+    بمعالجة المعطيات ذات الطابع الشخصي،
+    2 – إعلام الأشخاص المعنيين والمسؤولين عن
+    المعالجة بحقوقهم وواجباتهم،
+    ّ
+    17
+    3 – تقديم الاستشارات للأشخاص والكيانات التي
+    تلجأ لمعالجة المعطيات ذات الطابع الشخصي أو التي تقوم
+    بتجارب أو خبرات من طبيعتها أن تؤدي إلى مثل هذه
+    المعالجة،
+    4 – تلقي الاحتجاجات والطعون والشكاوى بخصوص
+    تنفيذ معالجة المعطيات ذات الطابع الشخصي وإعلام
+    أصحابها بمآلها،
+    5 – الترخيص بنقل المعطيات ذات الطابع الشخصي
+    نحو الخارج وفقا للشروط المنصوص عليها في هذا
+    القانون،
+    6 – الأمر بالتغييرات اللازمة لحماية المعطيات ذات
+    الطابع الشخصي المعالجة،
+    7 – الأمر بإغلاق معطيات أو سحبها أو إتلافها،
+    8 – تقديم أي اقتراح من شأنه تبسيط وتحسين الإطار
+    التشريعي والتنظيمي لمعالجة المعطيات ذات الطابع
+    الشخصي،
+    9 – نشر التراخيص الممنوحة والآراء المدلى بها في
+    السجل الوطني المشار إليه في المادة 28 من هذا القانون،
+    10 – تطوير علاقات التعاون مع السلطات الأجنبية
+    المماثلة مع مراعاة المعاملة بالمثل،
+    11 – إصدار عقوبات إدارية وفقا لأحكام المادة 46 من
+    هذا القانون،
+    12 – وضع معايير في مجال حماية المعطيات ذات
+    الطابع الشخصي،
+    13 – وضع قواعد السلوك والأخلاقيات التي تخضع لها
+    معالجة المعطيات ذات الطابع الشخصي.
+    في إطار ممارسة مهامها، تعلم السلطة الوطنية
+    النائب العام المختص فورا، في حالة معاينة وقائع تحتمل
+    الوصف الجزائي.
+    تعدّ السلطة الوطنية تقريرا سنويا حول نشاطها
+    ترفعه إلى رئيس الجمهورية.
+  page_ar: 17
+  refers_to:
+  - 28
+- number: 26
+  text_fr: Le président et les membres de l’autorité nationale doivent sauvegarder le caractère secret des données à caractère personnel et des informations dont ils ont eu connaissance à raison de leur qualité, même après la perte de celle-ci sauf dispositions contraires de la loi. Il est interdit au président de l’autorité nationale et à ses membres d'avoir, directement ou indirectement, des intérêts dans toute entreprise qui exerce ses activités dans le domaine du traitement des données à caractère personnel. Le président et les membres de l’autorité nationale bénéficient de la protection de l'Etat contre les menaces, outrages et attaques, de quelque nature que ce soit, dont ils peuvent faire l'objet en raison ou à l'occasion de l'accomplissement de leurs missions. Le régime indemnitaire des membres de l’autorité nationale et les conditions et modalités de son octroi sont fixés par voie réglementaire.
+  page_fr: 15
+  text_ar: |-
+    يجب على رئيس وأعضاء السلطة الوطنية
+    المحافظة على الطابع السرّي للمعطيات ذات الطابع
+    الشخصي والمعلومات التي اطلعوا عليها بهذه الصفة ولو
+    بعد انتهاء مهامهم، ما لم يوجد نص قانوني يقضي بخلاف
+    ذلك.
+    ّ لا يجوز لرئيس السلطة الوطنية وأعضائها أن يمتلكوا، بصفة مباشرة أو غير مباشرة، مصالح في أي
+    مؤسسة تمارس نشاطاتها في مجال معالجة المعطيات ذات
+    الطابع الشخصي.
+    يستفيد رئيس وأعضاء السلطة الوطنية من حماية
+    الدولة ضد التهديدات أو الإهانات أو الاعتداءات، من أي
+    طبيعة كانت، التي قد يتعرضون لها بسبب أو خلال تأديتهم
+    مهامهم أو بمناسبتها.
+    يحدد النظام التعويضي لأعضاء السلطة الوطنية
+    وشروط وكيفيات منحه، عن طريق التنظيم.
+  page_ar: 17
+  refers_to: []
+- number: 27
+  text_fr: |-
+    L’autorité nationale est dotée d’un secrétariat exécutif, dirigé par un secrétaire exécutif, assisté dans ses missions par des personnels. Le secrétaire exécutif et les personnels du secrétariat exécutif, prêtent serment devant la Cour d’Alger dans les termes suivants : ‫ وأن أحافظ‬،‫“ أقسم باﷲ العظيم أن أؤدي وظائفي بكل نزاهة‬ ّ ‫عﲆ سّرية اﳌعلومات التي أ‬ .”‫طلع عليها‬
+    Le secrétaire exécutif et les personnels du secrétariat exécutif sont astreints au respect des informations dont ils ont eu connaissance dans ou à l’occasion de l’exercice de leurs missions. Les conditions et les modalités d’application du présent article sont fixées par voie réglementaire.
+  page_fr: 16
+  text_ar: |-
+    تزود السلطة الوطنية بأمانة تنفيذية،
+    يسيّرها أمين تنفيذي ويساعده في مهامه مستخدمون.
+    يؤدي الأمين التنفيذي ومستخدمو الأمانة التنفيذية،
+    أمام مجلس قضاء الجزائر، اليمين في الصيغة الآتية :
+    “ أقسم باالله العظيم أن أؤدي وظائفي بكل نزاهة،
+    وأن أحافظ على سرّية المعلومات التي أ ّ طلع عليها”.
+    يلزم الأمين التنفيذي ومستخدمو الأمانة التنفيذية
+    بالحفاظ على سرّية المعلومات التي ي ّ طلعون عليها أثناء أو
+    بمناسبة ممارسة مهامهم.
+    تحدد شروط وكيفيات تطبيق هذه المادة عن طريق
+    التنظيم.
+  page_ar: 18
+  refers_to: []
+  needs_review_ar:
+  - broken word (spaced shadda)
+- number: 28
+  text_fr: |-
+    Il est institué un registre national de protection des données à caractère personnel, dont la tenue est dévolue à l’autorité nationale, sur lequel sont inscrits : — les fichiers dont sont responsables du traitement les autorités publiques ; —les fichiers dont le traitement est effectué par des personnes privées ; — les références aux lois ou règlements publiés portant création de fichiers publics ; — les déclarations à l’autorité nationale et les autorisations qu’elle délivre ; — les données relatives aux fichiers qui sont nécessaires pour permettre aux personnes concernées d'exercer les droits prévus par la présente loi. Sont dispensés de l'inscription au registre national, les fichiers dont le traitement a pour seul objet la tenue d'un registre qui, en vertu de dispositions législatives ou réglementaires, est destiné à la consultation du public.
+    Toutefois, doit figurer audit registre national, l'identité de la personne responsable du traitement aux fins d'exercice par les personnes concernées des droits prévus par la présente loi. Les conditions et les modalités de la tenue du registre national sont fixées par voie réglementaire.
+  page_fr: 16
+  text_ar: |-
+    ينشأ سجل وطني لحماية المعطيات ذات
+    الطابع الشخصي، يمسك من طرف السلطة الوطنية، وتقيد
+    فيه :
+    – الملفات التي تكون السلطات العمومية مسؤولة عن
+    معالجتها،
+    – الملفات التي يكون الخواص مسؤولين عن معالجتها،
+    – مراجع القوانين أو النصوص التنظيمية المنشورة
+    المتضمنة إحداث ملفات عمومية،
+    – التصريحات المقدمة للسلطة الوطنية والتراخيص
+    التي تسلّمها،
+    – المعطيات المتعلقة بالملفات الضرورية للسماح
+    للأشخاص المعنيين بممارسة حقوقهم المنصوص عليها
+    في هذا القانون.
+    تعفى من التقييد في السجل الوطني الملفات التي
+    يكون الغرض الوحيد من معالجتها مسك سجل موجه
+    بموجب مقتضيات تشريعية أو تنظيمية، لإطلاع العموم.
+    25 رمضان عام 1439 ه 10 يونيو سنة 2018 م
+    غير أنّه تدرج بالسجل الوطني المذكور، وجوبا، هوية
+    الشخص المسؤول عن المعالجة حتى يتمكن الأشخاص
+    المعنيون من ممارسة الحقوق المنصوص عليها في هذا
+    القانون.
+    تحدد شروط وكيفيات مسك السجل الوطني عن
+    طريق التنظيم.
+  page_ar: 18
+  refers_to: []
+- number: 29
+  text_fr: L’autorité nationale peut fixer par règlements, les conditions et garanties relatives aux droits de la personne concernée dans les domaines inhérents à la liberté d’expression, la santé, l’emploi, la recherche historique, statistique et scientifique, la vidéosurveillance et à l’utilisation des technologies de l’information et de la communication, en coordination avec les secteurs concernés.
+  page_fr: 16
+  text_ar: |-
+    يمكن أن تحدد السلطة الوطنية بموجب
+    أنظمة، الشروط والضمانات المرتبطة بحقوق الشخص
+    المعني في المجالات المتعلقة بحرية التعبير والصحة
+    والشغل والبحث التاريخي والإحصائي والعلمي والمراقبة
+    عن بعد واستعمال تكنولوجيات الإعلام والاتصال،
+    بالتنسيق مع القطاعات المعنية.
+  page_ar: 18
+  refers_to: []
+- number: 30
+  text_fr: L’autorité nationale peut décider de la sécurisation de la transmission notamment par le cryptage, dans le cas où la circulation en réseau des données à caractère personnel, peut comporter un risque pour les droits, les libertés et les garanties des personnes concernées.
+  page_fr: 16
+  text_ar: |-
+    يمكن السلطة الوطنية أن تقرر تأمين
+    الإرسال، لا سيما عن طريق تشفيره، في حالة ما إذا كان
+    سير المعطيات ذات الطابع الشخصي في الشبكة، ويمكن
+    أن يحتوي على مخاطر على حقوق الأشخاص المعنيين
+    وحرياتهم والضمانات الممنوحة لهم.
+  page_ar: 18
+  refers_to: []
+- number: 31
+  text_fr: Le statut des personnels de l’autorité nationale est fixé par un texte spécial. TITRE IV DROITS DE LA PERSONNE CONCERNEE Chapitre 1er Du droit à l’information
+  page_fr: 16
+  text_ar: |-
+    يحدد القانون الأساسي لمستخدمي
+    السلطة الوطنية بنص خاص.
+    الباب الرابع
+    حقوق الشخص المعني
+    الفصل الأول
+    الحق في الإعلام
+  page_ar: 18
+  refers_to: []
+- number: 32
+  text_fr: |-
+    Sauf si elle en a déjà eu connaissance, toute personne sollicitée, en vue d’une collecte de ses données à caractère personnel, doit être, préalablement, informée de manière expresse et non équivoque par le responsable du traitement ou son représentant, des éléments suivants : — l’identité du responsable du traitement et, le cas échéant, de son représentant ; — les finalités du traitement ; — toutes informations supplémentaires utiles notamment le destinataire, l’obligation de répondre et ses conséquences ainsi que ses droits et le transfert des données à l’étranger.
+    Lorsque les données à caractère personnel n'ont pas été collectées auprès de la personne concernée, le responsable du traitement ou son représentant doit, avant l'enregistrement des données ou leur communication à un tiers, fournir à la personne concernée les informations visées ci-dessus, sauf si la personne en a déjà eu connaissance. En cas de collecte de données, en réseaux ouverts, la personne concernée doit être informée, sauf si elle sait déjà que les données à caractère personnel la concernant peuvent circuler sur les réseaux sans garanties de sécurité et qu'elles risquent d'être lues et utilisées, par des tiers non autorisés.
+  page_fr: 16
+  text_ar: |-
+    ما لم يكن على علم مسبق بها، يجب على
+    المسؤول عن المعالجة أو من يمثله إعلام مسبقا وبصفة
+    صريحة ودون لبس، كل شخص يتم الاتصال به قصد
+    تجميع معطياته ذات الطابع الشخصي، بالعناصر الآتية :
+    – هوية المسؤول عن المعالجة وعند الاقتضاء،
+    هوية ممثله،
+    – أغراض المعالجة،
+    – كل معلومة إضافية مفيدة، لاسيما المرسل إليه
+    ومدى إلزامية الرد والآثار المترتبة عن ذلك وحقوقه ونقل
+    المعطيات إلى بلد أجنبي.
+    إذا لم يتم جمع المعطيات ذات الطابع الشخصي لدى
+    الشخص المعني، يجب على المسؤول عن المعالجة أو من
+    يمثله، قبل تسجيل المعطيات أو إرسالها للغير، أن يزوده
+    بالمعلومات المشار إليها أعلاه، ما لم يكن قد علم بها
+    مسبقا.
+    في حالة جمع المعلومات في شبكات مفتوحة، يجب إعلام الشخص المعني، ما لم يكن على علم مسبق، بأنّ المعطيات ذات الطابع الشخصي المتعلقة به يمكن أن
+    تتداول في الشبكات دون ضمانات السلامة وأنها قد تتعرض
+    للقراءة والاستعمال غير المرخص من طرف الغير.
+  page_ar: 18
+  refers_to: []
+- number: 33
+  text_fr: |-
+    L’obligation d’information prévue à l’article 32 de la présente loi, n’est pas applicable :
+    a) lorsque l’information de la personne concernée se révèle impossible, notamment en cas de traitement de données à caractère personnel, à des fins statistiques, historiques ou scientifiques. Dans ce cas, le responsable du traitement est tenu d’aviser l’autorité nationale de l’impossibilité d’informer la personne concernée et de lui présenter le motif de cette impossibilité ; b) si le traitement est édicté par la loi ; c) si le traitement est effectué à des fins exclusivement journalistiques, artistiques ou littéraires. Chapitre 2 Du droit d’accès
+  page_fr: 16
+  text_ar: |-
+    لا تطبق إلزامية الإعلام المنصوص عليها
+    في المادة 32 من هذا القانون :
+    أ – إذا تعذر إعلام الشخص المعني، ولاسيما في
+    حالة معالجة المعطيات ذات الطابع الشخصي لأغراض
+    إحصائية أو تاريخية أو علمية، يلزم المسؤول عن المعالجة
+    في هذه الحالة بإشعار السلطة الوطنية باستحالة إعلام
+    الشخص المعني وتقديم لها سبب الاستحالة،
+    ب – إذا تمت المعالجة تطبيقا لنص قانوني،
+    ج – إذا تمت المعالجة حصريا لأغراض صحفية أو
+    فنية أو أدبية.
+    الفصل الثاني
+    الحق في الولوج
+  page_ar: 19
+  refers_to:
+  - 32
+  needs_review_ar:
+  - line starts mid-word
+- number: 34
+  text_fr: 'La personne concernée a le droit d’obtenir du responsable du traitement : — la confirmation que les données personnelles la concernant sont ou ne sont pas traitées, les finalités du traitement, les catégories de données sur lesquelles il porte et les destinataires ; — la communication, sous une forme intelligible, de ses données qui font l’objet de traitement, ainsi que de toute information disponible sur l’origine des données. Le responsable du traitement peut demander à l’autorité nationale des délais de réponse aux demandes d’accès légitimes et peut s’opposer aux demandes manifestement abusives, notamment, par leur nombre et leur caractère répétitif. La charge de la preuve du caractère manifestement abusif de la demande, incombe au responsable du traitement. Chapitre 3 Du droit de rectification'
+  page_fr: 17
+  text_ar: |-
+    يحق للشخص المعني أن يحصل من
+    المسؤول عن المعالجة، على :
+    – التأكيد على أن المعطيات الشخصية المتعلقة به
+    كانت محل معالجة أم لا، وأغراض المعالجة وفئات
+    ب عليها والمرسل إليهم، المعطيات التي تنص ّ
+    – إفادته، وفق شكل مفهوم، بالمعطيات الخاصة به
+    التي تخضع للمعالجة وكذا بكل معلومة متاحة حول مصدر
+    المعطيات.
+    يحق للمسؤول عن المعالجة أن يطلب من السلطة
+    الوطنية تحديد آجال الإجابة على طلبات الولوج المشروعة،
+    ويمكنه الاعتراض على الطلبات التعسفية، لاسيما من
+    حيث عددها وطابعها المتكرر، ويقع على عاتقه إثبات
+    الطابع التعسفي لهذا الطلب.
+    الفصل الثالث
+    الحق في التصحيح
+  page_ar: 19
+  refers_to: []
+  needs_review_ar:
+  - broken word (spaced shadda)
+- number: 35
+  text_fr: |-
+    La personne concernée, a le droit d’obtenir, à titre gratuit, du responsable du traitement : a) l’actualisation, la rectification, l’effacement ou le verrouillage des données personnelles dont le traitement n’est pas conforme à la présente loi, notamment en raison du caractère incomplet ou inexact de ces données ou dont le traitement est interdit par la loi.
+    Le responsable du traitement est tenu de procéder aux rectifications nécessaires sans frais pour le demandeur, dans un délai de dix (10) jours de sa saisine. En cas de refus ou de non réponse dans le délai précité, la personne concernée peut introduire une demande de rectification auprès de l’autorité nationale, laquelle charge l’un de ses membres à l’effet de mener toutes investigations utiles et faire procéder aux rectifications nécessaires, dans les plus brefs délais. La personne concernée est tenue informée des suites réservées à sa demande ; b) la notification aux tiers auxquels les données personnelles ont été communiquées de toute actualisation, toute rectification, tout effacement ou tout verrouillage des données à caractère personnel effectué conformément au point a) ci-dessus, si cela ne s’avère pas impossible. Les héritiers de la personne concernée peuvent utiliser le droit prévu par le présent article.
+    17
+    Chapitre 4 Du droit d’opposition
+  page_fr: 17
+  text_ar: |-
+    يحق للشخص المعني أن يحصل مجانا،
+    من المسؤول عن المعالجة على :
+    أ – تحيين أو تصحيح أو مسح أو إغلاق المعطيات
+    الشخصية التي تكون معالجتها غير مطابقة لهذا القانون
+    بسبب الطابع غير المكتمل أو غير الصحيح لتلك
+    المعطيات على الخصوص، أو لكون معالجتها ممنوعة
+    ّ
+    19
+    قانونا. ويلزم المسؤول عن المعالجة بالقيام بالتصحيحات
+    اللازمة مجانا، لفائدة الطالب في أجل عشرة (10) أيام من
+    إخطاره.
+    في حالة الرفض أو عدم الرد على الطلب خلال الأجل
+    المذكور أعلاه، يحق للشخص المعني إيداع طلب التصحيح
+    لدى السلطة الوطنية، التي تكلف أحد أعضائها للقيام بكل
+    التحقيقات الضرورية والعمل على إجراء التصحيحات
+    اللازمة في أقرب الآجال، وإخبار الشخص المعني بمآل طلبه.
+    ب – تبليغ الغير الذي أوصلت إليه المعطيات
+    الشخصية بكل تحيين أو تصحيح أو مسح أو إغلاق
+    للمعطيات ذات الطابع الشخصي، يتم تطبيقا للمطة (أ)
+    أعلاه، ما لم يكن ذلك مستحيلا.
+    يمكن استعمال الحق المنصوص عليه في هذه المادة
+    من قبل ورثة الشخصي المعني.
+    الفصل الرابع
+    الحق في الاعتراض
+  page_ar: 19
+  refers_to: []
+- number: 36
+  text_fr: La personne concernée, a le droit de s’opposer, pour des motifs légitimes à ce que des données à caractère personnel la concernant fassent l’objet d’un traitement. Elle a le droit de s’opposer, à ce que, les données la concernant soient utilisées à des fins de prospection, notamment commerciales, par le responsable actuel du traitement ou celui d’un traitement ultérieur. Les dispositions de l’alinéa 1er du présent article ne s’appliquent pas lorsque le traitement répond à une obligation légale ou lorsque l’application de ces dispositions a été écartée par une disposition expresse de l’acte autorisant le traitement. Chapitre 5 Interdiction de la prospection directe
+  page_fr: 17
+  text_ar: |-
+    يحق للشخص المعني أن يعترض، لأسباب
+    مشروعة على معالجة معطياته ذات الطابع الشخصي.
+    وله الحق في الاعتراض على استعمال المعطيات
+    المتعلقة به لأغراض دعائية، ولاسيما التجارية منها، من
+    طرف المسؤول الحالي عن المعالجة أو مسؤول عن معالجة
+    لاحقة.
+    لا تطبق أحكام الفقرة الأولى من هذه المادة إذا كانت
+    المعالجة تستجيب لالتزام قانوني، أو إذا كان تطبيق هذه
+    الأحكام قد استبعد بموجب إجراء صريح في المحرر الذي
+    يرخص بالمعالجة.
+    الفصل الخامس
+    منع الاستكشاف المباشر
+  page_ar: 19
+  refers_to: []
+  needs_review_ar:
+  - line starts mid-word
+- number: 37
+  text_fr: |-
+    Est interdite la prospection directe au moyen d’un automate d’appel, d’un télécopieur ou d’un courrier électronique ou d’un moyen employant une technologie de même nature qui utilise, sous quelque forme que ce soit, les coordonnées d’une personne physique qui n’a pas exprimé son consentement préalable. Toutefois, la prospection directe par courrier électronique est autorisée, si les coordonnées du destinataire ont été recueillies directement auprès de lui conformément aux dispositions de la présente loi, à l’occasion d’une vente ou d’une prestation de services analogues fournis par la même personne physique ou morale, et si le destinataire se voit offrir, de manière expresse, dénuée d’ambiguïté, la possibilité de s’opposer, sans frais, hormis ceux liés à la transmission du refus, à l’utilisation de ses coordonnées lorsque celles-ci sont recueillies et chaque fois qu’un courrier électronique de prospection lui est adressé.
+    Dans tous les cas, il est interdit d’émettre, à des fins de prospection directe, des messages au moyen d’automates d’appel, télécopieurs et courriers électroniques, sans indiquer de coordonnées valables auxquelles le destinataire puisse utilement transmettre une demande tendant à obtenir que ces communications cessent sans frais autres que ceux liés à la transmission de celle-ci. Il est également interdit de dissimuler l’identité de la personne pour le compte de laquelle la communication est émise et de mentionner un objet sans rapport avec le service proposé. TITRE V DES OBLIGATIONS DU RESPONSABLE DU TRAITEMENT Chapitre 1er De la confidentialité et de la sécurité du traitement
+  page_fr: 17
+  text_ar: |-
+    يمنع الاستكشاف المباشر، بواسطة آلية
+    اتصال أو جهاز الاستنساخ البعدي أو بريد إلكتروني أو أي
+    وسيلة تستخدم تكنولوجيا ذات طبيعة مماثلة، باستعمال
+    بيانات شخص طبيعي، في أي شكل من الأشكال، لم يعبر
+    عن موافقته المسبقة على ذلك.
+    غير أنه يرخص بالاستكشاف المباشر عن طريق
+    البريد الإلكتروني، إذا ما طلبت البيانات مباشرة من
+    المرسل إليه، وفقا لأحكام هذا القانون، بمناسبة بيع أو
+    تقديم خدمات، إذا كان الاستكشاف المباشر يخص منتجات
+    أو خدمات مشابهة يقدمها نفس الشخص الطبيعي أو
+    ّ المعنوي، وتبيّن للمرسل إليه، بشكل صريح لا يشوبه لبس إمكانية الاعتراض دون مصاريف، باستثناء التكلفة
+    المرتبطة بإرسال الرفض، على استعمال بياناته وقت جمع
+    هذه الأخيرة وكلما وجّه إليه بريد إلكتروني لأجل
+    الاستكشاف.
+    وفي جميع الحالات، يمنع إرسال رسائل بواسطة
+    آليات الاتصال الهاتفي وجهاز الاستنساخ البعدي والبريد
+    الإلكتروني لأجل الاستكشاف المباشر دون الإشارة إلى
+    بيانات صحيحة لتمكين المرسل إليه من إرسال طلب
+    توقيف هذه الإيصالات دون مصاريف غير تلك المرتبطة
+    بإرسالها.
+    كما يمنع إخفاء هوية الشخص الذي أوصلت لفائدته
+    الرسائل وكذا ذكر موضوع لا صلة له بالخدمات المقترحة.
+    الباب الخامس
+    التزامات المسؤول عن المعالجة
+    الفصل الأول
+    سرّية وسلامة المعالجة
+  page_ar: 19
+  refers_to: []
+- number: 38
+  text_fr: |-
+    Le responsable du traitement doit mettre en œuvre les mesures techniques et organisationnelles appropriées pour protéger les données à caractère personnel contre la destruction accidentelle ou illicite, la perte accidentelle, l’altération, la diffusion ou l’accès non autorisés, notamment lorsque le traitement comporte des transmissions de données dans un réseau, ainsi que contre toute autre forme de traitement illicite.
+    Ces mesures doivent assurer, un niveau de sécurité approprié au regard des risques présentés par le traitement et de la nature des données à protéger.
+    Chaque fournisseur de services tient à jour un inventaire des violations de données à caractère personnel et des mesures prises pour y remédier.
+  page_fr: 17
+  text_ar: |-
+    يجب على المسؤول عن المعالجة وضع
+    التدابير التقنية والتنظيمية الملائمة لحماية المعطيات
+    ذات الطابع الشخصي من الإتلاف العرضي أو غير المشروع
+    أو الضياع العرضي أو التلف أو النشر أو الولوج غير
+    المرخصين، خصوصا عندما تستوجب المعالجة إرسال
+    معطيات عبر شبكة معيّنة وكذا حمايتها من أي شكل من
+    أشكال المعالجة غير المشروعة.
+    ويجب أن تضمن هذه التدابير مستوى ملائما من
+    السلامة بالنظر إلى المخاطر التي تمثلها المعالجة وطبيعة
+    المعطيات الواجب حمايتها.
+  page_ar: 20
+  refers_to: []
+- number: 39
+  text_fr: |-
+    Lorsque le traitement est effectué pour le compte du responsable du traitement, il doit choisir un soustraitant qui apporte des garanties suffisantes inhérentes aux mesures de sécurité technique et d’organisation relatives aux traitements à effectuer et doit veiller au respect de ses mesures.
+    Chapitre 4 Du transfert de données vers un pays étranger
+    La réalisation de traitement en sous-traitance doit être régie par un contrat ou un acte juridique qui lie le sous-traitant au responsable du traitement et qui prévoit notamment que le sous-traitant n’agit que sous la seule instruction du responsable du traitement et dans le respect des obligations prévues à l’article 38 ci-dessus. Aux fins de la conservation des preuves, les éléments du contrat ou de l’acte juridique relatifs à la protection des données et les exigences portant sur les mesures prévues au paragraphe 1er de l’article 38 ci-dessus, sont consignés par écrit ou sous une autre forme équivalente.
+  page_fr: 18
+  text_ar: |-
+    عندما تجرى المعالجة لحساب المسؤول
+    عن المعالجة، يجب على هذا الأخير، اختيار معالج من
+    الباطن يقدم الضمانات الكافية المتعلقة بإجراءات السلامة
+    التقنية والتنظيمية للمعالجات الواجب القيام بها ويسهر
+    على احترامها.
+    تنظم عملية المعالجة من الباطن بموجب عقد أو سند
+    قانوني يربط المعالج من الباطن بالمسؤول عن المعالجة،
+    لا بناء لا يتصرف المعالج من الباطن إ ّ وينص خصوصا على أ ّ
+    على تعليمات من المسؤول عن المعالجة وعلى تقيده
+    بالالتزامات المنصوص عليها في المادة 38، أعلاه.
+    25 رمضان عام 1439 ه 10 يونيو سنة 2018 م
+    تقيد عناصر العقد أو السند القانوني المتعلق بحماية
+    المعطيات وكذا المتطلبات المتعلقة بالتدابير المنصوص
+    عليها في الفقرة الأولى من المادة 38 أعلاه، كتابة أو في شكل
+    آخر معادل، وذلك لأغراض حفظ الأدلة.
+  page_ar: 20
+  refers_to: []
+  needs_review_ar:
+  - broken word (spaced shadda)
+  - line starts mid-word
+- number: 40
+  text_fr: Le responsable du traitement ainsi que les personnes qui, dans l’exercice de leurs fonctions, ont eu connaissance de données à caractère personnel, sont tenues au respect du secret professionnel même après avoir cessé d’exercer leurs fonctions, sous peine des sanctions prévues par la législation en vigueur.
+  page_fr: 18
+  text_ar: |-
+    يلزم المسؤول عن المعالجة والأشخاص
+    الذين أطلّعوا، أثناء ممارسة مهامهم على معطيات ذات طابع
+    شخصي، بالسّر المهني، حتى بعد انتهاء مهامهم، تحت
+    طائلة العقوبات المنصوص عليها في التشريع الساري
+    المفعول.
+  page_ar: 20
+  refers_to: []
+- number: 41
+  text_fr: Toute personne agissant sous l’autorité du responsable du traitement ou de celle du sous-traitant, qui accède à des données à caractère personnel ne peut les traiter que sur instruction du responsable du traitement, sauf en cas d’exécution d’une obligation légale. Chapitre 2 Du traitement de données à caractère personnel liées à la certification et à la signature électroniques
+  page_fr: 18
+  text_ar: |-
+    لا يجوز لأي شخص يعمل تحت سلطة
+    المسؤول عن المعالجة أو سلطة المعالج من الباطن الذي يلج
+    إلى معطيات ذات طابع شخصي، أن يعالج هذه المعطيات
+    دون تعليمات المسؤول عن المعالجة، باستثناء حالة تنفيذ
+    التزام قانوني.
+    الفصل الثاني
+    معالجة المعطيات ذات الطابع الشخصي المرتبطة
+    بخدمات التصديق والتوقيع الإلكترونيين
+  page_ar: 20
+  refers_to: []
+  needs_review_ar:
+  - line starts mid-word
+- number: 42
+  text_fr: |-
+    Sauf consentement exprès de la personne concernée, les données à caractère personnel recueillies par les prestataires de services de certification électronique pour les besoins de la délivrance et de la conservation des certificats liés aux signatures électroniques doivent l'être directement auprès de la personne concernée et ne peuvent être traitées que pour les fins en vue desquelles elles ont été recueillies.
+    Chapitre 3 Traitement des données à caractère personnel dans le cadre de communications électroniques
+  page_fr: 18
+  text_ar: |-
+    ما عدا في حالة موافقتهم الصريحة، يجب
+    الحصول على المعطيات ذات الطابع الشخصي التي يتم
+    جمعها من قبل مؤدي خدمات التصديق الإلكتروني لأغراض
+    تسليم وحفظ الشهادات المرتبطة بالتوقيع الإلكتروني، من
+    الأشخاص المعنيين بها مباشرة، ولا يجوز معالجتها
+    لأغراض غير تلك التي جمعت من أجلها.
+    الفصل الثالث
+    معالجة المعطيات ذات الطابع الشخصي في مجال
+    الاتصالات الإلكترونية
+  page_ar: 20
+  refers_to: []
+- number: 43
+  text_fr: Lorsque le traitement des données à caractère personnel sur les réseaux de communications électroniques ouverts au public, entraîne la destruction, la perte, l'altération, la divulgation ou l'accès non autorisé à ces données, le fournisseur de services avertit, sans délai, l’autorité nationale et la personne concernée lorsque cette violation peut porter atteinte à sa vie privée. La notification d'une violation des données à caractère personnel à l'intéressé n'est toutefois pas nécessaire si l’autorité nationale constate que des mesures de protection appropriées des données ont été mises en œuvre par le fournisseur.
+  page_fr: 18
+  text_ar: |-
+    إذا أدت معالجة المعطيات ذات الطابع
+    الشخصي في شبكات الاتصالات الإلكترونية المفتوحة
+    للجمهور إلى إتلافها أو ضياعها أو إفشائها أو الولوج غير
+    المرخص إليها، يعلم مقدم الخدمات فورا السلطة الوطنية
+    والشخص المعني، إذا أدى ذلك إلى المساس بحياته الخاصة،
+    ما لم تقرر السلطة الوطنية أنّ الضمانات الضرورية
+    لحماية المعطيات قد تم اتخاذها من قبل مقدم الخدمات.
+    يجب على كل مقدم خدمات أن يمسك جردا محيّنا
+    حول الانتهاكات المتعلقة بالمعطيات ذات الطابع الشخصي
+    والإجراءات التي اتخذها بشأنها.
+    الفصل الرابع نقل المعطيات نحو دولة أجنبية
+  page_ar: 20
+  refers_to: []
+- number: 44
+  text_fr: Le responsable d’un traitement ne peut transférer, les données à caractère personnel vers un Etat étranger, que sur autorisation de l’autorité nationale, conformément aux dispositions de la présente loi et que si cet Etat assure un niveau de protection suffisant de la vie privée et des libertés et droits fondamentaux des personnes à l’égard du traitement dont ces données font l’objet ou peuvent faire l’objet. Le caractère suffisant du niveau de protection assuré par un Etat s’apprécie par l’autorité nationale notamment, en fonction des dispositions juridiques en vigueur dans cet Etat, des mesures de sécurité qui y sont applicables, des caractéristiques propres du traitement telles que ses fins et sa durée, ainsi que de la nature, de l’origine et de la destination des données traitées. Il est interdit, dans tous les cas, de communiquer ou de transférer des données à caractère personnel vers un pays étranger, lorsque ce transfert est susceptible de porter atteinte à la sécurité
+    publique ou aux intérêts vitaux de l’Etat.
+  page_fr: 18
+  text_ar: |-
+    لا يجوز لمسؤول عن معالجة نقل
+    المعطيات ذات طابع شخصي إلى دولة أجنبية إلاّ بترخيص
+    للسلطة الوطنية وفقا لأحكام هذا القانون، وإذا كانت هذه
+    الدولة تضمن مستوى حماية كاف للحياة الخاصة
+    والحريات والحقوق الأساسية للأشخاص إزاء المعالجة
+    التي تخضع لها هذه المعطيات أو التي قد تخضع لها.
+    تقدّر السلطة الوطنية المستوى الكافي من الحماية
+    الذي تضمنه دولة معيّنة، لاسيما وفقا للمقتضيات
+    القانونية المعمول بها في هذه الدولة ولإجراءات الأمن
+    المطبقة فيها، وللخصائص المتعلقة بالمعالجة مثل غاياتها
+    ومدتها وكذا طبيعة وأصل ووجهة المعطيات المعالجة.
+    وفي جميع الأحوال، يمنع إرسال وتحويل معطيات
+    ذات الطابع الشخصي إلى دولة أجنبية عندما قد يؤدي ذلك
+    إلى المساس بالأمن العمومي أو المصالح الحيوية للدولة.
+  page_ar: 21
+  refers_to: []
+  needs_review_ar:
+  - line starts mid-word
+- number: 45
+  text_fr: |-
+    Par dérogation aux dispositions de l’article 44 de la présente loi, le responsable d’un traitement, peut transférer des données à caractère personnel vers un Etat ne répondant pas aux conditions prévues par ledit article : 1° si la personne concernée a consenti expressément à leur transfert ; 2° si le transfert est nécessaire : a) à la sauvegarde de la vie de cette personne ; b) à la préservation de l’intérêt public ; c) au respect d’obligations permettant d’assurer la constatation, l’exercice ou la défense d’un droit en justice ; d) à l’exécution d’un contrat entre le responsable du traitement et la personne concernée, ou de mesures précontractuelles prises à la demande de celui-ci ;
+    e) à la conclusion ou à l’exécution d’un contrat conclu ou à conclure, dans l’intérêt de la personne concernée, entre le responsable du traitement et un tiers ; f) à l’exécution d’une mesure d’entraide judiciaire internationale ; g) à la prévention, au diagnostic ou au traitement d’affections médicales. 3° si le transfert s’effectue en application d’un accord bilatéral ou multilatéral auquel l’Algérie est partie ; 4° sur autorisation de l’autorité nationale, si le traitement est conforme aux dispositions de l’article 2 de la présente loi.
+    TITRE VI DES DISPOSITIONS ADMINISTRATIVES ET PENALES Chapitre 1er Des procédures administratives
+  page_fr: 18
+  text_ar: |-
+    استثناء على أحكام المادة 44 من هذا
+    القانون، يمكن المسؤول عن المعالجة نقل معطيات ذات
+    طابع شخصي نحو دولة لا تتوفر فيها الشروط التي تنص
+    عليها المادة المذكورة، في الحالات الآتية :
+    1 – الموافقة الصريحة للشخص المعني،
+    2 – إذا كان النقل ضروريا :
+    أ – للمحافظة على حياة هذا الشخص،
+    ب – للمحافظة على المصلحة العامة،
+    ج – احتراما لالتزامات تسمح بضمان إثبات أو
+    ممارسة حق أو الدفاع عنه أمام القضاء،
+    د – تنفيذا لعقد بين المسؤول عن المعالجة
+    والشخص المعني أو تنفيذا لإجراءات سابقة للعقد
+    والمتخذة بناء على طلب هذا الأخير،
+    ه – لإبرام أو تنفيذ عقد مبرم أو سيبرم بين
+    المسؤول عن المعالجة والغير، لمصلحة الشخص المعني،
+    و – تنفيذا لإجراء يتعلق بتعاون قضائي دولي،
+    ز – للوقاية من إصابات مرضية أو تشخيصها أو
+    معالجتها.
+    3 – إذا تم النقل تطبيقا لاتفاق ثنائي أو متعدد
+    الأطراف تكون الجزائر طرفا فيه،
+    4 – بناء على ترخيص السلطة الوطنية، إذا كانت
+    المعالجة تتطابق مع أحكام المادة 2 من هذا القانون.
+    ّ
+    21
+    الباب السادس
+    أحكام إدارية وجزائية
+    الفصل الأول
+    الإجراءات الإدارية
+  page_ar: 21
+  refers_to:
+  - 2
+  - 44
+- number: 46
+  text_fr: 'La non observation des dispositions de la présente loi par le responsable du traitement, entraîne la prise à son encontre, de mesures administratives ci-après, par l’autorité nationale : — l’avertissement, — la mise en demeure, — le retrait provisoire pour une durée qui ne peut dépasser une année, ou le retrait définitif du récépissé de déclaration ou de l’autorisation, — l’amende. Les décisions de l’autorité nationale sont susceptibles de recours devant le Conseil d’Etat, conformément à la législation en vigueur.'
+  page_fr: 19
+  text_ar: |-
+    تتخذ السلطة الوطنية في حق المسؤول
+    عن المعالجة في حال خرقه لأحكام هذا القانون، الإجراءات
+    الإدارية الآتية :
+    – الإنذار،
+    – الإعذار،
+    – السحب المؤقت لمدة لا تتجاوز سنة، أو السحب
+    النهائي لوصل التصريح أو للترخيص،
+    – الغرامة.
+    تكون قرارات السلطة الوطنية قابلة للطعن أمام
+    مجلس الدولة وفقا للتشريع الساري المفعول.
+  page_ar: null
+  refers_to: []
+- number: 47
+  text_fr: 'L’autorité nationale prononce une amende de 500. 000 DA, contre tout responsable de traitement : — qui refuse, sans motif légitime, les droits d’information, d’accès, de rectification ou d’opposition prévus aux articles 32, 34, 35 et 36 de la présente loi ; — qui ne procède pas à la notification prévue aux articles 4, 14 et 16 de la présente loi. En cas de récidive, les peines prévues à l’article 64 de la présente loi sont applicables.'
+  page_fr: 19
+  text_ar: |-
+    تصدر السلطة الوطنية غرامة قدرها
+    000.500 دج ضد كل مسؤول عن المعالجة :
+    – يرفض، دون سبب شرعي، حقوق الإعلام والولوج
+    أو التصحيح أو الاعتراض المنصوص عليها في المواد 32 و34
+    و35 و36 من هذا القانون،
+    – لا يقوم بالتبليغ المنصوص عليه في المواد 4
+    و14 و16 من هذا القانون.
+    في حالة العود، تطبق العقوبات المنصوص عليها في
+    المادة 64 من هذا القانون.
+  page_ar: 21
+  refers_to:
+  - 4
+  - 14
+  - 16
+  - 32
+  - 34
+  - 35
+  - 36
+  - 64
+  needs_review_ar:
+  - reversed number groups
+- number: 48
+  text_fr: Sans préjudice des sanctions pénales édictées par la présente loi et lorsqu’il apparaît, à la suite de la mise en œuvre du traitement objet de la déclaration ou de l’autorisation, que ce traitement porte atteinte à la sécurité nationale ou est contraire à la morale et aux bonnes mœurs, l’autorité nationale peut, sans délai, retirer, selon le cas, le récépissé de la déclaration ou l’autorisation. Chapitre 2 Des règles de procédure
+  page_fr: 19
+  text_ar: |-
+    دون الإخلال بالعقوبات الجزائية
+    المنصوص عليها في هذا القانون، يمكن السلطة الوطنية،
+    حسب الحالة ودون أجل، سحب وصل التصريح أو
+    الترخيص إذا تبيّن بعد إجراء المعالجة موضوع التصريح أو
+    الترخيص، أنها تمس بالأمن الوطني أو أنها منافية للأخلاق
+    أو الآداب العامة.
+    الفصل الثاني
+    القواعد الإجرائية
+  page_ar: 21
+  refers_to: []
+- number: 49
+  text_fr: |-
+    L’autorité nationale peut procéder aux investigations requises par des constatations dans les locaux et lieux où a eu lieu le traitement à l'exception des locaux d'habitation et peut, pour l’exercice de ses missions, accéder aux données traitées et à toutes informations et documents quel que soit le support. Le secret professionnel ne peut être opposé à l'autorité nationale.
+    19
+  page_fr: 19
+  text_ar: |-
+    يمكن السلطة الوطنية القيام بالتحريات
+    المطلوبة ومعاينة المحلات والأماكن التي تتم فيها
+    المعالجة، باستثناء محلات السكن، ويمكنها للقيام بمهامها
+    الولوج إلى المعطيات المعالجة وجميع المعلومات والوثائق
+    أيّا كانت دعامتها.
+    لا يعتدّ أمام السلطة الوطنية بالسرّ المهني.
+    ّ
+  page_ar: 21
+  refers_to: []
+  needs_review_ar:
+  - line starts mid-word
+- number: 50
+  text_fr: Outre les officiers et les agents de police judiciaire, sont habilités, sous le contrôle du procureur de la République, à procéder à la recherche et à la constatation des infractions prévues par la présente loi, les autres agents de contrôle auxquels l’autorité nationale fait recours.
+  page_fr: 19
+  text_ar: |-
+    إضافة إلى ضباط وأعوان الشرطة القضائية، يؤهل أعوان الرقابة الآخرون الذين تلجأ إليهم
+    السلطة الوطنية، للقيام ببحث ومعاينة الجرائم المنصوص
+    عليها في أحكام هذا القانون، تحت إشراف وكيل الجمهورية.
+  page_ar: 22
+  refers_to: []
+- number: 51
+  text_fr: Les infractions aux dispositions de la présente loi sont constatées par des procès-verbaux. Ces derniers doivent être transmis sans délai, au procureur de la République territorialement compétent.
+  page_fr: 19
+  text_ar: |-
+    تعاين الجرائم المنصوص عليها في هذا
+    القانون بواسطة محاضر، يجب أن توجه فورا إلى وكيل
+    الجمهورية المختص إقليميا.
+  page_ar: 22
+  refers_to: []
+- number: 52
+  text_fr: Le titulaire d’un droit au titre de la présente loi, qui prétend être lésé par son atteinte, peut demander à la juridiction compétente toutes mesures conservatoires tendant à faire cesser cet acte ou à l’octroi d’une réparation.
+  page_fr: 19
+  text_ar: |-
+    يمكن لكل شخص يدّعي أنه تم المساس
+    بحق من حقوقه المنصوص عليها في هذا القانون، أن يطلب
+    من الجهة القضائية المختصة اتخاذ أي إجراءات تحفظية
+    لوضع حد لهذا التعدي أو للحصول على تعويض.
+  page_ar: 22
+  refers_to: []
+- number: 53
+  text_fr: Les juridictions algériennes sont compétentes pour connaître des infractions prévues par la présente loi, commises hors du territoire de la République, par un algérien, une personne étrangère ayant son domicile en Algérie ou une personne morale de droit algérien. Elles sont également compétentes pour connaître des infractions prévues par la présente loi, conformément aux règles de compétence prévues par l’article 588 du code de procédure pénale. Chapitre 3 Des dispositions pénales
+  page_fr: 19
+  text_ar: |-
+    تختص الجهات القضائية الجزائرية
+    بمتابعة الجرائم المنصوص عليها في هذا القانون، التي
+    ترتكب خارج إقليم الجمهورية، من طرف جزائري أو
+    شخص أجنبي مقيم في الجزائر أو شخص معنوي خاضع
+    للقانون الجزائري.
+    كما تختص الجهات القضائية الجزائرية بمتابعة
+    الجرائم المنصوص عليها في هذا القانون وفقا لقواعد
+    الاختصاص المنصوص عليها في المادة 588 من قانون
+    الإجراءات الجزائية.
+    الفصل الثالث
+    الأحكام الجزائية
+  page_ar: 22
+  refers_to: []
+- number: 54
+  text_fr: Sans préjudice des peines plus graves prévues par la législation en vigueur, est punie d’un emprisonnement de deux (2) ans à cinq (5) ans et d’une amende de 200.000 DA à 500.000 DA, la violation des dispositions de l’article 2 de la présente loi.
+  page_fr: 19
+  text_ar: |-
+    دون الإخلال بالعقوبات الأشد المنصوص
+    عليها في التشريع الساري المفعول، يعاقب على خرق
+    أحكام المادة 2 من هذا القانون، بالحبس من سنتين (2)
+    إلى خمس (5) سنوات وبغرامة من 000.200 دج إلى
+    000.500 دج.
+  page_ar: 22
+  refers_to:
+  - 2
+  needs_review_ar:
+  - reversed number groups
+- number: 55
+  text_fr: Quiconque procède à un traitement de données à caractère personnel, en violation des dispositions de l’article 7 de la présente loi, est puni d’un emprisonnement d’un (1) an à trois (3) ans et d’une amende de 100.000 DA à 300.000 DA. Est puni des mêmes peines quiconque procède à un traitement de données à caractère personnel malgré l'opposition de la personne concernée, lorsque ce traitement répond à des fins notamment, de prospection commerciale, ou lorsque cette opposition est fondée sur des motifs légitimes.
+  page_fr: 19
+  text_ar: |-
+    يعاقب بالحبس من سنة (1) إلى ثلاث (3)
+    سنوات وبغرامة من 000.100 دج إلى 000.300 دج كل من قام
+    بمعالجة المعطيات ذات الطابع الشخصي خرقا لأحكام المادة
+    7 من هذا القانون.
+    ويعاقب بنفس العقوبة كل من يقوم بمعالجة معطيات
+    ذات طابع شخصي رغم اعتراض الشخص المعني، عندما
+    تستهدف هذه المعالجة، لاسيما الإشهار التجاري أو عندما
+    يكون الاعتراض مبنيا على أسباب شرعية.
+  page_ar: 22
+  refers_to:
+  - 7
+  needs_review_ar:
+  - reversed number groups
+- number: 56
+  text_fr: |-
+    Est puni d’un emprisonnement de deux (2) ans à cinq (5) ans et d’une amende de 200.000 DA à 500.000 DA, quiconque procède ou fait procéder à des traitements de données à caractère personnel sans respect des conditions prévues par l’article 12 de la présente loi.
+    Est puni des mêmes peines, toute personne ayant fait de fausses déclarations ou qui a continué son activité de traitement de données malgré le retrait du récépissé de la déclaration ou du retrait de l’autorisation.
+  page_fr: 19
+  text_ar: |-
+    يعاقب بالحبس من سنتين (2) إلى خمس
+    (5) سنوات وبغرامة من 000.200 دج إلى 000.500 دج كل
+    من ينجز أو يأمر بإنجاز معالجة معطيات ذات طابع
+    شخصي دون احترام الشروط المنصوص عليها في المادة
+    12 من هذا القانون.
+    25 رمضان عام 1439 ه 10 يونيو سنة 2018 م
+    ويعاقب بنفس العقوبات كل من قام بتصريحات
+    كاذبة أو واصل نشاط معالجة المعطيات رغم سحب وصل
+    التصريح أو الترخيص الممنوح له.
+  page_ar: 22
+  refers_to:
+  - 12
+  needs_review_ar:
+  - reversed number groups
+- number: 57
+  text_fr: Est puni d’un emprisonnement de deux (2) ans à cinq (5) ans et d’une amende de 200.000 DA à 500.000 DA, quiconque procède, sans le consentement exprès de la personne concernée et hors les cas prévus par la présente loi, aux traitements des données sensibles.
+  page_fr: 19
+  text_ar: |-
+    يعاقب بالحبس من سنتين (2) إلى خمس
+    (5) سنوات وبغرامة من 000.200 دج إلى 000.500 دج، كل
+    من قام، دون الموافقة الصريحة للشخص المعني وفي غير
+    الحالات المنصوص عليها في هذا القانون، بمعالجة
+    المعطيات الحساسة.
+  page_ar: 22
+  refers_to: []
+  needs_review_ar:
+  - reversed number groups
+- number: 58
+  text_fr: Est puni d’un emprisonnement de six (6) mois à un (1) an et d’une amende de 60.000 DA à 100.000 DA ou de l’une de ces deux peines seulement, quiconque met en œuvre un traitement des données ou utilise celles-ci à des fins autres que celles pour lesquelles elles ont été déclarées ou autorisées.
+  page_fr: 19
+  text_ar: |-
+    يعاقب بالحبس من ستة (6) أشهر إلى
+    سنة (1) وبغرامة من 000.60 دج إلى 000.100 دج، أو بإحدى
+    هاتين العقوبتين فقط، كل من قام بإنجاز أو باستعمال
+    معالجة معطيات لأغراض أخرى غير تلك المصرح بها أو
+    المرخص لها.
+  page_ar: 22
+  refers_to: []
+  needs_review_ar:
+  - reversed number groups
+- number: 59
+  text_fr: Est puni d’un emprisonnement d’un (1) an à trois (3) ans et d’une amende de 100.000 DA à 300.000 DA, quiconque collecte des données à caractère personnel par un moyen frauduleux, déloyal ou illicite.
+  page_fr: 19
+  text_ar: |-
+    يعاقب بالحبس من سنة (1) إلى ثلاث (3)
+    سنوات وبغرامة من 000.100 دج إلى 000.300 دج، كل من
+    قام بجمع معطيات ذات طابع شخصي بطريقة تدليسية أو
+    غير نزيهة أو غير مشروعة.
+  page_ar: 22
+  refers_to: []
+  needs_review_ar:
+  - reversed number groups
+- number: 60
+  text_fr: Est puni d’un emprisonnement de deux (2) ans à cinq (5) ans et d’une amende de 200.000 DA à 500.000 DA, quiconque laisse accéder des personnes non habilitées aux données à caractère personnel.
+  page_fr: 19
+  text_ar: |-
+    يعاقب بالحبس من سنتين (2) إلى خمس
+    (5) سنوات وبغرامة من 000.200 دج إلى 000.500 دج، كل
+    من سمح لأشخاص غير مؤهلين بالولوج لمعطيات ذات
+    طابع شخصي.
+  page_ar: 22
+  refers_to: []
+  needs_review_ar:
+  - reversed number groups
+- number: 61
+  text_fr: 'Est puni d’un emprisonnement de six (6) mois à (2) ans et d’une amende de 60.000 DA à 200.000 DA ou de l’une de ces deux peines seulement, quiconque entrave l''action de l’autorité nationale : 1° en s''opposant à l''exercice de vérifications sur place ; 2° en refusant de communiquer à ses membres ou aux agents mis à sa disposition, les renseignements et documents utiles à la mission qui leur est confiée par l’autorité nationale ou en dissimulant lesdits documents ou renseignements, ou en les faisant disparaître ; 3° en communiquant des informations qui ne sont pas conformes au contenu des enregistrements au moment où la demande a été formulée ou qui ne les présentent pas sous une forme directe et intelligible.'
+  page_fr: 20
+  text_ar: |-
+    يعاقب بالحبس من ستة (6) أشهر إلى
+    سنتين (2) وبغرامة من 000.60 دج إلى 000.200 دج أو
+    بإحدى هاتين العقوبتين فقط، كل من عرقل عمل السلطة
+    الوطنية :
+    1 – بالاعتراض على إجراء عملية التحقق في عين
+    المكان،
+    2 – عن طريق رفض تزويد أعضائها أو الأعوان الذين
+    وضعوا تحت تصرفها بالمعلومات والوثائق الضرورية
+    لتنفيذ المهمة الموكلة لهم من طرف السلطة الوطنية أو
+    إخفاء أو إزالة الوثائق أو المعلومات المذكورة،
+    3 – عن طريق إرسال معلومات غير مطابقة لمحتوى
+    التسجيلات وقت تقديم الطلب أو عدم تقديمها بشكل
+    مباشر وواضح.
+  page_ar: 22
+  refers_to: []
+  needs_review_ar:
+  - reversed number groups
+- number: 62
+  text_fr: Sans préjudice des dispositions pénales dont l'application serait justifiée par la nature des informations en cause, le fait, pour une personne mentionnée aux articles 23 et 27 de la présente loi, de révéler une information protégée au titre de la présente loi, est puni des peines prévues par l'article 301 du code pénal.
+  page_fr: 20
+  text_ar: |-
+    دون الإخلال بالأحكام الجزائية التي
+    يستدعي تطبيقها طبيعة المعلومات المعنية، يعاقب
+    الشخص المشار إليه في المادتين 23 و27 من هذا القانون،
+    لإفشائه معلومات محمية بموجب هذا القانون، بالعقوبات
+    المنصوص عليها في المادة 301 من قانون العقوبات.
+  page_ar: 22
+  refers_to:
+  - 23
+  - 27
+- number: 63
+  text_fr: Quiconque accède, sans y être habilité, au registre national prévu à l’article 28 de la présente loi, est puni d’un emprisonnement d’un (1) an à trois (3) ans et d’une amende de 100.000 DA à 300.000 DA ou de l’une de ces deux peines seulement.
+  page_fr: 20
+  text_ar: |-
+    يعاقب بالحبس من سنة (1) إلى ثلاث (3) سنوات وبغرامة من 000.100 دج إلى 000.300 دج أو بإحدى هاتين العقوبتين فقط، كل من يلج، دون أن يكون مؤهلا لذلك
+    إلى السجل الوطني المنصوص عليه في المادة 28 من هذا
+    القانون.
+  page_ar: 22
+  refers_to:
+  - 28
+  needs_review_ar:
+  - reversed number groups
+- number: 64
+  text_fr: Est puni d’un emprisonnement de deux (2) mois à deux (2) ans et d’une amende de 20.000 DA à 200.000 DA ou de l’une de ces deux peines seulement, tout responsable de traitement qui refuse, sans motif légitime, les droits d’information, d’accès, de rectification ou d’opposition prévus aux articles 32, 34, 35 et 36 de la présente loi.
+  page_fr: 20
+  text_ar: |-
+    يعاقب بالحبس من شهرين (2) إلى
+    سنتين (2) وبغرامة من 000.20 دج إلى 000.200 دج أو
+    بإحدى هاتين العقوبتين فقط، كل مسؤول عن المعالجة
+    يرفض دون سبب مشروع، حقوق الإعلام أو الولوج أو
+    التصحيح أو الاعتراض المنصوص عليها في المواد 32 و34
+    و35 و36 من هذا القانون.
+  page_ar: 23
+  refers_to:
+  - 32
+  - 34
+  - 35
+  - 36
+  needs_review_ar:
+  - reversed number groups
+- number: 65
+  text_fr: Sans préjudice des peines plus graves prévues par la législation en vigueur, toute violation, par le responsable du traitement, des obligations prescrites aux articles 38 et 39 de la présente loi, est punie d’une amende de 200.000 DA à 500.000 DA.
+  page_fr: 19
+  text_ar: |-
+    دون الإخلال بالعقوبات الأشد المنصوص
+    عليها في التشريع الساري المفعول، يعاقب بغرامة من
+    000.200 دج إلى 000.500 دج المسؤول عن المعالجة الذي
+    يخرق الالتزامات المنصوص عليها في المادتين 38 و39 من
+    هذا القانون.
+    يعاقب بنفس العقوبة كل من قام بالاحتفاظ
+    بالمعطيات ذات الطابع الشخصي بعد المدة المنصوص
+    عليها في التشريع الساري المفعول أو تلك الواردة في
+    التصريح أو الترخيص.
+  page_ar: 22
+  refers_to:
+  - 38
+  - 39
+  needs_review_ar:
+  - reversed number groups
+- number: 66
+  text_fr: |-
+    Le fait pour un fournisseur de services de ne pas procéder à la notification d'une violation de données à caractère personnel à l’autorité nationale ou à l'intéressé, en méconnaissance des dispositions de l’article 43 de la présente loi, est puni d’un emprisonnement d’un (1) an à trois (3) ans et d’une amende de 100.000 DA à 300.000 DA ou de l’une de ces deux peines seulement.
+    TITRE VII DISPOSITIONS TRANSITOIRES ET FINALES
+  page_fr: 20
+  text_ar: |-
+    يعاقب بالحبس من سنة (1) إلى ثلاث (3)
+    سنوات وبغرامة من 000.100 دج إلى 000.300 دج أو بإحدى
+    هاتين العقوبتين فقط، مقدم الخدمات الذي لا يقوم بإعلام
+    السلطة الوطنية والشخص المعني عن كل انتهاك
+    للمعطيات الشخصية، خلافا لأحكام المادة 43 من هذا
+    القانون.
+  page_ar: 22
+  refers_to:
+  - 43
+  needs_review_ar:
+  - reversed number groups
+- number: 67
+  text_fr: Est puni d’un emprisonnement d’un (1) an à cinq (5) ans et d’une amende de 500.000 DA à 1.000. 000 DA, quiconque effectue un transfert de données à caractère personnel vers un Etat étranger, en violation des dispositions de l’article 44 de la présente loi.
+  page_fr: 20
+  text_ar: |-
+    يعاقب بالحبس من سنة (1) إلى خمس (5)
+    سنوات وبغرامة من 000.500 دج إلى000.000.1 دج، كل من
+    ينقل معطيات ذات طابع شخصي نحو دولة أجنبية خرقا
+    لأحكام المادة 44 من هذا القانون.
+  page_ar: 23
+  refers_to:
+  - 44
+  needs_review_ar:
+  - reversed number groups
+- number: 68
+  text_fr: Le fait, hors les cas prévus par la loi, de mettre ou de conserver en mémoire informatisée, des données à caractère personnel concernant des infractions, des condamnations ou des mesures de sûreté, est puni de six (6) mois à trois (3) ans d'emprisonnement et d’une amende de 60.000 DA à 300.000 DA.
+  page_fr: 20
+  text_ar: |-
+    يعاقب بالحبس من ستة (6) أشهر إلى
+    ثلاث (3) سنوات وبغرامة من 000.60 دج إلى 000.300 دج،
+    كل من قام، في غير الحالات المنصوص عليها قانونا، بوضع
+    أو حفظ في الذاكرة الآلية، المعطيات ذات الطابع الشخصي
+    بخصوص جرائم أو إدانات أو تدابير أمن.
+  page_ar: 23
+  refers_to: []
+  needs_review_ar:
+  - reversed number groups
+- number: 69
+  text_fr: Est puni d’un emprisonnement d’une (1) année à cinq (5) ans et d’une amende de 100.000 à 500.000 DA, tout responsable de traitement, sous-traitant et toute personne qui, en raison de ses fonctions, est chargée de traiter des données à caractère personnel et qui, même par négligence, causent ou facilitent l’usage abusif ou frauduleux des données traitées ou reçues ou les communiquent à des tiers non habilités.
+  page_fr: 20
+  text_ar: |-
+    يعاقب بالحبس من سنة (1) إلى خمس
+    (5) سنوات وبغرامة من 000.100 دج إلى 000.500 دج، كل
+    مسؤول عن معالجة وكل معالج من الباطن وكل شخص
+    مكلف، بالنظر إلى مهامه، بمعالجة معطيات ذات طابع
+    ّ
+    23
+    شخصي، يتسبب أو يسهل، ولو عن إهمال، الاستعمال
+    التعسفي أو التدليسي للمعطيات المعالجة أو المستلمة أو
+    يوصلها إلى غير المؤهلين لذلك.
+  page_ar: 23
+  refers_to: []
+  needs_review_ar:
+  - reversed number groups
+- number: 70
+  text_fr: La personne morale qui commet les infractions prévues par la présente loi, est punie conformément aux règles édictées par le code pénal.
+  page_fr: 20
+  text_ar: |-
+    يعاقب الشخص المعنوي الذي يرتكب
+    الجرائم المنصوص عليها في هذا القانون، وفقا للقواعد
+    المنصوص عليها في قانون العقوبات.
+  page_ar: 23
+  refers_to: []
+- number: 71
+  text_fr: Les personnes qui violent les dispositions de la présente loi peuvent encourir les peines complémentaires prévues par le code pénal. L'effacement de tout ou partie des données à caractère personnel faisant l'objet du traitement ayant donné lieu à l'infraction peut être également ordonné. Les membres et les personnels de l’autorité nationale sont habilités à constater l'effacement de ces données.
+  page_fr: 20
+  text_ar: |-
+    يمكن أن يتعرض الأشخاص الذين
+    يخالفون هذا القانون إلى العقوبات التكميلية المنصوص
+    عليها في قانون العقوبات.
+    كما يمكن الأمر بمسح كل أو جزء من المعطيات ذات
+    الطابع الشخصي التي هي محل معالجة والتي نتج عنها
+    ارتكاب الجريمة.
+    يؤهل أعضاء ومستخدمو السلطة الوطنية لمعاينة
+    مسح هذه المعطيات.
+  page_ar: 23
+  refers_to: []
+- number: 72
+  text_fr: L’objet de l’infraction est confisqué en vue de sa réaffectation ou de sa destruction dans le respect de la législation en vigueur. Les frais de réaffectation ou de destruction sont à la charge du condamné.
+  page_fr: 20
+  text_ar: |-
+    يصادر محل الجريمة بغرض إعادة
+    تخصيصه أو تدميره في إطار احترام التشريع الساري
+    المفعول.
+    يتحمل المحكوم عليه مصاريف إعادة التخصيص أو
+    التدمير.
+  page_ar: 23
+  refers_to: []
+- number: 73
+  text_fr: La tentative de l’un des délits prévus par la présente loi est punie des mêmes peines encourues en cas d’infractions consommées.
+  page_fr: 20
+  text_ar: |-
+    يعاقب على محاولة ارتكاب إحدى الجنح
+    المنصوص عليها في هذا القانون، بنفس العقوبات المقررة
+    للجريمة التامة.
+  page_ar: 23
+  refers_to: []
+- number: 74
+  text_fr: |-
+    En cas de récidive, les peines prévues au présent chapitre sont portées au double.
+    Est puni des mêmes peines quiconque conserve des données à caractère personnel au-delà de la durée prévue par la législation en vigueur ou de celle prévue dans la déclaration ou l’autorisation.
+  page_fr: 20
+  text_ar: |-
+    في حالة العود، تضاعف العقوبات
+    المنصوص عليها في هذا الفصل.
+    الباب السابع
+    أحكام انتقالية ونهائية
+  page_ar: 23
+  refers_to: []
+- number: 75
+  text_fr: Sous peine des sanctions prévues à l’article 56 de la présente loi, les personnes effectuant une activité de traitement des données à caractère personnel à la date de la promulgation de la présente loi doivent se conformer aux dispositions de celle-ci dans un délai maximum d’un (1) an à compter de la date d’installation de l’autorité nationale.
+  page_fr: 20
+  text_ar: |-
+    تحت طائلة العقوبات المنصوص عليها
+    في المادة 56 من هذا القانون، يجب على الأشخاص
+    الذين يمارسون نشاط معالجة المعطيات ذات الطابع
+    الشخصي عند تاريخ صدور هذا القانون، الامتثال لأحكامه
+    في أجل أقصاه سنة (1) من تاريخ تنصيب السلطة الوطنية.
+  page_ar: 23
+  refers_to:
+  - 56
+- number: 76
+  text_fr: |-
+    La présente loi sera publiée au Journal officiel de la République algérienne démocratique et populaire. Fait à Alger, le 25 Ramadhan 1439 correspondant au 10 juin 2018. Abdelaziz BOUTEFLIKA
+    DECISIONS INDIVIDUELLES
+  page_fr: 20
+  text_ar: |-
+    ينشر هذا القانون في الجريدة الرّسميّة
+    للجمهوريّة الجزائريّة الدّيمقراطيّة الشّعبيّة.
+    حرر بالجزائر في 25 رمضان عام 1439 الموافق 10
+    يونيو سنة 2018.
+    عبد العزيز بوتفليقة
+    ّ مراسيم فرديّة
+  page_ar: 23
+  refers_to: []
