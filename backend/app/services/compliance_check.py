@@ -8,7 +8,7 @@ from app.config import settings
 from app.exceptions import LLMUnavailable
 from app.logger import logger
 from app.services.embedding import TextDocumentProcessor
-from app.services.llm import agent_model_kwargs, classify_llm_error, llm_call_timeout
+from app.services.llm import agent_model_kwargs, classify_llm_error, llm_call_timeout, llm_parallel_calls
 from app.models.policy import Template
 from duckduckgo_search import DDGS
 from datetime import datetime
@@ -510,7 +510,7 @@ def check_compliance(
 ) -> ComplianceCheckResult:
     """
     Main compliance checking function that orchestrates multiple specialist agents,
-    one at a time.
+    at once where the LLM server batches requests (llm_parallel_calls).
 
     When policy_ids is provided, the selected policy templates' clauses (embedded in Qdrant,
     filtered by template_id) are fetched and injected directly into the agent prompts, scoping
@@ -541,32 +541,38 @@ def check_compliance(
     # from it was the more pressing problem to eliminate. Re-enable by adding
     # its future back in below once that agent gets its own attention.
     #
-    # max_workers=1 (not 2) deliberately serializes the compliance and tariff
-    # agents rather than running them in parallel — both hit the same single
-    # local Ollama instance, and running them concurrently was directly
-    # observed causing CPU/heat spikes and pushing agents past their own
-    # timeout under contention. This takes longer wall-clock per job but
-    # keeps peak load to one LLM call at a time.
-    with ThreadPoolExecutor(max_workers=1) as executor:
+    # The compliance and tariff agents and the two legal agents (FR-LAW-14/15)
+    # are independent, so they run at once wherever the server batches
+    # requests (Brev's vLLM, hosted APIs): a check takes about as long as its
+    # slowest agent instead of the sum of all four. On a local Ollama
+    # llm_parallel_calls() is 1: running them together there was observed
+    # overheating the machine and pushing agents past their timeout, so they
+    # still go one at a time. Results are read in a fixed order, so the
+    # outcome never depends on which call finished first.
+    workers = llm_parallel_calls()
+    legal_runs = []
+    if law is not None and not law_skipped:
+        legal_runs = [
+            (run_legal_reasoning, AnalysisSource.LEGAL_REASONING_AGENT, "reasoning"),
+            (run_checklist, AnalysisSource.LAW_CHECKLIST, "checklist"),
+        ]
+    with ThreadPoolExecutor(max_workers=workers) as executor:
         compliance_future = executor.submit(check_compliance_risks, clauses, contract_id, policy_context, law_context)
         tariff_future = executor.submit(check_tariff_risks, clauses, contract_id, policy_context, law_context)
+        legal_futures = [(executor.submit(run, clauses, law), source, key) for run, source, key in legal_runs]
 
-        # Collect results with timeout (150 seconds per agent — was 30s,
-        # then 90s. A real measured run took ~131s under normal load, so 90s
-        # was still too tight even without contention; this leaves headroom
-        # above that measured figure.
-        # The agents run one after the other (max_workers=1), so the Nth
-        # agent's wait must cover the ones queued ahead of it — a flat
-        # per-future timeout expired the tariff agent while it was still
-        # waiting its turn. Sized from the active provider's per-call
-        # ceiling (Brev thinking calls get BREV_LLM_TIMEOUT) plus headroom.
+        # Sized from the active provider's per-call ceiling (Brev thinking
+        # calls get BREV_LLM_TIMEOUT) plus headroom. An agent queued behind
+        # others (fewer workers than agents) must also cover their turns, or
+        # a flat timeout expires it while it is still waiting.
         agent_timeout = llm_call_timeout() + 30
-        for position, (future, source, name) in enumerate([
+        for index, (future, source, name) in enumerate([
             (compliance_future, AnalysisSource.COMPLIANCE_AGENT, "Compliance"),
             (tariff_future, AnalysisSource.TARIFF_AGENT, "Tariff"),
-        ], start=1):
+        ]):
+            waves = index // workers + 1
             try:
-                result = future.result(timeout=agent_timeout * position)
+                result = future.result(timeout=agent_timeout * waves)
                 if result.get("error") or not isinstance(result.get("findings"), list):
                     # The agent ran but failed internally (see
                     # _run_specialist_agent): it's a failed check, and its
@@ -586,25 +592,22 @@ def check_compliance(
                     all_findings.extend(result["findings"])
                 agents_used.append(source)
             except FutureTimeoutError:
-                logger.error(f"{name} agent timed out after {agent_timeout} seconds")
-                failed_checks.append(f"{name}: timed out after {agent_timeout} seconds")
+                logger.error(f"{name} agent timed out after {agent_timeout * waves} seconds")
+                failed_checks.append(f"{name}: timed out after {agent_timeout * waves} seconds")
             except Exception as e:
                 logger.error(f"{name} agent error: {e}")
                 failed_checks.append(f"{name}: {e}")
 
-    # Legal reasoning per clause and the mandatory-elements checklist, over
-    # the law given to the check only (FR-LAW-14/15). They need law: none
-    # when it was skipped, and a failure is a failed check (FR-COMP-05).
-    legal_objects: List[ComplianceFinding] = []
-    reasoning_report: Dict[str, Any] = {"status": "skipped", "reason": law_skipped or "no law article was retrieved"}
-    checklist_report: Dict[str, Any] = {"status": "skipped", "reason": law_skipped or "no law article was retrieved"}
-    if law is not None and not law_skipped:
-        for run, source, key in (
-            (run_legal_reasoning, AnalysisSource.LEGAL_REASONING_AGENT, "reasoning"),
-            (run_checklist, AnalysisSource.LAW_CHECKLIST, "checklist"),
-        ):
+        # Legal reasoning per clause and the mandatory-elements checklist, over
+        # the law given to the check only. They need law: none when it was
+        # skipped, and a failure is a failed check (FR-COMP-05). Each bounds
+        # its own calls (llm_call_timeout per batch), so no outer timeout.
+        legal_objects: List[ComplianceFinding] = []
+        reasoning_report: Dict[str, Any] = {"status": "skipped", "reason": law_skipped or "no law article was retrieved"}
+        checklist_report: Dict[str, Any] = {"status": "skipped", "reason": law_skipped or "no law article was retrieved"}
+        for future, source, key in legal_futures:
             try:
-                found, report, failed = run(clauses, law)
+                found, report, failed = future.result()
             except Exception as e:  # a bug, not a model failure: still a failed check, never "ok"
                 logger.error(f"{source.value} crashed: {type(e).__name__}: {e}")
                 found, report, failed = [], {"status": "failed", "error": type(e).__name__}, [f"{source.value}: {type(e).__name__}"]

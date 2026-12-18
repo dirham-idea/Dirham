@@ -35,7 +35,7 @@ from app.config import settings
 from app.logger import logger
 from app.services.fact_extractor import clause_key
 from app.services.law_citations import quote_matches
-from app.services.llm import agent_model_kwargs, classify_llm_error, llm_call_timeout, structured_content
+from app.services.llm import agent_model_kwargs, classify_llm_error, llm_call_timeout, llm_parallel_calls, structured_content
 
 Verdict = Literal["void", "reducible_by_judge", "missing_mandatory", "deviation_allowed", "ok"]
 VIOLATIONS = ("void", "reducible_by_judge", "missing_mandatory")
@@ -291,7 +291,7 @@ def run_legal_reasoning(clauses: List[Any], law) -> Tuple[List[Dict[str, Any]], 
         return [], {"status": "skipped", "reason": "no law article was retrieved for any clause"}, []
     report = ReasoningReport(clauses=sum(len(b.clauses) for b in batches))
     findings: List[Dict[str, Any]] = []
-    conc = max(1, settings.LEGAL_REASONING_CONCURRENCY)
+    conc = settings.LEGAL_REASONING_CONCURRENCY or llm_parallel_calls()
     with ThreadPoolExecutor(max_workers=conc) as pool:
         futures = [pool.submit(_reason_batch, b) for b in batches]
         for i, result in _gather(futures, llm_call_timeout() + 30, conc):
@@ -390,7 +390,7 @@ def run_checklist(clauses: List[Any], law) -> Tuple[List[Dict[str, Any]], Dict[s
     if not elements:
         return [], {"status": "skipped", "reason": "no mandatory element in the law imported for this contract's domains"}, []
     windows = checklist_windows(clauses, settings.LEGAL_CHECKLIST_WINDOW_CHARS)
-    conc = max(1, settings.LEGAL_REASONING_CONCURRENCY)
+    conc = settings.LEGAL_REASONING_CONCURRENCY or llm_parallel_calls()
     per_window, errors = [], []
     with ThreadPoolExecutor(max_workers=conc) as pool:
         futures = [pool.submit(_check_window, elements, w) for w in windows]

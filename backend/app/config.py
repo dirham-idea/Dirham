@@ -148,6 +148,14 @@ class Settings(BaseSettings):
     # Clause extraction jobs the worker runs at once, in their own lane
     # beside the one-at-a-time compliance lane (app/worker.py).
     EXTRACTION_CONCURRENCY: int = 2
+    # Compliance checks (and policy discovery) at once in the worker. 0 = auto:
+    # 1 on a local Ollama (one model on one machine), 3 on Brev or a hosted
+    # API, whose servers batch concurrent requests.
+    COMPLIANCE_JOB_CONCURRENCY: int = 0
+    # LLM calls one check makes at once (its agents, and each agent's own
+    # batches). 0 = auto: 1 on Ollama, 4 elsewhere. vLLM on Brev serves up to
+    # 8 sequences together, so calls made one by one leave the GPU idle.
+    LLM_PARALLEL_CALLS: int = 0
     # Same model as EMBED_MODEL on Brev, so Ollama's dense vectors live in the
     # same space and can stand in for Brev's when it is down (FR-LAW-01).
     OLLAMA_EMBED_MODEL: str = "bge-m3"
@@ -235,9 +243,9 @@ class Settings(BaseSettings):
     LLM_REASONING_LAW: str = "medium"
     # Clause + article text per reasoning call; a clause always fits alone.
     LEGAL_REASONING_BATCH_CHARS: int = 8000
-    # Reasoning/checklist calls in flight at once. vLLM on Brev serves them in
-    # parallel; set 1 for a local Ollama, which runs one at a time.
-    LEGAL_REASONING_CONCURRENCY: int = 2
+    # Reasoning/checklist calls in flight at once. 0 = LLM_PARALLEL_CALLS
+    # (1 on a local Ollama, which runs one at a time).
+    LEGAL_REASONING_CONCURRENCY: int = 0
     # Contract text per checklist call; longer contracts are read in windows.
     LEGAL_CHECKLIST_WINDOW_CHARS: int = 24000
     LLM_REASONING_REGENERATION: str = "low"
