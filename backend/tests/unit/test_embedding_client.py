@@ -205,6 +205,76 @@ async def test_embed_sparse_tokenizes_concurrently_capped_and_in_order(monkeypat
     assert in_flight["max"] == 3
 
 
+# --- fitting long texts to the context -------------------------------------------------
+
+def _tokenizing_post(calls, chars_per_token=2):
+    """A fake Brev: /tokenize counts one token per chars_per_token characters
+    plus <s> … </s>; every other endpoint records what it was sent."""
+    async def fake_post(url, payload, headers=None):
+        if url.endswith("/tokenize"):
+            calls.append(("tokenize", url, payload["model"]))
+            return {"tokens": [0] + [7] * (len(payload["prompt"]) // chars_per_token) + [2]}
+        calls.append(("call", url, payload))
+        if url.endswith("/v1/embeddings"):
+            return {"data": [{"index": i, "embedding": [0.0] * settings.EMBED_DIM} for i in range(len(payload["input"]))]}
+        if url.endswith("/v1/rerank"):
+            return {"results": [{"index": i, "relevance_score": 0.5} for i in range(len(payload["documents"]))]}
+        raise AssertionError(url)
+    return fake_post
+
+
+async def test_short_texts_are_sent_as_they_are_without_counting_tokens(monkeypatch):
+    monkeypatch.setattr(settings, "EMBED_MAX_TOKENS", 100)
+    calls = []
+    monkeypatch.setattr(ec, "_post", _tokenizing_post(calls))
+    assert await ec.fit_to_context("http://x", "a" * 50, 100) == "a" * 50
+    assert calls == []
+
+
+async def test_a_long_text_that_fits_is_left_whole(monkeypatch):
+    calls = []
+    monkeypatch.setattr(ec, "_post", _tokenizing_post(calls))
+    text = "a" * 150  # 75 + 2 tokens
+    assert await ec.fit_to_context("http://x", text, 100) == text
+    assert len(calls) == 1
+
+
+async def test_a_text_over_the_context_is_cut_at_the_end_until_it_fits(monkeypatch):
+    calls = []
+    monkeypatch.setattr(ec, "_post", _tokenizing_post(calls))
+    text = "".join(chr(65 + i % 26) for i in range(1000))  # 502 tokens
+    fitted = await ec.fit_to_context("http://x", text, 100)
+    assert text.startswith(fitted)
+    assert len(fitted) // 2 + 2 <= 100
+    assert len(fitted) > 150  # cut to fit, not to nothing
+
+
+async def test_dense_embeddings_send_fitted_texts(monkeypatch):
+    monkeypatch.setattr(settings, "EMBED_MAX_TOKENS", 100)
+    monkeypatch.setattr(settings, "EMBED_PROVIDER", "brev")
+    calls = []
+    monkeypatch.setattr(ec, "_post", _tokenizing_post(calls))
+    await ec.embed_dense(["short", "x" * 1000])
+    sent = next(p for kind, url, p in calls if kind == "call")["input"]
+    assert sent[0] == "short"
+    assert len(sent[1]) // 2 + 2 <= 100
+
+
+async def test_rerank_fits_query_and_documents_into_one_context(monkeypatch):
+    monkeypatch.setattr(settings, "EMBED_MAX_TOKENS", 400)
+    monkeypatch.setattr(settings, "EMBED_PROVIDER", "brev")
+    calls = []
+    monkeypatch.setattr(ec, "_post", _tokenizing_post(calls))
+    await ec.rerank("q" * 2000, ["d" * 2000, "short doc"])
+    payload = next(p for kind, url, p in calls if kind == "call")
+    query_tokens = len(payload["query"]) // 2 + 2
+    assert query_tokens <= 100  # its share of the 400
+    assert len(payload["documents"][0]) // 2 + 2 <= 400 - 100
+    assert payload["documents"][1] == "short doc"
+    # The reranker's /tokenize is asked with the reranker's model name.
+    assert {m for kind, url, m in calls if kind == "tokenize"} == {settings.RERANK_MODEL}
+
+
 # --- rerank --------------------------------------------------------------------------
 
 async def test_rerank_sorts_best_first(monkeypatch):

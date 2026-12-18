@@ -27,6 +27,9 @@ BOS_TOKEN_ID, EOS_TOKEN_ID = 0, 2
 
 # Concurrent /tokenize calls per sparse batch (see embed_sparse).
 TOKENIZE_CONCURRENCY = 16
+# A reranked pair shares one context: the query (a clause) gets this share,
+# the document (a law article or policy clause) the rest.
+RERANK_QUERY_SHARE = 0.25
 
 
 @dataclass(frozen=True)
@@ -70,6 +73,41 @@ async def _post(url: str, payload: dict, headers: Optional[Dict[str, str]] = Non
         return resp.json()
     except ValueError:
         raise LLMInvalidOutput(f"Embedding endpoint {url} returned non-JSON")
+
+
+async def _token_count(base_url: str, model: str, text: str) -> int:
+    tok = await _post(f"{base_url}/tokenize", {"model": model, "prompt": text}, _brev_headers())
+    try:
+        return len(tok["tokens"])
+    except (KeyError, TypeError):
+        raise LLMInvalidOutput("Tokenize response has an unexpected shape")
+
+
+async def fit_to_context(base_url: str, text: str, max_tokens: int, model: Optional[str] = None) -> str:
+    """The text, cut at the end until it is at most max_tokens tokens
+    (specials included), as bge-m3 itself truncates. vLLM refuses a longer
+    input with HTTP 400 instead, which failed a whole compliance check on one
+    long clause. Only long texts cost a /tokenize: a text of at most half
+    max_tokens characters fits even when normalization expands some (Arabic
+    ligatures do) or a character is its own token."""
+    if len(text) <= max_tokens // 2:
+        return text
+    model = model or settings.EMBED_MODEL
+    count = await _token_count(base_url, model, text)
+    if count <= max_tokens:
+        return text
+    original = count
+    while count > max_tokens:
+        text = text[: max(1, int(len(text) * max_tokens * 0.97 / count))]
+        count = await _token_count(base_url, model, text)
+    logger.warning(
+        "[embedding] Input of %d tokens cut to %d to fit the %d-token context", original, count, max_tokens
+    )
+    return text
+
+
+async def _fit_all(base_url: str, texts: List[str], max_tokens: int, model: Optional[str] = None) -> List[str]:
+    return list(await asyncio.gather(*(fit_to_context(base_url, t, max_tokens, model) for t in texts)))
 
 
 def parse_dense(body: Any, expected: int) -> List[List[float]]:
@@ -118,6 +156,7 @@ def lexical_weights(token_ids: Sequence[int], scores: Sequence[Any]) -> SparseVe
 
 
 async def _embed_dense_brev(texts: List[str]) -> List[List[float]]:
+    texts = await _fit_all(settings.EMBED_DENSE_URL, texts, settings.EMBED_MAX_TOKENS)
     body = await _post(
         f"{settings.EMBED_DENSE_URL}/v1/embeddings",
         {"model": settings.EMBED_MODEL, "input": texts},
@@ -162,6 +201,8 @@ async def embed_sparse(texts: List[str]) -> Optional[List[SparseVector]]:
         return []
     if embed_provider() == "ollama":
         return None
+    # Fitted first, so /pooling and /tokenize below see the same text.
+    texts = await _fit_all(settings.EMBED_SPARSE_URL, texts, settings.EMBED_MAX_TOKENS)
     body = await _post(
         f"{settings.EMBED_SPARSE_URL}/pooling",
         {"model": settings.EMBED_MODEL, "task": "token_classify", "input": texts},
@@ -202,6 +243,11 @@ async def rerank(query: str, documents: List[str], top_n: Optional[int] = None) 
         return []
     if embed_provider() != "brev":
         raise LLMUnavailable("The reranker runs on Brev only (EMBED_PROVIDER=brev)")
+    query_budget = int(settings.EMBED_MAX_TOKENS * RERANK_QUERY_SHARE)
+    query = await fit_to_context(settings.RERANK_URL, query, query_budget, settings.RERANK_MODEL)
+    documents = await _fit_all(
+        settings.RERANK_URL, documents, settings.EMBED_MAX_TOKENS - query_budget, settings.RERANK_MODEL
+    )
     payload: Dict[str, Any] = {"model": settings.RERANK_MODEL, "query": query, "documents": documents}
     if top_n is not None:
         payload["top_n"] = top_n
