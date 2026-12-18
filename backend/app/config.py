@@ -273,6 +273,16 @@ class Settings(BaseSettings):
     LLM_REASONING_REGENERATION: str = "low"
     # Drafting policies from fetched pages is paraphrase, not judgement.
     LLM_REASONING_DISCOVERY: str = "off"
+    # FR-POL-06 (#16): the only hosts policy discovery reads, per country
+    # (ISO code). "*.gov.dz" is any subdomain of gov.dz; a plain host also
+    # matches its subdomains (www.). "EU" applies to every member state.
+    # Override with JSON, e.g. POLICY_SOURCE_ALLOWLIST='{"DZ": ["joradp.dz"]}'.
+    POLICY_SOURCE_ALLOWLIST: dict[str, list[str]] = {
+        "DZ": ["joradp.dz", "*.gov.dz", "mjustice.dz"],
+        "FR": ["legifrance.gouv.fr", "*.gouv.fr"],
+        "DE": ["gesetze-im-internet.de", "*.bund.de"],
+        "EU": ["eur-lex.europa.eu"],
+    }
     # AI Chat answers from tool results; a little thinking helps it pick
     # the right tool without making every turn slow.
     LLM_REASONING_CHAT: str = "low"

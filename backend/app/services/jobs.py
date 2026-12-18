@@ -33,6 +33,7 @@ from app.services.rule_engine import evaluate_law_limits
 from app.services.law_retrieval import format_law_context, record_findings, resolve_law_context
 from app.services.segmenter import extract_clauses
 from app.services.policy_discovery import (
+    allowed_patterns,
     draft_policies,
     fetch_sources,
     search_sources,
@@ -563,7 +564,7 @@ async def run_requirement_check_job(job_id: str, contract_id: str) -> None:
     contract = await ContractRepository.get_contract_by_id(PydanticObjectId(contract_id))
     round_ = await ReviewRound.find(
         ReviewRound.contract_id == contract_id, ReviewRound.status == "done"
-    ).sort("-computed_at").first_or_none()
+    ).sort("-computed_at", "-_id").first_or_none()
     if not contract or round_ is None:
         await _mark(job, status=JobStatus.FAILED, error="No review round to check")
         return
@@ -587,22 +588,34 @@ async def run_discover_policies_job(job_id: str, contract_id: Optional[str] = No
     country = params.get("country", "")
 
     try:
-        await _mark(job, status=JobStatus.RUNNING, progress=10, stage_message="Searching the web")
+        await _mark(job, status=JobStatus.RUNNING, progress=10, stage_message="Searching official sources")
+        # FR-POL-06: only the country's configured official hosts are read.
+        # Finding none is an explicit answer, not a failure and not a silent
+        # empty list (search itself failing raises WebSearchUnavailable).
+        if not allowed_patterns(country):
+            await _mark(
+                job, status=JobStatus.COMPLETED, progress=100, stage_message="No official source found",
+                result={"candidates": [], "sources": [], "no_official_source": True,
+                        "reason": f"No official sources are configured for {country} yet."},
+            )
+            return
         hits = await asyncio.to_thread(search_sources, field, country)
         if not hits:
             await _mark(
-                job, status=JobStatus.COMPLETED, progress=100, stage_message="No sources found",
-                result={"candidates": [], "sources": []},
+                job, status=JobStatus.COMPLETED, progress=100, stage_message="No official source found",
+                result={"candidates": [], "sources": [], "no_official_source": True,
+                        "reason": f"The search found no {field} page on the official sources for {country}."},
             )
             return
 
-        await _mark(job, progress=35, stage_message=f"Reading {len(hits)} sources")
-        sources = await asyncio.to_thread(fetch_sources, hits)
+        await _mark(job, progress=35, stage_message=f"Reading {len(hits)} official sources")
+        sources = await asyncio.to_thread(fetch_sources, hits, field)
         source_list = [{"url": s.url, "title": s.title} for s in sources]
         if not sources:
             await _mark(
                 job, status=JobStatus.COMPLETED, progress=100, stage_message="No readable sources",
-                result={"candidates": [], "sources": []},
+                result={"candidates": [], "sources": [], "no_official_source": True,
+                        "reason": "The official pages found could not be read."},
             )
             return
 

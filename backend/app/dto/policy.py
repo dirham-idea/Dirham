@@ -11,6 +11,10 @@ class ClauseSchema(BaseModel):
     text: str
     numeric_limits: Optional[dict] = None
     mandatory: bool = True
+    source_excerpt: Optional[str] = None
+    article_ref: Optional[str] = None
+    source_url: Optional[str] = None
+    retrieved_at: Optional[datetime] = None
 
 class ClauseSchemaReponse(BaseModel):
     clause_id: Optional[str] = Field(default_factory=lambda: str(ObjectId()))
@@ -18,6 +22,10 @@ class ClauseSchemaReponse(BaseModel):
     text: str
     numeric_limits: Optional[dict] = None
     mandatory: bool = True
+    source_excerpt: Optional[str] = None
+    article_ref: Optional[str] = None
+    source_url: Optional[str] = None
+    retrieved_at: Optional[datetime] = None
 class TemplateCreateSchema(BaseModel):
     name: str
     country: str
