@@ -13,7 +13,7 @@ def _domains(*extra, base=True):
 
 def test_the_shipped_registry_is_valid():
     reg = load_registry()
-    assert reg.slugs == ["civil", "labor", "commercial", "data"]
+    assert reg.slugs == ["civil", "labor", "commercial", "procurement", "data"]
     assert reg.base.slug == "civil"
     assert reg.get("labor").facts_schema == "EmploymentFacts"
 
@@ -35,7 +35,7 @@ def test_invalid_registries_are_rejected(data, message):
 def test_category_maps_to_base_plus_default_domains():
     reg = registry()
     assert reg.domains_for_category("Employment") == ["civil", "labor"]
-    assert reg.domains_for_category("Procurement") == ["civil", "commercial"]
+    assert reg.domains_for_category("Procurement") == ["civil", "procurement"]
     assert reg.domains_for_category("Real Estate") == ["civil"]
     assert reg.domains_for_category(None) == ["civil"]
 
@@ -76,3 +76,15 @@ def test_domains_reach_the_graph_and_the_vectors():
     articles = next(p for q, p in statements if "articles" in p)["articles"]
     assert [a["props"]["domains"] for a in articles] == [["labor"], ["labor", "data"]]
     assert [p.payload["domains"] for p in lib.passages(law)] == [["labor"], ["labor", "data"]]
+
+
+def test_keyword_domains_join_on_specific_phrases_or_law_references_only():
+    reg = registry()
+    assert reg.domains_for_contract("Commercial", ["Le Prestataire traite les données personnelles du Client."]) == [
+        "civil", "commercial", "data"]
+    assert reg.domains_for_contract(None, ["Conformément à la loi n° 18-07."]) == ["civil", "data"]
+    assert reg.domains_for_contract(None, ["يلتزم المسؤول عن المعالجة بحماية المعطيات."]) == ["civil", "data"]
+    # a lone "traitement"/"transfert", or a date that looks like a law number, is not a data clause
+    assert reg.domains_for_contract("Commercial", ["Le traitement des réclamations et le transfert de propriété."]) == [
+        "civil", "commercial"]
+    assert reg.domains_for_contract(None, ["Signé à Alger le 18-07-2024."]) == ["civil"]

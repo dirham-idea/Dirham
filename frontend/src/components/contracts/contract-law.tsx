@@ -4,6 +4,7 @@ import {
   FileTextIcon,
   GavelIcon,
   InfoIcon,
+  ScalesIcon,
   TreeStructureIcon,
   WarningIcon,
   XCircleIcon,
@@ -15,6 +16,7 @@ import { extractErrorMessage } from "@/actions/api";
 import { Button } from "@/components/ui/button";
 import {
   ForceChip,
+  NatureChip,
   ReviewChip,
   SourceLinks,
   articleTitle,
@@ -243,6 +245,13 @@ function LawSlice({
         </div>
       </Island>
 
+      <LegalReview
+        lawCheck={lawCheck}
+        clauseHeading={clauseHeading}
+        onSelectArticle={onSelectArticle}
+        onNavigateToClause={onNavigateToClause}
+      />
+
       {articles.length === 0 ? (
         <Island>
           <EmptyState
@@ -386,7 +395,7 @@ function GraphLanes({
           ))}
         </Lane>
 
-        <Lane title="Referenced, or cited by a rule">
+        <Lane title={others.some((a) => a.role === "checklist") ? "Referenced, cited by a rule or the checklist" : "Referenced, or cited by a rule"}>
           {others.length === 0 ? (
             <p className="text-xs text-muted-foreground">None.</p>
           ) : (
@@ -500,6 +509,7 @@ function ArticlePanel({
         )}
         <div className="flex items-center gap-2 flex-wrap">
           <ForceChip article={article} />
+          <NatureChip nature={article.nature} />
           <ReviewChip status={article.review_status} />
         </div>
         <div className="flex items-center gap-x-3 gap-y-1 flex-wrap text-xs text-muted-foreground">
@@ -576,6 +586,13 @@ function ArticlePanel({
   );
 }
 
+// "DZ-LOI-18-07-art-39" → "Loi 18-07, art. 39": the checklist names its
+// articles by id, and the graph slice may not hold the ones never cited.
+function articleLabelFromId(id: string) {
+  const m = id.match(/^(.*)-art-(\d+)$/);
+  return m ? `${lawIdLabel(m[1])}, art. ${m[2]}` : id;
+}
+
 function shortTitle(article: LawSliceArticle | undefined, id: string) {
   return article ? `art. ${article.number}` : id;
 }
@@ -619,6 +636,133 @@ function Lane({ title, children }: { title: string; children: React.ReactNode })
       <h4 className="text-xs font-semibold text-muted-foreground uppercase">{title}</h4>
       {children}
     </div>
+  );
+}
+
+const CHECKLIST_STATUS: Record<string, { label: string; tone: string }> = {
+  present: { label: "Present", tone: "bg-green-500/10 text-green-700" },
+  absent: { label: "Missing", tone: "bg-red-500/10 text-red-700" },
+  not_applicable: { label: "Does not apply", tone: "bg-muted text-foreground" },
+  unanswered: { label: "Not answered", tone: "bg-amber-500/10 text-amber-700" },
+  not_checked: { label: "Not checked", tone: "bg-amber-500/10 text-amber-700" },
+};
+
+/** FR-LAW-14/15: what the legal review of the last check did: per-clause
+ * verdicts over the retrieved articles, and the mandatory elements the law
+ * requires. A failed part says so; nothing is shown as checked that wasn't. */
+function LegalReview({
+  lawCheck,
+  clauseHeading,
+  onSelectArticle,
+  onNavigateToClause,
+}: {
+  lawCheck: NonNullable<ContractDocument["law_check"]>;
+  clauseHeading: Map<string, string | undefined>;
+  onSelectArticle: (articleId: string | undefined) => void;
+  onNavigateToClause?: (clauseId: string) => void;
+}) {
+  const r = lawCheck.reasoning;
+  const c = lawCheck.checklist;
+  // Checks from before the legal review existed carry neither report.
+  if (!r && !c) return null;
+  const v = r?.verdicts;
+  const problems = v ? v.void + v.reducible_by_judge + v.missing_mandatory : 0;
+  return (
+    <Island>
+      <div className="flex items-center gap-3 mb-4">
+        <ScalesIcon className="size-5" />
+        <h3 className="text-lg font-semibold">Legal review</h3>
+      </div>
+      {r && (r.status === "done" || r.status === "partial") && v && (
+        <dl className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <Stat label="Clauses reviewed" value={(r.clauses ?? 0) - (r.not_checked?.length ?? 0)} />
+          <Stat label="Problems under the law" value={problems} />
+          <Stat label="Allowed departures" value={v.deviation_allowed} />
+          <Stat label="Answers removed" value={r.dropped?.length ?? 0} />
+        </dl>
+      )}
+      <div className="flex flex-col gap-2 mt-4 first:mt-0 empty:hidden">
+        {r?.status === "skipped" && (
+          <Notice tone="gray" icon={<InfoIcon className="size-4 shrink-0" />}>
+            Clauses were not reviewed against the law: {r.reason}.
+          </Notice>
+        )}
+        {r?.status === "failed" && (
+          <Notice tone="red" icon={<XCircleIcon className="size-4 shrink-0" />}>
+            The legal review could not run{r.errors?.[0] ? `: ${r.errors[0]}` : ""}. No clause was cleared by it.
+          </Notice>
+        )}
+        {r?.status === "partial" && (
+          <Notice tone="amber" icon={<WarningIcon className="size-4 shrink-0" />}>
+            The legal review is partial:
+            {r.not_checked?.length ? ` ${r.not_checked.length} clause(s) were not checked` : ""}
+            {r.not_checked?.length && r.unanswered?.length ? ";" : ""}
+            {r.unanswered?.length ? ` the AI gave no answer for ${r.unanswered.length} clause(s)` : ""}.
+          </Notice>
+        )}
+        {(r?.suppletive_downgraded ?? 0) > 0 && (
+          <Notice tone="gray" icon={<InfoIcon className="size-4 shrink-0" />}>
+            {r!.suppletive_downgraded} departure(s) from a suppletive article were kept as allowed: the parties may set
+            those articles aside.
+          </Notice>
+        )}
+        {(r?.dropped?.length ?? 0) > 0 && (
+          <Notice tone="amber" icon={<WarningIcon className="size-4 shrink-0" />}>
+            {r!.dropped!.length} answer(s) from the AI cited an article it was not given for that clause, or a quote
+            that is not in the article, and were removed.
+          </Notice>
+        )}
+      </div>
+
+      <section className="flex flex-col gap-2 mt-6">
+        <h4 className="text-xs font-semibold text-muted-foreground uppercase">Mandatory elements</h4>
+        {c?.status === "skipped" && <p className="text-sm text-muted-foreground">No checklist: {c.reason}.</p>}
+        {c?.status === "failed" && (
+          <Notice tone="red" icon={<XCircleIcon className="size-4 shrink-0" />}>
+            The checklist could not run{c.error ? `: ${c.error}` : ""}. No element was confirmed.
+          </Notice>
+        )}
+        {c?.elements && c.elements.length > 0 && (
+          <ul className="flex flex-col divide-y rounded-lg border">
+            {c.elements.map((el) => {
+              const st = CHECKLIST_STATUS[el.status] ?? CHECKLIST_STATUS.unanswered;
+              return (
+                <li key={el.key} className="flex items-start justify-between gap-3 p-3 text-sm">
+                  <div className="flex flex-1 flex-col gap-1 min-w-0">
+                    <span className="text-pretty">{el.element}</span>
+                    {el.element_ar && (
+                      <span dir="rtl" lang="ar" className="self-stretch text-pretty text-muted-foreground">
+                        {el.element_ar}
+                      </span>
+                    )}
+                    <span className="flex items-center gap-3 flex-wrap text-xs">
+                      <button
+                        type="button"
+                        className="text-blue-700 hover:underline"
+                        onClick={() => onSelectArticle(el.article_id)}
+                      >
+                        {articleLabelFromId(el.article_id)}
+                      </button>
+                      {el.clause_id && onNavigateToClause && (
+                        <button
+                          type="button"
+                          className="text-blue-700 hover:underline"
+                          onClick={() => onNavigateToClause(el.clause_id!)}
+                        >
+                          Clause {el.clause_id}
+                          {clauseHeading.get(el.clause_id) ? ` · ${clauseHeading.get(el.clause_id)}` : ""}
+                        </button>
+                      )}
+                    </span>
+                  </div>
+                  <span className={cn("shrink-0 px-2 py-0.5 rounded-full text-xs font-medium", st.tone)}>{st.label}</span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+    </Island>
   );
 }
 

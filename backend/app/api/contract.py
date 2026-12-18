@@ -23,6 +23,7 @@ from app.deps.roles import require_contract_role
 from app.models.organization import Membership, Role, role_at_least
 from app.models.user import User
 from app.services.organizations import get_or_create_personal_org, get_user_role_in_org
+from app.services import contract_templates
 from app.services.activity import log_activity
 from app.services.notifications import create_notification
 from app.models.notification import NotificationType
@@ -616,6 +617,18 @@ async def update_contract(
     return updated
 
 
+def template_fix(contract: ContractDocument, clause_id: str) -> Optional[dict]:
+    template_meta = getattr(contract, "template", None) or {}
+    template = contract_templates.get_template(template_meta.get("template_id", ""))
+    clause = next((c for c in (contract.clauses or []) if c.clause_id == clause_id), None)
+    if not template or not clause:
+        return None
+    findings = [f for f in (contract.risks or [])
+                if not f.get("addressed_in_version")
+                and any(a.get("clause_id") == clause_id for a in f.get("affected_clauses") or [])]
+    return contract_templates.propose_fix(template, template_meta.get("values") or {}, clause.heading or "", findings)
+
+
 @router.post("/{contract_id}/clauses/{clause_id}/regenerate")
 async def regenerate_clause_endpoint(
     contract_id: PydanticObjectId,
@@ -626,6 +639,13 @@ async def regenerate_clause_endpoint(
     the caller confirms via PATCH /{contract_id}/clauses/{clause_id}."""
     if not any(c.clause_id == clause_id for c in (contract.clauses or [])):
         raise HTTPException(status_code=404, detail=f"Clause '{clause_id}' not found on this contract")
+
+    # A contract drafted from a template is repaired by its template when the
+    # findings on this clause are the template's own: instant and the same
+    # every time, no model involved (#30).
+    fix = template_fix(contract, clause_id)
+    if fix:
+        return fix
 
     # regenerate_clause is a blocking LLM call — off the event loop, same
     # pattern as /suggestions/generate.

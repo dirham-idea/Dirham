@@ -1,0 +1,180 @@
+# Contract template: CDD de chantier (FR-DRAFT-01, #30) and its mandatory
+# elements (FR-LAW-07, #10). One file serves both: the form drafts the
+# clauses below, and the same `elements` check any CDD the company uploads.
+# Every `quote` is copied from the article it names and is checked against
+# the law library by the tests (never typed from memory).
+template_id: cdd-chantier
+version: 1
+title_fr: CDD de chantier
+title_ar: عقد عمل محدد المدة لورشة
+description_fr: Contrat à durée déterminée pour un ouvrier recruté sur un chantier lié à un marché de travaux.
+category: Employment
+law_domain: labor
+# A contract is checked against this template when its text matches one of these.
+detect_any: ["duree determinee", "cdd", "contrat de travail a duree"]
+
+fields:
+  - {key: employeur, label_fr: Employeur, type: text, required: true, default: "Batimed SPA"}
+  - {key: employeur_adresse, label_fr: Adresse de l'employeur, type: text, required: true, default: "Zone industrielle de Ben Boulaïd, Blida"}
+  - {key: representant, label_fr: Représenté par, type: text, required: true, default: "M. Rachid Benali, gérant"}
+  - {key: salarie, label_fr: Nom du salarié, type: text, required: true}
+  - {key: salarie_naissance, label_fr: Date de naissance, type: date, required: true}
+  - {key: salarie_adresse, label_fr: Adresse du salarié, type: text, required: true}
+  - {key: poste, label_fr: Poste, type: select, required: true, default: "Maçon", options: ["Maçon", "Coffreur", "Ferrailleur", "Manœuvre", "Grutier", "Carreleur", "Électricien", "Plombier"]}
+  - {key: marche, label_fr: Marché de travaux, type: text, required: true, default: "OPGI-2026-14"}
+  - {key: lot, label_fr: Lot, type: text, required: true, default: "3"}
+  - {key: motif, label_fr: Motif du recours au CDD, type: textarea, required: true,
+     hint_fr: "Pourquoi l'emploi est temporaire : les travaux du marché et du lot, un remplacement, un surcroît de travail…"}
+  - {key: date_debut, label_fr: Date de début, type: date, required: true}
+  - {key: date_fin, label_fr: Date de fin, type: date, required: false,
+     hint_fr: "La fin prévue des travaux du lot."}
+  - key: essai_mois
+    label_fr: Période d'essai (mois)
+    type: number
+    required: true
+    default: 1
+    limit:
+      law_id: DZ-LOI-90-11
+      number: 18
+      max: 10
+      quote: "dont la durée ne peut excéder dix (10) mois"
+      title_fr: "Période d'essai de {value} mois : au-delà de la limite légale"
+      description_fr: "La période d'essai prévue ({value} mois) dépasse les {bound} mois que permet la loi. Pendant l'essai, le salarié peut être renvoyé sans indemnité : un essai trop long est contestable devant l'inspection du travail."
+      consequence_fr: "La clause peut être écartée, et une rupture pendant l'essai requalifiée en licenciement abusif."
+      fix_fr: "Ramener la période d'essai à {bound} mois au plus (un mois suffit pour un poste d'ouvrier)."
+  - key: amplitude
+    label_fr: Amplitude journalière maximale (heures)
+    type: number
+    required: true
+    default: 8
+    limit:
+      law_id: DZ-LOI-90-11
+      number: 26
+      max: 12
+      quote: "L’amplitude journalière de travail ne doit en aucune façon dépasser douze heures"
+      title_fr: "Journée de travail de {value} heures : au-delà de la limite légale"
+      description_fr: "Le contrat prévoit des journées pouvant aller jusqu'à {value} heures. La loi interdit, sans exception, une amplitude journalière de plus de {bound} heures."
+      consequence_fr: "En cas d'accident sur le chantier après la 12e heure, la responsabilité de Batimed est engagée et l'inspection du travail peut dresser procès-verbal."
+      fix_fr: "Limiter l'amplitude journalière à {bound} heures au plus."
+  - {key: salaire, label_fr: Salaire mensuel de base (DA), type: number, required: true, default: 45000}
+  - {key: lieu_signature, label_fr: Fait à, type: text, required: true, default: "Blida"}
+
+elements:
+  - id: motif
+    label_fr: Motif précis du recours au CDD
+    severity: high
+    article: {law_id: DZ-LOI-90-11, number: 12, quote: "le contrat de travail précisera la durée de la relation de travail ainsi que les motifs de la durée arrêtée"}
+    consequence: {law_id: DZ-LOI-90-11, number: 14, quote: "est considéré comme un contrat de travail à durée indéterminée"}
+    present: ["motif", "conclu pour l'execution", "remplacement", "surcroit", "saisonn", "travaux periodiques", "lie au marche", "lies au marche"]
+    vague: ["besoins du service", "besoin du service", "necessites du service", "besoins de l'entreprise", "raisons de service", "besoins de l'employeur"]
+    missing_fr: "Le contrat ne dit pas pourquoi il est à durée déterminée. La loi exige que le CDD précise ses motifs ; sans eux, il peut être requalifié en CDI."
+    vague_fr: "Le motif donné ne dit pas pourquoi l'emploi est temporaire. Un CDD n'est permis que dans les cas listés par la loi (travaux liés à un marché, remplacement, surcroît, saisonnier) ; sans motif précis, il peut être requalifié en CDI."
+    consequence_fr: "En cas de départ du salarié, Batimed devrait les indemnités d'un CDI."
+    fix_fr: "Indiquer le marché, le lot et les travaux qui justifient le contrat, et la date prévue de leur fin."
+    fields: [motif]
+    fix_text: >-
+      Le présent contrat est conclu pour l'exécution des travaux du lot {lot} du marché de travaux {marche},
+      contrat de travaux non renouvelable. Ce motif justifie le recours à un contrat à durée déterminée.
+  - id: duree
+    label_fr: Durée de la relation de travail
+    severity: high
+    article: {law_id: DZ-LOI-90-11, number: 12, quote: "le contrat de travail précisera la durée de la relation de travail"}
+    consequence: {law_id: DZ-LOI-90-11, number: 14, quote: "est considéré comme un contrat de travail à durée indéterminée"}
+    present: ["prend fin le", "prend fin a l'achevement", "jusqu'au", "pour une duree de", "date de fin", "prendra fin", "duree du contrat"]
+    missing_fr: "Le contrat ne fixe ni sa durée ni sa date de fin. La loi exige que le CDD précise la durée de la relation de travail."
+    consequence_fr: "Sans durée, le contrat est traité comme un CDI."
+    fix_fr: "Indiquer la date de fin, ou l'événement qui y met fin (fin des travaux du lot)."
+    fields: [date_fin]
+    fix_text: >-
+      Le contrat prend effet le {date_debut} et prend fin à l'achèvement des travaux du lot {lot} du marché
+      {marche}, notifié par écrit au salarié.
+
+clauses:
+  - id: "1"
+    heading: "Article 1 — Parties"
+    elements: []
+    text: >-
+      Entre {employeur}, dont le siège est situé {employeur_adresse}, représentée par {representant},
+      ci-après « l'employeur », et M. {salarie}, né le {salarie_naissance}, demeurant {salarie_adresse},
+      ci-après « le salarié », il est convenu ce qui suit.
+  - id: "2"
+    heading: "Article 2 — Engagement"
+    elements: []
+    articles: [{law_id: DZ-LOI-90-11, number: 11}]
+    text: >-
+      L'employeur engage le salarié en qualité de {poste} par contrat de travail écrit à durée déterminée,
+      à temps plein, sur le chantier du marché {marche}.
+  - id: "3"
+    heading: "Article 3 — Motif du recours au contrat à durée déterminée"
+    elements: [motif]
+    text: >-
+      Le présent contrat est conclu {motif}. Ce motif justifie le recours à un contrat à durée déterminée.
+  - id: "4"
+    heading: "Article 4 — Durée"
+    elements: [duree]
+    text: >-
+      Le contrat prend effet le {date_debut}[[ et prend fin le {date_fin}, date prévue de l'achèvement des
+      travaux du lot {lot} du marché {marche}]].
+  - id: "5"
+    heading: "Article 5 — Période d'essai"
+    elements: []
+    articles: [{law_id: DZ-LOI-90-11, number: 18}, {law_id: DZ-LOI-90-11, number: 20}]
+    text: >-
+      Le salarié est soumis à une période d'essai de {essai_mois} mois, durant laquelle la relation de travail
+      peut être résiliée à tout moment par l'une ou l'autre des parties sans indemnité ni préavis.
+  - id: "6"
+    heading: "Article 6 — Durée du travail"
+    elements: []
+    articles: [{law_id: DZ-LOI-90-11, number: 26}]
+    text: >-
+      La durée hebdomadaire de travail est de quarante (40) heures, réparties selon le planning du chantier.
+      L'amplitude journalière de travail ne dépasse pas {amplitude} heures.
+  - id: "7"
+    heading: "Article 7 — Rémunération"
+    elements: []
+    text: >-
+      Le salarié perçoit un salaire mensuel de base de {salaire} DA brut, auquel s'ajoutent les primes et
+      indemnités prévues par la convention collective de l'entreprise.
+  - id: "8"
+    heading: "Article 8 — Litiges"
+    elements: []
+    text: >-
+      Tout différend né de l'exécution du présent contrat est soumis à la procédure de règlement des conflits
+      individuels de travail, puis à la juridiction sociale compétente.
+  - id: "9"
+    heading: "Article 9 — Signature"
+    elements: []
+    text: >-
+      Fait à {lieu_signature}, en deux exemplaires originaux.
+
+# Worked fills of the form, for training and for the demo: one that passes
+# every rule, one with the mistakes found most often in site CDDs.
+examples:
+  conforme:
+    label_fr: Exemple conforme
+    description_fr: Un CDD de maçon lié au lot 3, avec sa date de fin.
+    values:
+      salarie: "Yacine Khelifi"
+      salarie_naissance: "1994-05-12"
+      salarie_adresse: "Cité 1000 logements, Boufarik"
+      poste: "Maçon"
+      motif: "pour l'exécution des travaux du lot 3 (gros œuvre des blocs C et D) du marché de travaux OPGI-2026-14, contrat de travaux non renouvelable"
+      date_debut: "2027-01-04"
+      date_fin: "2027-06-30"
+      essai_mois: 1
+      amplitude: 8
+      salaire: 45000
+  a_risques:
+    label_fr: Exemple à risques
+    description_fr: Un motif vague, pas de date de fin, un essai d'un an et des journées de 14 heures.
+    values:
+      salarie: "Karim Benali"
+      salarie_naissance: "1990-03-02"
+      salarie_adresse: "Hai El Badr, Blida"
+      poste: "Coffreur"
+      motif: "pour les besoins du service"
+      date_debut: "2027-01-04"
+      date_fin: ""
+      essai_mois: 12
+      amplitude: 14
+      salaire: 42000

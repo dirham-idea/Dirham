@@ -516,6 +516,10 @@ function RouteComponent() {
               onNavigateToClause={handleNavigateToClause}
               decision={<ApprovalPanel contractId={id} />}
               onOpenLawArticle={openLawArticle}
+              onRewriteClause={(clauseId) => {
+                const clause = contract.clauses?.find((c) => String(c.clause_id) === clauseId);
+                if (clause) handleRegenerateClause(clause);
+              }}
             />
           </div>
         </TabContent>
@@ -572,6 +576,7 @@ function RouteComponent() {
               return (
                 <ClauseList
                   clauses={filteredClauses}
+                  fromTemplate={contract.source === "drafted" && !!contract.template}
                   findings={contract.risks || []}
                   // DRAFT = extraction never ran (fresh upload, job not
                   // started yet) — show "not processed yet". Anything past
@@ -720,6 +725,7 @@ function RouteComponent() {
           clause={selectedClause}
           findings={findingsForClause(contract.risks, selectedClause.clause_id)}
           hasBeenAnalyzed={!!contract.risks}
+          fromTemplate={contract.source === "drafted" && !!contract.template}
         />
       )}
     </div>

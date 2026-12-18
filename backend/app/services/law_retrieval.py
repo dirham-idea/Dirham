@@ -67,6 +67,18 @@ RETURN a.article_id AS article_id, a.number AS number, a.numeric_limits_json AS 
 """
 
 
+# Articles in force that state mandatory contract elements (FR-LAW-15), in
+# the contract's law domains.
+_Q_CHECKLIST = """
+MATCH (l:Law {jurisdiction: $jurisdiction})-[:HAS_ARTICLE]->(a:Article)
+WHERE a.mandatory_elements_json IS NOT NULL
+  AND any(d IN coalesce(a.domains, []) WHERE d IN $domains)
+  AND NOT exists { (a)-[:REPEALED_BY]->() } AND NOT exists { (l)-[:REPEALED_BY]->() }
+  AND NOT exists { (a)-[:AMENDED_BY]->(:Article) }
+RETURN a { .* } AS article, l { .law_id, .title_fr, .title_ar, .jo_ref, .consolidated } AS law
+"""
+
+
 def limits_from_rows(rows: Iterable[Dict[str, Any]]) -> List[LawLimit]:
     out = []
     for r in rows:
@@ -102,6 +114,20 @@ class LawArticleContext:
     replaced: Optional[str] = None  # the older article_id this current version replaced
     amended_by: List[str] = field(default_factory=list)  # amending laws not folded in
     clause_ids: List[str] = field(default_factory=list)  # clauses it was retrieved for
+    nature: Optional[str] = None  # imperative | suppletive | None = unknown (FR-LAW-14)
+
+
+@dataclass
+class ChecklistElement:
+    """A mandatory contract element stated by an article in force (FR-LAW-15)."""
+    key: str
+    element: str
+    applies_when: str
+    quote: str
+    article_id: str
+    categories: List[str] = field(default_factory=list)
+    element_ar: Optional[str] = None
+    quote_ar: Optional[str] = None
 
 
 @dataclass
@@ -110,6 +136,7 @@ class LawContext:
     articles: List[LawArticleContext] = field(default_factory=list)
     dropped_repealed: List[str] = field(default_factory=list)
     limits: List[LawLimit] = field(default_factory=list)  # for the rule engine (FR-LAW-07)
+    checklist: List[ChecklistElement] = field(default_factory=list)  # FR-LAW-15
     skipped: Optional[str] = None  # why the law check did not run
     # True when it should have run and could not (graph down/query failed):
     # a failed check (NFR-01). False for "disabled" or "no law imported".
@@ -141,7 +168,38 @@ def _context_from_props(props: Dict[str, Any], law: Optional[Dict[str, Any]], sc
         review_status=props.get("review_status"),
         score=score,
         role=role,
+        nature=props.get("nature"),
     )
+
+
+def checklist_from_rows(
+    rows: Iterable[Dict[str, Any]], category: Optional[str]
+) -> tuple[List[ChecklistElement], List[LawArticleContext]]:
+    """(elements, their articles) for a contract of `category`. An element
+    restricted to other categories is left out; a malformed one is skipped
+    and logged, never guessed at."""
+    elements: List[ChecklistElement] = []
+    articles: List[LawArticleContext] = []
+    for row in rows:
+        props = row.get("article") or {}
+        try:
+            raw = json.loads(props.get("mandatory_elements_json") or "[]")
+        except ValueError:
+            logger.warning("[law] bad mandatory_elements_json on %s", props.get("article_id"))
+            continue
+        kept = [
+            ChecklistElement(
+                key=el["key"], element=el["element"], applies_when=el["applies_when"], quote=el["quote"],
+                article_id=props["article_id"], categories=list(el.get("categories") or []),
+                element_ar=el.get("element_ar"), quote_ar=el.get("quote_ar"),
+            )
+            for el in raw
+            if el.get("key") and el.get("quote") and (not el.get("categories") or category in el["categories"])
+        ]
+        if kept:
+            elements += kept
+            articles.append(_context_from_props(props, row.get("law"), 0.0, "checklist"))
+    return elements, articles
 
 
 def apply_expansion(
@@ -210,8 +268,12 @@ async def resolve_law_context(
     qdrant: AsyncQdrantClient,
     graph_driver_factory,
     jurisdiction: Optional[str] = None,
+    domains: Optional[List[str]] = None,
+    category: Optional[str] = None,
 ) -> LawContext:
-    """Law articles for these clauses (objects with .clause_id and .text).
+    """Law articles for these clauses (objects with .clause_id and .text),
+    plus the mandatory-elements checklist of the contract's law `domains`
+    (FR-LAW-15) when they are given.
 
     `graph_driver_factory` is an async callable returning the Neo4j driver
     (`LawGraph.driver`); it raises LLMUnavailable when the graph is down.
@@ -254,11 +316,21 @@ async def resolve_law_context(
     try:
         res = await driver.execute_query(_Q_LIMITS, {"jurisdiction": jurisdiction}, database_=settings.NEO4J_DATABASE)
         ctx.limits = limits_from_rows(r.data() for r in res.records)
-        if not seeds:
-            return ctx
-        result = await driver.execute_query(_Q_EXPAND, {"ids": list(seeds)}, database_=settings.NEO4J_DATABASE)
-        rows = [r.data() for r in result.records]
-        articles, dropped = apply_expansion(seeds, rows, settings.LAW_CONTEXT_MAX_ARTICLES, seed_clauses)
+        checklist_articles: List[LawArticleContext] = []
+        if domains:
+            res = await driver.execute_query(
+                _Q_CHECKLIST, {"jurisdiction": jurisdiction, "domains": list(domains)}, database_=settings.NEO4J_DATABASE
+            )
+            ctx.checklist, checklist_articles = checklist_from_rows((r.data() for r in res.records), category)
+        articles, dropped = [], []
+        if seeds:
+            result = await driver.execute_query(_Q_EXPAND, {"ids": list(seeds)}, database_=settings.NEO4J_DATABASE)
+            rows = [r.data() for r in result.records]
+            articles, dropped = apply_expansion(seeds, rows, settings.LAW_CONTEXT_MAX_ARTICLES, seed_clauses)
+        # The checklist's articles join the context (cited by its findings, shown
+        # on the Law tab); one already retrieved keeps its retrieved role.
+        have = {a.article_id for a in articles}
+        articles += [a for a in checklist_articles if a.article_id not in have]
         law_ids = sorted({a.law_id for a in articles if a.law_id})
         amending: Dict[str, List[str]] = {}
         if law_ids:
@@ -273,8 +345,8 @@ async def resolve_law_context(
         a.amended_by = amending.get(a.law_id, [])
     ctx.articles, ctx.dropped_repealed = articles, dropped
     logger.info(
-        "[law] %d articles for %d clauses (%d retrieved, %d repealed dropped)",
-        len(articles), len(clauses), len(seeds), len(dropped),
+        "[law] %d articles for %d clauses (%d retrieved, %d repealed dropped, %d checklist elements)",
+        len(articles), len(clauses), len(seeds), len(dropped), len(ctx.checklist),
     )
     return ctx
 
@@ -293,6 +365,7 @@ def format_law_context(ctx: LawContext) -> Optional[str]:
             meta.append(f"text {a.review_status}, not yet reviewed")
         if a.role == "referenced":
             meta.append("cited by a retrieved article")
+        meta.append(f"nature {a.nature}" if a.nature else "nature unknown")
         body = []
         if a.text_fr:
             body.append(f"FR: {a.text_fr}")
@@ -373,7 +446,7 @@ _Q_SLICE = """
 MATCH (a:Article) WHERE a.article_id IN $ids
 OPTIONAL MATCH (l:Law)-[:HAS_ARTICLE]->(a)
 RETURN a { .article_id, .law_id, .number, .text_fr, .text_ar, .source_url_fr, .source_url_ar,
-           .review_status, .in_force, .needs_review_ar } AS article,
+           .review_status, .in_force, .needs_review_ar, .nature } AS article,
        l { .law_id, .kind, .number, .title_fr, .title_ar, .jo_ref, .signature_date, .consolidated } AS law,
        exists { (a)-[:REPEALED_BY]->() } OR (l IS NOT NULL AND exists { (l)-[:REPEALED_BY]->() }) AS repealed,
        [(a)-[r:REFERS_TO|AMENDED_BY]->(b:Article) WHERE b.article_id IN $ids | {type: type(r), to: b.article_id}] AS out,

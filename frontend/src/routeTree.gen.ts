@@ -20,11 +20,14 @@ import { Route as appProfileRouteImport } from './routes/(app)/profile'
 import { Route as appPoliciesRouteImport } from './routes/(app)/policies'
 import { Route as appDashboardRouteImport } from './routes/(app)/dashboard'
 import { Route as appAiChatRouteImport } from './routes/(app)/ai-chat'
+import { Route as appProjectsIndexRouteImport } from './routes/(app)/projects.index'
 import { Route as appContractsIndexRouteImport } from './routes/(app)/contracts.index'
+import { Route as appProjectsIdRouteImport } from './routes/(app)/projects.$id'
 import { Route as appContractsIdRouteImport } from './routes/(app)/contracts.$id'
 import { Route as appContractsCreateIndexRouteImport } from './routes/(app)/contracts.create.index'
 import { Route as appContractsCreateWriteRouteImport } from './routes/(app)/contracts.create.write'
 import { Route as appContractsCreateUploadRouteImport } from './routes/(app)/contracts.create.upload'
+import { Route as appContractsCreateDraftRouteImport } from './routes/(app)/contracts.create.draft'
 
 const RegisterRoute = RegisterRouteImport.update({
   id: '/register',
@@ -80,9 +83,19 @@ const appAiChatRoute = appAiChatRouteImport.update({
   path: '/ai-chat',
   getParentRoute: () => appRouteRoute,
 } as any)
+const appProjectsIndexRoute = appProjectsIndexRouteImport.update({
+  id: '/projects/',
+  path: '/projects/',
+  getParentRoute: () => appRouteRoute,
+} as any)
 const appContractsIndexRoute = appContractsIndexRouteImport.update({
   id: '/contracts/',
   path: '/contracts/',
+  getParentRoute: () => appRouteRoute,
+} as any)
+const appProjectsIdRoute = appProjectsIdRouteImport.update({
+  id: '/projects/$id',
+  path: '/projects/$id',
   getParentRoute: () => appRouteRoute,
 } as any)
 const appContractsIdRoute = appContractsIdRouteImport.update({
@@ -106,6 +119,11 @@ const appContractsCreateUploadRoute =
     path: '/contracts/create/upload',
     getParentRoute: () => appRouteRoute,
   } as any)
+const appContractsCreateDraftRoute = appContractsCreateDraftRouteImport.update({
+  id: '/contracts/create/draft',
+  path: '/contracts/create/draft',
+  getParentRoute: () => appRouteRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -119,7 +137,10 @@ export interface FileRoutesByFullPath {
   '/profile': typeof appProfileRoute
   '/settings': typeof appSettingsRoute
   '/contracts/$id': typeof appContractsIdRoute
+  '/projects/$id': typeof appProjectsIdRoute
   '/contracts': typeof appContractsIndexRoute
+  '/projects': typeof appProjectsIndexRoute
+  '/contracts/create/draft': typeof appContractsCreateDraftRoute
   '/contracts/create/upload': typeof appContractsCreateUploadRoute
   '/contracts/create/write': typeof appContractsCreateWriteRoute
   '/contracts/create': typeof appContractsCreateIndexRoute
@@ -136,7 +157,10 @@ export interface FileRoutesByTo {
   '/profile': typeof appProfileRoute
   '/settings': typeof appSettingsRoute
   '/contracts/$id': typeof appContractsIdRoute
+  '/projects/$id': typeof appProjectsIdRoute
   '/contracts': typeof appContractsIndexRoute
+  '/projects': typeof appProjectsIndexRoute
+  '/contracts/create/draft': typeof appContractsCreateDraftRoute
   '/contracts/create/upload': typeof appContractsCreateUploadRoute
   '/contracts/create/write': typeof appContractsCreateWriteRoute
   '/contracts/create': typeof appContractsCreateIndexRoute
@@ -155,7 +179,10 @@ export interface FileRoutesById {
   '/(app)/profile': typeof appProfileRoute
   '/(app)/settings': typeof appSettingsRoute
   '/(app)/contracts/$id': typeof appContractsIdRoute
+  '/(app)/projects/$id': typeof appProjectsIdRoute
   '/(app)/contracts/': typeof appContractsIndexRoute
+  '/(app)/projects/': typeof appProjectsIndexRoute
+  '/(app)/contracts/create/draft': typeof appContractsCreateDraftRoute
   '/(app)/contracts/create/upload': typeof appContractsCreateUploadRoute
   '/(app)/contracts/create/write': typeof appContractsCreateWriteRoute
   '/(app)/contracts/create/': typeof appContractsCreateIndexRoute
@@ -174,7 +201,10 @@ export interface FileRouteTypes {
     | '/profile'
     | '/settings'
     | '/contracts/$id'
+    | '/projects/$id'
     | '/contracts'
+    | '/projects'
+    | '/contracts/create/draft'
     | '/contracts/create/upload'
     | '/contracts/create/write'
     | '/contracts/create'
@@ -191,7 +221,10 @@ export interface FileRouteTypes {
     | '/profile'
     | '/settings'
     | '/contracts/$id'
+    | '/projects/$id'
     | '/contracts'
+    | '/projects'
+    | '/contracts/create/draft'
     | '/contracts/create/upload'
     | '/contracts/create/write'
     | '/contracts/create'
@@ -209,7 +242,10 @@ export interface FileRouteTypes {
     | '/(app)/profile'
     | '/(app)/settings'
     | '/(app)/contracts/$id'
+    | '/(app)/projects/$id'
     | '/(app)/contracts/'
+    | '/(app)/projects/'
+    | '/(app)/contracts/create/draft'
     | '/(app)/contracts/create/upload'
     | '/(app)/contracts/create/write'
     | '/(app)/contracts/create/'
@@ -303,11 +339,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof appAiChatRouteImport
       parentRoute: typeof appRouteRoute
     }
+    '/(app)/projects/': {
+      id: '/(app)/projects/'
+      path: '/projects'
+      fullPath: '/projects'
+      preLoaderRoute: typeof appProjectsIndexRouteImport
+      parentRoute: typeof appRouteRoute
+    }
     '/(app)/contracts/': {
       id: '/(app)/contracts/'
       path: '/contracts'
       fullPath: '/contracts'
       preLoaderRoute: typeof appContractsIndexRouteImport
+      parentRoute: typeof appRouteRoute
+    }
+    '/(app)/projects/$id': {
+      id: '/(app)/projects/$id'
+      path: '/projects/$id'
+      fullPath: '/projects/$id'
+      preLoaderRoute: typeof appProjectsIdRouteImport
       parentRoute: typeof appRouteRoute
     }
     '/(app)/contracts/$id': {
@@ -338,6 +388,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof appContractsCreateUploadRouteImport
       parentRoute: typeof appRouteRoute
     }
+    '/(app)/contracts/create/draft': {
+      id: '/(app)/contracts/create/draft'
+      path: '/contracts/create/draft'
+      fullPath: '/contracts/create/draft'
+      preLoaderRoute: typeof appContractsCreateDraftRouteImport
+      parentRoute: typeof appRouteRoute
+    }
   }
 }
 
@@ -348,7 +405,10 @@ interface appRouteRouteChildren {
   appProfileRoute: typeof appProfileRoute
   appSettingsRoute: typeof appSettingsRoute
   appContractsIdRoute: typeof appContractsIdRoute
+  appProjectsIdRoute: typeof appProjectsIdRoute
   appContractsIndexRoute: typeof appContractsIndexRoute
+  appProjectsIndexRoute: typeof appProjectsIndexRoute
+  appContractsCreateDraftRoute: typeof appContractsCreateDraftRoute
   appContractsCreateUploadRoute: typeof appContractsCreateUploadRoute
   appContractsCreateWriteRoute: typeof appContractsCreateWriteRoute
   appContractsCreateIndexRoute: typeof appContractsCreateIndexRoute
@@ -361,7 +421,10 @@ const appRouteRouteChildren: appRouteRouteChildren = {
   appProfileRoute: appProfileRoute,
   appSettingsRoute: appSettingsRoute,
   appContractsIdRoute: appContractsIdRoute,
+  appProjectsIdRoute: appProjectsIdRoute,
   appContractsIndexRoute: appContractsIndexRoute,
+  appProjectsIndexRoute: appProjectsIndexRoute,
+  appContractsCreateDraftRoute: appContractsCreateDraftRoute,
   appContractsCreateUploadRoute: appContractsCreateUploadRoute,
   appContractsCreateWriteRoute: appContractsCreateWriteRoute,
   appContractsCreateIndexRoute: appContractsCreateIndexRoute,

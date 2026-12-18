@@ -33,6 +33,29 @@ TEST_MONGO_URI = os.environ.get("TEST_MONGO_URI", "mongodb://localhost:27018")
 os.environ["MONGO_URI"] = TEST_MONGO_URI
 
 
+@pytest.fixture(autouse=True)
+def no_fact_extraction_llm(monkeypatch):
+    """The compliance job reads contract facts with an agent (#4). A test
+    that doesn't stub it must never reach a model: fail it fast, the way an
+    unreachable model would."""
+    from app.exceptions import LLMUnavailable
+    from app.services import jobs
+
+    def _unreachable(clauses, names):
+        raise LLMUnavailable("no LLM in tests")
+
+    monkeypatch.setattr(jobs, "extract_facts", _unreachable)
+
+    # Same for the legal reasoning and checklist agents (#10).
+    from app.services import legal_reasoning
+
+    def _no_model(*args, **kwargs):
+        raise LLMUnavailable("no LLM in tests")
+
+    monkeypatch.setattr(legal_reasoning, "_reason_batch", _no_model)
+    monkeypatch.setattr(legal_reasoning, "_check_window", _no_model)
+
+
 @pytest.fixture
 async def db():
     """Fresh Beanie-initialized database per test, dropped afterwards."""
@@ -51,6 +74,7 @@ async def db():
     from app.models.organization import Invite, Membership, Organization
     from app.models.policy import Template
     from app.models.presence import ContractPresence
+    from app.models.project import Project
     from app.models.user import User
 
     client = AsyncMongoClient(TEST_MONGO_URI, serverSelectionTimeoutMS=2000)
@@ -68,7 +92,7 @@ async def db():
         document_models=[
             Notification, NotificationPreferences, Template, ContractDocument, User,
             ProcessingJob, Organization, Membership, Invite, ActivityLog, ContractVersion,
-            Comment, Approval, ContractPresence, Integration, IntegrationSyncLog,
+            Comment, Approval, ContractPresence, Integration, IntegrationSyncLog, Project,
         ],
     )
     yield client[name]

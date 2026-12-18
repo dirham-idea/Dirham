@@ -1,3 +1,4 @@
+import { MandatoryChecklistCard } from "@/components/contracts/mandatory-checklist";
 import {
   ArrowSquareOutIcon,
   CalendarBlankIcon,
@@ -11,7 +12,9 @@ import {
   FileMagnifyingGlassIcon,
   InfoIcon,
   ListBulletsIcon,
+  PencilSimpleLineIcon,
   RulerIcon,
+  ScalesIcon,
   ShieldCheckIcon,
   ShieldIcon,
   ShieldWarningIcon,
@@ -19,10 +22,18 @@ import {
   WarningCircleIcon,
   WarningIcon,
 } from "@phosphor-icons/react";
-import { contractActions, type ContractDocument, type ComplianceFinding, type Clause } from "@/actions/contracts";
+import {
+  contractActions,
+  type ContractDocument,
+  type ComplianceFinding,
+  type Clause,
+  type LegalVerdict,
+} from "@/actions/contracts";
 import { getStatusColor, getStatusLabel } from "@/lib/contract-status";
 import { humanize } from "@/lib/format";
 import { useContractLaw } from "@/actions/hooks/use-contracts";
+import { useAiActionsDisabled } from "@/actions/hooks/use-health";
+import { Button } from "@/components/ui/button";
 import { LawCitation } from "@/components/contracts/law-citation";
 import { formatDate } from "date-fns";
 import { useState, useEffect, type ReactNode } from "react";
@@ -31,6 +42,14 @@ import { motion } from "motion/react";
 const IMAGE_EXTENSIONS = ["jpg", "jpeg", "png", "webp", "heic", "bmp", "tiff"];
 const CLAUSE_PREVIEW_COUNT = 4;
 const SEVERITIES = ["critical", "high", "medium", "low"] as const;
+
+// FR-LAW-14/15: the title says the verdict; the badge says where it comes
+// from (like "Legal limit") and its tooltip what the verdict means.
+const VERDICT_MEANING: Record<LegalVerdict, string> = {
+  void: "The cited article makes this clause null: it would have no effect.",
+  reducible_by_judge: "The cited article lets a judge reduce or set aside this clause.",
+  missing_mandatory: "The cited article requires the contract to contain this.",
+};
 
 function getFileExtension(fileName?: string): string | null {
   if (!fileName || !fileName.includes(".")) return null;
@@ -45,6 +64,8 @@ interface OverviewContentProps {
   onNavigateToClause?: (clauseId: string) => void;
   // Opens the Law tab on a cited article (FR-LAW-08).
   onOpenLawArticle?: (articleId: string) => void;
+  // Opens the clause rewrite (regenerate → diff → confirm, FR-AI-07).
+  onRewriteClause?: (clauseId: string) => void;
   /** Rendered right after the findings: the reviewer's sign-off. */
   decision?: ReactNode;
 }
@@ -113,7 +134,9 @@ export function OverviewContent({
   onNavigateToClause,
   decision,
   onOpenLawArticle,
+  onRewriteClause,
 }: OverviewContentProps) {
+  const { disabled: aiDisabled, reason: aiDisabledReason } = useAiActionsDisabled();
   // Article details for law citations (law, JO ref, dates, links), fetched
   // only when some finding cites law.
   const citesLaw = (contract.risks ?? []).some((r) => r.law_references?.length);
@@ -355,6 +378,10 @@ export function OverviewContent({
         </motion.div>
       </div>
 
+      {contract.law_check?.template_checklist && (
+        <MandatoryChecklistCard checklist={contract.law_check.template_checklist} />
+      )}
+
       {/* Risk Analysis Section */}
       <motion.div
         initial={{ opacity: 0, y: 10 }}
@@ -470,6 +497,19 @@ export function OverviewContent({
                                   Legal basis not verified
                                 </span>
                               )}
+                              {risk.legal_verdict && VERDICT_MEANING[risk.legal_verdict] && (
+                                <span
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-muted text-foreground"
+                                  title={`${
+                                    risk.source === "law_checklist"
+                                      ? "Found by the checklist of elements the law requires"
+                                      : "Found by the AI's review of this clause against the cited article"
+                                  }. ${VERDICT_MEANING[risk.legal_verdict]}`}
+                                >
+                                  <ScalesIcon className="size-3.5" />
+                                  {risk.source === "law_checklist" ? "Legal checklist" : "Legal review"}
+                                </span>
+                              )}
                             </div>
                             <h4 className="text-sm font-semibold mb-1 w-full text-start">
                               {risk.title}
@@ -497,6 +537,16 @@ export function OverviewContent({
 
                     {isExpanded && (
                       <div className="px-3 pb-3 space-y-3 border-t border-border/50 animate-in slide-in-from-top-2">
+                        {/* FR-LAW-14: every law finding in Arabic too */}
+                        {(risk.title_ar || risk.description_ar) && (
+                          <div className="pt-3">
+                            <h5 className="text-xs font-semibold text-muted-foreground mb-1.5 uppercase">Arabic</h5>
+                            <div dir="rtl" lang="ar" className="p-2 bg-muted/40 rounded-lg flex flex-col gap-1">
+                              {risk.title_ar && <p className="text-sm font-semibold text-pretty">{risk.title_ar}</p>}
+                              {risk.description_ar && <p className="text-sm text-pretty">{risk.description_ar}</p>}
+                            </div>
+                          </div>
+                        )}
                         {/* Affected Clauses — deep-link to the Clauses tab */}
                         {risk.affected_clauses &&
                           risk.affected_clauses.length > 0 && (
@@ -596,6 +646,59 @@ export function OverviewContent({
                             official text given to the check, so the citation was removed. Treat its legal basis as unverified.
                           </p>
                         )}
+
+                        {/* FR-LAW-14: a compliant wording, applied only through the clause rewrite */}
+                        {risk.proposed_text && (() => {
+                          const clauseId = risk.affected_clauses?.[0]?.clause_id;
+                          const reason = aiDisabled
+                            ? aiDisabledReason
+                            : !clauseId || !onRewriteClause
+                              ? "This finding isn't attached to a clause"
+                              : undefined;
+                          return (
+                            <div>
+                              <h5 className="text-xs font-semibold text-muted-foreground mb-1.5 uppercase">
+                                Proposed wording
+                              </h5>
+                              <p
+                                dir="auto"
+                                className="p-2 bg-muted/40 rounded-lg text-xs whitespace-pre-wrap text-pretty"
+                              >
+                                {risk.proposed_text}
+                              </p>
+                              {risk.proposed_text_ar && (
+                                <>
+                                  <p className="mt-2 mb-1 text-xs text-muted-foreground">
+                                    In Arabic, to read: the rewrite keeps the clause's language.
+                                  </p>
+                                  <p
+                                    dir="rtl"
+                                    lang="ar"
+                                    className="p-2 bg-muted/40 rounded-lg text-sm whitespace-pre-wrap text-pretty"
+                                  >
+                                    {risk.proposed_text_ar}
+                                  </p>
+                                </>
+                              )}
+                              <div className="mt-2 flex items-center gap-3 flex-wrap">
+                                <span title={reason}>
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    disabled={!!reason}
+                                    onClick={() => clauseId && onRewriteClause?.(clauseId)}
+                                  >
+                                    <PencilSimpleLineIcon className="size-4" />
+                                    Rewrite the clause
+                                  </Button>
+                                </span>
+                                <span className="text-xs text-muted-foreground">
+                                  You review the change before it is saved.
+                                </span>
+                              </div>
+                            </div>
+                          );
+                        })()}
 
                         {/* Remediation Actions */}
                         {risk.remediation_actions &&

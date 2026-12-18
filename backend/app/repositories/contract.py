@@ -110,6 +110,7 @@ class ContractRepository:
         if content is not None and content != contract.content:
             contract.extraction.status = StageStatus.STALE
             contract.compliance.status = StageStatus.STALE
+            _mark_facts_stale(contract)
 
         # Update fields if provided
         if content is not None:
@@ -155,7 +156,14 @@ class ContractRepository:
             target.heading = heading
 
         contract.compliance.status = StageStatus.STALE
+        _mark_facts_stale(contract)
         contract.version += 1
+        # The findings on this clause were addressed by this edit, pending a
+        # re-check. Kept (not deleted) so the next check is the judge; the
+        # portfolio view stops counting them as open (services/projects.py).
+        for finding in contract.risks or []:
+            if any(a.get("clause_id") == clause_id for a in finding.get("affected_clauses") or []):
+                finding.setdefault("addressed_in_version", contract.version)
         contract.last_updated = datetime.utcnow()
         await contract.save()
         return contract
@@ -167,3 +175,9 @@ class ContractRepository:
             return False
         await contract.delete()
         return True
+
+
+def _mark_facts_stale(contract) -> None:
+    """Facts were read from text that just changed (FR-COMP-06)."""
+    if contract.facts:
+        contract.facts = {**contract.facts, "stale": True}

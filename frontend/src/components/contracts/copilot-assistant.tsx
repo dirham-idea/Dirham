@@ -4,6 +4,7 @@ import {
   ArrowsClockwiseIcon,
   CheckCircleIcon,
   CircleNotchIcon,
+  ScalesIcon,
   SparkleIcon,
   WarningCircleIcon,
   WarningIcon,
@@ -40,6 +41,9 @@ interface CopilotAssistantProps {
   // findings for this clause" apart from "not analyzed yet" (they read
   // very differently to a reviewer deciding whether to trust the quiet).
   hasBeenAnalyzed: boolean;
+  // Drafted from a law template: the template proposes the fix for its own
+  // findings, instantly and without the AI (#30).
+  fromTemplate?: boolean;
 }
 
 export function CopilotAssistant({
@@ -50,6 +54,7 @@ export function CopilotAssistant({
   clause,
   findings,
   hasBeenAnalyzed,
+  fromTemplate = false,
 }: CopilotAssistantProps) {
   const [proposal, setProposal] = useState<{ text: string; rationale: string; addressedFindingIds: string[] } | null>(
     null
@@ -118,8 +123,8 @@ export function CopilotAssistant({
       <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <SparkleIcon className="size-5 text-primary" />
-            Regenerate clause
+            {fromTemplate ? <ScalesIcon className="size-5" /> : <SparkleIcon className="size-5 text-primary" />}
+            {fromTemplate ? "Corriger la clause" : "Regenerate clause"}
           </DialogTitle>
         </DialogHeader>
 
@@ -146,11 +151,14 @@ export function CopilotAssistant({
                     key={f.finding_id}
                     className={`text-sm p-2.5 rounded-lg border ${SEVERITY_STYLE[f.severity] || SEVERITY_STYLE.info}`}
                   >
-                    <div className="flex items-center gap-1.5 font-medium capitalize">
-                      <WarningIcon className="size-3.5" />
-                      {f.severity} · {f.title}
+                    <div className="flex items-center gap-1.5 font-medium">
+                      <WarningIcon className="size-3.5 shrink-0" />
+                      {/* Only the severity is capitalized: titles keep their own case (French headings). */}
+                      <span>
+                        <span className="capitalize">{f.severity}</span> · {f.title}
+                      </span>
                     </div>
-                    <p className="mt-0.5 text-xs opacity-90">{f.description}</p>
+                    <p dir="auto" className="mt-0.5 text-xs opacity-90">{f.description}</p>
                   </li>
                 ))}
               </ul>
@@ -193,13 +201,18 @@ export function CopilotAssistant({
           {!proposal ? (
             <Button
               onClick={handleRegenerate}
-              disabled={regenerateMutation.isPending || aiDisabled}
-              title={aiDisabled ? aiDisabledReason : undefined}
+              disabled={regenerateMutation.isPending || (aiDisabled && !fromTemplate)}
+              title={aiDisabled && !fromTemplate ? aiDisabledReason : undefined}
             >
               {regenerateMutation.isPending ? (
                 <>
                   <CircleNotchIcon className="size-4 mr-2 animate-spin" />
-                  Regenerating…
+                  {fromTemplate ? "Correction…" : "Regenerating…"}
+                </>
+              ) : fromTemplate ? (
+                <>
+                  <ScalesIcon className="size-4 mr-2" />
+                  Corriger depuis le modèle
                 </>
               ) : (
                 <>

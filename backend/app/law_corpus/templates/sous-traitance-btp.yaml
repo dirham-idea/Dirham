@@ -1,0 +1,197 @@
+# Contract template: sous-traitance BTP under a public works contract
+# (FR-DRAFT-01, #30) and the mentions decree 15-247 art 144 makes mandatory
+# (FR-LAW-07, #10). Quotes are copied from the article and checked by tests.
+template_id: sous-traitance-btp
+version: 1
+title_fr: Contrat de sous-traitance BTP
+title_ar: عقد مناولة في البناء والأشغال العمومية
+description_fr: Sous-traitance d'une partie d'un marché public de travaux à une entreprise spécialisée.
+category: Procurement
+law_domain: procurement
+detect_any: ["contrat de sous-traitance", "le sous-traitant", "au sous-traitant"]
+detect_context: ["marche", "travaux", "chantier", "lot "]
+
+fields:
+  - {key: titulaire, label_fr: Entreprise titulaire du marché, type: text, required: true, default: "Batimed SPA"}
+  - {key: titulaire_representant, label_fr: Représentée par, type: text, required: true, default: "M. Rachid Benali, gérant"}
+  - {key: sous_traitant, label_fr: Entreprise sous-traitante, type: text, required: true}
+  - {key: sous_traitant_siege, label_fr: Siège du sous-traitant, type: text, required: true}
+  - {key: signataire, label_fr: Personne qui engage le sous-traitant, type: text, required: true}
+  - {key: signataire_nationalite, label_fr: Nationalité du signataire, type: text, required: false}
+  - {key: marche, label_fr: Marché public, type: text, required: true, default: "OPGI-2026-14"}
+  - {key: service_contractant, label_fr: Service contractant, type: text, required: true, default: "OPGI de Blida"}
+  - {key: prestations, label_fr: Prestations sous-traitées, type: text, required: true, default: "carrelage et faïence des blocs C et D (lot 3)"}
+  - {key: montant, label_fr: Montant (DA TTC), type: number, required: true, default: 38500000}
+  - {key: delai_mois, label_fr: Délai d'exécution (mois), type: number, required: true, default: 5}
+  - {key: penalite_taux, label_fr: Pénalité par jour de retard (‰ du montant), type: number, required: false,
+     hint_fr: "Sans taux ni plafond, l'article des pénalités disparaît du contrat."}
+  - {key: penalite_plafond, label_fr: Plafond des pénalités (% du montant), type: number, required: false}
+  - {key: retenue_garantie, label_fr: Retenue de garantie (%), type: number, required: false,
+     hint_fr: "Avec les attestations d'assurance, c'est la garantie de Batimed contre les malfaçons."}
+  - {key: lieu_signature, label_fr: Fait à, type: text, required: true, default: "Blida"}
+
+elements:
+  - id: signataire
+    label_fr: Nom, prénom et nationalité du signataire du sous-traitant
+    severity: high
+    article: {law_id: DZ-DP-15-247, number: 144, quote: "nom, prénom et nationalité de la personne qui engage l’entreprise de sous-traitance"}
+    present: ["nationalite"]
+    missing_fr: "Le contrat ne donne pas la nationalité de la personne qui engage le sous-traitant. Le décret sur les marchés publics rend cette mention obligatoire."
+    consequence_fr: "Le service contractant peut refuser d'agréer le sous-traitant, ce qui bloque son paiement direct et les situations du lot."
+    fix_fr: "Ajouter le nom, le prénom et la nationalité du signataire."
+    fields: [signataire, signataire_nationalite]
+  - id: siege
+    label_fr: Siège et dénomination du sous-traitant
+    severity: high
+    article: {law_id: DZ-DP-15-247, number: 144, quote: "siège et dénomination de l’entreprise de sous-traitance"}
+    present: ["siege", "domicilie", "dont l'adresse"]
+    missing_fr: "Le siège et la dénomination de l'entreprise sous-traitante manquent."
+    fix_fr: "Indiquer la raison sociale et l'adresse du siège du sous-traitant."
+    fields: [sous_traitant, sous_traitant_siege]
+  - id: objet_montant
+    label_fr: Objet et montant des prestations
+    severity: high
+    article: {law_id: DZ-DP-15-247, number: 144, quote: "objet et montant des prestations sous-traitées"}
+    present: ["montant", "dinars"]
+    missing_fr: "Le contrat ne chiffre pas les prestations sous-traitées."
+    fix_fr: "Indiquer le montant des prestations, en dinars."
+    fields: [prestations, montant]
+  - id: delai
+    label_fr: Délai et planning de réalisation
+    severity: high
+    article: {law_id: DZ-DP-15-247, number: 144, quote: "délai et planning de réalisation des prestations sous-traitées"}
+    present: ["delai", "planning"]
+    missing_fr: "Aucun délai ni planning de réalisation n'est fixé."
+    fix_fr: "Fixer le délai d'exécution et joindre le planning."
+    fields: [delai_mois]
+  - id: penalites
+    label_fr: Modalités d'application des pénalités
+    severity: medium
+    article: {law_id: DZ-DP-15-247, number: 144, quote: "les modalités d’application des pénalités financières, le cas échéant"}
+    present: ["penalit"]
+    missing_fr: "Le contrat ne dit pas comment les pénalités de retard s'appliquent au sous-traitant."
+    consequence_fr: "Les pénalités que l'OPGI appliquera à Batimed pour un retard du lot ne pourront pas être répercutées sur le sous-traitant."
+    fix_fr: "Prévoir le taux, l'assiette et le plafond des pénalités de retard."
+    fields: [penalite_taux, penalite_plafond]
+  - id: prix_paiement
+    label_fr: Nature des prix et modalités de paiement
+    severity: medium
+    article: {law_id: DZ-DP-15-247, number: 144, quote: "nature des prix, modalités de paiement, d’actualisation et de révision des prix, le cas échéant"}
+    present: ["paiement", "payable", "reglement des situations"]
+    missing_fr: "La nature des prix et les modalités de paiement ne sont pas précisées."
+    fix_fr: "Préciser si le prix est ferme ou révisable, et comment il est payé."
+  - id: reception
+    label_fr: Modalités de réception des prestations
+    severity: high
+    article: {law_id: DZ-DP-15-247, number: 144, quote: "modalités de réception des prestations"}
+    present: ["reception"]
+    missing_fr: "Le contrat ne prévoit pas comment les travaux sont réceptionnés."
+    consequence_fr: "Sans réception, le point de départ des garanties et de la libération de la retenue reste flou."
+    fix_fr: "Prévoir une réception provisoire puis définitive, alignées sur celles du marché."
+  - id: garanties
+    label_fr: Cautions, responsabilités et assurances
+    severity: high
+    article: {law_id: DZ-DP-15-247, number: 144, quote: "présentation des cautions, responsabilités et assurances"}
+    present: ["assurance", "caution"]
+    missing_fr: "Aucune caution ni assurance n'est demandée au sous-traitant."
+    consequence_fr: "En cas de malfaçon ou d'accident, Batimed porte seule le risque envers l'OPGI."
+    fix_fr: "Exiger une retenue de garantie ou une caution, et les attestations d'assurance du sous-traitant."
+    fields: [retenue_garantie]
+    fix_values: {retenue_garantie: 5}
+  - id: litiges
+    label_fr: Règlement des litiges
+    severity: medium
+    article: {law_id: DZ-DP-15-247, number: 144, quote: "règlement des litiges"}
+    present: ["litige", "differend", "tribunal", "juridiction"]
+    missing_fr: "Aucune clause ne dit comment régler un litige."
+    fix_fr: "Prévoir un règlement amiable puis la juridiction compétente."
+
+clauses:
+  - id: "1"
+    heading: "Article 1 — Parties"
+    elements: [signataire, siege]
+    text: >-
+      Entre {titulaire}, titulaire du marché public {marche} conclu avec {service_contractant}, représentée par
+      {titulaire_representant}, ci-après « le titulaire », et {sous_traitant}, dont le siège est situé
+      {sous_traitant_siege}, engagée par {signataire}[[, de nationalité {signataire_nationalite}]],
+      ci-après « le sous-traitant ».
+  - id: "2"
+    heading: "Article 2 — Objet et montant"
+    elements: [objet_montant]
+    articles: [{law_id: DZ-LOI-23-12, number: 82}]
+    text: >-
+      Le titulaire confie au sous-traitant, qui l'accepte, l'exécution des prestations suivantes du marché
+      {marche} : {prestations}, pour un montant de {montant} DA TTC.
+  - id: "3"
+    heading: "Article 3 — Délai et planning"
+    elements: [delai]
+    text: >-
+      Les prestations sont exécutées dans un délai de {delai_mois} mois à compter de l'ordre de service du
+      titulaire, selon le planning joint en annexe, aligné sur le planning du marché.
+  - id: "4"
+    heading: "Article 4 — Pénalités de retard"
+    elements: [penalites]
+    text: >-
+      [[Tout retard sur le délai ou le planning entraîne une pénalité de {penalite_taux} ‰ du montant par jour
+      calendaire, plafonnée à {penalite_plafond} % du montant, déduite des situations.]]
+  - id: "5"
+    heading: "Article 5 — Prix et paiement"
+    elements: [prix_paiement]
+    text: >-
+      Le prix est global et révisable selon la formule de révision du marché {marche}. Il est payable par
+      situations mensuelles, dans un délai de trente (30) jours à compter de l'encaissement par le titulaire
+      de la situation correspondante.
+  - id: "6"
+    heading: "Article 6 — Réception"
+    elements: [reception]
+    text: >-
+      Les prestations font l'objet d'une réception provisoire contradictoire, puis d'une réception définitive
+      à l'expiration du délai de garantie, prononcées en même temps que celles du lot du marché.
+  - id: "7"
+    heading: "Article 7 — Garanties et responsabilité"
+    elements: [garanties]
+    text: >-
+      [[Une retenue de garantie de {retenue_garantie} % est opérée sur chaque situation, et le sous-traitant
+      remet avant tout démarrage ses attestations d'assurance responsabilité civile et décennale. ]]Le
+      sous-traitant est responsable de ses travaux envers le titulaire.
+  - id: "8"
+    heading: "Article 8 — Litiges"
+    elements: [litiges]
+    text: >-
+      Tout litige est d'abord soumis à un règlement amiable ; à défaut, il est porté devant le tribunal
+      compétent de {lieu_signature}.
+  - id: "9"
+    heading: "Article 9 — Signature"
+    elements: []
+    text: >-
+      Fait à {lieu_signature}, en deux exemplaires originaux.
+
+# Worked fills of the form: one complete, one with the three mentions most
+# often left out of site subcontracts (the same gaps as the demo PDF).
+examples:
+  conforme:
+    label_fr: Exemple conforme
+    description_fr: Le carrelage du lot 3, avec pénalités, garanties et signataire identifié.
+    values:
+      sous_traitant: "SARL Carrelages Ziani & Fils"
+      sous_traitant_siege: "Zone d'activités de Boufarik, Blida"
+      signataire: "M. Farid Ziani, gérant"
+      signataire_nationalite: "algérienne"
+      montant: 38500000
+      delai_mois: 5
+      penalite_taux: 1
+      penalite_plafond: 10
+      retenue_garantie: 5
+  a_risques:
+    label_fr: Exemple à risques
+    description_fr: Ni nationalité du signataire, ni pénalités, ni garanties.
+    values:
+      sous_traitant: "SARL Carrelages Ziani & Fils"
+      sous_traitant_siege: "Zone d'activités de Boufarik, Blida"
+      signataire: "M. Farid Ziani, gérant"
+      signataire_nationalite: ""
+      montant: 38500000
+      delai_mois: 5
+      penalite_taux: ""
+      penalite_plafond: ""
+      retenue_garantie: ""

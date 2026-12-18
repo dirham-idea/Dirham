@@ -26,6 +26,10 @@ class clause(BaseModel):
     level: int
     type: Optional[str] = None
     confidence: Optional[float] = None
+    # Drafted from a template (#30): the mandatory elements this clause
+    # provides and the articles it is built on ({article_id, law_id, number}).
+    elements: Optional[list[str]] = None
+    articles: Optional[list[dict]] = None
 
 
 class Risk(BaseModel):
@@ -93,6 +97,11 @@ class ContractDocument(Document):
     law_check: Optional[dict] = None
     # Policies selected for the last check, and policy citations it removed (#46).
     policy_check: Optional[dict] = None
+    # Typed facts from the last check (FR-LAW-13, #4): {status: done|failed,
+    # schemas, facts: {Schema: {field: Fact}}, counts, contract_version,
+    # stale, extracted_at} or {status: failed, error}. `stale` turns true
+    # when the content or a clause changes after it (FR-COMP-06).
+    facts: Optional[dict] = None
     # FR-PIPE-06: per-stage pipeline state, distinct from business `status`.
     extraction: StageState = Field(default_factory=StageState)
     compliance: StageState = Field(default_factory=StageState)
@@ -104,6 +113,17 @@ class ContractDocument(Document):
     created_by: Optional[str] = None
     # FR-SIGN-01: only set once, when the contract moves to `signed`.
     signature: Optional[Signature] = None
+    # L2 portfolio: the project this contract belongs to, its place in the
+    # project's tree (models/project.py ContractRole) and the other party.
+    project_id: Optional[str] = None
+    project_role: Optional[str] = None
+    counterparty: Optional[str] = None
+    # Written only by scripts/seed_demo.py, which deletes by it (--remove).
+    demo_seed: bool = False
+    # FR-DRAFT-02 (#30): "drafted" when built from a law template, with the
+    # template id/version and the form values it was filled from. None: uploaded.
+    source: Optional[str] = None
+    template: Optional[dict] = None
 
     class Settings:
         name = "contracts"
