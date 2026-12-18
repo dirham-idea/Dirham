@@ -23,6 +23,7 @@ from app.api.contract import router as contract_router
 from app.api.suggestions import router as suggestions_router
 from app.api.auth import router as auth_router
 from app.api.jobs import router as jobs_router
+from app.api.law import router as law_router
 from app.deps.deps import get_current_user
 from app.models.documentUploaded import ContractDocument
 from app.models.job import ProcessingJob
@@ -192,6 +193,7 @@ app.include_router(integrations_router, dependencies=[Depends(get_current_user)]
 app.include_router(collab_router)
 app.include_router(contract_router, dependencies=[Depends(get_current_user)])
 app.include_router(jobs_router, dependencies=[Depends(get_current_user)])
+app.include_router(law_router, dependencies=[Depends(get_current_user)])
 app.include_router(chat_router, dependencies=[Depends(get_current_user)])
 # app.include_router(coupons_router)
 # app.include_router(brands_router)
