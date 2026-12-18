@@ -1,69 +1,96 @@
 import { useHeader } from "@/stores/header";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import { StatsCard } from "@/components/dashboard/stats-card";
 import { UploadSection } from "@/components/dashboard/upload-section";
 import { RecentContracts } from "@/components/dashboard/recent-contracts";
 import { useDashboardStats } from "@/actions/hooks/use-contracts";
-import { CircleNotchIcon } from "@phosphor-icons/react";
-import { motion } from "motion/react";
+import { approvalsActions } from "@/actions/approvals";
+import { ArrowRightIcon, ClockCounterClockwiseIcon, UserCheckIcon } from "@phosphor-icons/react";
 
 export const Route = createFileRoute("/(app)/dashboard")({
   component: RouteComponent,
 });
 
-const statsTitles = [
-  "Total contracts",
-  "Pending contracts",
-  "Completed contracts",
-  "Discarded contracts",
-  "Untreated contracts",
-];
-
 function RouteComponent() {
-  useHeader("Welcome back");
+  useHeader("Dashboard");
   const { data: stats, isLoading } = useDashboardStats();
+  const { data: pendingMine } = useQuery({
+    queryKey: ["approvals", "mine", "pending-count"],
+    queryFn: () => approvalsActions.getMinePendingCount(),
+  });
 
   const statsData = stats
     ? [
-        { title: statsTitles[0], value: stats.totalContracts },
-        { title: statsTitles[1], value: stats.pendingContracts },
-        { title: statsTitles[2], value: stats.completedContracts },
-        { title: statsTitles[3], value: stats.discardedContracts },
+        { title: "All contracts", value: stats.totalContracts, search: {} },
+        { title: "Draft or under review", value: stats.pendingContracts, search: { step: "pending" } },
+        { title: "Approved or signed", value: stats.completedContracts, search: { step: "completed" } },
+        { title: "Rejected", value: stats.discardedContracts, search: { step: "discarded" } },
         // FR-PIPE-08: pipeline state, not the business status buckets above.
-        { title: statsTitles[4], value: stats.untreatedContracts },
+        { title: "Not treated yet", value: stats.untreatedContracts, search: { treatment: "untreated" } },
       ]
     : [];
+
+  const toReview = pendingMine?.count ?? 0;
+  const untreated = stats?.untreatedContracts ?? 0;
 
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
         {isLoading
-          ? // Loading skeleton
-            Array.from({ length: 5 }).map((_, index) => (
-              <div
-                key={index}
-                className="p-4 pb-6 border rounded-xl shadow-island bg-card flex gap-4 items-center"
-              >
-                <CircleNotchIcon className="size-6 animate-spin text-muted-foreground" />
-                <div className="flex-1">
-                  <div className="h-4 bg-muted rounded w-3/4 mb-2" />
-                  <div className="h-6 bg-muted rounded w-1/2" />
-                </div>
+          ? Array.from({ length: 5 }).map((_, index) => (
+              <div key={index} className="p-5 border rounded-xl shadow-island bg-card" aria-hidden>
+                <div className="h-4 bg-muted rounded w-3/4 mb-3 animate-pulse" />
+                <div className="h-7 bg-muted rounded w-1/3 animate-pulse" />
               </div>
             ))
           : statsData.map((item, index) => (
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ duration: 0.2, delay: index * 0.05 }}
-                key={index}
-                className="size-full"
-              >
-                <StatsCard key={index} title={item.title} value={item.value} />
-              </motion.div>
+              // five figures in a 2-column grid: the total takes a full row on phones
+              <div key={item.title} className={index === 0 ? "col-span-2 md:col-span-1" : undefined}>
+                <StatsCard {...item} />
+              </div>
             ))}
       </div>
-      <div className="grid grid-cols-[5fr_3fr] gap-4 h-[calc(82vh-5rem)] min-h-48">
+
+      {(toReview > 0 || untreated > 0) && (
+        <div className="p-5 border rounded-xl shadow-island bg-card">
+          <h2 className="text-sm font-semibold mb-3">Needs attention</h2>
+          <ul className="divide-y">
+            {toReview > 0 && (
+              <li>
+                <Link
+                  to="/contracts"
+                  search={{ step: "pending" } as never}
+                  className="group flex items-center gap-3 py-2.5 text-sm hover:text-foreground"
+                >
+                  <UserCheckIcon className="size-4 text-muted-foreground" />
+                  <span className="flex-1">
+                    {toReview === 1 ? "1 contract is" : `${toReview} contracts are`} waiting for your sign-off
+                  </span>
+                  <ArrowRightIcon className="size-4 text-muted-foreground group-hover:text-primary" />
+                </Link>
+              </li>
+            )}
+            {untreated > 0 && (
+              <li>
+                <Link
+                  to="/contracts"
+                  search={{ treatment: "untreated" } as never}
+                  className="group flex items-center gap-3 py-2.5 text-sm hover:text-foreground"
+                >
+                  <ClockCounterClockwiseIcon className="size-4 text-muted-foreground" />
+                  <span className="flex-1">
+                    {untreated === 1 ? "1 contract hasn't" : `${untreated} contracts haven't`} been fully checked
+                  </span>
+                  <ArrowRightIcon className="size-4 text-muted-foreground group-hover:text-primary" />
+                </Link>
+              </li>
+            )}
+          </ul>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-[5fr_4fr] gap-4 items-start">
         <UploadSection />
         <RecentContracts />
       </div>

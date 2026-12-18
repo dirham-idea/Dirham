@@ -12,24 +12,65 @@ import {
 import { CircleNotchIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { format } from "date-fns";
 import { useInfiniteContracts } from "@/actions/hooks/use-contracts";
-import { ContractStatus } from "@/actions/contracts";
+import { ContractStatus, type ContractDocument } from "@/actions/contracts";
+import { humanize } from "@/lib/format";
 import { getStatusColor, getStatusLabel, isTreated } from "@/lib/contract-status";
 import { motion } from "motion/react";
 import { Button } from "@/components/ui/button";
 
-export const Route = createFileRoute("/(app)/contracts/" as any)({
-  component: RouteComponent,
-});
-
 type ProcessingStep = "all" | "pending" | "completed" | "discarded";
 type TreatmentFilter = "all" | "treated" | "untreated";
 
+type ContractsSearch = { step?: ProcessingStep; treatment?: TreatmentFilter };
+
+const STEPS: ProcessingStep[] = ["all", "pending", "completed", "discarded"];
+const TREATMENTS: TreatmentFilter[] = ["all", "treated", "untreated"];
+
+export const Route = createFileRoute("/(app)/contracts/" as any)({
+  // ?step=…&treatment=… so the dashboard's figures open the matching list
+  validateSearch: (search: Record<string, unknown>): ContractsSearch => ({
+    step: STEPS.includes(search.step as ProcessingStep) ? (search.step as ProcessingStep) : undefined,
+    treatment: TREATMENTS.includes(search.treatment as TreatmentFilter)
+      ? (search.treatment as TreatmentFilter)
+      : undefined,
+  }),
+  component: RouteComponent,
+});
+
+// Critical and high findings stop the check from recommending approval
+// (compliance_score.recommend), so they are counted apart from the rest.
+function FindingsCell({ contract }: { contract: ContractDocument }) {
+  if (!isTreated(contract)) return <span className="text-muted-foreground">Not checked</span>;
+  const risks = contract.risks || [];
+  if (risks.length === 0) return <span className="text-muted-foreground">None</span>;
+  const count = (s: string) => risks.filter((r) => r.severity?.toLowerCase() === s).length;
+  const critical = count("critical");
+  const high = count("high");
+  const other = risks.length - critical - high;
+  return (
+    <span className="flex flex-wrap items-center gap-1.5 tabular-nums">
+      {critical > 0 && (
+        <span className="px-1.5 py-0.5 rounded text-xs font-medium bg-red-500/10 text-red-700">
+          {critical} critical
+        </span>
+      )}
+      {high > 0 && (
+        <span className="px-1.5 py-0.5 rounded text-xs font-medium bg-orange-500/10 text-orange-700">
+          {high} high
+        </span>
+      )}
+      {other > 0 && <span className="text-xs text-muted-foreground">{other} other</span>}
+    </span>
+  );
+}
+
 function RouteComponent() {
-  useHeader("Your contracts");
+  useHeader("Contracts");
+  const search = Route.useSearch() as ContractsSearch;
   const [searchQuery, setSearchQuery] = useState("");
   const [dateFilter, setDateFilter] = useState("");
-  const [processingStep, setProcessingStep] = useState<ProcessingStep>("all");
-  const [treatmentFilter, setTreatmentFilter] = useState<TreatmentFilter>("all");
+  const [processingStep, setProcessingStep] = useState<ProcessingStep>(search.step ?? "all");
+  const [treatmentFilter, setTreatmentFilter] = useState<TreatmentFilter>(search.treatment ?? "all");
 
   const {
     data,
@@ -79,7 +120,8 @@ function RouteComponent() {
         <div className="relative flex-1">
           <MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
           <Input
-            placeholder="Search contracts..."
+            placeholder="Search by file name"
+            aria-label="Search by file name"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="pl-9"
@@ -89,31 +131,33 @@ function RouteComponent() {
           type="date"
           value={dateFilter}
           onChange={(e) => setDateFilter(e.target.value)}
+          aria-label="Uploaded on"
+          title="Uploaded on"
           className="w-full sm:w-auto"
         />
         <Select
           value={processingStep}
           onValueChange={(value) => setProcessingStep(value as ProcessingStep)}
         >
-          <SelectTrigger className="w-full sm:w-[180px]">
-            <SelectValue placeholder="Processing step" />
+          <SelectTrigger className="w-full sm:w-[190px]" aria-label="Status">
+            <SelectValue placeholder="Status" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All steps</SelectItem>
-            <SelectItem value="pending">Pending</SelectItem>
-            <SelectItem value="completed">Completed</SelectItem>
-            <SelectItem value="discarded">Discarded</SelectItem>
+            <SelectItem value="all">Any status</SelectItem>
+            <SelectItem value="pending">Draft or under review</SelectItem>
+            <SelectItem value="completed">Approved or signed</SelectItem>
+            <SelectItem value="discarded">Rejected</SelectItem>
           </SelectContent>
         </Select>
         <Select
           value={treatmentFilter}
           onValueChange={(value) => setTreatmentFilter(value as TreatmentFilter)}
         >
-          <SelectTrigger className="w-full sm:w-[160px]">
+          <SelectTrigger className="w-full sm:w-[170px]" aria-label="Treatment">
             <SelectValue placeholder="Treatment" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">Treated & untreated</SelectItem>
+            <SelectItem value="all">Treated or not</SelectItem>
             <SelectItem value="treated">Treated</SelectItem>
             <SelectItem value="untreated">Untreated</SelectItem>
           </SelectContent>
@@ -134,29 +178,32 @@ function RouteComponent() {
         )}
 
         {!isLoading && !error && (
-          <div className="overflow-x-hidden">
+          <div className="overflow-x-auto">
             <table className="w-full">
               <thead>
                 <tr className="border-b bg-muted/60">
-                  <th className="text-left p-4 font-semibold text-sm text-primary w-12">
+                  <th className="text-left p-4 font-medium text-sm text-muted-foreground whitespace-nowrap w-12">
                     #
                   </th>
-                  <th className="text-left p-4 font-semibold text-sm text-primary">
-                    File Name
+                  <th className="text-left p-4 font-medium text-sm text-muted-foreground whitespace-nowrap">
+                    File name
                   </th>
-                  <th className="text-left p-4 font-semibold text-sm text-primary">
+                  <th className="text-left p-4 font-medium text-sm text-muted-foreground whitespace-nowrap">
                     Category
                   </th>
-                  <th className="text-left p-4 font-semibold text-sm text-primary">
+                  <th className="text-left p-4 font-medium text-sm text-muted-foreground whitespace-nowrap">
                     Status
                   </th>
-                  <th className="text-left p-4 font-semibold text-sm text-primary">
+                  <th className="text-left p-4 font-medium text-sm text-muted-foreground whitespace-nowrap">
                     Treatment
                   </th>
-                  <th className="text-left p-4 font-semibold text-sm text-primary">
-                    Created At
+                  <th className="text-left p-4 font-medium text-sm text-muted-foreground whitespace-nowrap">
+                    Findings
                   </th>
-                  <th className="text-left p-4 font-semibold text-sm text-primary">
+                  <th className="text-left p-4 font-medium text-sm text-muted-foreground whitespace-nowrap">
+                    Uploaded
+                  </th>
+                  <th className="text-left p-4 font-medium text-sm text-muted-foreground whitespace-nowrap">
                     Version
                   </th>
                 </tr>
@@ -193,7 +240,7 @@ function RouteComponent() {
                         </Link>
                       </td>
                       <td className="p-4 text-sm text-muted-foreground">
-                        {contract.category || "—"}
+                        {humanize(contract.category) || "—"}
                       </td>
                       <td className="p-4 text-sm">
                         <span
@@ -216,13 +263,16 @@ function RouteComponent() {
                         </span>
                       </td>
                       <td className="p-4 text-sm">
+                        <FindingsCell contract={contract} />
+                      </td>
+                      <td className="p-4 text-sm whitespace-nowrap tabular-nums">
                         {format(
                           new Date(contract.created_at),
-                          "d MMM yyyy HH:mm"
+                          "d MMM yyyy, HH:mm"
                         )}
                       </td>
                       <td className="p-4 text-sm font-medium">
-                        v{contract.version}.0.0
+                        Version {contract.version}
                       </td>
                     </motion.tr>
                   ))}
@@ -233,7 +283,7 @@ function RouteComponent() {
 
         {!isLoading && !error && filteredContracts.length === 0 && (
           <div className="text-center py-12 text-muted-foreground">
-            No contracts found matching your filters.
+            No contracts match these filters.
           </div>
         )}
       </div>
@@ -249,10 +299,10 @@ function RouteComponent() {
             {isFetchingNextPage ? (
               <>
                 <CircleNotchIcon className="size-4 mr-2 animate-spin" />
-                Loading...
+                Loading…
               </>
             ) : (
-              "Load More"
+              "Load more"
             )}
           </Button>
         </div>

@@ -10,8 +10,8 @@ export function RecentContracts() {
 
   return (
     <div className="p-6 border rounded-xl shadow-island bg-card h-full flex flex-col">
-      <div className="flex items-center justify-between mb-6">
-        <h2 className="text-lg font-semibold font-title">Recent Contracts</h2>
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="text-lg font-semibold font-title">Recent contracts</h2>
         <Link
           to="/contracts"
           className="text-sm text-primary hover:underline flex items-center gap-1"
@@ -21,7 +21,7 @@ export function RecentContracts() {
         </Link>
       </div>
 
-      <div className="space-y-3 flex-1 overflow-y-auto overflow-x-hidden">
+      <div className="space-y-1 flex-1">
         {isLoading && (
           <div className="flex items-center justify-center py-8">
             <CircleNotchIcon className="size-6 animate-spin text-muted-foreground" />
@@ -30,13 +30,13 @@ export function RecentContracts() {
 
         {error && (
           <div className="text-center py-8 text-sm text-destructive">
-            Failed to load contracts
+            Couldn't load your contracts. Refresh the page to try again.
           </div>
         )}
 
         {!isLoading && !error && contracts && contracts.length === 0 && (
           <div className="text-center py-8 text-sm text-muted-foreground">
-            No contracts yet
+            No contracts yet. Start one from the left.
           </div>
         )}
 
@@ -69,12 +69,9 @@ export function RecentContracts() {
                     <h3 className="font-medium text-sm truncate">
                       {contract.file_name}
                     </h3>
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      {format(new Date(contract.created_at), "MMM d, yyyy")}
-                    </p>
-                    <div className="flex items-center gap-2 mt-2">
-                      <span className="text-xs text-muted-foreground">
-                        {format(new Date(contract.created_at), "MMM d")}
+                    <div className="flex items-center gap-2 mt-1">
+                      <span className="text-xs text-muted-foreground tabular-nums">
+                        {format(new Date(contract.created_at), "d MMM yyyy")}
                       </span>
                       <span
                         className={`px-2 py-0.5 rounded text-xs font-medium ${getStatusColor(

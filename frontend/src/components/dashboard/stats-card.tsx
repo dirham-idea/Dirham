@@ -1,30 +1,23 @@
-import { ChartBarIcon } from "@phosphor-icons/react";
-import { motion } from "motion/react";
+import { Link } from "@tanstack/react-router";
 
 interface StatsCardProps {
   title: string;
   value: number;
+  hint?: string;
+  search?: { step?: string; treatment?: string };
 }
 
-export function StatsCard({ title, value }: StatsCardProps) {
+/** A label and a figure; opens the contract list with the matching filter. */
+export function StatsCard({ title, value, hint, search }: StatsCardProps) {
   return (
-    <div className="p-4 pb-6 border rounded-xl shadow-island bg-card flex gap-4 size-full">
-      <motion.div
-        whileTap={{ scale: 0.95 }}
-        animate={{ scale: 1 }}
-        transition={{
-          type: "spring",
-          stiffness: 200,
-          damping: 10,
-        }}
-        className="size-12 rounded-full shadow-island bg-card border flex items-center justify-center shrink-0 cursor-pointer hover:bg-muted/20 transition-colors"
-      >
-        <ChartBarIcon className="size-6 text-primary" weight="bold" />
-      </motion.div>
-      <div>
-        <p className="text-sm text-muted-foreground">{title}</p>
-        <h2 className="text-lg font-semibold">{value}</h2>
-      </div>
-    </div>
+    <Link
+      to="/contracts"
+      search={search as never}
+      className="block p-5 border rounded-xl shadow-island bg-card size-full transition-colors hover:border-primary/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+    >
+      <p className="text-sm text-muted-foreground">{title}</p>
+      <p className="text-2xl font-title font-semibold mt-1 tabular-nums">{value}</p>
+      {hint && <p className="text-xs text-muted-foreground mt-1">{hint}</p>}
+    </Link>
   );
 }

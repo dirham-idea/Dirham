@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowRightIcon, FileArrowUpIcon, NotePencilIcon, ScanIcon, type Icon as PhosphorIcon } from "@phosphor-icons/react";
 
-interface UploadAction {
+interface StartAction {
   title: string;
   description: string;
   icon: PhosphorIcon;
@@ -9,66 +9,65 @@ interface UploadAction {
   search?: Record<string, string>;
 }
 
-const actions: UploadAction[] = [
+const actions: StartAction[] = [
   {
-    title: "Upload Document",
-    description: "Drop in a PDF, DOCX or TXT file and let AI read it for you.",
+    title: "Upload a file",
+    description: "PDF, DOCX or TXT. Derham reads it and splits it into clauses.",
     icon: FileArrowUpIcon,
     to: "/contracts/create/upload",
   },
   {
-    title: "Scan Document",
-    description: "Snap a photo of a paper contract — we'll OCR and extract it.",
+    title: "Scan a paper contract",
+    description: "Photograph each page. The text is read from the images.",
     icon: ScanIcon,
     to: "/contracts/create/upload",
     search: { mode: "scan" },
   },
   {
-    title: "Write From Scratch",
-    description: "Start with a blank contract and draft it clause by clause.",
+    title: "Write a new contract",
+    description: "Start from a blank page or a template, with suggestions as you type.",
     icon: NotePencilIcon,
     to: "/contracts/create/write",
   },
 ];
 
+/** The three ways to start a contract; shared by the dashboard and /contracts/create. */
+export function StartContractActions({ layout = "stack" }: { layout?: "stack" | "grid" }) {
+  return (
+    <div className={layout === "grid" ? "grid gap-4 md:grid-cols-3" : "flex flex-col gap-3"}>
+      {actions.map((action) => (
+        <Link
+          key={action.title}
+          to={action.to}
+          search={action.search}
+          className={`group flex gap-4 rounded-xl border bg-card p-4 transition-colors hover:border-primary/40 hover:bg-primary/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+            layout === "grid" ? "flex-col p-6" : "items-center"
+          }`}
+        >
+          <div className="size-11 shrink-0 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
+            <action.icon className="size-5" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="font-semibold">{action.title}</div>
+            <p className="text-sm text-muted-foreground mt-0.5 text-pretty">{action.description}</p>
+          </div>
+          {layout === "stack" && (
+            <ArrowRightIcon className="size-4 text-muted-foreground shrink-0 transition-colors group-hover:text-primary" />
+          )}
+        </Link>
+      ))}
+    </div>
+  );
+}
+
 export function UploadSection() {
   return (
-    <div className="p-6 border rounded-xl shadow-island bg-card h-full flex flex-col">
-      <div className="flex items-center justify-between gap-4 mb-5">
-        <div>
-          <h1 className="text-xl font-bold font-title mb-1">
-            Upload a new contract
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Get started by uploading, scanning, or writing a new contract.
-          </p>
-        </div>
-        <span className="hidden sm:inline-block shrink-0 text-xs font-medium text-primary bg-primary/10 rounded-full px-3 py-1.5">
-          AI-powered analysis
-        </span>
-      </div>
-
-      <div className="flex-1 flex flex-col gap-4">
-        {actions.map((action) => (
-          <Link
-            key={action.title}
-            to={action.to}
-            search={action.search}
-            className="group relative flex-1 flex items-center gap-5 px-6 rounded-xl border bg-muted/20 hover:bg-primary/5 hover:border-primary/40 transition-colors overflow-hidden"
-          >
-            <div className="size-16 shrink-0 rounded-2xl bg-primary/10 text-primary flex items-center justify-center group-hover:bg-primary group-hover:text-white transition-colors">
-              <action.icon className="size-7" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="font-semibold text-base">{action.title}</div>
-              <p className="text-sm text-muted-foreground mt-0.5">
-                {action.description}
-              </p>
-            </div>
-            <ArrowRightIcon className="size-5 text-muted-foreground shrink-0 group-hover:text-primary group-hover:translate-x-1 transition-all" />
-          </Link>
-        ))}
-      </div>
+    <div className="p-6 border rounded-xl shadow-island bg-card">
+      <h2 className="text-lg font-semibold font-title">Start a contract</h2>
+      <p className="text-sm text-muted-foreground mt-1 mb-5">
+        Every contract is checked against your policies and Algerian law once it is in.
+      </p>
+      <StartContractActions />
     </div>
   );
 }
