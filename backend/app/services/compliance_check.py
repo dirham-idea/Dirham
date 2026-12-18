@@ -20,6 +20,7 @@ from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 import asyncio
 
 from app.services.law_citations import validate_citations
+from app.services.compliance_score import SCORE_VERSION, count_severities, recommend, score_findings, summarize
 
 
 # ============= ENUMS =============
@@ -115,7 +116,9 @@ class ComplianceFinding(BaseModel):
 
 class ComplianceMetrics(BaseModel):
     """Detailed metrics about the compliance check"""
+    # Computed from the findings (services/compliance_score.py), never by an agent.
     overall_score: float = Field(ge=0.0, le=1.0)
+    score_version: int = SCORE_VERSION
     completeness_score: float = Field(ge=0.0, le=1.0)
     total_findings: int
     critical_count: int
@@ -196,9 +199,8 @@ def create_compliance_agent(collection_name: str = "company_policies", with_know
             "If the prompt includes an 'Applicable law' block, each entry starts with '[Law article_id=<id> | ...]'.",
             "That block is LAW, not company policy: cite it only in law_references, with that exact article_id and a quote copied word for word from its text. Never cite an article that is not in the block.",
             "CRITICAL: clause_id MUST be a STRING (e.g., '1', '2.1'), priority MUST be an INTEGER 1-5",
-            "Calculate compliance score: 1.0 = fully compliant, 0.0 = completely non-compliant.",
             "Search the knowledge base for relevant company policies before assessing each clause.",
-            "Your output MUST be a JSON object: {'findings': [...], 'compliance_score': 0.85}"
+            "Your output MUST be a JSON object: {'findings': [...]} (an empty list when nothing is wrong). Do not score the contract."
         ],
         knowledge=knowledge_base,
         search_knowledge=with_knowledge,
@@ -235,9 +237,8 @@ def create_tariff_agent(collection_name: str = "company_policies", with_knowledg
             "If the prompt includes an 'Applicable law' block, each entry starts with '[Law article_id=<id> | ...]'.",
             "That block is LAW, not company policy: cite it only in law_references, with that exact article_id and a quote copied word for word from its text. Never cite an article that is not in the block.",
             "CRITICAL: clause_id MUST be a STRING (e.g., '1', '2.1'), priority MUST be an INTEGER 1-5",
-            "Calculate compliance score: 1.0 = fully compliant, 0.0 = completely non-compliant.",
             "Search the knowledge base for relevant financial policies before assessing.",
-            "Your output MUST be a JSON object: {'findings': [...], 'compliance_score': 0.85}"
+            "Your output MUST be a JSON object: {'findings': [...]} (an empty list when nothing is wrong). Do not score the contract."
         ],
         knowledge=knowledge_base,
         search_knowledge=with_knowledge,
@@ -269,8 +270,7 @@ def create_risk_review_agent() -> Agent:
             "- source: 'external_review_agent'",
             "",
             "CRITICAL: clause_id MUST be a STRING (e.g., '1', '2.1' or 'Missing Provision'), priority MUST be an INTEGER 1-5",
-            "Calculate compliance score: 1.0 = fully compliant, 0.0 = completely non-compliant.",
-            "Your output MUST be a JSON object: {'findings': [...], 'compliance_score': 0.85}"
+            "Your output MUST be a JSON object: {'findings': [...]} (an empty list when nothing is wrong). Do not score the contract."
         ],
         
         tools=[check_external_web_data], 
@@ -377,7 +377,7 @@ Return JSON strictly in the format defined by your instructions.
             # The model explicitly declined to answer — that's not the same
             # as "fully compliant" (NFR-01): no analysis actually happened.
             logger.warning(f"[{agent.name}] model={agent.model.id} returned no usable output for contract {contract_id}")
-            return {"findings": [], "compliance_score": None, "error": "Agent returned no usable output"}
+            return {"findings": [], "error": "Agent returned no usable output"}
 
         if raw_output.startswith("```"):
             raw_output = raw_output.split("\n", 1)[1]
@@ -385,16 +385,20 @@ Return JSON strictly in the format defined by your instructions.
             raw_output = raw_output.strip()
 
         data = json.loads(raw_output)
+        if not isinstance(data, dict) or not isinstance(data.get("findings"), list):
+            # "Ran and found nothing" is an empty list; anything else means
+            # we can't tell what the agent checked (NFR-01).
+            logger.warning(f"[{agent.name}] model={agent.model.id} returned no findings list for contract {contract_id}")
+            return {"findings": [], "error": "Agent output has no findings list"}
         logger.info(f"[{agent.name}] model={agent.model.id} completed in {time.monotonic() - started:.1f}s for contract {contract_id}")
         return data
 
     except Exception as e:
         logger.error(f"[{agent.name}] model={agent.model.id} failed after {time.monotonic() - started:.1f}s for contract {contract_id}: {e}")
-        # NFR-01: a broken/timed-out agent must never look like a passing
-        # (compliance_score=1.0) or empty-but-clean check. compliance_score
-        # is None here specifically so check_compliance() can tell "ran and
-        # found nothing" apart from "didn't run".
-        return {"findings": [], "compliance_score": None, "error": str(e)}
+        # NFR-01: a broken/timed-out agent must never look like a passing or
+        # empty-but-clean check. The error lets check_compliance() tell "ran
+        # and found nothing" apart from "didn't run".
+        return {"findings": [], "error": str(e)}
 
 
 def check_compliance_risks(
@@ -483,7 +487,6 @@ def check_compliance(
     agents_used = []
     failed_checks = []
     all_findings = []
-    scores = []
 
     # policy_context is resolved by the caller on its own event loop (see
     # resolve_policy_context) — never fetched from this worker thread.
@@ -531,11 +534,10 @@ def check_compliance(
         ], start=1):
             try:
                 result = future.result(timeout=agent_timeout * position)
-                if result.get("error") or result.get("compliance_score") is None:
+                if result.get("error") or not isinstance(result.get("findings"), list):
                     # The agent ran but failed internally (see
-                    # _run_specialist_agent) — exclude it from the score
-                    # average instead of quietly blending in a score that
-                    # was never actually computed (NFR-01).
+                    # _run_specialist_agent): it's a failed check, and its
+                    # turf is not counted as clean (NFR-01).
                     logger.error(f"{name} agent failed: {result.get('error')}")
                     failed_checks.append(f"{name}: {result.get('error') or 'no result'}")
                     continue
@@ -549,7 +551,6 @@ def check_compliance(
                     for finding_data in result["findings"]:
                         finding_data.setdefault("source", source.value)
                     all_findings.extend(result["findings"])
-                scores.append(result["compliance_score"])
                 agents_used.append(source)
             except FutureTimeoutError:
                 logger.error(f"{name} agent timed out after {agent_timeout} seconds")
@@ -560,10 +561,8 @@ def check_compliance(
 
     if not agents_used:
         # Every agent timed out or errored — no analysis actually happened.
-        # Previously this fell through to overall_score = 1.0 ("fully
-        # compliant") purely because `scores` was empty, which meant a
-        # contract could get silently marked APPROVED without a single
-        # clause ever being checked. Failing loudly here means the job (and
+        # Scoring zero findings would say 1.0 ("fully compliant") without a
+        # single clause ever being checked. Failing loudly here means the job (and
         # contract) is marked failed instead of falsely approved — the
         # caller can retry rather than trust a score that was never actually
         # computed (NFR-01, FR-AI-04).
@@ -596,21 +595,17 @@ def check_compliance(
     if rule_objects:
         agents_used.append(AnalysisSource.RULE_ENGINE)
 
-    # Calculate metrics
-    critical_count = sum(1 for f in findings_objects if f.severity == Severity.CRITICAL)
-    high_count = sum(1 for f in findings_objects if f.severity == Severity.HIGH)
-    medium_count = sum(1 for f in findings_objects if f.severity == Severity.MEDIUM)
-    low_count = sum(1 for f in findings_objects if f.severity == Severity.LOW)
-    
-    # Calculate overall score (weighted average)
-    overall_score = sum(scores) / len(scores) if scores else 1.0
-    
+    # Calculate metrics: all from the findings (#44), not from the agents.
+    counts = count_severities(findings_objects)
+    critical_count, high_count = counts.critical, counts.high
+    medium_count, low_count = counts.medium, counts.low
+    overall_score = score_findings(findings_objects)
+
     # Calculate completeness score
     completeness_score = 1.0 - (sum(1 for f in findings_objects if f.finding_type == FindingType.MISSING_CLAUSE) * 0.15)
     
     # Ensure scores are between 0 and 1
     completeness_score = max(0.0, min(1.0, completeness_score))
-    overall_score = max(0.0, min(1.0, overall_score))
     
     # Get domains analyzed
     domains_analyzed = list(set(f.domain for f in findings_objects))
@@ -630,16 +625,7 @@ def check_compliance(
         missing_critical_clauses=missing_critical
     )
     
-    # Generate executive summary
-    if overall_score >= 0.9 and not rule_objects:
-        summary = f"Contract is highly compliant with {len(findings_objects)} findings identified. Minimal risk detected."
-        recommendation = "APPROVE"
-    elif overall_score >= 0.7:
-        summary = f"Contract has moderate compliance with {len(findings_objects)} findings, including {critical_count} critical issues."
-        recommendation = "REVIEW_REQUIRED"
-    else:
-        summary = f"Contract has significant compliance issues with {len(findings_objects)} findings, including {critical_count} critical and {high_count} high severity issues."
-        recommendation = "REVIEW_REQUIRED"
+    summary = summarize(counts, agents_run=len([a for a in agents_used if a != AnalysisSource.RULE_ENGINE]))
 
     if law_skipped and law_failed:
         failed_checks.append(f"law check: {law_skipped}")
@@ -650,13 +636,10 @@ def check_compliance(
         # let a check that never actually ran on some agents' turf get
         # waved through as APPROVE. Full "mark stale / re-run on demand" UX
         # is #25; this just keeps the recommendation honest in the meantime.
-        summary += f" NOTE: {len(failed_checks)} check(s) failed to run and are excluded from this score: {'; '.join(failed_checks)}."
-        recommendation = "REVIEW_REQUIRED"
+        summary += f" NOTE: {len(failed_checks)} check(s) failed to run, so this result is partial: {'; '.join(failed_checks)}."
 
     if rule_objects:
-        # A breached legal limit is never eligible for APPROVE, whatever the agents scored.
         summary += f" {len(rule_objects)} clause(s) exceed a limit set by law."
-        recommendation = "REVIEW_REQUIRED"
     if citations.dropped:
         summary += (f" {len(citations.dropped)} law citation(s) could not be verified and were removed"
                     f"{f'; {len(citations.uncited)} finding(s) are left without a verified legal basis' if citations.uncited else ''}.")
@@ -665,6 +648,10 @@ def check_compliance(
         # Not a failure (no law imported, or turned off), but the reader must
         # not take a policy-only check for a legal one.
         summary += f" Law was not checked: {law_skipped}."
+
+    # A partial result, or a breached legal limit, is never eligible for
+    # APPROVE, whatever the score says.
+    recommendation = recommend(overall_score, counts, failed_checks=len(failed_checks), rule_findings=len(rule_objects))
 
     # Required actions only
     required_actions = [f.title for f in findings_objects if f.severity in [Severity.CRITICAL, Severity.HIGH]]

@@ -75,6 +75,9 @@ class ContractDocument(Document):
     last_updated: datetime = Field(default_factory=datetime.utcnow)
     risks: Optional[list[dict]] = None
     compliance_score: Optional[float] = None
+    # Which formula computed compliance_score (services/compliance_score.py).
+    # None: an agent self-reported score from before #44, not comparable.
+    compliance_score_version: Optional[int] = None
     policy_ids: Optional[list[str]] = None
     # FR-COMP-03/D-11: the compliance roll-up, persisted on the contract
     # (not only on the ProcessingJob) so it survives a reload.
