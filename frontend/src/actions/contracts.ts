@@ -141,6 +141,9 @@ export interface ComplianceFinding {
   law_references?: LawReference[];
   // It cited law and none of its citations could be verified.
   uncited?: boolean;
+  // The contract version whose clause edit fixed this finding (FR-WF-05); it
+  // stays on record but no longer needs action.
+  addressed_in_version?: number | null;
 }
 
 // FR-AI-07: a proposed clause rewrite, returned by /clauses/{id}/regenerate
@@ -211,6 +214,9 @@ export interface ContractDocument {
   executive_summary?: string;
   recommendation?: string;
   law_check?: LawCheck | null;
+  // "drafted": written from a law template (#30), which then also repairs it.
+  source?: string | null;
+  template?: { template_id: string; version: number } | null;
   extraction: StageState;
   compliance: StageState;
   // Present only while clause extraction or the compliance check is still

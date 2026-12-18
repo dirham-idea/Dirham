@@ -1,4 +1,4 @@
-import { SparkleIcon, WarningIcon } from "@phosphor-icons/react";
+import { ScalesIcon, SparkleIcon, WarningIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { motion } from "motion/react";
 import { findingsForClause, type Clause, type ComplianceFinding } from "@/actions/contracts";
@@ -12,6 +12,7 @@ interface ClauseItemProps {
   // True when this is the clause a risk finding deep-linked to (FR-UI-03) —
   // rings it briefly so the jump is visible, not just a silent scroll.
   highlighted?: boolean;
+  fromTemplate?: boolean;
 }
 
 const SEVERITY_ORDER = ["critical", "high", "medium", "low", "info"];
@@ -36,8 +37,12 @@ export function ClauseItem({
   findings,
   onRegenerateClick,
   highlighted,
+  fromTemplate = false,
 }: ClauseItemProps) {
-  const clauseFindings = findingsForClause(findings, clause.clause_id);
+  const all = findingsForClause(findings, clause.clause_id);
+  // Findings an edit already fixed stay on record, but ask for nothing more.
+  const clauseFindings = all.filter((f) => f.addressed_in_version == null);
+  const fixedIn = all.find((f) => f.addressed_in_version != null)?.addressed_in_version;
   const severity = worstSeverity(clauseFindings);
 
   return (
@@ -83,6 +88,11 @@ export function ClauseItem({
             </motion.div>
           )}
         </div>
+        {fixedIn != null && clauseFindings.length === 0 && (
+          <span className="text-xs font-medium px-2 py-1 rounded bg-green-500/10 text-green-700">
+            Corrigé en v{fixedIn}
+          </span>
+        )}
         {clause.confidence && (
           <span className="text-xs text-muted-foreground">
             Confidence: {(clause.confidence * 100).toFixed(1)}%
@@ -107,8 +117,17 @@ export function ClauseItem({
             onClick={() => onRegenerateClick?.(clause)}
             className="w-full border-primary/20 hover:bg-primary/10 hover:border-primary/40 group/btn"
           >
-            <SparkleIcon className="size-4 mr-2 text-primary" />
-            Regenerate with AI
+            {fromTemplate ? (
+              <>
+                <ScalesIcon className="size-4 mr-2" />
+                Corriger depuis le modèle
+              </>
+            ) : (
+              <>
+                <SparkleIcon className="size-4 mr-2 text-primary" />
+                Regenerate with AI
+              </>
+            )}
           </Button>
         )}
       </motion.div>

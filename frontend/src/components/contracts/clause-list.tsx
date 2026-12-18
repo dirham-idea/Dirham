@@ -14,6 +14,8 @@ interface ClauseListProps {
   // The clause a risk finding deep-linked to (FR-UI-03) — rings it so the
   // jump from the Overview tab is visible.
   highlightedClauseId?: string | null;
+  // Drafted from a law template: fixes come from the template, not the AI.
+  fromTemplate?: boolean;
 }
 
 export function ClauseList({
@@ -22,6 +24,7 @@ export function ClauseList({
   onRegenerateClick,
   hasBeenProcessed = true,
   highlightedClauseId,
+  fromTemplate = false,
 }: ClauseListProps) {
   if (!clauses || clauses.length === 0) {
     if (!hasBeenProcessed) {
@@ -58,6 +61,7 @@ export function ClauseList({
           index={index}
           findings={findings}
           onRegenerateClick={onRegenerateClick}
+          fromTemplate={fromTemplate}
           highlighted={!!clause.clause_id && clause.clause_id === highlightedClauseId}
         />
       ))}
