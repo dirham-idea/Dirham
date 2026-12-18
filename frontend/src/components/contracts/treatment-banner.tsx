@@ -14,7 +14,7 @@ import {
   WarningCircleIcon,
 } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
-import { useConfirm } from "@/components/ui/confirm";
+import { useConfirm, type ConfirmOptions } from "@/components/ui/confirm";
 import {
   Dialog,
   DialogContent,
@@ -93,6 +93,27 @@ const ALLOWED_FROM: Record<ContractStatus, ContractStatus[]> = {
   [ContractStatus.SIGNED]: [],
 };
 
+// What each move means, worded from ALLOWED_FROM so the dialog never
+// promises a way back the server doesn't offer.
+const STATUS_CONFIRM: Partial<Record<ContractStatus, Partial<ConfirmOptions>>> = {
+  [ContractStatus.UNDER_REVIEW]: {
+    title: "Submit this contract for review?",
+    description: "It moves to Under review, where an admin can approve or reject it. The change is recorded in the activity log.",
+    confirmLabel: "Submit for review",
+  },
+  [ContractStatus.APPROVED]: {
+    title: "Approve this contract?",
+    description: "It moves to Approved and can then be signed. An approval can't be withdrawn. The change is recorded in the activity log.",
+    confirmLabel: "Approve",
+  },
+  [ContractStatus.REJECTED]: {
+    title: "Reject this contract?",
+    description: "It moves to Rejected. It can be submitted for review again once it has been changed. The change is recorded in the activity log.",
+    confirmLabel: "Reject",
+    destructive: true,
+  },
+};
+
 function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
@@ -167,7 +188,7 @@ export function TreatmentBanner({ contractId, contract }: TreatmentBannerProps) 
       setSigningOpen(true);
       return;
     }
-    if (!(await confirm())) return;
+    if (!(await confirm(STATUS_CONFIRM[target] ?? {}))) return;
     updateStatusMutation.mutate(
       { id: contractId, status: target, expected_version: contract.version },
       {
