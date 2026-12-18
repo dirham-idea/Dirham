@@ -111,7 +111,7 @@ function blocks(text: string, ctx: Ctx): ReactNode[] {
 function emphasis(text: string, key: string): ReactNode[] {
   const out: ReactNode[] = [];
   let last = 0;
-  for (const m of text.matchAll(/\*\*(.+?)\*\*|`([^`]+)`/g)) {
+  for (const m of text.matchAll(/\*\*(.+?)\*\*|`([^`]+)`|(?<![\w*])\*(?!\s)([^*\n]+?)\*(?![\w*])/g)) {
     const at = m.index ?? 0;
     out.push(text.slice(last, at));
     out.push(
@@ -119,6 +119,8 @@ function emphasis(text: string, key: string): ReactNode[] {
         <strong key={`${key}-${at}`} className="font-semibold text-foreground">
           {m[1]}
         </strong>
+      ) : m[3] !== undefined ? (
+        <em key={`${key}-${at}`}>{m[3]}</em>
       ) : (
         <code key={`${key}-${at}`} className="rounded bg-muted px-1 text-[0.85em]">
           {m[2]}
