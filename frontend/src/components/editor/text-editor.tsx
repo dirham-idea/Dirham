@@ -250,7 +250,7 @@ export function TextEditor({
       {mode === "write" ? (
         <Textarea
           ref={textareaRef}
-          placeholder="Start drafting your contract... type more to get Ai suggestions"
+          placeholder="Start drafting your contract. Suggestions appear as you write."
           value={content}
           onChange={(e) => onContentChange(e.target.value)}
           className="min-h-[250px] h-[calc(95vh-30.5rem)] text-sm border-border focus-visible:ring-0 focus:border-border ring-0! bg-muted/80!"

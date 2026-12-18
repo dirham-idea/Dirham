@@ -34,6 +34,8 @@ export function ChatInput({
       onClick={onSend}
       disabled={!input.trim() || isSending || disabled}
       className="shrink-0"
+      aria-label="Send"
+      title="Send"
     >
       <PaperPlaneTiltIcon className="size-4" />
     </Button>
@@ -44,7 +46,7 @@ export function ChatInput({
       <Textarea
         ref={textareaRef}
         placeholder={
-          disabled ? (disabledReason ?? "AI Chat is unavailable right now") : "Ask about your contracts or policies..."
+          disabled ? (disabledReason ?? "AI chat is unavailable right now") : "Ask about your contracts or policies"
         }
         value={input}
         onChange={(e) => setInput(e.target.value)}

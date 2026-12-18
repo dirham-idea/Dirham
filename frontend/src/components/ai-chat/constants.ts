@@ -2,8 +2,15 @@
 // assistant to answer for real, never canned responses (see #62, D-12: the
 // old AI_RESPONSES map with fabricated sources/confidence scores is gone).
 export const SUGGESTED_QUESTIONS = [
-  "What are my contracts that still need review?",
+  "Which of my contracts still need review?",
+  "Which contracts have high-severity findings?",
+  "What do my policies require on confidentiality?",
+  "Which contracts have a notice period under 30 days?",
+];
+
+// Asked when a contract is picked: "this contract" then has a referent.
+export const CONTRACT_QUESTIONS = [
   "Summarize this contract's key risks",
-  "Search my policy library for confidentiality requirements",
-  "What does the termination clause in this contract say?",
+  "What does the termination clause say?",
+  "Which clauses conflict with my policies?",
 ];
