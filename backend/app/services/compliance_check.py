@@ -90,7 +90,7 @@ class AffectedClause(BaseModel):
     """Clause(s) affected by this finding"""
     clause_id: str
     heading: Optional[str] = None
-    excerpt: Optional[str] = Field(None, max_length=200)
+    excerpt: Optional[str] = Field(None, max_length=200)  # EXCERPT_MAX_CHARS
 
 class RemediationAction(BaseModel):
     """Recommended action to address the finding"""
@@ -291,6 +291,17 @@ def check_external_web_data(query: str) -> str:
         return f"External search failed: {str(e)}. No external data found for '{query}'."
 
 
+EXCERPT_MAX_CHARS = 200
+
+
+def _shorten(text: str, limit: int) -> str:
+    """text cut to at most limit chars, at a word boundary, ending in an ellipsis."""
+    cut = text[: limit - 1]
+    if " " in cut[limit // 2:]:
+        cut = cut[: cut.rindex(" ")]
+    return cut.rstrip(" ,;:.") + "…"
+
+
 def _sanitize_finding_data(finding_data: Dict) -> Dict:
     """Sanitize finding data to match schema requirements"""
     sanitized = finding_data.copy()
@@ -311,6 +322,12 @@ def _sanitize_finding_data(finding_data: Dict) -> Dict:
         for clause in sanitized['affected_clauses']:
             if 'clause_id' in clause and not isinstance(clause['clause_id'], str):
                 clause['clause_id'] = str(clause['clause_id'])
+            # The excerpt is a preview of the clause, capped at 200 chars;
+            # models often quote the whole clause, and the cap used to fail
+            # validation and drop the finding itself. Shorten the preview.
+            excerpt = clause.get('excerpt')
+            if isinstance(excerpt, str) and len(excerpt) > EXCERPT_MAX_CHARS:
+                clause['excerpt'] = _shorten(excerpt, EXCERPT_MAX_CHARS)
     
     # Convert priority strings to integers
     if 'remediation_actions' in sanitized:

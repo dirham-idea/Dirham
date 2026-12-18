@@ -243,3 +243,18 @@ def test_nothing_grounded_checked_never_recommends_approve(monkeypatch):
     _clean_agents(monkeypatch)
     r = cc.check_compliance(clauses=[_clause()], contract_id="c1", law_skipped="no DZ law is imported yet")
     assert r.recommendation == "REVIEW_REQUIRED"
+
+
+def test_a_finding_quoting_a_whole_long_clause_is_kept_with_a_shortened_excerpt():
+    long_text = "Le Prestataire peut utiliser les données personnelles des clients du Client à ses propres fins " * 4
+    data = {"affected_clauses": [{"clause_id": 3, "excerpt": long_text}]}
+    clause = cc._sanitize_finding_data(data)["affected_clauses"][0]
+    assert clause["clause_id"] == "3"
+    assert len(clause["excerpt"]) <= cc.EXCERPT_MAX_CHARS and clause["excerpt"].endswith("…")
+    assert long_text.startswith(clause["excerpt"][:-1])
+    cc.AffectedClause(**clause)  # valid now: the finding is no longer dropped
+
+
+def test_a_short_excerpt_is_left_as_it_is():
+    data = {"affected_clauses": [{"clause_id": "1", "excerpt": "Le prix est payable à 30 jours."}]}
+    assert cc._sanitize_finding_data(data)["affected_clauses"][0]["excerpt"] == "Le prix est payable à 30 jours."
