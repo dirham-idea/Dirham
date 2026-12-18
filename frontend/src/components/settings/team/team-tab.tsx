@@ -4,6 +4,7 @@ import { CircleNotchIcon, EnvelopeIcon, UserPlusIcon, UsersIcon, XIcon } from "@
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { useConfirm } from "@/components/ui/confirm";
 import {
   Dialog,
   DialogContent,
@@ -20,13 +21,20 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { AuthField } from "@/components/auth/auth-layout";
-import { organizationsActions, type OrgRole } from "@/actions/organizations";
+import { organizationsActions, type Member, type OrgRole } from "@/actions/organizations";
 import { extractErrorMessage } from "@/actions/api";
 
 const ROLE_LABELS: Record<OrgRole, string> = {
   admin: "Admin",
   editor: "Editor",
   viewer: "Viewer",
+};
+
+// What each role can do, as the server enforces it (app/deps/roles.py).
+const ROLE_DESCRIPTIONS: Record<OrgRole, string> = {
+  admin: "Admins manage members and settings, and can approve contracts.",
+  editor: "Editors can upload, edit and review contracts, but cannot approve them or manage members.",
+  viewer: "Viewers can read contracts and findings, but cannot change anything.",
 };
 
 function InviteDialog({ onInvited }: { onInvited: () => void }) {
@@ -168,6 +176,40 @@ export function TeamTab() {
   });
 
   const isAdmin = org?.role === "admin";
+  const { confirm, confirmDialog } = useConfirm();
+
+  const askChangeRole = async (member: Member, role: OrgRole) => {
+    if (role === member.role) return;
+    const who = member.full_name || member.email || "this member";
+    const ok = await confirm({
+      title: `Make ${who} ${ROLE_LABELS[role].toLowerCase()}?`,
+      description: ROLE_DESCRIPTIONS[role],
+      confirmLabel: `Make ${ROLE_LABELS[role].toLowerCase()}`,
+    });
+    if (ok) changeRoleMutation.mutate({ userId: member.user_id, role });
+  };
+
+  const askRemove = async (member: Member) => {
+    const who = member.full_name || member.email || "this member";
+    const ok = await confirm({
+      title: `Remove ${who} from ${org?.name || "the organization"}?`,
+      description: "They lose access to the organization's contracts and policies. To bring them back, invite them again.",
+      confirmLabel: "Remove member",
+      destructive: true,
+    });
+    if (ok) removeMutation.mutate(member.user_id);
+  };
+
+  const askCancelInvite = async (invite: { id: string; email: string }) => {
+    const ok = await confirm({
+      title: `Cancel the invite to ${invite.email}?`,
+      description: "They will no longer be able to join with it. You can send a new invite later.",
+      confirmLabel: "Cancel invite",
+      cancelLabel: "Keep invite",
+      destructive: true,
+    });
+    if (ok) cancelInviteMutation.mutate(invite.id);
+  };
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["org"] });
@@ -200,6 +242,7 @@ export function TeamTab() {
 
   return (
     <div className="space-y-6">
+      {confirmDialog}
       <div className="p-6 border rounded-xl shadow-island bg-card">
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-3">
@@ -229,9 +272,7 @@ export function TeamTab() {
                 {isAdmin ? (
                   <Select
                     value={member.role}
-                    onValueChange={(v) =>
-                      changeRoleMutation.mutate({ userId: member.user_id, role: v as OrgRole })
-                    }
+                    onValueChange={(v) => askChangeRole(member, v as OrgRole)}
                   >
                     <SelectTrigger className="w-28 h-8">
                       <SelectValue />
@@ -251,7 +292,7 @@ export function TeamTab() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    onClick={() => removeMutation.mutate(member.user_id)}
+                    onClick={() => askRemove(member)}
                     disabled={removeMutation.isPending}
                   >
                     Remove
@@ -283,7 +324,7 @@ export function TeamTab() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    onClick={() => cancelInviteMutation.mutate(invite.id)}
+                    onClick={() => askCancelInvite(invite)}
                     disabled={cancelInviteMutation.isPending}
                   >
                     Cancel

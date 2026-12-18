@@ -1,33 +1,63 @@
 import { api, refreshSession } from "./api";
 import { jobsActions, type JobUpdate } from "./jobs";
 
-async function uploadFormData(formData: FormData): Promise<ContractDocument> {
-  const doFetch = () =>
-    fetch(`${api.baseUrl}/contract/upload-contract`, {
-      method: "POST",
-      credentials: "include",
-      body: formData,
-    });
+export type UploadProgress = {
+  /** Bytes sent so far. */
+  loaded: number;
+  /** Total bytes of the request body. */
+  total: number;
+};
 
-  let response = await doFetch();
+export type UploadOptions = {
+  /** Called as the browser sends the file, with real byte counts. */
+  onProgress?: (progress: UploadProgress) => void;
+  /** Aborting it cancels the upload and rejects with an AbortError. */
+  signal?: AbortSignal;
+};
+
+// fetch() can't report how much of a request body has been sent, so the
+// upload goes through XMLHttpRequest, whose upload.onprogress gives the
+// real byte counts. Same cookie auth and refresh-on-401 as api.request().
+function sendFormData(formData: FormData, options: UploadOptions): Promise<{ status: number; body: string }> {
+  return new Promise((resolve, reject) => {
+    const { onProgress, signal } = options;
+    if (signal?.aborted) {
+      reject(new DOMException("Upload cancelled", "AbortError"));
+      return;
+    }
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `${api.baseUrl}/contract/upload-contract`);
+    xhr.withCredentials = true;
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onProgress?.({ loaded: e.loaded, total: e.total });
+    };
+    xhr.onload = () => resolve({ status: xhr.status, body: xhr.responseText });
+    xhr.onerror = () => reject(new Error("The upload failed. Check your connection and try again."));
+    xhr.onabort = () => reject(new DOMException("Upload cancelled", "AbortError"));
+    signal?.addEventListener("abort", () => xhr.abort(), { once: true });
+    xhr.send(formData);
+  });
+}
+
+async function uploadFormData(formData: FormData, options: UploadOptions = {}): Promise<ContractDocument> {
+  let response = await sendFormData(formData, options);
 
   if (response.status === 401 && (await refreshSession())) {
-    response = await doFetch();
+    response = await sendFormData(formData, options);
   }
 
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({
-      error: {
-        message: "Unknown error occurred",
-        code: response.status,
-      },
-    }));
-    throw new Error(
-      error.error?.message || `HTTP error! status: ${response.status}`
-    );
+  if (response.status < 200 || response.status >= 300) {
+    let message = `HTTP error! status: ${response.status}`;
+    try {
+      const error = JSON.parse(response.body);
+      message = error.error?.message || error.detail || message;
+    } catch {
+      // not JSON: keep the status line
+    }
+    throw new Error(message);
   }
 
-  return response.json();
+  return JSON.parse(response.body);
 }
 
 // Same as uploadFormData, for a multipart endpoint whose errors the caller
@@ -548,7 +578,8 @@ export const contractActions = {
   async uploadContract(
     formData: FormData,
     name?: string,
-    category?: string
+    category?: string,
+    options?: UploadOptions
   ): Promise<ContractDocument> {
     // Add name and category to form data if provided
     if (name) {
@@ -558,7 +589,7 @@ export const contractActions = {
       formData.append("category", category);
     }
 
-    return uploadFormData(formData);
+    return uploadFormData(formData, options);
   },
 
   // Upload contract content (text written by hand)

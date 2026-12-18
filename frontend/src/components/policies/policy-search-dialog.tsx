@@ -39,7 +39,8 @@ export function PolicySearchDialog({
   onClose: () => void;
   onStartFromScratch: () => void;
 }) {
-  useHeader("Discover policies for your field and country", 1);
+  // only while the dialog is open, or it renames the policies page behind it
+  useHeader(open ? "Find policies for your field and country" : null, 1);
 
   const [country, setCountry] = useState<string>("");
   const [policyType, setPolicyType] = useState<string>("");

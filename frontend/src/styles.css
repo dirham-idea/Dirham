@@ -51,12 +51,26 @@
 }
 
 @theme inline {
+  /* Dashboard palette: Derham orange plus one ink. Severity is a single
+     hue from rust (critical) to sand (low), so darker means more serious;
+     every use also carries a label, never colour alone. */
+  --color-ink: #1c2434;
+  --color-ink-soft: #8a909c;
+  --color-rust: #8f2d0c;
+  --color-sev-critical: #7a2810;
+  --color-sev-high: #c2470a;
+  --color-sev-medium: #ff9500;
+  --color-sev-low: #f3cf98;
+  --color-sev-info: #cfd3dc;
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto",
     "Oxygen", "Ubuntu", "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue",
     sans-serif;
   --font-title: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI",
     "Roboto", "Oxygen", "Ubuntu", "Cantarell", "Fira Sans", "Droid Sans",
     "Helvetica Neue", sans-serif;
+
+  /* Contract-grade serif, used only for the hero's accent word. */
+  --font-serif: "Source Serif 4", Georgia, "Times New Roman", serif;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -128,4 +142,52 @@
       display: none;
     }
   }
+}
+
+/* Landing section seams: the orange hairline draws out from the centre as
+   the seam scrolls into view. `scale` is its own property in Tailwind v4,
+   so it composes with the -translate-x-1/2 centring. */
+@supports (animation-timeline: view()) {
+  .seam-line {
+    scale: 0 1;
+    animation: seam-draw linear both;
+    animation-timeline: view();
+    animation-range: entry 10% cover 45%;
+  }
+}
+@keyframes seam-draw {
+  to { scale: 1 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .seam-line { animation: none; scale: 1 1; }
+}
+
+/* Use cases background: orange dots show only inside a soft spotlight. It
+   follows the mouse when one is over the section and drifts slowly across
+   the cards otherwise. */
+.uc-spot {
+  mask-image: radial-gradient(circle closest-side, #000 20%, transparent);
+  mask-size: 720px 720px;
+  mask-repeat: no-repeat;
+  mask-position: var(--spot-x, 20%) var(--spot-y, 30%);
+  animation: uc-drift 18s ease-in-out infinite alternate;
+}
+.uc-section[data-pointer="on"] .uc-spot {
+  animation: none;
+}
+@keyframes uc-drift {
+  0% { mask-position: 18% 0%; }
+  25% { mask-position: 88% 2%; }
+  50% { mask-position: 102% 40%; }
+  75% { mask-position: -2% 62%; }
+  100% { mask-position: 60% 101%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .uc-spot { animation: none; mask-position: 50% 0%; }
+}
+
+/* Dashboard: a job that reports no percentage (checks-in-progress.tsx). */
+@keyframes indeterminate {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(300%); }
 }

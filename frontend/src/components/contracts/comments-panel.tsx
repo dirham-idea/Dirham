@@ -5,6 +5,7 @@ import { ChatIcon, CheckCircleIcon, PaperPlaneTiltIcon, TrashIcon } from "@phosp
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { useConfirm } from "@/components/ui/confirm";
 import { commentsActions } from "@/actions/comments";
 import { extractErrorMessage } from "@/actions/api";
 import { currentUserQueryOptions } from "@/routes/(app)/route";
@@ -48,6 +49,17 @@ export function CommentsPanel({ contractId }: CommentsPanelProps) {
     onError: (err) => toast.error(extractErrorMessage(err)),
   });
 
+  const { confirm, confirmDialog } = useConfirm({
+    title: "Delete this comment?",
+    description: "It is removed for everyone on the contract. This can't be undone.",
+    confirmLabel: "Delete comment",
+    destructive: true,
+  });
+
+  const askDelete = async (commentId: string) => {
+    if (await confirm()) deleteMutation.mutate(commentId);
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!text.trim()) return;
@@ -56,6 +68,7 @@ export function CommentsPanel({ contractId }: CommentsPanelProps) {
 
   return (
     <div className="p-6 border rounded-xl shadow-island bg-card">
+      {confirmDialog}
       <h3 className="text-lg font-semibold flex items-center gap-2 mb-4">
         <ChatIcon className="size-5 text-primary" />
         Comments
@@ -117,7 +130,7 @@ export function CommentsPanel({ contractId }: CommentsPanelProps) {
                     size="icon"
                     className="size-7 text-destructive"
                     title="Delete"
-                    onClick={() => deleteMutation.mutate(comment.id)}
+                    onClick={() => askDelete(comment.id)}
                     disabled={deleteMutation.isPending}
                   >
                     <TrashIcon className="size-4" />

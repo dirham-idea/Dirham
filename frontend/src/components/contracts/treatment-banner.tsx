@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -15,7 +15,7 @@ import {
   WarningCircleIcon,
 } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
-import { useConfirm } from "@/components/ui/confirm";
+import { useConfirm, type ConfirmOptions } from "@/components/ui/confirm";
 import {
   Dialog,
   DialogContent,
@@ -69,6 +69,8 @@ function StagePill({ label, stage }: { label: string; stage: StageState }) {
 interface TreatmentBannerProps {
   contractId: string;
   contract: ContractDocument;
+  /** Shown at the right end of the action row (e.g. "Ask AI"). */
+  trailing?: ReactNode;
 }
 
 const STATUS_ACTIONS: {
@@ -78,8 +80,8 @@ const STATUS_ACTIONS: {
   requiresAdmin?: boolean;
 }[] = [
   { target: ContractStatus.UNDER_REVIEW, label: "Submit for review", icon: ListChecksIcon },
-  { target: ContractStatus.APPROVED, label: "Approve", icon: SealCheckIcon, requiresAdmin: true },
-  { target: ContractStatus.REJECTED, label: "Reject", icon: ProhibitIcon },
+  { target: ContractStatus.APPROVED, label: "Mark approved", icon: SealCheckIcon, requiresAdmin: true },
+  { target: ContractStatus.REJECTED, label: "Mark rejected", icon: ProhibitIcon },
   { target: ContractStatus.SIGNED, label: "Mark signed", icon: SignatureIcon },
 ];
 
@@ -95,6 +97,27 @@ const ALLOWED_FROM: Record<ContractStatus, ContractStatus[]> = {
   [ContractStatus.SIGNED]: [],
 };
 
+// What each move means, worded from ALLOWED_FROM so the dialog never
+// promises a way back the server doesn't offer.
+const STATUS_CONFIRM: Partial<Record<ContractStatus, Partial<ConfirmOptions>>> = {
+  [ContractStatus.UNDER_REVIEW]: {
+    title: "Submit this contract for review?",
+    description: "It moves to Under review, where an admin can approve or reject it. The change is recorded in the activity log.",
+    confirmLabel: "Submit for review",
+  },
+  [ContractStatus.APPROVED]: {
+    title: "Approve this contract?",
+    description: "It moves to Approved and can then be signed. An approval can't be withdrawn. The change is recorded in the activity log.",
+    confirmLabel: "Approve",
+  },
+  [ContractStatus.REJECTED]: {
+    title: "Reject this contract?",
+    description: "It moves to Rejected. It can be submitted for review again once it has been changed. The change is recorded in the activity log.",
+    confirmLabel: "Reject",
+    destructive: true,
+  },
+};
+
 function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
@@ -104,7 +127,7 @@ function downloadBlob(blob: Blob, filename: string) {
   URL.revokeObjectURL(url);
 }
 
-export function TreatmentBanner({ contractId, contract }: TreatmentBannerProps) {
+export function TreatmentBanner({ contractId, contract, trailing }: TreatmentBannerProps) {
   const queryClient = useQueryClient();
   const [runningStage, setRunningStage] = useState<"extract" | "select-policies" | "compliance" | null>(
     null
@@ -170,7 +193,7 @@ export function TreatmentBanner({ contractId, contract }: TreatmentBannerProps) 
       setSigningOpen(true);
       return;
     }
-    if (!(await confirm())) return;
+    if (!(await confirm(STATUS_CONFIRM[target] ?? {}))) return;
     updateStatusMutation.mutate(
       { id: contractId, status: target, expected_version: contract.version },
       {
@@ -282,6 +305,9 @@ export function TreatmentBanner({ contractId, contract }: TreatmentBannerProps) 
       {/* Status actions — always visible so the decision is discoverable,
           each disabled with a reason rather than hidden (PRD FR-UI-05). */}
       <div className="flex flex-wrap items-center gap-2">
+        {allowedTargets.length > 0 && (
+          <span className="text-xs text-muted-foreground me-1">Contract status</span>
+        )}
         {STATUS_ACTIONS.filter((a) => allowedTargets.includes(a.target)).map((action) => {
           const roleOk = action.requiresAdmin ? isAdmin : canEdit;
           const disabledReason = !roleOk
@@ -336,6 +362,7 @@ export function TreatmentBanner({ contractId, contract }: TreatmentBannerProps) 
           )}
           Export PDF
         </Button>
+        {trailing && <div className="ms-auto">{trailing}</div>}
       </div>
 
       <UploadVersionDialog

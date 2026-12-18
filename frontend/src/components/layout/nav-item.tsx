@@ -38,7 +38,7 @@ export function NavItem({
               stiffness: 400,
               damping: 30,
             }}
-            className="absolute left-[37px] top-1/2 -translate-y-1/2 w-1.5 h-7 bg-secondary rounded-full"
+            className="absolute left-[37px] top-1/2 -translate-y-1/2 w-1.5 h-7 bg-secondary rounded-full hidden md:block"
           />
         )}
       </Link>

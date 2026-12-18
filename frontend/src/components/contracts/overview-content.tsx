@@ -2,6 +2,9 @@ import { MandatoryChecklistCard } from "@/components/contracts/mandatory-checkli
 import {
   ArrowSquareOutIcon,
   CalendarBlankIcon,
+  CaretDownIcon,
+  CaretRightIcon,
+  SealCheckIcon,
   CheckCircleIcon,
   CircleIcon,
   ClockIcon,
@@ -27,12 +30,13 @@ import {
   type LegalVerdict,
 } from "@/actions/contracts";
 import { getStatusColor, getStatusLabel } from "@/lib/contract-status";
+import { humanize } from "@/lib/format";
 import { useContractLaw } from "@/actions/hooks/use-contracts";
 import { useAiActionsDisabled } from "@/actions/hooks/use-health";
 import { Button } from "@/components/ui/button";
 import { CitationLine, LawCitation } from "@/components/contracts/law-citation";
 import { formatDate } from "date-fns";
-import { useState, useEffect } from "react";
+import { useState, useEffect, type ReactNode } from "react";
 import { motion } from "motion/react";
 
 const IMAGE_EXTENSIONS = ["jpg", "jpeg", "png", "webp", "heic", "bmp", "tiff"];
@@ -62,12 +66,73 @@ interface OverviewContentProps {
   onOpenLawArticle?: (articleId: string) => void;
   // Opens the clause rewrite (regenerate → diff → confirm, FR-AI-07).
   onRewriteClause?: (clauseId: string) => void;
+  /** Rendered right after the findings: the reviewer's sign-off. */
+  decision?: ReactNode;
+}
+
+/**
+ * The answer to "can I sign this?", first. Worded only from what the
+ * backend computed (recommendation + executive_summary, derived from the
+ * findings), and never shown when the check didn't run or failed (NFR-01).
+ */
+function Verdict({ contract }: { contract: ContractDocument }) {
+  const stage = contract.compliance?.status;
+  const checked = stage === "done" || stage === "stale";
+  const ready = contract.recommendation === "APPROVE";
+
+  let tone: "ok" | "warn" | "muted" | "bad" = "muted";
+  let title = "Not checked yet";
+  let body: ReactNode = "Run the compliance check to get findings and a recommendation for this contract.";
+  if (stage === "running") {
+    title = "Check in progress";
+    body = "Findings and a recommendation appear here when it finishes.";
+  } else if (stage === "failed") {
+    tone = "bad";
+    title = "The last check failed";
+    body = "There is no recommendation, because not every check ran. Run it again before relying on this contract.";
+  } else if (checked && (!contract.recommendation || contract.compliance_score_version == null)) {
+    // Checks from before #44 let the model decide; don't present that as a verdict.
+    title = "No current recommendation";
+    body = "This check ran before recommendations were computed from the findings. Run it again to get one.";
+  } else if (checked) {
+    tone = ready ? "ok" : "warn";
+    title = ready ? "No blocking issues found" : "Review needed before approval";
+    body = contract.executive_summary || (ready ? "Every check ran and nothing serious was found." : "");
+  }
+
+  const Icon = tone === "ok" ? SealCheckIcon : tone === "muted" ? InfoIcon : WarningCircleIcon;
+  const iconClass =
+    tone === "ok"
+      ? "bg-emerald-500/10 text-emerald-700"
+      : tone === "warn"
+      ? "bg-amber-500/10 text-amber-700"
+      : tone === "bad"
+      ? "bg-red-500/10 text-red-700"
+      : "bg-muted text-muted-foreground";
+
+  return (
+    <div className="flex items-start gap-4">
+      <span className={`grid size-11 shrink-0 place-items-center rounded-full ${iconClass}`}>
+        <Icon className="size-5" weight="bold" />
+      </span>
+      <div className="min-w-0">
+        <h2 className="text-lg font-title font-semibold leading-snug">{title}</h2>
+        {body ? <p className="mt-1 text-sm text-muted-foreground text-pretty max-w-3xl">{body}</p> : null}
+        {stage === "stale" && (
+          <p className="mt-2 text-xs text-amber-700">
+            The contract changed after this check. Run it again to update the findings.
+          </p>
+        )}
+      </div>
+    </div>
+  );
 }
 
 export function OverviewContent({
   contract,
   setActiveTab,
   onNavigateToClause,
+  decision,
   onOpenLawArticle,
   onRewriteClause,
 }: OverviewContentProps) {
@@ -168,50 +233,39 @@ export function OverviewContent({
 
   return (
     <div className="space-y-6">
-      {/* Document Header */}
+      {/* Verdict first: status and dates on one line, then the
+          recommendation the check produced (the title is already the page
+          header, so it isn't repeated here). */}
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.2 }}
         className="p-6 border rounded-xl shadow-island bg-card"
       >
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 mb-2">
-              <span
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${getStatusColor(
-                  contract.status
-                )}`}
-              >
-                <span className="size-1.5 rounded-full bg-current" />
-                {getStatusLabel(contract.status)}
-              </span>
-              <span className="text-xs text-muted-foreground">
-                Version {contract.version || 1}
-              </span>
-            </div>
-            <h2 className="text-xl font-title font-semibold wrap-anywhere">
-              {contract.file_name || "Untitled contract"}
-            </h2>
-            <div className="flex items-center gap-4 mt-2 text-sm text-muted-foreground">
-              <span className="flex items-center gap-1.5">
-                <TagIcon className="size-3.5" />
-                {contract.category || "Uncategorized"}
-              </span>
-              <span className="flex items-center gap-1.5">
-                <CalendarBlankIcon className="size-3.5" />
-                {formatDate(
-                  new Date(contract.created_at || ""),
-                  "MMM d, yyyy"
-                )}
-              </span>
-              <span className="flex items-center gap-1.5">
-                <ClockIcon className="size-3.5" />
-                Updated {formatDate(new Date(contract.last_updated || ""), "MMM d")}
-              </span>
-            </div>
-          </div>
+        <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
+          <span
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${getStatusColor(
+              contract.status
+            )}`}
+          >
+            <span className="size-1.5 rounded-full bg-current" />
+            {getStatusLabel(contract.status)}
+          </span>
+          <span>Version {contract.version || 1}</span>
+          <span className="flex items-center gap-1.5">
+            <TagIcon className="size-3.5" />
+            {humanize(contract.category) || "Uncategorized"}
+          </span>
+          <span className="flex items-center gap-1.5">
+            <CalendarBlankIcon className="size-3.5" />
+            Uploaded {formatDate(new Date(contract.created_at || ""), "MMM d, yyyy")}
+          </span>
+          <span className="flex items-center gap-1.5">
+            <ClockIcon className="size-3.5" />
+            Updated {formatDate(new Date(contract.last_updated || ""), "MMM d, yyyy")}
+          </span>
         </div>
+        <Verdict contract={contract} />
       </motion.div>
 
       {/* Metric row — always the same four cards in the same order, so the
@@ -245,7 +299,7 @@ export function OverviewContent({
               </p>
             </>
           ) : (
-            <p className="text-xs text-muted-foreground mt-1">Not treated yet: Run treatment</p>
+            <p className="text-xs text-muted-foreground mt-1">Not checked yet</p>
           )}
         </motion.div>
 
@@ -302,7 +356,7 @@ export function OverviewContent({
                 )}
               </>
             ) : (
-              <p className="text-xs text-muted-foreground">Not treated yet: Run treatment</p>
+              <p className="text-xs text-muted-foreground">Not checked yet</p>
             )}
           </div>
         </motion.div>
@@ -328,13 +382,6 @@ export function OverviewContent({
         <MandatoryChecklistCard checklist={contract.law_check.template_checklist} />
       )}
 
-      {contract._id && (
-        <OriginalDocumentCard
-          contractId={contract._id}
-          fileName={contract.file_name}
-        />
-      )}
-
       {/* Risk Analysis Section */}
       <motion.div
         initial={{ opacity: 0, y: 10 }}
@@ -345,7 +392,7 @@ export function OverviewContent({
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-sm font-semibold flex items-center gap-2 text-foreground/80">
             <ShieldWarningIcon className="size-4 text-muted-foreground" />
-            Risk Analysis
+            Findings
           </h3>
           {hasRisks && (
             <span className="text-xs font-medium px-2 py-1 rounded-full bg-muted text-foreground/70">
@@ -356,37 +403,40 @@ export function OverviewContent({
 
         {!hasRisks ? (
           <div className="flex items-center gap-3 py-6 text-muted-foreground">
-            <div className="size-9 rounded-full bg-green-500/10 flex items-center justify-center shrink-0">
-              <ShieldCheckIcon className="size-4 text-green-700" />
-            </div>
+            {contract.compliance?.status === "done" || contract.compliance?.status === "stale" ? (
+              <div className="size-9 rounded-full bg-emerald-500/10 flex items-center justify-center shrink-0">
+                <ShieldCheckIcon className="size-4 text-emerald-600" />
+              </div>
+            ) : (
+              <div className="size-9 rounded-full bg-muted flex items-center justify-center shrink-0">
+                <InfoIcon className="size-4 text-muted-foreground" />
+              </div>
+            )}
             <p className="text-sm">
-              No compliance risks found in this contract yet.
+              {contract.compliance?.status === "done" || contract.compliance?.status === "stale"
+                ? "The compliance check found nothing to report in this contract."
+                : "No findings yet. They appear here once the compliance check has run."}
             </p>
           </div>
         ) : (
           <>
             {/* Risk Breakdown Cards — also act as a severity filter; click
                 one to narrow the list below, click again to clear it. */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-4">
+            <div className="flex flex-wrap gap-2 mb-4" role="group" aria-label="Filter by severity">
               {SEVERITIES.filter((s) => groupedRisks[s]?.length).map((severity) => (
                 <button
                   key={severity}
                   onClick={() => toggleSeverityFilter(severity)}
-                  className={`p-3 rounded-lg border text-left transition-colors ${
+                  aria-pressed={severityFilter === severity}
+                  className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs transition-colors focus-visible:outline-2 focus-visible:outline-primary ${
                     severityFilter === severity
-                      ? "border-primary/50 bg-primary/5"
-                      : "border-border/50 bg-muted/30 hover:border-primary/30"
+                      ? "border-primary/60 bg-primary/10"
+                      : "border-border bg-card hover:border-primary/40"
                   }`}
                 >
-                  <div className="flex items-center gap-2 mb-1">
-                    {getSeverityIcon(severity)}
-                    <span className="text-xs font-semibold capitalize text-foreground">
-                      {severity}
-                    </span>
-                  </div>
-                  <div className="text-xl font-bold text-primary">
-                    {groupedRisks[severity].length}
-                  </div>
+                  {getSeverityIcon(severity)}
+                  <span className="font-medium capitalize">{severity}</span>
+                  <span className="font-semibold tabular-nums">{groupedRisks[severity].length}</span>
                 </button>
               ))}
             </div>
@@ -395,7 +445,7 @@ export function OverviewContent({
                 onClick={() => setSeverityFilter(null)}
                 className="text-xs text-primary hover:underline mb-3"
               >
-                Clear "{severityFilter}" filter
+                Show all severities
               </button>
             )}
 
@@ -424,10 +474,10 @@ export function OverviewContent({
                                 )}`}
                               >
                                 {getSeverityIcon(risk.severity)}
-                                {risk.severity.toUpperCase()}
+                                {humanize(risk.severity)}
                               </span>
                               <span className="text-xs text-muted-foreground">
-                                {risk.domain}
+                                {humanize(risk.domain)}
                               </span>
                               {risk.source === "rule_engine" && (
                                 <span
@@ -475,12 +525,17 @@ export function OverviewContent({
                             ))}
                           </div>
                           <div className="flex items-center gap-2 shrink-0">
-                            <span className="text-xs text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
-                              {(risk.confidence_score * 100).toFixed(0)}%
+                            <span
+                              className="text-xs text-muted-foreground tabular-nums"
+                              title="How sure the check is about this finding"
+                            >
+                              Confidence {(risk.confidence_score * 100).toFixed(0)}%
                             </span>
-                            <span className="text-muted-foreground transition-transform text-xs">
-                              {isExpanded ? "▼" : "▶"}
-                            </span>
+                            {isExpanded ? (
+                              <CaretDownIcon className="size-4 text-muted-foreground" />
+                            ) : (
+                              <CaretRightIcon className="size-4 text-muted-foreground" />
+                            )}
                           </div>
                         </div>
                       </div>
@@ -502,8 +557,8 @@ export function OverviewContent({
                         {risk.affected_clauses &&
                           risk.affected_clauses.length > 0 && (
                             <div>
-                              <h5 className="text-xs font-semibold text-muted-foreground mb-1.5 uppercase">
-                                Affected Clauses
+                              <h5 className="text-xs font-semibold text-muted-foreground mb-1.5">
+                                Affected clauses
                               </h5>
                               <div className="space-y-1.5">
                                 {risk.affected_clauses.map((clause, idx) =>
@@ -511,12 +566,11 @@ export function OverviewContent({
                                     <button
                                       key={idx}
                                       onClick={() => onNavigateToClause(clause.clause_id)}
-                                      className="w-full text-left p-2 bg-muted/30 hover:bg-muted/60 rounded text-xs transition-colors"
+                                      className="group w-full text-left p-2 bg-muted/30 hover:bg-muted/60 rounded text-xs transition-colors"
                                     >
-                                      <span className="font-medium text-primary">
-                                        Clause {clause.clause_id}
+                                      <span className="font-medium text-foreground underline-offset-2 group-hover:underline">
+                                        {clause.heading || `Clause ${clause.clause_id}`}
                                       </span>
-                                      {clause.heading && `: ${clause.heading}`}
                                       {clause.excerpt && ` - ${clause.excerpt}`}
                                     </button>
                                   ) : (
@@ -525,9 +579,8 @@ export function OverviewContent({
                                       className="p-2 bg-muted/30 rounded text-xs"
                                     >
                                       <span className="font-medium">
-                                        Clause {clause.clause_id}
+                                        {clause.heading || `Clause ${clause.clause_id}`}
                                       </span>
-                                      {clause.heading && `: ${clause.heading}`}
                                       {clause.excerpt && ` - ${clause.excerpt}`}
                                     </div>
                                   )
@@ -540,8 +593,8 @@ export function OverviewContent({
                         {risk.policy_violations &&
                           risk.policy_violations.length > 0 && (
                             <div>
-                              <h5 className="text-xs font-semibold text-muted-foreground mb-1.5 uppercase">
-                                Policy Violations
+                              <h5 className="text-xs font-semibold text-muted-foreground mb-1.5">
+                                Policy breaches
                               </h5>
                               <div className="space-y-1.5">
                                 {risk.policy_violations.map(
@@ -566,7 +619,7 @@ export function OverviewContent({
                         {/* Legal basis (FR-LAW-08): only citations the backend verified */}
                         {risk.law_references && risk.law_references.length > 0 && (
                           <div>
-                            <h5 className="text-xs font-semibold text-muted-foreground mb-1.5 uppercase">
+                            <h5 className="text-xs font-semibold text-muted-foreground mb-1.5">
                               Legal basis
                             </h5>
                             <div className="flex flex-col gap-1.5">
@@ -657,8 +710,8 @@ export function OverviewContent({
                         {risk.remediation_actions &&
                           risk.remediation_actions.length > 0 && (
                             <div>
-                              <h5 className="text-xs font-semibold text-muted-foreground mb-1.5 uppercase">
-                                Recommended Actions
+                              <h5 className="text-xs font-semibold text-muted-foreground mb-1.5">
+                                Recommended actions
                               </h5>
                               <div className="space-y-1.5">
                                 {risk.remediation_actions
@@ -689,8 +742,8 @@ export function OverviewContent({
                         {/* Business Consequence */}
                         {risk.business_consequence && (
                           <div>
-                            <h5 className="text-xs font-semibold text-muted-foreground mb-1.5 uppercase">
-                              Business Impact
+                            <h5 className="text-xs font-semibold text-muted-foreground mb-1.5">
+                              Business impact
                             </h5>
                             <div className="p-2 bg-red-500/10 rounded text-xs border border-red-500/20 text-red-700">
                               {risk.business_consequence}
@@ -724,6 +777,15 @@ export function OverviewContent({
         )}
       </motion.div>
 
+      {decision}
+
+      {contract._id && (
+        <OriginalDocumentCard
+          contractId={contract._id}
+          fileName={contract.file_name}
+        />
+      )}
+
       {/* Clauses Preview */}
       <motion.div
         initial={{ opacity: 0, y: 10 }}
@@ -734,7 +796,7 @@ export function OverviewContent({
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-sm font-semibold flex items-center gap-2 text-foreground/80">
             <ListBulletsIcon className="size-4 text-muted-foreground" />
-            Contract Clauses
+            Clauses
           </h3>
           {hasClauses && (
             <span className="text-xs font-medium px-2 py-1 rounded-full bg-muted text-foreground/70">
@@ -763,7 +825,7 @@ export function OverviewContent({
                     <div className="flex-1 min-w-0">
                       {clause.heading && (
                         <h4 className="text-xs font-bold mb-1 text-foreground/80">
-                          #{clause.clause_id} {clause.heading}
+                          {clause.heading}
                         </h4>
                       )}
                       <p className="text-xs text-muted-foreground line-clamp-3">
@@ -779,13 +841,13 @@ export function OverviewContent({
                 {setActiveTab ? (
                   <button
                     onClick={() => setActiveTab("clauses")}
-                    className="text-xs text-primary hover:text-primary/80 hover:underline transition-colors font-medium"
+                    className="text-xs text-foreground underline underline-offset-2 hover:text-primary transition-colors font-medium"
                   >
-                    +{clausesRemaining} more clauses →
+                    Show all {clausesTotal} clauses
                   </button>
                 ) : (
                   <span className="text-xs text-muted-foreground">
-                    +{clausesRemaining} more clauses
+                    {clausesRemaining} more in the Clauses tab
                   </span>
                 )}
               </div>

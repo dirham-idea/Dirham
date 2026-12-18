@@ -32,7 +32,9 @@ export function useLlmHealth() {
 export function useAiActionsDisabled(): { disabled: boolean; reason?: string } {
   const { data } = useLlmHealth();
 
-  if (data && !data.llm.reachable) {
+  // `?.` keeps the documented fail-open promise even when an older backend
+  // or a proxy returns a payload without these blocks.
+  if (data?.llm && data.llm.reachable === false) {
     return {
       disabled: true,
       reason:
@@ -53,7 +55,7 @@ export function useAiActionsDisabled(): { disabled: boolean; reason?: string } {
 export function useAiChatDisabled(): { disabled: boolean; reason?: string } {
   const { data } = useLlmHealth();
 
-  if (data && !data.hermes.reachable) {
+  if (data?.hermes && data.hermes.reachable === false) {
     return {
       disabled: true,
       reason: data.hermes.error || "The AI assistant is unreachable right now.",

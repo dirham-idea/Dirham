@@ -1,16 +1,19 @@
-import { SUGGESTED_QUESTIONS } from "./constants";
+import { CONTRACT_QUESTIONS, SUGGESTED_QUESTIONS } from "./constants";
 
 interface SuggestedQuestionsProps {
   onSelect: (question: string) => void;
+  /** A contract is picked, so questions about "this contract" make sense. */
+  withContract?: boolean;
 }
 
-export function SuggestedQuestions({ onSelect }: SuggestedQuestionsProps) {
+export function SuggestedQuestions({ onSelect, withContract }: SuggestedQuestionsProps) {
+  const questions = withContract ? CONTRACT_QUESTIONS : SUGGESTED_QUESTIONS;
   return (
     <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hidden items-center">
       <span className="text-xs text-muted-foreground font-medium whitespace-nowrap">
-        Try asking:
+        Try asking
       </span>
-      {SUGGESTED_QUESTIONS.map((question, index) => (
+      {questions.map((question, index) => (
         <button
           key={index}
           onClick={() => onSelect(question)}

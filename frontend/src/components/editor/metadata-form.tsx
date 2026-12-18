@@ -79,12 +79,14 @@ export function MetadataForm({
         <Button
           variant="outline"
           onClick={() => onShowSuggestionsChange(!showSuggestions)}
+          aria-pressed={showSuggestions}
         >
           {showSuggestions ? (
             <RobotIcon className="size-4" />
           ) : (
             <BrainIcon className="size-4" />
           )}
+          {showSuggestions ? "Hide suggestions" : "Show suggestions"}
         </Button>
       </div>
     </div>

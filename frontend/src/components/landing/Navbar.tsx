@@ -1,46 +1,74 @@
 import { Link } from "@tanstack/react-router";
-import { Button } from "../ui/button";
 import { ListIcon, XIcon } from "@phosphor-icons/react";
 import { useState } from "react";
+import { cn } from "@/lib/utils";
+
+const LINKS = [
+  { href: "#features", label: "Features" },
+  { href: "#how-it-works", label: "How it works" },
+  { href: "#rules", label: "Rules" },
+];
+
+const linkClass =
+  "rounded-lg px-3.5 py-2 text-sm font-medium text-[#45474f] transition-colors hover:bg-[#f3f5f9] hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+
+// The orange fill is kept for the hero's call to action, so the nav's
+// action is an outline: one orange button per screen.
+const actionClass =
+  "inline-flex h-10 items-center rounded-[10px] px-4.5 text-sm font-semibold text-foreground shadow-[inset_0_0_0_1px_rgba(11,12,15,.24)] transition-colors hover:bg-black/[.04] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 
 function Navbar() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   return (
-    <nav className="p-2 md:px-10 lg:px-16 md:py-4" aria-label="Main navigation">
-      <div className="bg-[#F9F9F9] px-4 md:px-9 py-4 md:py-5 rounded-full flex items-center justify-between">
-        <img src="logo.svg" alt="Logo" className="h-8 md:h-10" />
+    <nav className="sticky top-0 z-50 bg-linear-to-b from-[#eff2f9] from-60% to-[#eff2f9]/0 px-2 pt-2 pb-3 md:px-16 md:pt-4 md:pb-4" aria-label="Main navigation">
+      <div className="flex h-16 items-center rounded-[14px] border border-[#e3e6ee] bg-white pr-2 pl-5 shadow-[0_1px_2px_rgba(16,18,28,.04)] md:pl-6">
+        <img src="logo.svg" alt="Derham" className="h-7 md:h-[30px]" />
+        <span aria-hidden className="mx-5 hidden h-6 w-px bg-[#e3e6ee] lg:block" />
+        <span className="hidden text-[13px] font-medium text-[#6b6e78] lg:block">
+          Contract review for Algerian law
+        </span>
 
-        {/* Desktop */}
-        <div className="hidden md:flex items-center gap-4 lg:gap-6">
-          <div className="text-sm text-gray-600 whitespace-nowrap">
-            <span className="text-green-600 font-semibold">★ 4.9</span>
-            <span className="text-gray-400 mx-2">•</span>
-            <span>Trusted by multiple companies</span>
-          </div>
-          <Button className="font-bold text-black"><Link to="/dashboard">Get Started</Link></Button>
+        <div className="mx-auto hidden gap-1 md:flex">
+          {LINKS.map((l) => (
+            <a key={l.href} href={l.href} className={linkClass}>
+              {l.label}
+            </a>
+          ))}
         </div>
 
-        {/* Mobile Toggle */}
+        <div className="hidden items-center gap-2 md:flex">
+          <Link to="/login" className={linkClass}>
+            Sign in
+          </Link>
+          <Link to="/dashboard" className={actionClass}>
+            Get started
+          </Link>
+        </div>
+
         <button
-          className="md:hidden p-2 -mr-2"
+          className="ml-auto rounded-lg p-2 md:hidden"
           onClick={() => setIsMenuOpen(!isMenuOpen)}
           aria-label={isMenuOpen ? "Close menu" : "Open menu"}
           aria-expanded={isMenuOpen}
         >
-          {isMenuOpen ? <XIcon size={24} /> : <ListIcon size={24} />}
+          {isMenuOpen ? <XIcon size={22} /> : <ListIcon size={22} />}
         </button>
       </div>
 
-      {/* Mobile Menu */}
       {isMenuOpen && (
-        <div className="md:hidden mt-2 bg-[#F9F9F9] rounded-3xl p-6">
-          <div className="text-sm text-gray-600 text-center pb-4 mb-4 border-b border-gray-200">
-            <span className="text-green-600 font-semibold">★ 4.9</span>
-            <span className="text-gray-400 mx-2">•</span>
-            <span>Trusted by multiple companies</span>
-          </div>
-          <Button className="font-bold text-black"><Link to="/dashboard">Get Started</Link></Button>
+        <div className="mt-2 flex flex-col gap-1 rounded-[14px] border border-[#e3e6ee] bg-white p-3 md:hidden">
+          {LINKS.map((l) => (
+            <a key={l.href} href={l.href} className={linkClass} onClick={() => setIsMenuOpen(false)}>
+              {l.label}
+            </a>
+          ))}
+          <Link to="/login" className={linkClass}>
+            Sign in
+          </Link>
+          <Link to="/dashboard" className={cn(actionClass, "mt-2 justify-center")}>
+            Get started
+          </Link>
         </div>
       )}
     </nav>

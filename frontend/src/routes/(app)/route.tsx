@@ -27,9 +27,10 @@ export const Route = createFileRoute("/(app)")({
 
 function RouteComponent() {
   return (
-    <div className="grid grid-cols-[auto_1fr] p-6 gap-6 h-screen overflow-hidden max-w-[1600px] mx-auto">
+    <div className="grid grid-cols-1 md:grid-cols-[auto_1fr] p-3 md:p-6 gap-6 h-dvh overflow-hidden max-w-[1600px] mx-auto">
       <Navigation />
-      <div className="overflow-y-auto relative pe-3">
+      {/* bottom padding on phones keeps content clear of the tab bar */}
+      <div className="overflow-y-auto relative min-w-0 md:pe-3 pb-24 md:pb-0">
         <Header />
         <Outlet />
       </div>

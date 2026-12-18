@@ -1,35 +1,17 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRightIcon, KeyboardIcon, UploadSimpleIcon, type Icon as PhosphorIcon } from "@phosphor-icons/react";
 import { useHeader } from "@/stores/header";
 import { Button } from "@/components/ui/button";
 import { draftingActions } from "@/actions/drafting";
 import { TemplateCards } from "@/components/drafting/template-cards";
+import { StartContractActions } from "@/components/dashboard/upload-section";
 
 export const Route = createFileRoute("/(app)/contracts/create/")({
   component: RouteComponent,
 });
 
-function OtherWay({ to, icon: Icon, title, text }: { to: string; icon: PhosphorIcon; title: string; text: string }) {
-  return (
-    <Link
-      to={to}
-      className="group flex items-center gap-4 p-4 bg-card border rounded-xl shadow-island transition-colors duration-300 hover:border-primary/40 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-    >
-      <span className="size-10 shrink-0 rounded-full bg-muted grid place-items-center">
-        <Icon className="size-5" />
-      </span>
-      <span className="flex flex-col min-w-0">
-        <span className="text-sm font-semibold">{title}</span>
-        <span className="text-xs text-muted-foreground truncate">{text}</span>
-      </span>
-      <ArrowRightIcon className="size-4 ml-auto text-muted-foreground transition-transform duration-300 group-hover:translate-x-0.5" />
-    </Link>
-  );
-}
-
 function RouteComponent() {
-  useHeader("Nouveau contrat");
+  useHeader("New contract");
   const templates = useQuery({ queryKey: ["drafting", "templates"], queryFn: draftingActions.listTemplates });
 
   return (
@@ -62,20 +44,7 @@ function RouteComponent() {
 
       <section className="flex flex-col gap-3">
         <h2 className="text-sm font-semibold text-muted-foreground">Autres façons de commencer</h2>
-        <div className="grid gap-4 md:grid-cols-2">
-          <OtherWay
-            to="/contracts/create/upload"
-            icon={UploadSimpleIcon}
-            title="Importer un contrat"
-            text="PDF ou Word : découpé en clauses puis analysé."
-          />
-          <OtherWay
-            to="/contracts/create/write"
-            icon={KeyboardIcon}
-            title="Écrire librement"
-            text="Partir d'une page blanche."
-          />
-        </div>
+        <StartContractActions layout="grid" />
       </section>
     </div>
   );

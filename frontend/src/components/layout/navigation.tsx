@@ -5,6 +5,7 @@ import { BuildingsIcon, ChatCircleDotsIcon, ClipboardTextIcon, GearIcon, PlusIco
 import logo from "@/assets/logo-square.svg";
 import { NavItem } from "@/components/layout/nav-item";
 import { logout } from "@/actions/auth";
+import { useConfirm } from "@/components/ui/confirm";
 
 const topNavItems = [
   {
@@ -29,7 +30,7 @@ const topNavItems = [
   },
   {
     icon: ChatCircleDotsIcon,
-    label: "Ai Chat",
+    label: "AI chat",
     to: "/ai-chat",
   },
   {
@@ -60,11 +61,26 @@ export function Navigation() {
     },
   });
 
+  // the sign-out icon sits right under Profile, so ask before leaving
+  const { confirm, confirmDialog } = useConfirm({
+    title: "Sign out of Derham?",
+    description: "You will need your email and password to sign back in. Jobs already running keep going.",
+    confirmLabel: "Sign out",
+    cancelLabel: "Stay signed in",
+  });
+
+  const askLogout = async () => {
+    if (await confirm()) logoutMutation.mutate();
+  };
+
   return (
-    <aside className="flex flex-col gap-4 justify-between h-full">
-      <nav className="rounded-full bg-card p-4 shadow-island border">
-        <ul className="flex flex-col gap-6 text-sm pb-6">
-          <li>
+    // Phones: one bar pinned to the bottom of the screen. From md up: the
+    // two vertical islands on the left.
+    <aside className="fixed inset-x-3 bottom-3 z-40 flex items-center justify-between gap-2 rounded-full border bg-card px-5 py-3 shadow-island md:static md:h-full md:flex-col md:items-stretch md:gap-4 md:rounded-none md:border-0 md:bg-transparent md:p-0 md:shadow-none">
+      {confirmDialog}
+      <nav aria-label="Main" className="md:rounded-full md:bg-card md:p-4 md:shadow-island md:border">
+        <ul className="flex items-center gap-5 text-sm md:flex-col md:gap-6 md:pb-6">
+          <li className="hidden md:block">
             <Link to="/">
               <img
                 src={logo}
@@ -83,16 +99,19 @@ export function Navigation() {
             />
           ))}
           <li>
-            <Link to="/contracts/create">
-              <button className="rounded-full bg-primary text-primary-foreground hover:bg-primary/90 p-1 scale-115 cursor-pointer">
-                <PlusIcon className="size-4" weight="bold" />
-              </button>
+            <Link
+              to="/contracts/create"
+              title="New contract"
+              className="grid place-items-center rounded-full bg-primary text-primary-foreground hover:bg-primary/90 p-1 scale-115"
+            >
+              <PlusIcon className="size-4" weight="bold" />
+              <span className="sr-only">New contract</span>
             </Link>
           </li>
         </ul>
       </nav>
-      <nav className="rounded-full bg-card p-4 shadow-island border">
-        <ul className="flex flex-col gap-4 text-sm">
+      <nav aria-label="Account" className="md:rounded-full md:bg-card md:p-4 md:shadow-island md:border">
+        <ul className="flex items-center gap-5 text-sm md:flex-col md:gap-4">
           {bottomNavItems.map((item) => (
             <Fragment key={item.to}>
               <NavItem
@@ -101,19 +120,19 @@ export function Navigation() {
                 to={item.to}
                 active={location.pathname === item.to}
               />
-              <hr />
+              <hr className="hidden md:block w-full" />
             </Fragment>
           ))}
           <li className="flex justify-center">
             <button
               type="button"
-              title="Logout"
-              onClick={() => logoutMutation.mutate()}
+              title="Sign out"
+              onClick={askLogout}
               disabled={logoutMutation.isPending}
               className="text-muted-foreground hover:text-foreground transition-colors duration-300 disabled:opacity-50"
             >
               <SignOutIcon className="size-6" />
-              <span className="sr-only">Logout</span>
+              <span className="sr-only">Sign out</span>
             </button>
           </li>
         </ul>

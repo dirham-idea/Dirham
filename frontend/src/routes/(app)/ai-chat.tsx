@@ -22,13 +22,13 @@ function welcomeMessage(): Message {
     id: "welcome",
     role: "assistant",
     content:
-      "Hi! Ask me about your contracts or your policy library — I'll look things up for you and cite exactly what I found, nothing invented.",
+      "Ask about your contracts or your policy library. Answers cite the contract, clause or policy they come from.",
     timestamp: new Date(),
   };
 }
 
 function RouteComponent() {
-  useHeader("AI Legal Assistant");
+  useHeader("AI chat");
   const { contract: contractId } = Route.useSearch();
   const navigate = Route.useNavigate();
   const { disabled: chatDisabled, reason: chatDisabledReason } = useAiChatDisabled();
@@ -145,6 +145,7 @@ function RouteComponent() {
       <div>
         {messages.length === 1 && (
           <SuggestedQuestions
+            withContract={!!contractId}
             onSelect={(question) => {
               setInput(question);
               textareaRef.current?.focus();

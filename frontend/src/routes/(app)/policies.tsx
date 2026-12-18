@@ -12,19 +12,19 @@ export const Route = createFileRoute("/(app)/policies")({
 });
 
 function RouteComponent() {
-  useHeader("Update and manage your policies");
+  useHeader("Policies");
   const [searchOpen, setSearchOpen] = useState(false);
   const [formMode, setFormMode] = useState<PolicyFormMode>(null);
 
   return (
     <>
-      <div className="flex items-center justify-between rounded-xl bg-card p-4 shadow-island border border-border">
-        <h2 className="text-lg font-semibold">Policies</h2>
-        <Button
-          className="bg-primary text-primary-foreground p-2"
-          onClick={() => setSearchOpen(true)}
-        >
-          <PlusIcon size={20} />
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
+        <p className="max-w-xl text-sm text-zinc-600">
+          Your company&apos;s own rules. Every check compares contracts against the active ones, alongside Algerian law.
+        </p>
+        <Button className="text-zinc-950" onClick={() => setSearchOpen(true)}>
+          <PlusIcon className="size-4" />
+          Add policy
         </Button>
       </div>
 

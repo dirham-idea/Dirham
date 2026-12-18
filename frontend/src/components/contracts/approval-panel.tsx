@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { CheckCircleIcon, UserCheckIcon, XCircleIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { useConfirm } from "@/components/ui/confirm";
 import {
   Dialog,
   DialogContent,
@@ -120,6 +121,31 @@ export function ApprovalPanel({ contractId }: ApprovalPanelProps) {
     onError: (err) => toast.error(extractErrorMessage(err)),
   });
 
+  const { confirm, confirmDialog } = useConfirm();
+
+  // a reviewer decides once: after this the approval is no longer pending
+  const askDecide = async (status: "approved" | "changes_requested") => {
+    const note = comment.trim();
+    const ok = await confirm(
+      status === "approved"
+        ? {
+            title: "Approve this contract?",
+            description: note
+              ? `Your approval and your note are recorded on the contract. You can't change the decision afterwards.`
+              : "Your approval is recorded on the contract. You can't change the decision afterwards.",
+            confirmLabel: "Approve",
+          }
+        : {
+            title: "Request changes?",
+            description: note
+              ? "The contract goes back with your note. You can't change the decision afterwards."
+              : "The contract goes back without a note, so the author won't know what to change. Add one first if you can.",
+            confirmLabel: "Request changes",
+          }
+    );
+    if (ok) decideMutation.mutate(status);
+  };
+
   if (isLoading) return null;
 
   const isReviewer = approval && currentUser?.id === approval.reviewer_id;
@@ -127,10 +153,14 @@ export function ApprovalPanel({ contractId }: ApprovalPanelProps) {
 
   return (
     <div className="p-5 border rounded-xl shadow-island bg-card space-y-3">
+      {confirmDialog}
       <div className="flex items-center justify-between">
-        <h3 className="text-sm font-semibold flex items-center gap-2 text-muted-foreground uppercase tracking-wide">
-          Review Status
-        </h3>
+        <div>
+          <h3 className="text-sm font-semibold">Reviewer sign-off</h3>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            The assigned reviewer's decision, recorded once. It doesn't change the contract's status.
+          </p>
+        </div>
         <AssignReviewerDialog contractId={contractId} />
       </div>
 
@@ -150,13 +180,13 @@ export function ApprovalPanel({ contractId }: ApprovalPanelProps) {
               <Textarea
                 value={comment}
                 onChange={(e) => setComment(e.target.value)}
-                placeholder="Optional note..."
+                placeholder="Note for the author (optional)"
                 className="min-h-[44px]"
               />
               <div className="flex gap-2">
                 <Button
                   size="sm"
-                  onClick={() => decideMutation.mutate("approved")}
+                  onClick={() => askDecide("approved")}
                   disabled={decideMutation.isPending}
                 >
                   <CheckCircleIcon className="size-4 mr-1.5" />
@@ -165,7 +195,7 @@ export function ApprovalPanel({ contractId }: ApprovalPanelProps) {
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={() => decideMutation.mutate("changes_requested")}
+                  onClick={() => askDecide("changes_requested")}
                   disabled={decideMutation.isPending}
                 >
                   <XCircleIcon className="size-4 mr-1.5" />

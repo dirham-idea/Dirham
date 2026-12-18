@@ -1,134 +1,118 @@
-import {
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
-import { PencilSimpleIcon, PowerIcon, WarningIcon } from "@phosphor-icons/react";
+import { CaretDownIcon, PencilSimpleIcon, PowerIcon, WarningIcon } from "@phosphor-icons/react";
 import { format } from "date-fns";
 import { PolicyStatus, type Policy } from "@/actions/policies";
+import { humanize } from "@/lib/format";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+
+const STATUS_CHIP: Record<string, string> = {
+  [PolicyStatus.ACTIVE]: "bg-ink text-white",
+  [PolicyStatus.DRAFT]: "bg-muted text-zinc-700",
+  [PolicyStatus.ARCHIVED]: "border border-border text-zinc-600",
+};
 
 interface PolicyItemProps {
   policy: Policy;
+  // Findings on the user's contracts that name this policy; undefined while loading.
+  findingsRaised?: number;
   onEdit: (policyId: string) => void;
   onChangeStatus: (policyId: string, currentStatus: PolicyStatus) => void;
+  onActivate: (policyId: string) => void;
+  activating: boolean;
 }
 
-export function PolicyItem({
-  policy,
-  onEdit,
-  onChangeStatus,
-}: PolicyItemProps) {
+export function PolicyItem({ policy, findingsRaised, onEdit, onChangeStatus, onActivate, activating }: PolicyItemProps) {
+  const required = policy.clauses.filter((c) => c.mandatory).length;
+  const isDraft = policy.status === PolicyStatus.DRAFT;
+
   return (
-    <AccordionItem
-      key={policy.id}
-      value={policy.id}
-      className="border-b last:border-0"
+    <article
+      className={cn(
+        "flex flex-col gap-3 rounded-xl border bg-card p-5 shadow-island",
+        isDraft && "border-dashed",
+      )}
     >
-      <AccordionTrigger className="py-3 hover:no-underline">
-        <div className="flex items-center justify-between w-full pr-4">
-          <div className="flex-1">
-            <div className="flex items-center gap-3">
-              <span className="font-medium">{policy.name}</span>
-              <span className="text-xs px-2 py-0.5 rounded bg-muted text-muted-foreground">
-                {policy.policy_type}
-              </span>
-              <span className="text-xs px-2 py-0.5 rounded bg-muted text-muted-foreground capitalize">
-                Country: {policy.country}
-              </span>
-              <span
-                className={`text-xs px-2 py-0.5 rounded capitalize ${
-                  policy.status === PolicyStatus.ACTIVE
-                    ? "bg-green-500/10 text-green-700"
-                    : policy.status === PolicyStatus.DRAFT
-                    ? "bg-amber-500/10 text-amber-700"
-                    : policy.status === PolicyStatus.ARCHIVED
-                    ? "bg-gray-500/10 text-gray-700"
-                    : "bg-red-500/10 text-red-700"
-                }`}
-              >
-                {policy.status}
-              </span>
-              {policy.index_status === "failed" && (
-                <span
-                  className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded bg-amber-500/10 text-amber-700"
-                  title={policy.index_error ?? undefined}
-                >
-                  <WarningIcon className="size-3.5" aria-hidden />
-                  Not indexed: save it again
-                </span>
-              )}
-            </div>
-            <div className="flex items-center gap-4 mt-1 text-xs text-muted-foreground">
-              <span>v{policy.version}</span>
-              <span>
-                Created: {format(new Date(policy.created_at), "MMM d, yyyy")}
-              </span>
-              <span>
-                Updated:{" "}
-                {format(new Date(policy.updated_at), "MMM d, yyyy HH:mm")}
-              </span>
-              <span>By: {policy.created_by}</span>
-              {policy.source_policy_id && (
-                <span className="italic">Imported from discovery</span>
-              )}
-            </div>
-          </div>
-          <div
-            className="flex items-center gap-2"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div
-              className="p-2 hover:bg-accent rounded-md transition-colors"
-              onClick={() => onEdit(policy.id)}
-            >
-              <PencilSimpleIcon className="size-4" />
-            </div>
-            <div
-              className="p-2 hover:bg-accent rounded-md transition-colors"
-              onClick={() => onChangeStatus(policy.id, policy.status)}
-              title="Change policy status"
-            >
-              <PowerIcon className="size-4" />
-            </div>
-          </div>
-        </div>
-      </AccordionTrigger>
-      <AccordionContent className="pb-4">
+      <div className="flex items-center justify-between gap-3">
+        <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-medium capitalize", STATUS_CHIP[policy.status])}>
+          {policy.status}
+        </span>
+        <span className="truncate text-xs text-zinc-600">
+          {[humanize(policy.policy_type), policy.country].filter(Boolean).join(", ")}
+        </span>
+      </div>
+
+      <div>
+        <h3 className="font-title text-base font-semibold text-pretty">{policy.name}</h3>
         {policy.description && (
-          <div className="mb-4 p-2 bg-muted/50 rounded-sm">
-            <p className="text-sm text-muted-foreground">
-              {policy.description}
-            </p>
-          </div>
+          <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-zinc-600">{policy.description}</p>
         )}
-        <div className="space-y-3">
-          {policy.clauses.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              No clauses defined yet.
-            </p>
-          ) : (
-            policy.clauses.map((clause, index) => (
-              <div
-                key={clause.clause_id}
-                className="flex items-start gap-2 text-sm"
-              >
-                <span className="font-bold font-title text-muted-foreground shrink-0">
-                  {index + 1}.
-                </span>
-                <div className="flex-1">
-                  <div className="font-medium">{clause.title}</div>
-                  <div className="text-muted-foreground">{clause.text}</div>
-                  {clause.mandatory && (
-                    <span className="text-xs text-primary mt-1 inline-block">
-                      Required
-                    </span>
-                  )}
-                </div>
-              </div>
-            ))
-          )}
+      </div>
+
+      {policy.index_status === "failed" && (
+        <p className="flex items-start gap-2 rounded-lg bg-sev-critical/10 px-3 py-2 text-xs text-rust">
+          <WarningIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+          Checks skip this policy until it is saved again.
+        </p>
+      )}
+
+      <dl className="mt-auto grid grid-cols-3 gap-3 border-t pt-3">
+        <div>
+          <dt className="text-xs text-zinc-600">Rules</dt>
+          <dd className="mt-0.5 font-semibold tabular-nums">{policy.clauses.length}</dd>
         </div>
-      </AccordionContent>
-    </AccordionItem>
+        <div>
+          <dt className="text-xs text-zinc-600">Required</dt>
+          <dd className="mt-0.5 font-semibold tabular-nums">{required}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-zinc-600">Findings raised</dt>
+          <dd className="mt-0.5 font-semibold tabular-nums">{findingsRaised ?? "—"}</dd>
+        </div>
+      </dl>
+
+      {policy.clauses.length > 0 && (
+        <details className="group text-sm">
+          <summary className="flex cursor-pointer list-none items-center gap-1 rounded text-sm font-medium text-zinc-700 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+            <CaretDownIcon className="size-3.5 transition-transform group-open:rotate-180" aria-hidden="true" />
+            Show the rules
+          </summary>
+          <ol className="mt-3 space-y-3">
+            {policy.clauses.map((clause, i) => (
+              <li key={clause.clause_id} className="flex gap-2">
+                <span className="w-5 shrink-0 tabular-nums text-zinc-600">{i + 1}.</span>
+                <div>
+                  <p className="font-medium">
+                    {clause.title}
+                    {clause.mandatory && <span className="ms-2 text-xs font-normal text-rust">Required</span>}
+                  </p>
+                  <p className="text-zinc-600">{clause.text}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2">
+        {isDraft && (
+          <Button size="sm" className="text-zinc-950" disabled={activating} onClick={() => onActivate(policy.id)}>
+            <PowerIcon className="size-4" />
+            {activating ? "Activating…" : "Activate"}
+          </Button>
+        )}
+        <Button size="sm" variant="outline" onClick={() => onEdit(policy.id)}>
+          <PencilSimpleIcon className="size-4" />
+          Edit
+        </Button>
+        {!isDraft && (
+          <Button size="sm" variant="outline" onClick={() => onChangeStatus(policy.id, policy.status)}>
+            Change status
+          </Button>
+        )}
+        <span className="ms-auto text-xs tabular-nums text-zinc-600">
+          Version {policy.version}, {format(new Date(policy.updated_at), "d MMM yyyy")}
+        </span>
+      </div>
+    </article>
   );
 }
