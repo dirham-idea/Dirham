@@ -3,6 +3,7 @@ from fastapi import APIRouter
 from qdrant_client import AsyncQdrantClient
 
 from app.config import settings
+from app.services.embedding_client import embed_provider
 
 router = APIRouter(prefix="/health", tags=["Health"])
 
@@ -134,6 +135,47 @@ async def _check_hermes() -> dict:
     return {"reachable": True}
 
 
+async def _check_vllm_server(base_url: str) -> dict:
+    headers = {"Authorization": f"Bearer {settings.BREV_LLM_API_KEY}"} if settings.BREV_LLM_API_KEY else {}
+    try:
+        async with httpx.AsyncClient(timeout=5) as client:
+            resp = await client.get(f"{base_url}/v1/models", headers=headers)
+            resp.raise_for_status()
+    except Exception as e:
+        return {"reachable": False, "host": base_url, "error": str(e)}
+    return {"reachable": True, "host": base_url}
+
+
+async def _check_embeddings() -> dict:
+    """bge-m3 embedder + reranker (FR-LAW-01). On Brev each pooling task is
+    its own server, so each is reported; on Ollama only dense exists, and
+    sparse/reranker are reported as not available rather than as healthy."""
+    provider = embed_provider()
+    if provider == "brev":
+        return {
+            "provider": "brev",
+            "model": settings.EMBED_MODEL,
+            "dense": await _check_vllm_server(settings.EMBED_DENSE_URL),
+            "sparse": await _check_vllm_server(settings.EMBED_SPARSE_URL),
+            "reranker": {"model": settings.RERANK_MODEL, **await _check_vllm_server(settings.RERANK_URL)},
+        }
+    ollama = await _check_ollama()
+    dense = {"reachable": False, "host": settings.OLLAMA_BASE_URL, "error": ollama.get("error")}
+    if ollama.get("reachable"):
+        present = _ollama_has(settings.OLLAMA_EMBED_MODEL, set(ollama.get("models_available", [])))
+        dense = {"reachable": present, "host": settings.OLLAMA_BASE_URL}
+        if not present:
+            dense["error"] = f"{settings.OLLAMA_EMBED_MODEL} is not pulled"
+    unavailable = {"reachable": False, "error": "only served on Brev (EMBED_PROVIDER=brev)"}
+    return {
+        "provider": "ollama",
+        "model": settings.OLLAMA_EMBED_MODEL,
+        "dense": dense,
+        "sparse": unavailable,
+        "reranker": {"model": settings.RERANK_MODEL, **unavailable},
+    }
+
+
 async def _check_provider(provider: str) -> dict:
     if provider == "ollama":
         return await _check_ollama()
@@ -154,6 +196,7 @@ async def llm_health():
     llm_status = await _check_provider(provider)
     qdrant_status = await _check_qdrant()
     hermes_status = await _check_hermes()
+    embeddings_status = await _check_embeddings()
 
     model = settings.OLLAMA_MODEL if provider == "ollama" else None
     if provider in _HOSTED_MODEL_BY_PROVIDER:
@@ -178,7 +221,8 @@ async def llm_health():
         # frontend's healthActions.getLlmHealth) alongside the new fields.
         "provider": provider,
         "model": model,
-        "embed_model": settings.OLLAMA_EMBED_MODEL,
+        "embed_model": embeddings_status["model"],
+        "embeddings": embeddings_status,
         "llm": llm_status,
         "qdrant": qdrant_status,
         "hermes": hermes_status,

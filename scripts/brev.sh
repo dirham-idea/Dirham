@@ -55,6 +55,11 @@ pid_alive() { [ -f "$1" ] && kill -0 "$(cat "$1")" 2>/dev/null; }
 # tracked by whoever listens on the port, not by the pid we launched.
 tunnel_pids() { lsof -nP -iTCP:"$LOCAL_PORT" -sTCP:LISTEN -t 2>/dev/null | sort -u; }
 tunnel_up() { [ -n "$(tunnel_pids)" ]; }
+# bge-m3 dense / sparse / reranker pooling servers (FR-LAW-01): one ssh
+# carries all three (`brev port-forward` takes a single -p per process).
+EMBED_FORWARDS="8002:8010 8003:8011 8004:8012"
+embed_tunnel_pids() { lsof -nP -iTCP:8002 -sTCP:LISTEN -t 2>/dev/null | sort -u; }
+embed_tunnel_up() { [ -n "$(embed_tunnel_pids)" ]; }
 
 session_get() {
   [ -f "$SESSION_FILE" ] || return 0
@@ -127,6 +132,10 @@ PY
   upsert BREV_HF_MODEL "Qwen/Qwen3.8-27B-FP8"
   upsert BREV_HF_REVISION 017b9c7af6b5689d5dd426a76e0bc077eb5ca20a
   upsert BREV_VLLM_IMAGE "vllm/vllm-openai:v0.29.0"
+  upsert BREV_EMBED_HF_MODEL "BAAI/bge-m3"
+  upsert BREV_EMBED_HF_REVISION 5617a9f61b028005a4858fdac845db406aefb181
+  upsert BREV_RERANK_HF_MODEL "BAAI/bge-reranker-v2-m3"
+  upsert BREV_RERANK_HF_REVISION 953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e
   upsert BREV_IDLE_MINUTES 30
   upsert BREV_MAX_HOURS 12
   upsert BREV_BUDGET_USD 100
@@ -209,6 +218,10 @@ cmd_up() {
     -e "s|__BREV_IDLE_MINUTES__|$(env_get BREV_IDLE_MINUTES)|" \
     -e "s|__BREV_MAX_HOURS__|$(env_get BREV_MAX_HOURS)|" \
     -e "s|__BREV_INSTANCE_NAME__|$name|" \
+    -e "s|__BREV_EMBED_HF_MODEL__|$(env_get BREV_EMBED_HF_MODEL)|" \
+    -e "s|__BREV_EMBED_HF_REVISION__|$(env_get BREV_EMBED_HF_REVISION)|" \
+    -e "s|__BREV_RERANK_HF_MODEL__|$(env_get BREV_RERANK_HF_MODEL)|" \
+    -e "s|__BREV_RERANK_HF_REVISION__|$(env_get BREV_RERANK_HF_REVISION)|" \
     -e "s|__BREV_API_KEY__|$(env_get BREV_API_KEY)|" \
     "$ROOT/scripts/brev/startup.sh" >"$tmp"
 
@@ -265,6 +278,7 @@ cmd_tunnel() {
   local name; name=$(instance_name)
   if tunnel_up; then
     ok "tunnel already open on :$LOCAL_PORT"
+    cmd_embed_tunnel
     return 0
   fi
   if [ "$(uname)" = "Linux" ]; then
@@ -282,6 +296,29 @@ cmd_tunnel() {
     ok "tunnel opened on host :$LOCAL_PORT -> $name:8000"
   else
     warn "tunnel exited (instance still booting?) — see .brev-tunnel.log; retrying on the next wait"
+  fi
+  cmd_embed_tunnel
+}
+
+cmd_embed_tunnel() {
+  local name; name=$(instance_name)
+  if embed_tunnel_up; then
+    ok "embedding tunnel already open on :8002-8004"
+    return 0
+  fi
+  # Containers reach the host through host-gateway, which on Linux needs a
+  # 0.0.0.0 bind; Docker Desktop (macOS) reaches localhost fine.
+  local bind=localhost forwards=()
+  [ "$(uname)" = "Linux" ] && bind=0.0.0.0
+  for f in $EMBED_FORWARDS; do forwards+=(-L "$bind:${f%%:*}:localhost:${f##*:}"); done
+  brev refresh >/dev/null
+  nohup ssh -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 "${forwards[@]}" "$name" \
+    >"$STATE_DIR/.brev-embed-tunnel.log" 2>&1 &
+  sleep 3
+  if embed_tunnel_up; then
+    ok "embedding tunnel opened on host :8002/:8003/:8004 -> $name:8010/8011/8012"
+  else
+    warn "embedding tunnel exited — see .brev-embed-tunnel.log; re-run 'make brev-tunnel'"
   fi
 }
 
@@ -357,12 +394,24 @@ cmd_status() {
   else
     bad "/v1/models not reachable through the tunnel"
   fi
+  embed_tunnel_up && ok "embedding tunnel up on :8002-8004" || warn "embedding tunnel down — 'make brev-tunnel'"
+  local port label
+  for f in "8002 bge-m3 dense" "8003 bge-m3 sparse" "8004 reranker"; do
+    port=${f%% *}; label=${f#* }
+    if printf 'header = "Authorization: Bearer %s"\n' "$(env_get BREV_LLM_API_KEY)" \
+        | curl -fsS -m 5 -K - "http://localhost:$port/v1/models" >/dev/null 2>&1; then
+      ok "$label reachable on :$port"
+    else
+      bad "$label not reachable on :$port"
+    fi
+  done
   curl -fsS -m 5 "http://localhost:$LOCAL_PORT/metrics" 2>/dev/null \
     | grep -E '^vllm:(request_success_total|num_requests_running)' || true
 }
 
 cmd_logs() {
-  brev exec "$(instance_name)" "sudo docker logs --tail ${BREV_LOG_LINES:-200} vllm 2>&1"
+  # BREV_LOG_CONTAINER=bge-m3-dense|bge-m3-sparse|bge-reranker for the pooling servers.
+  brev exec "$(instance_name)" "sudo docker logs --tail ${BREV_LOG_LINES:-200} ${BREV_LOG_CONTAINER:-vllm} 2>&1"
 }
 
 cmd_down() {
@@ -387,7 +436,7 @@ cmd_down() {
     ok "'$name' no longer listed"
   fi
 
-  for pid in $(tunnel_pids); do kill "$pid" 2>/dev/null || true; done
+  for pid in $(tunnel_pids) $(embed_tunnel_pids); do kill "$pid" 2>/dev/null || true; done
   for f in "$TUNNEL_PID" "$GUARD_PID"; do
     pid_alive "$f" && [ "$(cat "$f")" != "$$" ] && kill "$(cat "$f")" 2>/dev/null || true
     rm -f "$f"
@@ -427,6 +476,7 @@ cmd_smoke() {
   fi
   BREV_SMOKE_BASE="$base" BREV_SMOKE_KEY="$(env_get BREV_LLM_API_KEY)" BREV_SMOKE_MODEL="$(env_get BREV_LLM_MODEL)" \
     python3 "$ROOT/scripts/brev/api_smoke.py" || fail=1
+  BREV_SMOKE_KEY="$(env_get BREV_LLM_API_KEY)" python3 "$ROOT/scripts/brev/embed_smoke.py" || fail=1
 
   if [ -z "${BREV_SMOKE_API_ONLY:-}" ]; then
     (cd "$ROOT/backend" && uv run --frozen python scripts/brev_eval.py --report "$STATE_DIR/.brev-eval-report.json") || fail=1

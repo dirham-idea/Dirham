@@ -67,3 +67,35 @@ async def test_catalog_merges_fixed_lists_with_used_values(api):
     assert {"Germany", "Qatar", "Atlantis"} <= set(body["countries"])
     assert {"Data Protection", "Space Law"} <= set(body["policy_types"])
     assert body["countries"] == sorted(body["countries"])
+
+
+async def test_update_and_delete_keep_the_policy_index_in_sync(api, monkeypatch):
+    """FR-POL-02: saving a policy re-embeds it (it used to skip updates), and
+    deleting it removes its points. An embedder outage never fails the save."""
+    from app.exceptions import LLMUnavailable
+    from app.services.embedding import TextDocumentProcessor
+
+    embedded, deleted = [], []
+
+    async def fake_embed(template):
+        embedded.append((str(template.id), template.version, template.name))
+        if template.name == "Down":
+            raise LLMUnavailable("brev down")
+
+    async def fake_delete(template_id):
+        deleted.append(template_id)
+
+    monkeypatch.setattr(TextDocumentProcessor, "embed_template", fake_embed)
+    monkeypatch.setattr(TextDocumentProcessor, "delete_template", fake_delete)
+
+    await register(api)
+    created = (await api.post("/templates/bulk", json={"policies": [_policy()]})).json()["created"][0]
+    res = await api.patch(f"/templates/{created['id']}", json={"name": "Renamed"})
+    assert res.status_code == 200, res.text
+    assert embedded[-1] == (created["id"], created["version"] + 1, "Renamed")
+
+    down = await api.patch(f"/templates/{created['id']}", json={"name": "Down"})
+    assert down.status_code == 200, down.text
+
+    assert (await api.delete(f"/templates/{created['id']}")).status_code == 200
+    assert deleted == [created["id"]]

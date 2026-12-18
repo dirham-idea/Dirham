@@ -9,7 +9,7 @@ s ?=
 
 .PHONY: help setup setup-lite install doctor llm-setup llm-check \
         dev up up-ollama stop down restart build logs ps shell seed \
-        backfill-stage-state \
+        backfill-stage-state policies-reindex \
         prod prod-down prod-logs \
         check check-backend check-frontend lint format test \
         clean nuke setup-llm check-llm \
@@ -85,6 +85,9 @@ shell: ## Shell into a service (default backend; s=worker)
 
 seed: ## Seed starter policies (stack must be up)
 	$(DC) exec backend uv run python scripts/seed_policies.py
+
+policies-reindex: ## Re-embed every policy with bge-m3 (stack + embedder up). DROP=1 also deletes the old template_clauses_1
+	$(DC) exec backend uv run python scripts/reindex_policies.py $(if $(DROP),--drop-legacy,)
 
 backfill-stage-state: ## One-time: backfill extraction/compliance state on pre-#50 contracts (stack must be up)
 	$(DC) exec backend uv run python scripts/backfill_stage_state.py

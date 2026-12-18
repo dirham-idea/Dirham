@@ -5,7 +5,20 @@ from beanie.operators import Or, RegEx
 from datetime import datetime
 from app.models.policy import Template,  PoStatus  ,Clause
 from app.dto.policy import TemplateCreateSchema, TemplateUpdateSchema, TemplateFacetsSchema
-from app.services.embedding import ResponseSchema, TextDocumentProcessor
+from app.exceptions import HTTPBaseException
+from app.logger import logger
+from app.services.embedding import TextDocumentProcessor
+
+
+async def _reindex(template: Template) -> None:
+    """Re-embed a saved template (FR-POL-02). The save itself already
+    succeeded, so an embedder outage is logged (never the clause text) rather
+    than failing the request; a compliance check scoped to an unindexed policy
+    then fails loudly, and `make policies-reindex` repairs the index."""
+    try:
+        await TextDocumentProcessor.embed_template(template)
+    except HTTPBaseException as e:
+        logger.error("[policy] template %s saved but not indexed: %s", template.id, e.message)
 
 
 class TemplateRepository:
@@ -14,10 +27,7 @@ class TemplateRepository:
     async def create(template: Template) -> Template:
         try :
             template= await template.insert()
-            embed_result: ResponseSchema = await TextDocumentProcessor.embed_template(template)
-            if not embed_result.success:
-                print(f"[WARNING] Embedding failed: {embed_result.message}")
-
+            await _reindex(template)
             return template
         except Exception as e :
             raise e
@@ -105,6 +115,8 @@ class TemplateRepository:
             template.version += 1
             update_dict['version'] = template.version
             await template.update({"$set": update_dict})
+            template = await Template.get(template_id)
+            await _reindex(template)
             return template
         return None
 
@@ -115,5 +127,9 @@ class TemplateRepository:
             template.status = PoStatus.DELETED
             template.updated_at = datetime.utcnow()
             await template.save()
+            try:
+                await TextDocumentProcessor.delete_template(str(template.id))
+            except HTTPBaseException as e:
+                logger.error("[policy] template %s deleted but its index points remain: %s", template.id, e.message)
             return True
         return False

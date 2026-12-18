@@ -131,12 +131,16 @@ class ClauseWithCompliance(BaseModel):
     level: int
 
 def create_base_knowledge(collection_name: str = "company_policies"):
+    # Nothing writes to this agno collection (selected policies are injected
+    # as context instead), but its vector size must follow the embed model:
+    # an existing 768-dim collection would reject bge-m3's 1024-dim queries.
+    collection_name = f"{collection_name}_{settings.EMBED_DIM}"
     vector_db = Qdrant(
         collection=collection_name,
         url=settings.QDRANT_URL,
         embedder=OllamaEmbedder(
             id=settings.OLLAMA_EMBED_MODEL,
-            dimensions=768,
+            dimensions=settings.EMBED_DIM,
             host=settings.OLLAMA_BASE_URL,
         ),
     )
