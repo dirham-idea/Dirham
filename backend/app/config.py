@@ -197,6 +197,13 @@ class Settings(BaseSettings):
     # jurisdiction field yet (#18), so every check uses LAW_JURISDICTION.
     LAW_RETRIEVAL_ENABLED: bool = True
     LAW_JURISDICTION: str = "DZ"
+    # FR-FIELD-02 (#49): a clause whose best domain the router scores below
+    # this goes to every candidate domain instead of the one it guessed.
+    LAW_ROUTING_MIN_CONFIDENCE: float = 0.6
+    # FR-FIELD-04/NFR-05 (#50): law domains analysed at once. Honored only on
+    # brev / openai-compatible (vLLM batches parallel requests); Ollama always
+    # runs one domain at a time.
+    LAW_DOMAIN_CONCURRENCY: int = 1
     LAW_TOP_K_PER_CLAUSE: int = 3
     LAW_CONTEXT_MAX_ARTICLES: int = 12
     # Law graph (#23, FR-LAW-03). Internal network only; unset password
@@ -275,6 +282,8 @@ class Settings(BaseSettings):
     # Contract jurisdictions (FR-COMP-09, #18): governing law, parties' countries,
     # place of performance and forum, read in the extraction job on the fast model.
     LLM_REASONING_JURISDICTION: str = "off"
+    LLM_REASONING_ROUTING: str = "off"
+    LLM_REASONING_LAW_SUMMARY: str = "off"  # law aggregator's reviewer summary (FR-FIELD-06)  # law coordinator's clause → domain classification (FR-FIELD-02)
     # Clause + article text per reasoning call; a clause always fits alone.
     LEGAL_REASONING_BATCH_CHARS: int = 8000
     # Reasoning/checklist calls in flight at once. 0 = LLM_PARALLEL_CALLS
@@ -285,6 +294,16 @@ class Settings(BaseSettings):
     LLM_REASONING_REGENERATION: str = "low"
     # Drafting policies from fetched pages is paraphrase, not judgement.
     LLM_REASONING_DISCOVERY: str = "off"
+    # FR-POL-06 (#16): the only hosts policy discovery reads, per country
+    # (ISO code). "*.gov.dz" is any subdomain of gov.dz; a plain host also
+    # matches its subdomains (www.). "EU" applies to every member state.
+    # Override with JSON, e.g. POLICY_SOURCE_ALLOWLIST='{"DZ": ["joradp.dz"]}'.
+    POLICY_SOURCE_ALLOWLIST: dict[str, list[str]] = {
+        "DZ": ["joradp.dz", "*.gov.dz", "mjustice.dz"],
+        "FR": ["legifrance.gouv.fr", "*.gouv.fr"],
+        "DE": ["gesetze-im-internet.de", "*.bund.de"],
+        "EU": ["eur-lex.europa.eu"],
+    }
     # AI Chat answers from tool results; a little thinking helps it pick
     # the right tool without making every turn slow.
     LLM_REASONING_CHAT: str = "low"

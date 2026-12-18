@@ -25,6 +25,12 @@ class Clause(BaseModel):
     text: str
     numeric_limits: Optional[Dict[str, float]] = None
     mandatory: bool = True
+    # FR-POL-07: for a clause drafted from an official page, the words of
+    # that page it rests on (verified to be on it), the article and the page.
+    source_excerpt: Optional[str] = None
+    article_ref: Optional[str] = None
+    source_url: Optional[str] = None
+    retrieved_at: Optional[datetime] = None
 
 
 class Template(Document):

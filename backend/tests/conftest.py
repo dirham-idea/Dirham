@@ -46,6 +46,21 @@ def no_fact_extraction_llm(monkeypatch):
 
     monkeypatch.setattr(jobs, "extract_facts", _unreachable)
 
+    # And the law router (#49), stubbed at its model boundary as a model
+    # that names no domain: the deterministic routing still runs, so the
+    # per-domain law check (#50) has a plan. Tests of a router failure stub
+    # it themselves.
+    from app.services import law_coordinator
+
+    monkeypatch.setattr(law_coordinator, "classify", lambda clauses, reg: ([], "test-router"))
+
+    # The law review summary (#51): unreachable, as a down model would be;
+    # the report must stand without it.
+    def _no_summary(report):
+        raise LLMUnavailable("no LLM in tests")
+
+    monkeypatch.setattr(jobs, "summarize_law_report", _no_summary)
+
     # Same for the legal reasoning and checklist agents (#10).
     from app.services import legal_reasoning
 

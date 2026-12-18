@@ -303,6 +303,9 @@ export interface ContractDocument {
   } | null;
   // FR-COMP-09: which laws the contract touches, read at extraction.
   jurisdictions?: JurisdictionsRecord | null;
+  routing_plan?: RoutingPlan | null;
+  law_domains?: Record<string, LawDomainRun> | null;
+  law_report?: LawReport | null;
   // "drafted": written from a law template (#30), which then also repairs it.
   source?: string | null;
   template?: { template_id: string; version: number } | null;
@@ -490,6 +493,8 @@ export interface TreatmentStatus {
   compliance: StageState;
   treated: boolean;
   next_action: TreatmentAction;
+  // FR-FIELD-05 (#50): one status per law domain of the last check.
+  law_domains?: Record<string, LawDomainStatus>;
   active_job: ContractDocument["active_job"];
 }
 
@@ -826,3 +831,83 @@ export const contractActions = {
     };
   },
 };
+
+// FR-FIELD-02 (#49): which law domains each clause was sent to, and why.
+export interface RoutedDomain {
+  domain: string;
+  confidence: number;
+  reason: "base" | "reference" | "keyword" | "category" | "llm";
+}
+
+export interface RoutingPlan {
+  status: "done" | "failed";
+  clauses?: Record<string, RoutedDomain[]>;
+  unrouted_clauses?: string[];
+  low_confidence_clauses?: string[];
+  model?: string;
+  duration_s?: number;
+  min_confidence?: number;
+  stale?: boolean;
+  routed_at?: string;
+  error?: string;
+}
+
+export type LawDomainStatus = "pending" | "running" | "done" | "failed" | "stale" | "not_covered";
+
+// FR-FIELD-05 (#50): each law domain's run in the last check.
+export interface LawDomainRun {
+  status: LawDomainStatus;
+  clause_ids: string[];
+  articles: number;
+  skipped?: string | null;
+  findings: number;
+  reasoning?: string | null;
+  checklist?: string | null;
+  error?: string | null;
+  duration_s?: number;
+  stale?: boolean;
+  finished_at?: string;
+}
+
+// FR-FIELD-06 (#51): the law review aggregated across domains. One result
+// per domain, never an averaged legal score.
+export type DomainCoverage = "covered" | "partial" | "not_covered" | "failed" | "stale";
+
+export interface LawDomainResult {
+  coverage: DomainCoverage;
+  coverage_reason: string | null;
+  clauses: number;
+  articles: number;
+  findings: number;
+  by_verdict: Record<string, number>;
+  by_severity: Record<string, number>;
+  clean: boolean | null; // null when the domain was not (fully) checked
+}
+
+export interface LawConflictSide {
+  finding_id: string | null;
+  domains: string[];
+  verdict: string;
+  severity: string | null;
+  article_ids: string[];
+  imperative: boolean;
+}
+
+export interface LawConflict {
+  clause_id: string;
+  domains: string[];
+  verdicts: LawConflictSide[];
+  resolution: { kept: string | null; verdict: string; rule: "imperative_over_suppletive" | "higher_severity" };
+}
+
+export interface LawReport {
+  version: number;
+  domains: Record<string, LawDomainResult>;
+  findings: Record<string, unknown>[];
+  conflicts: LawConflict[];
+  coverage: "covered" | "partial" | "not_covered" | "failed";
+  summary: string | null;
+  summary_error: string | null;
+  stale?: boolean;
+  aggregated_at: string;
+}

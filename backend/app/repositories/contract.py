@@ -218,3 +218,11 @@ def _mark_facts_stale(contract) -> None:
     # Jurisdictions were read from the same text (FR-COMP-09).
     if contract.jurisdictions:
         contract.jurisdictions = {**contract.jurisdictions, "stale": True}
+    # The routing plan was made from the same clauses (FR-FIELD-02).
+    if contract.routing_plan:
+        contract.routing_plan = {**contract.routing_plan, "stale": True}
+    # And each law domain's analysis of them (FR-FIELD-05).
+    if contract.law_domains:
+        contract.law_domains = {slug: {**rec, "stale": True} for slug, rec in contract.law_domains.items()}
+    if contract.law_report:
+        contract.law_report = {**contract.law_report, "stale": True}

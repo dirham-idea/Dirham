@@ -107,6 +107,21 @@ class ContractDocument(Document):
     # [fields an editor set, never overwritten by extraction], stale,
     # extracted_at, error}. Read in the extraction job.
     jurisdictions: Optional[dict] = None
+    # FR-FIELD-02 (#49): {status: done|failed, clauses: {clause_id: [{domain,
+    # confidence, reason: base|reference|keyword|category|llm}]},
+    # unrouted_clauses, low_confidence_clauses, model, duration_s, stale,
+    # routed_at, error}. Written by the extraction job (law_coordinator).
+    routing_plan: Optional[dict] = None
+    # FR-FIELD-05 (#50): {slug: {status: done|failed|not_covered (stale on
+    # edit), clause_ids, articles, skipped, findings, reasoning, checklist,
+    # error, duration_s, stale, finished_at}}, one per law domain of the last
+    # check. Law findings carry `law_domain`.
+    law_domains: Optional[dict] = None
+    # FR-FIELD-06 (#51): the aggregated law review: {domains: {slug: results
+    # and coverage}, findings (merged, arbitrated), conflicts, coverage,
+    # natures, summary, summary_error, stale, aggregated_at}. No averaged
+    # legal score. Built by law_aggregator after citation checks.
+    law_report: Optional[dict] = None
     # FR-PIPE-06: per-stage pipeline state, distinct from business `status`.
     extraction: StageState = Field(default_factory=StageState)
     compliance: StageState = Field(default_factory=StageState)

@@ -43,6 +43,7 @@ from app.services.jobs import (
     run_discover_policies_job,
     run_analyze_intake_job,
     run_requirement_check_job,
+    run_law_domain_job,
     run_extract_clauses_job,
 )
 
@@ -62,6 +63,7 @@ HEAVY_SUBJECTS = [
     f"{SUBJECT_PREFIX}.compliance_check",
     f"{SUBJECT_PREFIX}.discover_policies",
     f"{SUBJECT_PREFIX}.requirement_check",
+    f"{SUBJECT_PREFIX}.law_domain",
 ]
 # Reading a short intake note is one call: light lane, so a lawyer in a
 # meeting never waits behind a compliance check.
@@ -85,6 +87,7 @@ JOB_HANDLERS = {
     "discover_policies": run_discover_policies_job,
     "requirement_check": run_requirement_check_job,
     "analyze_intake": run_analyze_intake_job,
+    "law_domain": run_law_domain_job,
 }
 
 
