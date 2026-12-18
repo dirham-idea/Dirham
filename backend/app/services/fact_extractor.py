@@ -35,6 +35,7 @@ FACT_INSTRUCTIONS = [
     "- absent: the contract does not state it. value, clause_id and source_quote are null.",
     "- unclear: the contract states it ambiguously or in contradictory ways. Give the clause_id and quote if there is one.",
     "Never compute, convert or guess a value the contract does not state. Durations keep the unit written (3 months stays 3 month).",
+    "Text values stay in the contract's language, as written (never translate a court, a law or a party name).",
     "Use only the clauses below, identified by [Clause <id>].",
 ]
 
@@ -101,6 +102,7 @@ def verify(raw: Dict[str, Dict[str, Any]], clauses: List[Dict[str, Any]]) -> Tup
         out[schema] = {}
         for key, fact in fields.items():
             fact = dict(fact)
+            fact["note"] = None  # code's field: a model's own remark is not a source
             if fact.get("clause_id") is not None:
                 key_ = clause_key(fact["clause_id"])
                 fact["clause_id"] = key_ if key_ in texts else str(fact["clause_id"])

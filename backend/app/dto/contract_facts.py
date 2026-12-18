@@ -68,7 +68,9 @@ class CommonFacts(BaseModel):
     parties: Fact[List[Party]]
     penalty_clauses: Fact[List[Penalty]]
     interest_rate: Fact[float] = Field(description="Percent per year")
-    language_versions: Fact[List[str]] = Field(description="Languages the contract is signed in, e.g. ['fr', 'ar']")
+    language_versions: Fact[List[str]] = Field(
+        description="Only when the contract states the languages it is made in (e.g. 'fait en deux exemplaires, en arabe et en français'); never inferred from the language it is written in"
+    )
 
 
 class EmploymentFacts(BaseModel):

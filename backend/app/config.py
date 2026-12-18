@@ -223,9 +223,10 @@ class Settings(BaseSettings):
     LLM_REASONING_CLASSIFIER: str = "off"
     LLM_REASONING_SUGGESTIONS: str = "off"
     LLM_REASONING_COMPLIANCE: str = "medium"
-    # Contract facts (FR-LAW-13, #4): reading values, a little thinking helps
-    # with "probation of 3 months renewable once".
-    LLM_REASONING_FACTS: str = "low"
+    # Contract facts (FR-LAW-13, #4): reading values off clauses. "off" on
+    # Brev was faster than "low" (17 s vs 26 s on an Arabic CDD) and kept the
+    # values in the contract's language ("low" translated them to English).
+    LLM_REASONING_FACTS: str = "off"
     LLM_REASONING_REGENERATION: str = "low"
     # Drafting policies from fetched pages is paraphrase, not judgement.
     LLM_REASONING_DISCOVERY: str = "off"

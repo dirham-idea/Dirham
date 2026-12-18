@@ -124,3 +124,9 @@ def test_an_agent_failure_raises_a_typed_error_instead_of_absent_facts(monkeypat
     _Agent.output, _Agent.error = "not json", None
     with pytest.raises(LLMInvalidOutput):
         fx.extract_facts(CLAUSES, ["CommonFacts"])
+
+
+def test_a_note_written_by_the_model_is_dropped():
+    fact = {**_fact("found", ["fr"], "7", "un préavis d'un mois"), "note": "Inferred from the language of the clauses"}
+    facts, _ = fx.verify({"CommonFacts": {"language_versions": fact}}, CLAUSES)
+    assert facts["CommonFacts"]["language_versions"]["note"] is None
