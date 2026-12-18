@@ -17,6 +17,7 @@ import ContractProcessingStage from "@/components/upload/contract-processing-sta
 import { ArrowCounterClockwiseIcon, ChatCircleTextIcon, CircleNotchIcon, FileTextIcon, MagnifyingGlassPlusIcon, ShieldCheckIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { useState, useRef, useEffect, useMemo } from "react";
 import { Tabs, useTabs, TabContent } from "@/components/ui/tabs";
+import { ContractPaper } from "@/components/document/contract-paper";
 import { CollabTextEditor, type CollabEditorHandle } from "@/components/editor/collab-text-editor";
 import { MetadataForm } from "@/components/editor/metadata-form";
 import { ClauseSuggestions } from "@/components/editor/clause-suggestions";
@@ -593,18 +594,11 @@ function RouteComponent() {
           </div>
         </TabContent>
 
-        {/* Edit Tab */}
+        {/* Edit: the drafting page's layout. What to write on the left, the
+            contract on its sheet of paper on the right. */}
         <TabContent value="edit" activeTab={activeTab}>
-          <motion.div
-            className="grid gap-4 min-h-[calc(95vh-8rem)] overflow-hidden"
-            style={{
-              gridTemplateColumns:
-                content.length > 0 && showSuggestions ? "5fr 3fr" : "1fr",
-            }}
-            transition={{ duration: 0.3, ease: "easeInOut" }}
-            layout
-          >
-            <motion.div className="space-y-4" layout>
+          <div className="grid grid-cols-1 lg:grid-cols-[minmax(20rem,26rem)_minmax(0,1fr)] gap-4 items-start">
+            <div className="flex flex-col gap-4 lg:sticky lg:top-2 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto overscroll-contain">
               {versionConflict && (
                 <ConflictResolutionPanel
                   conflict={versionConflict}
@@ -623,13 +617,26 @@ function RouteComponent() {
                 onTemplatesClick={() => setIsTemplateDialogOpen(true)}
               />
 
-              <CollabTextEditor
-                ref={editorRef}
-                contractId={id}
-                initialContent={contract.content || ""}
-                collaborator={collaborator}
-                onContentChange={setContent}
-              />
+              <AnimatePresence mode="popLayout">
+                {content.length > 0 && showSuggestions && (
+                  <motion.div
+                    key="clause-suggestions"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                  >
+                    <ClauseSuggestions
+                      suggestions={suggestionsMutation.data?.suggestions || []}
+                      onInsertClause={handleInsertClause}
+                      onAskAI={handleAskAI}
+                      isLoading={suggestionsMutation.isPending}
+                      paragraph={suggestionsMutation.data?.paragraph}
+                      disabledReason={aiDisabledReason}
+                      insertedIds={insertedSuggestionIds}
+                    />
+                  </motion.div>
+                )}
+              </AnimatePresence>
 
               <div className="flex items-center justify-end gap-2">
                 <Button
@@ -656,32 +663,21 @@ function RouteComponent() {
                   )}
                 </Button>
               </div>
-            </motion.div>
+            </div>
 
-            {/* AI Suggestions Panel */}
-            <AnimatePresence mode="popLayout">
-              {content.length > 0 && showSuggestions && (
-                <motion.div
-                  layout
-                  key="clause-suggestions"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  className="max-h-[calc(95vh-8rem)]"
-                >
-                  <ClauseSuggestions
-                    suggestions={suggestionsMutation.data?.suggestions || []}
-                    onInsertClause={handleInsertClause}
-                    onAskAI={handleAskAI}
-                    isLoading={suggestionsMutation.isPending}
-                    paragraph={suggestionsMutation.data?.paragraph}
-                    disabledReason={aiDisabledReason}
-                    insertedIds={insertedSuggestionIds}
-                  />
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </motion.div>
+            <div className="bg-card border rounded-xl shadow-island">
+              <ContractPaper title={contract.file_name || "Contrat"} meta={`v${contract.version}`}>
+                <CollabTextEditor
+                  ref={editorRef}
+                  contractId={id}
+                  initialContent={contract.content || ""}
+                  collaborator={collaborator}
+                  onContentChange={setContent}
+                  paper
+                />
+              </ContractPaper>
+            </div>
+          </div>
         </TabContent>
       </Tabs>
 

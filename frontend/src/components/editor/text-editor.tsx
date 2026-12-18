@@ -16,12 +16,15 @@ interface TextEditorProps {
   content: string;
   onContentChange: (content: string) => void;
   textareaRef: React.RefObject<HTMLTextAreaElement | null>;
+  /** Sits on a ContractPaper: no frame of its own, the paper's type. */
+  paper?: boolean;
 }
 
 export function TextEditor({
   content,
   onContentChange,
   textareaRef,
+  paper = false,
 }: TextEditorProps) {
   const [mode, setMode] = useState<"write" | "preview">("write");
 
@@ -149,8 +152,13 @@ export function TextEditor({
   };
 
   return (
-    <div className="p-3 border rounded-xl shadow-island bg-card">
-      <div className="flex items-center gap-2 flex-wrap mb-2">
+    <div className={paper ? "" : "p-3 border rounded-xl shadow-island bg-card"}>
+      <div
+        className={cn(
+          "flex items-center gap-2 flex-wrap mb-2",
+          paper && "sticky top-0 z-10 -mx-6 sm:-mx-10 px-6 sm:px-10 py-2 mb-4 bg-card/95 backdrop-blur border-b"
+        )}
+      >
         <div className="flex items-center rounded-lg border p-0.5 bg-muted/60">
           <button
             type="button"
@@ -253,10 +261,14 @@ export function TextEditor({
           placeholder="Start drafting your contract. Suggestions appear as you write."
           value={content}
           onChange={(e) => onContentChange(e.target.value)}
-          className="min-h-[250px] h-[calc(95vh-30.5rem)] text-sm border-border focus-visible:ring-0 focus:border-border ring-0! bg-muted/80!"
+          className={cn(
+            paper
+              ? "min-h-[60vh] field-sizing-content resize-none border-0! shadow-none! px-0 font-serif text-[15px]! leading-7 focus-visible:ring-0 ring-0! bg-transparent!"
+              : "min-h-[250px] h-[calc(95vh-30.5rem)] text-sm border-border focus-visible:ring-0 focus:border-border ring-0! bg-muted/80!"
+          )}
         />
       ) : (
-        <div className="min-h-[250px] h-[calc(95vh-30.5rem)] overflow-y-auto rounded-md border border-border bg-muted/80 p-4">
+        <div className={cn(paper ? "min-h-[60vh] font-serif" : "min-h-[250px] h-[calc(95vh-30.5rem)] overflow-y-auto rounded-md border border-border bg-muted/80 p-4")}>
           <MarkdownPreview content={content} />
         </div>
       )}
