@@ -145,6 +145,9 @@ class Settings(BaseSettings):
     OLLAMA_NUM_CTX: int = 16384
     # Pages of a scan sent to the OCR service at the same time.
     OCR_CONCURRENCY: int = 4
+    # Clause extraction jobs the worker runs at once, in their own lane
+    # beside the one-at-a-time compliance lane (app/worker.py).
+    EXTRACTION_CONCURRENCY: int = 2
     # Same model as EMBED_MODEL on Brev, so Ollama's dense vectors live in the
     # same space and can stand in for Brev's when it is down (FR-LAW-01).
     OLLAMA_EMBED_MODEL: str = "bge-m3"
