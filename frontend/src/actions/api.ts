@@ -59,6 +59,19 @@ export function getVersionConflict(error: unknown): VersionConflict | null {
   return null;
 }
 
+// FR-REV-07: approval refused while critical findings have no owner decision.
+export function getUndecidedCritical(error: unknown): string[] | null {
+  if (!(error instanceof Error)) return null;
+  try {
+    const parsed: ApiError = JSON.parse(error.message);
+    const fps = parsed.error?.extra_details?.fingerprints;
+    if (parsed.error?.code === 409 && Array.isArray(fps)) return fps as string[];
+  } catch {
+    // Not a structured API error.
+  }
+  return null;
+}
+
 let refreshPromise: Promise<boolean> | null = null;
 
 export async function refreshSession(): Promise<boolean> {
