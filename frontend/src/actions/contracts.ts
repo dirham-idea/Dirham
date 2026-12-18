@@ -213,7 +213,10 @@ export interface ContractDocument {
   last_updated: string;
   clauses?: Clause[];
   risks?: ComplianceFinding[];
-  compliance_score?: number;
+  compliance_score?: number | null;
+  // Formula that computed compliance_score from the findings. Missing on
+  // scores the AI agents reported themselves, which aren't comparable.
+  compliance_score_version?: number | null;
   findings?: ComplianceFinding[];
   metrics?: ComplianceMetrics;
   executive_summary?: string;

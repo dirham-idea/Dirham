@@ -185,13 +185,15 @@ export function OverviewContent({
             <ShieldIcon className="size-5 text-muted-foreground" />
             <span className="text-xs font-medium text-muted-foreground">Compliance</span>
           </div>
-          {contract.compliance_score !== undefined ? (
+          {contract.compliance_score != null ? (
             <>
               <div className="text-2xl font-title font-semibold">
                 {(contract.compliance_score * 100).toFixed(0)}%
               </div>
               <p className="text-xs text-muted-foreground mt-1">
-                {contract.compliance_score >= 0.9
+                {contract.compliance_score_version == null
+                  ? "Older AI-reported score: run the check again"
+                  : contract.compliance_score >= 0.9
                   ? "Excellent compliance"
                   : contract.compliance_score >= 0.7
                   ? "Good compliance"
