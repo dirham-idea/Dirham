@@ -1,23 +1,59 @@
-from typing import Any, List, Optional
+"""Policy clause index in Qdrant: bge-m3 dense + sparse vectors (FR-LAW-01).
+
+Each policy clause is one point in `settings.POLICY_COLLECTION` with a named
+`dense` vector (EMBED_DIM, cosine) and, when the provider has a sparse head
+(Brev), a named `sparse` lexical vector. Point ids are derived from
+template_id + clause_id, and a template's old points are deleted before its
+new ones are written, so re-embedding replaces instead of duplicating.
+
+Embedding failures raise typed LLM errors (FR-AI-04): an unreachable
+embedder must never read as "no matching policy clauses" (NFR-01).
+"""
 import uuid
-from qdrant_client import AsyncQdrantClient
-from ollama import Client as OllamaClient
-from app.config import settings
-from qdrant_client.models import PointStruct
+from typing import Any, List, Optional
+
 from pydantic import BaseModel
+from qdrant_client import AsyncQdrantClient
+from qdrant_client.models import (
+    Distance,
+    FieldCondition,
+    Filter,
+    FilterSelector,
+    MatchAny,
+    MatchValue,
+    PayloadSchemaType,
+    PointStruct,
+    SparseVectorParams,
+    VectorParams,
+)
+from qdrant_client.models import SparseVector as QdrantSparseVector
+
+from app.config import settings
 from app.dto.policy import ClauseResponse
+from app.exceptions import LLMTimeout, LLMUnavailable
+from app.logger import logger
 from app.models.policy import Template
-from qdrant_client.models import VectorParams, Distance, Filter, FieldCondition, MatchAny
+from app.services import embedding_client
+from app.services.llm import classify_llm_error
+
+DENSE = "dense"
+SPARSE = "sparse"
+LEGACY_COLLECTION = "template_clauses_1"
+
+# Fixed namespace: the same (template, clause) always maps to the same point.
+_POINT_NAMESPACE = uuid.UUID("0b6f5c1e-6a57-4f43-9c1e-2a1d3c9e7d21")
 
 
-EMBEDDING_VECTOR_SIZE = 768
+def clause_point_id(template_id: str, clause_id: str) -> str:
+    return str(uuid.uuid5(_POINT_NAMESPACE, f"{template_id}:{clause_id}"))
 
-ollama_client = OllamaClient(host=settings.OLLAMA_BASE_URL)
+
+def clause_embed_text(title: str, text: str) -> str:
+    return f"{title}\n{text}"
 
 
-def _embed(text: str) -> List[float]:
-    response = ollama_client.embeddings(model=settings.OLLAMA_EMBED_MODEL, prompt=text)
-    return response["embedding"]
+def _template_filter(template_id: str) -> Filter:
+    return Filter(must=[FieldCondition(key="template_id", match=MatchValue(value=template_id))])
 
 
 class ResponseSchema(BaseModel):
@@ -28,154 +64,149 @@ class ResponseSchema(BaseModel):
 
 class TextDocumentProcessor:
     qdrant: Optional[AsyncQdrantClient] = None
-    embed_client: Optional[Any] = None
     collection_name: Optional[str] = None
 
     @staticmethod
-    async def init(client: AsyncQdrantClient, collection_name: str = "template_clauses_1", vector_size: int = EMBEDDING_VECTOR_SIZE) -> None:
+    async def init(client: AsyncQdrantClient, collection_name: Optional[str] = None) -> None:
+        name = collection_name or settings.POLICY_COLLECTION
         TextDocumentProcessor.qdrant = client
-        TextDocumentProcessor.embed_client = ollama_client
-        TextDocumentProcessor.collection_name = collection_name
-        print("[DEBUG] TextDocumentProcessor initialized")
+        TextDocumentProcessor.collection_name = name
 
-        existing_collections = await TextDocumentProcessor.qdrant.get_collections()
-        if collection_name not in [c.name for c in existing_collections.collections]:
-            print(f"[DEBUG] Collection '{collection_name}' not found, creating...")
-            await TextDocumentProcessor.qdrant.create_collection(
-                collection_name=collection_name,
-                vectors_config=VectorParams(
-                    size=vector_size,
-                    distance=Distance.COSINE
+        existing = await client.get_collections()
+        if name not in [c.name for c in existing.collections]:
+            await client.create_collection(
+                collection_name=name,
+                vectors_config={DENSE: VectorParams(size=settings.EMBED_DIM, distance=Distance.COSINE)},
+                # bge-m3 lexical weights are already learned term weights,
+                # so no IDF modifier on top.
+                sparse_vectors_config={SPARSE: SparseVectorParams()},
+            )
+            await client.create_payload_index(
+                collection_name=name, field_name="template_id", field_schema=PayloadSchemaType.KEYWORD
+            )
+            logger.info("[embedding] created Qdrant collection %s (dense %d + sparse)", name, settings.EMBED_DIM)
+
+    @staticmethod
+    def _require_client() -> AsyncQdrantClient:
+        if TextDocumentProcessor.qdrant is None or TextDocumentProcessor.collection_name is None:
+            raise LLMUnavailable("The policy index is not initialized (TextDocumentProcessor.init was not called)")
+        return TextDocumentProcessor.qdrant
+
+    @staticmethod
+    async def build_points(template: Template) -> List[PointStruct]:
+        template_id = str(template.id)
+        clauses = list(template.clauses)
+        if not clauses:
+            return []
+        texts = [clause_embed_text(c.title, c.text) for c in clauses]
+
+        dense = await embedding_client.embed_dense(texts)
+        try:
+            sparse = await embedding_client.embed_sparse(texts)
+        except (LLMUnavailable, LLMTimeout) as e:
+            # Dense still works (it falls back to Ollama); store dense-only,
+            # flag it in the payload so `make policies-reindex` can repair it,
+            # and say so rather than pretend the lexical index is complete.
+            logger.warning("[embedding] sparse vectors unavailable for template %s, stored dense only: %s", template_id, e.message)
+            sparse = None
+
+        points: List[PointStruct] = []
+        for i, clause in enumerate(clauses):
+            vector: dict = {DENSE: dense[i]}
+            if sparse is not None and sparse[i].indices:
+                vector[SPARSE] = QdrantSparseVector(indices=sparse[i].indices, values=sparse[i].values)
+            points.append(
+                PointStruct(
+                    id=clause_point_id(template_id, clause.clause_id),
+                    vector=vector,
+                    payload={
+                        "template_id": template_id,
+                        "clause_id": clause.clause_id,
+                        "title": clause.title,
+                        "text": clause.text,
+                        "country": template.country,
+                        "policy_type": template.policy_type,
+                        "version": template.version,
+                        "status": template.status.value,
+                        "embed_model": settings.EMBED_MODEL,
+                        "has_sparse": SPARSE in vector,
+                    },
                 )
             )
-            print(f"[DEBUG] Collection '{collection_name}' created")
-        else:
-            print(f"[DEBUG] Collection '{collection_name}' already exists")
+        return points
+
     @staticmethod
     async def embed_template(template: Template) -> ResponseSchema:
-        if TextDocumentProcessor.qdrant is None or TextDocumentProcessor.embed_client is None:
-            print("[DEBUG] Clients not initialized")
-            return ResponseSchema(success=False, message="Clients not initialized", data=None)
-
+        """(Re-)index every clause of a template. Raises a typed LLM error if
+        the embedder is unreachable; the old points are only removed once the
+        new vectors exist, so a failure leaves the previous index intact."""
+        client = TextDocumentProcessor._require_client()
+        points = await TextDocumentProcessor.build_points(template)
         try:
-            texts: List[str] = []
-            metadata: List[dict] = []
-
-            for clause in template.clauses:
-                text = f"{clause.title}\n{clause.text}"
-                texts.append(text)
-                metadata.append({
-                    "template_id": str(template.id),
-                    "clause_id": clause.clause_id or str(uuid.uuid4()),
-                    "title": clause.title,
-                    "text": clause.text,
-                    "country": template.country,
-                    "policy_type": template.policy_type,
-                    "version": template.version,
-                    "status": template.status.value
-                })
-
-            print(f"[DEBUG] texts prepared: {texts}")
-            print(f"[DEBUG] metadata prepared: {metadata}")
-
-            vectors: List[List[float]] = [_embed(t) for t in texts]
-
-            print(f"[DEBUG] vectors computed: {vectors}")
-
-            points: List[PointStruct] = [
-                PointStruct(
-                    id=str(uuid.uuid4()),  
-                    vector=vectors[i],
-                    payload=metadata[i]   
-                )
-                for i in range(len(vectors))
-            ]
-
-            print(f"[DEBUG] points to upsert: {points}")
-
-            await TextDocumentProcessor.qdrant.upsert(
+            await client.delete(
                 collection_name=TextDocumentProcessor.collection_name,
-                points=points
+                points_selector=FilterSelector(filter=_template_filter(str(template.id))),
             )
-
-            print("[DEBUG] Qdrant upsert successful")
-            return ResponseSchema(success=True, message="Template embedded successfully", data={"clauses_count": len(points)})
-
+            if points:
+                await client.upsert(collection_name=TextDocumentProcessor.collection_name, points=points)
         except Exception as e:
-            print(f"[ERROR] Exception during embedding: {str(e)}")
-            return ResponseSchema(success=False, message=f"Failed to embed template: {str(e)}", data=None)
+            raise classify_llm_error(e)
+        logger.info("[embedding] indexed template %s: %d clauses", template.id, len(points))
+        return ResponseSchema(success=True, message="Template embedded successfully", data={"clauses_count": len(points)})
+
+    @staticmethod
+    async def delete_template(template_id: str) -> None:
+        client = TextDocumentProcessor._require_client()
+        try:
+            await client.delete(
+                collection_name=TextDocumentProcessor.collection_name,
+                points_selector=FilterSelector(filter=_template_filter(template_id)),
+            )
+        except Exception as e:
+            raise classify_llm_error(e)
+
+    @staticmethod
+    async def _search(query_text: str, top_k: int, query_filter: Optional[Filter]) -> List[ClauseResponse]:
+        client = TextDocumentProcessor._require_client()
+        [vector] = await embedding_client.embed_dense([query_text])
+        try:
+            response = await client.query_points(
+                collection_name=TextDocumentProcessor.collection_name,
+                query=vector,
+                using=DENSE,
+                query_filter=query_filter,
+                limit=top_k,
+                with_payload=True,
+            )
+        except Exception as e:
+            raise classify_llm_error(e)
+        return [
+            ClauseResponse(
+                clause_id=str(p.payload.get("clause_id", p.id)),
+                template_id=str(p.payload.get("template_id", "")),
+                title=str(p.payload.get("title", "")),
+                text=str(p.payload.get("text", "")),
+                score=p.score,
+                country=str(p.payload.get("country", "")),
+                policy_type=str(p.payload.get("policy_type", "")),
+                version=int(p.payload.get("version") or 0),
+            )
+            for p in response.points
+        ]
+
     @staticmethod
     async def retrieve_policies(document_text: str, top_k: int = 5) -> ResponseSchema:
-        """Search Qdrant for clauses similar to the input text."""
-        if TextDocumentProcessor.qdrant is None or TextDocumentProcessor.embed_client is None:
-            return ResponseSchema(success=False, message="Clients not initialized", data=None)
-
-        try:
-            query_vector: List[float] = _embed(document_text)
-
-            results = await TextDocumentProcessor.qdrant.search(
-                collection_name=TextDocumentProcessor.collection_name,
-                query_vector=query_vector,
-                limit=top_k
-            )
-
-            formatted: List[ClauseResponse] = [
-                ClauseResponse(
-                    clause_id=str(r.id),
-                    template_id=str(r.payload.get("template_id", "")),
-                    title=str(r.payload.get("title", "")),
-                    text=str(r.payload.get("text", "")),
-                    score=str(r.score),
-                    country=str(r.payload.get("country", "")),
-                    policy_type=str(r.payload.get("policy_type", "")),
-                    version=str(r.payload.get("version", "")),
-                )
-                for r in results
-            ]
-
-            return ResponseSchema(success=True, message="Policies retrieved successfully", data=formatted)
-
-        except Exception as e:
-            return ResponseSchema(success=False, message=f"Failed to retrieve policies: {str(e)}", data=None)
+        """Search every indexed policy clause for ones similar to the text."""
+        data = await TextDocumentProcessor._search(document_text, top_k, None)
+        return ResponseSchema(success=True, message="Policies retrieved successfully", data=data)
 
     @staticmethod
     async def retrieve_clauses_by_template_ids(
         template_ids: List[str], document_text: str, top_k: int = 20
     ) -> ResponseSchema:
-        """Search Qdrant for clauses similar to the input text, scoped to a specific set of templates."""
-        if TextDocumentProcessor.qdrant is None or TextDocumentProcessor.embed_client is None:
-            return ResponseSchema(success=False, message="Clients not initialized", data=None)
-
+        """Search only the clauses of the given templates."""
         if not template_ids:
             return ResponseSchema(success=True, message="No templates selected", data=[])
-
-        try:
-            query_vector: List[float] = _embed(document_text)
-
-            results = await TextDocumentProcessor.qdrant.search(
-                collection_name=TextDocumentProcessor.collection_name,
-                query_vector=query_vector,
-                query_filter=Filter(
-                    must=[FieldCondition(key="template_id", match=MatchAny(any=template_ids))]
-                ),
-                limit=top_k,
-            )
-
-            formatted: List[ClauseResponse] = [
-                ClauseResponse(
-                    clause_id=str(r.payload.get("clause_id", r.id)),
-                    template_id=str(r.payload.get("template_id", "")),
-                    title=str(r.payload.get("title", "")),
-                    text=str(r.payload.get("text", "")),
-                    score=str(r.score),
-                    country=str(r.payload.get("country", "")),
-                    policy_type=str(r.payload.get("policy_type", "")),
-                    version=str(r.payload.get("version", "")),
-                )
-                for r in results
-            ]
-
-            return ResponseSchema(success=True, message="Policies retrieved successfully", data=formatted)
-
-        except Exception as e:
-            return ResponseSchema(success=False, message=f"Failed to retrieve clauses: {str(e)}", data=None)
+        query_filter = Filter(must=[FieldCondition(key="template_id", match=MatchAny(any=template_ids))])
+        data = await TextDocumentProcessor._search(document_text, top_k, query_filter)
+        return ResponseSchema(success=True, message="Policies retrieved successfully", data=data)
