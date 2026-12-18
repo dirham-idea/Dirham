@@ -57,3 +57,44 @@ async def get_contract_versions(
         .limit(limit)
         .to_list()
     )
+
+
+# FR-PIPE-01: the file types and size a contract upload accepts. A new
+# version (FR-REV-01) goes through the same gate as a first upload.
+CONTRACT_FILE_EXTENSIONS = frozenset(
+    {"pdf", "docx", "doc", "jpg", "jpeg", "png", "webp", "heic", "bmp", "tif", "tiff", "txt"}
+)
+MAX_CONTRACT_FILE_BYTES = 50 * 1024 * 1024
+
+
+def contract_file_error(filename: Optional[str], size: Optional[int]) -> Optional[str]:
+    """Why a contract file is refused, or None when it is accepted."""
+    ext = (filename or "").rsplit(".", 1)[-1].lower() if "." in (filename or "") else ""
+    if ext not in CONTRACT_FILE_EXTENSIONS:
+        return "Unsupported file type. Upload a PDF, Word document, image or text file."
+    if size is not None and size > MAX_CONTRACT_FILE_BYTES:
+        return "The file is larger than 50 MB."
+    return None
+
+
+def file_for_version(
+    version: int,
+    current_version: int,
+    current_file_id: Optional[str],
+    uploads: list[ContractVersion],
+) -> Optional[str]:
+    """The file that was current at `version` (FR-REV-01), or None.
+
+    `uploads` are the contract's upload records. The latest one at or before
+    `version` owns it; before the first upload, the file is the one that
+    upload replaced. A contract never re-uploaded still has its first file.
+    """
+    if version < 1 or version > current_version:
+        return None
+    ordered = sorted((u for u in uploads if u.source == "upload"), key=lambda u: u.version)
+    at_or_before = [u for u in ordered if u.version <= version]
+    if at_or_before:
+        return at_or_before[-1].file_id
+    if ordered:
+        return ordered[0].previous_file_id
+    return current_file_id
