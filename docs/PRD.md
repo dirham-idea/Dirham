@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | Derham: AI-assisted contract lifecycle management (CLM) |
-| **Version** | 4.0 |
+| **Version** | 4.1 |
 | **Last updated** | 2026-12-18 |
 | **Source of truth** | This file defines **what** Derham must do. **Progress lives only in GitHub issues** (open = to do, closed = done). This PRD never tracks issue or implementation status. If an issue and this PRD disagree, this PRD wins until someone updates it. |
 | **Repo** | `wailbentafat/Contract-Lifecycle-Management` |
@@ -161,6 +161,8 @@ Agents must **not** build these unless this section is changed first:
 |  FR-COMP-05 | WHEN any single agent fails THE SYSTEM SHALL record that agent as failed and exclude it from the score. It SHALL NOT contribute `score=1.0` or empty findings. |
 |  FR-COMP-06 | WHEN a clause or the contract content changes after extraction or compliance ran (clause regeneration, or `PUT /contract/{id}` with `content`) THE SYSTEM SHALL mark the results `stale` and never keep showing the old clauses or passing score as current. |
 |  FR-COMP-07 | THE SYSTEM SHALL decide whether to wire the deterministic rule engine (`services/rule_engine.py`: unlimited liability, one-sided termination, missing indemnity) into compliance, or delete it. |
+|  FR-COMP-08 | BEFORE a policy finding is stored THE SYSTEM SHALL verify in code that each cited policy, and each cited policy clause, was in the context sent to the agent, and that each affected `clause_id` exists in the contract. Citations that fail SHALL be removed. A finding left with no valid policy citation SHALL be stored as `unsourced` and shown as such, never as a policy violation. Counts SHALL be recorded on the job and the contract. |
+|  FR-COMP-09 | THE SYSTEM SHALL store a contract's **jurisdictions**: governing law, parties' countries, place of performance and forum/arbitration seat, each with the source `clause_id` or `absent`. An Editor can edit them, and a value a user set is never overwritten. WHEN a policy check runs without an active policy for a detected jurisdiction THE SYSTEM SHALL report the coverage gap on the result and SHALL NOT recommend `approve`. |
 
 ### 8.4 Policy library — `FR-POL`
 
@@ -171,6 +173,8 @@ Agents must **not** build these unless this section is changed first:
 |  FR-POL-03 | THE SYSTEM SHALL support search and facets by field and country, and an "Add policies" dialog (no separate discovery tab) to import matching active policies from the catalog into "my library" under a custom name. |
 |  FR-POL-04 | THE SYSTEM SHALL enforce ownership on the server. Client-sent `created_by` is ignored. |
 |  FR-POL-05 | WHEN a user searches the "Add policies" dialog by field and country THE SYSTEM SHALL run a grounded web discovery job (search → fetch → LLM draft → verify): every candidate policy SHALL cite a `source_url` that was actually fetched, and candidates citing anything else SHALL be dropped before the caller ever sees them. Selected candidates SHALL be added in one step via a bulk-create endpoint, always as `draft` so they are reviewed before a compliance check can use them (FR-POL-01's lifecycle). A search or LLM failure SHALL surface as a retryable error, never an empty list (NFR-01). |
+|  FR-POL-06 | Web discovery SHALL fetch candidate sources **only** from a per-jurisdiction allowlist of official hosts (configuration, e.g. `DZ: joradp.dz, *.gov.dz, mjustice.dz`; `FR: legifrance.gouv.fr`; `DE: gesetze-im-internet.de`; `EU: eur-lex.europa.eu`). It SHALL read HTML and PDF sources, and SHALL select the relevant passages of a long text instead of truncating it. WHEN no allowed source is found THE SYSTEM SHALL say so explicitly ("no official source found"), never fall back to a non-official host. |
+|  FR-POL-07 | Every discovered policy clause SHALL store a **verbatim source excerpt**, an article reference when the source has one, the source URL and the retrieval date, next to its paraphrase. BEFORE a candidate is shown THE SYSTEM SHALL verify in code that the normalized excerpt occurs in the fetched source text, and SHALL drop the clauses that fail. The review dialog SHALL show the excerpt next to the paraphrase. |
 
 ### 8.5 AI assistance & model layer — `FR-AI`
 
@@ -280,13 +284,14 @@ Design: [`docs/superpowers/specs/2026-12-18-legal-engine-design.md`](superpowers
 |  FR-LAW-06 | THE SYSTEM SHALL validate every citation after the LLM: the cited article SHALL be one that was retrieved for that clause and its quote SHALL match the stored text; failing citations SHALL be dropped and counted, never shown as real. |
 |  FR-LAW-07 | THE SYSTEM SHALL evaluate numeric limits stated in law (e.g. trial or notice period) deterministically in the rule engine and report them as findings with their article citation. Resolves FR-COMP-07 (wire the rule engine). |
 |  FR-LAW-08 | THE SYSTEM SHALL show each finding's cited article (law, number, quote in its original language, JO reference, in-force date, source link) and a contract "Law" tab rendering the graph slice the check used. |
-|  FR-LAW-09 | WHEN no law in the library covers the contract's jurisdiction or category, or its governing-law clause names a foreign law, THE SYSTEM SHALL report "not covered by the law library", never a compliant result or an empty finding list (NFR-01). A law-agent failure follows FR-COMP-05. |
+|  FR-LAW-09 | WHEN no law in the library covers the contract's jurisdiction or category THE SYSTEM SHALL report "not covered by the law library", never a compliant result or an empty finding list (NFR-01). A foreign governing law gives **partial** coverage, not none (FR-LAW-16). A law-agent failure follows FR-COMP-05. |
 |  FR-LAW-10 | THE SYSTEM SHALL ship an evaluation harness that runs the law pipeline on a lawyer-annotated gold set and reports precision, recall and citation accuracy per law pack. It is an operator command, not a CI test (NFR-10). |
 |  FR-LAW-11 | The AI Chat (FR-AI-10) SHALL get `search_law(query, category?, date?)` and `get_law_article(article_id)` tools over the law library. WHEN it answers a legal question THE SYSTEM SHALL cite only articles returned by those tools in that session, and SHALL run every cited quote through the FR-LAW-06 check before the answer is shown, dropping unverified citations visibly. |
 |  FR-LAW-12 | WHEN a new law-pack version is imported THE SYSTEM SHALL compute the changed, added and repealed articles, find each org's contracts whose findings or retrieved articles reference them, notify the org's editors (FR-COL-05), and mark those contracts' law check `stale` with a "law changed" reason. Proposed clause updates go through FR-AI-07 (diff, confirm). |
 |  FR-LAW-13 | WHEN a contract is treated THE SYSTEM SHALL extract a typed `ContractFacts` record for its category (e.g. employment: probation length, weekly hours, notice period, non-compete duration and scope; all: governing law, competent court, penalty amounts, interest rate, parties' capacity), each fact linked to the `clause_id` it came from or marked `absent`. Presence and numeric law rules (FR-LAW-07) SHALL be evaluated from these facts. |
 |  FR-LAW-14 | THE SYSTEM SHALL run a legal-reasoning agent per clause that receives **only** the articles retrieved for it and returns, through `structured_content`, a verdict `∈ {void, reducible_by_judge, missing_mandatory, deviation_allowed, ok}`, the `article_id`, a verbatim quote, an explanation and a proposed replacement clause, applied only through the regenerate → diff → confirm flow (FR-AI-07). Articles SHALL carry `nature ∈ {imperative, suppletive}` in the library, and a deviation from a `suppletive` article SHALL NOT be reported as a violation. |
 |  FR-LAW-15 | THE SYSTEM SHALL check each contract against its category's **mandatory-elements checklist** (from the law pack) and report every missing element as `missing_mandatory` with its article. |
+|  FR-LAW-16 | WHEN a contract's governing law is foreign but the contract is connected to a covered jurisdiction (a party established there, or performance there) THE SYSTEM SHALL still check the articles that the law pack marks as **overriding** (applicable whatever law the parties chose), report coverage as `partial`, and name the governing law that is not covered. The `overriding` flag SHALL be set by the pack's legal reviewer, never by the LLM. |
 
 ### 8.15 On-premise deployment — `FR-DEP`
 
@@ -416,6 +421,9 @@ backend  (FastAPI · Beanie/Mongo · agno agents)                               
 | Stale save | 409 with `current_version`, plus a reload prompt. | Reload and re-apply. |
 | Activity row tampered | `/activity/verify` returns the first broken entry. | Investigate. The record is evidence. |
 | Clause extraction finds zero clauses | Extraction stage → `failed` with a clear error. Business status does NOT advance. | Retry, or check the source document is actually parseable. |
+| No official source found for policy discovery (FR-POL-06) | The dialog says "no official source found" for that jurisdiction. No candidate from a non-official host is shown. | Add the official host to the jurisdiction's allowlist, or write the policy by hand. |
+| A citation was not in the agent's context, or an excerpt is not verbatim (FR-COMP-08, FR-POL-07, FR-LAW-06) | The citation or clause is dropped and counted. A finding left with no valid citation is shown as `unsourced`, never as a violation. | Review the dropped count on the result, then rerun the check. |
+| A contract jurisdiction is not covered by any selected policy (FR-COMP-09) | The result names the coverage gap, and the recommendation is never `approve`. | Select or add a policy for that jurisdiction, then rerun. |
 
 ## 13. Roadmap & milestones
 
@@ -440,10 +448,11 @@ These are measured after launch; they are not release gates.
 | ID | Metric | Target |
 |---|---|---|
 | SC-01 | Median time from upload to treated contract (30 clauses, 14B model on the reference machine) | < 5 min |
-| SC-02 | Share of findings citing a policy the user selected | ≥ 90 % |
+| SC-02 | Share of findings citing a policy the user selected, measured through FR-COMP-08 | ≥ 90 % |
 | SC-03 | Silent AI failures (failures shown as success, empty or compliant) | 0 |
 | SC-04 | Share of reviews finishing with a recorded reviewer decision | ≥ 70 % |
 | SC-05 | Lost edits reported | 0 |
+| SC-06 | Share of stored discovered policy clauses whose excerpt verifies verbatim against the fetched source (FR-POL-07) | 100 % |
 
 ## 15. Open questions
 
@@ -459,6 +468,7 @@ These are measured after launch; they are not release gates.
 
 | Date | Version | Change |
 |---|---|---|
+| 2026-12-18 | 4.1 | Document trust. New FR-POL-06 (official-host allowlist per jurisdiction, HTML and PDF, passage selection, explicit "no official source found") and FR-POL-07 (verbatim source excerpt verified in code). New FR-COMP-08 (policy citation check, `unsourced` findings) and FR-COMP-09 (contract jurisdictions; a coverage gap blocks `approve`). FR-LAW-09 reworded: a foreign governing law gives partial coverage. New FR-LAW-16 (overriding Algerian articles still checked under a foreign governing law; numbered 16 because FR-LAW-11 is the law chat). Three new failure states, SC-02 measured through FR-COMP-08, new SC-06. |
 | 2026-12-18 | 4.0 | Algerian law compliance and product expansion. §1 step 3b, §2 pointer to `docs/BUSINESS.md`, goal G-7. N-3 reworded (law findings are decision support for a lawyer), N-5 (DZD-only billing), N-6 (installable PWA allowed), new N-7 (no fabricated social proof). New FR-LAW-09..15: not-covered reporting, evaluation harness, law chat tools, law change alerts, `ContractFacts`, legal-reasoning agent with verdicts, mandatory-elements checklist. FR-LAW-01..08 were already defined, so the earlier law-library and retrieval drafts are not repeated, and FR-LAW-13..15 replace the drafts' clashing numbers 03, 05 and 07. New §8.15 FR-DEP (on-prem), §8.16 FR-DRAFT, §8.17 FR-PROC, §8.18 FR-ONB/FR-PLAN/FR-LAND, §8.19 FR-PWA; FR-BILL-01 made gateway-neutral, new FR-BILL-04 (DZD gateway). New NFR-12 (data residency), law-text constraint, entities, milestones M8 (renamed, P0) and M9, Q-3 resolved, new Q-5. |
 | 2026-12-18 | 3.9 | New §8.14 Legal engine & law library (FR-LAW-01..08): multilingual hybrid retrieval (`bge-m3` + reranker), Neo4j law graph (new runtime dependency, approved by the team), built-in Algerian law library from official sources, citation validation, deterministic numeric law rules (resolves FR-COMP-07). FR-LAW-01 supersedes FR-POL-02's embedding model. New milestone M8. |
 | 2026-12-18 | 3.8 | AI Chat moved off Hermes Agent into an in-backend tool loop: reworded FR-AI-10. Hermes's `identity_header` is a fixed value set at connect time, not copied from each request, so one shared Hermes could only call our tools as nobody or as one fixed user (a cross-tenant leak). Its default terminal/file/browser tools were a second risk. |
