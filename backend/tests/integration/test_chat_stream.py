@@ -1,38 +1,35 @@
-"""POST /chat/stream (#62): SSE event shaping and error mapping. Hermes is
-always stubbed — never a real LLM call."""
-from app.api import chat as chat_api
+"""POST /chat/stream (FR-AI-10): the in-backend tool loop, SSE shaping and
+error mapping. The LLM client is always stubbed — never a real model call —
+but tools run for real against MongoDB, as the logged-in caller."""
+import json
+
+import openai
+import pytest
+
 from app.config import settings
+from app.models.documentUploaded import ContractDocument
+from app.models.organization import Membership, Organization, Role
+from app.models.user import User
+from app.services import chat_agent
+from app.services.mcp_identity import McpIdentity
 from tests.conftest import register
 
 
-class _FakeDelta:
-    def __init__(self, content=None, tool_calls=None):
-        self.content = content
-        self.tool_calls = tool_calls
+class _Obj:
+    def __init__(self, **kw):
+        self.__dict__.update(kw)
 
 
-class _FakeFunction:
-    def __init__(self, name, arguments):
-        self.name = name
-        self.arguments = arguments
+def _content(text):
+    return _Obj(choices=[_Obj(delta=_Obj(content=text, tool_calls=None))])
 
 
-class _FakeToolCall:
-    def __init__(self, name, arguments):
-        self.function = _FakeFunction(name, arguments)
+def _tool_call(index, name=None, arguments=None, call_id=None):
+    call = _Obj(index=index, id=call_id, function=_Obj(name=name, arguments=arguments))
+    return _Obj(choices=[_Obj(delta=_Obj(content=None, tool_calls=[call]))])
 
 
-class _FakeChoice:
-    def __init__(self, delta):
-        self.delta = delta
-
-
-class _FakeChunk:
-    def __init__(self, delta):
-        self.choices = [_FakeChoice(delta)]
-
-
-class _FakeStream:
+class _Stream:
     def __init__(self, chunks):
         self._chunks = list(chunks)
 
@@ -45,44 +42,39 @@ class _FakeStream:
         return self._chunks.pop(0)
 
 
-class _FakeCompletions:
-    def __init__(self, stream=None, error=None):
-        self._stream = stream
-        self._error = error
+class _FakeClient:
+    """Plays one scripted stream per completions.create() call and records
+    the messages each call was sent."""
 
-    async def create(self, **kwargs):
-        self._captured_kwargs = kwargs
-        if self._error:
-            raise self._error
-        return self._stream
+    rounds: list = []
+    calls: list = []
+    error: Exception | None = None
 
-
-class _FakeChat:
-    def __init__(self, stream=None, error=None):
-        self.completions = _FakeCompletions(stream, error)
-
-
-class _FakeAsyncOpenAI:
     def __init__(self, **kwargs):
-        self.captured_init_kwargs = kwargs
-        self.chat = _FakeChat(_shared_stream, _shared_error)
+        self.chat = _Obj(completions=_Obj(create=self._create))
+
+    async def _create(self, **kwargs):
+        _FakeClient.calls.append(json.loads(json.dumps(kwargs["messages"], default=str)))
+        if _FakeClient.error:
+            raise _FakeClient.error
+        return _Stream(_FakeClient.rounds.pop(0))
 
 
-_shared_stream = None
-_shared_error = None
+@pytest.fixture
+def fake_llm(monkeypatch):
+    _FakeClient.rounds, _FakeClient.calls, _FakeClient.error = [], [], None
+    monkeypatch.setattr(chat_agent.openai, "AsyncOpenAI", _FakeClient)
+    monkeypatch.setattr(settings, "LLM_PROVIDER", "brev")
+    monkeypatch.setattr(settings, "BREV_LLM_BASE_URL", "http://brev/v1")
+    monkeypatch.setattr(settings, "BREV_LLM_API_KEY", "test-key")
+    return _FakeClient
 
 
 def _parse_sse(body: str) -> list[dict]:
-    import json
-
     events = []
     for block in body.strip().split("\n\n"):
-        if not block.strip():
-            continue
-        lines = block.splitlines()
-        event_type = None
-        data = None
-        for line in lines:
+        event_type, data = None, None
+        for line in block.splitlines():
             if line.startswith("event:"):
                 event_type = line.split(":", 1)[1].strip()
             elif line.startswith("data:"):
@@ -91,56 +83,100 @@ def _parse_sse(body: str) -> list[dict]:
     return events
 
 
-async def test_streams_tokens_and_tool_calls_then_done(api, monkeypatch):
-    global _shared_stream, _shared_error
-    _shared_stream = _FakeStream([
-        _FakeChunk(_FakeDelta(tool_calls=[_FakeToolCall("get_contract", '{"contract_id": "abc"}')])),
-        _FakeChunk(_FakeDelta(content="The termination clause ")),
-        _FakeChunk(_FakeDelta(content="says 30 days notice.")),
-    ])
-    _shared_error = None
-    monkeypatch.setattr(chat_api.openai, "AsyncOpenAI", _FakeAsyncOpenAI)
-    monkeypatch.setattr(settings, "HERMES_BASE_URL", "http://hermes/v1")
+async def test_plain_answer_streams_tokens_then_done(api, fake_llm):
+    fake_llm.rounds = [[_content("Bonjour, "), _content("comment puis-je aider ?")]]
 
     await register(api)
-    resp = await api.post("/chat/stream", json={"message": "What's the termination clause?"})
+    resp = await api.post("/chat/stream", json={"message": "Salut"})
     assert resp.status_code == 200
     events = _parse_sse(resp.text)
 
-    assert events[0]["event"] == "tool_call"
-    assert events[0]["data"]["name"] == "get_contract"
-    assert [e["data"]["text"] for e in events if e["event"] == "token"] == [
-        "The termination clause ",
-        "says 30 days notice.",
-    ]
+    assert [e["data"]["text"] for e in events if e["event"] == "token"] == ["Bonjour, ", "comment puis-je aider ?"]
     assert events[-1]["event"] == "done"
 
 
-async def test_hermes_failure_yields_typed_error_event(api, monkeypatch):
-    global _shared_stream, _shared_error
-    _shared_stream = None
-    _shared_error = ConnectionError("hermes unreachable")
-    monkeypatch.setattr(chat_api.openai, "AsyncOpenAI", _FakeAsyncOpenAI)
-    monkeypatch.setattr(settings, "HERMES_BASE_URL", "http://hermes/v1")
+async def test_tool_call_runs_as_caller_and_feeds_result_back(api, fake_llm):
+    fake_llm.rounds = [
+        # Streamed in fragments: name first, arguments in two pieces.
+        [_tool_call(0, name="list_my_contracts", call_id="c1"), _tool_call(0, arguments="{"), _tool_call(0, arguments="}")],
+        [_content("You have no contracts yet.")],
+    ]
 
     await register(api)
-    resp = await api.post("/chat/stream", json={"message": "hi"})
+    resp = await api.post("/chat/stream", json={"message": "What contracts do I have?"})
     events = _parse_sse(resp.text)
+
+    assert events[0] == {"event": "tool_call", "data": {"name": "list_my_contracts", "arguments": "{}"}}
+    assert events[-1]["event"] == "done"
+    second_call = fake_llm.calls[1]
+    assert second_call[-2]["tool_calls"][0]["id"] == "c1"
+    assert second_call[-1]["role"] == "tool"
+    assert json.loads(second_call[-1]["content"]) == {"result": []}
+
+
+async def _org_with_contract(owner: User) -> ContractDocument:
+    org = Organization(name="Acme", created_by=str(owner.id))
+    await org.insert()
+    await Membership(user_id=str(owner.id), org_id=str(org.id), role=Role.ADMIN).insert()
+    contract = ContractDocument(
+        file_name="nda.txt", file_id="f1", content="v1", org_id=str(org.id), created_by=str(owner.id),
+    )
+    await contract.insert()
+    return contract
+
+
+async def test_tool_never_returns_another_users_contract(db):
+    owner = User(email="owner@example.com", hashed_password="x", full_name="Owner")
+    outsider = User(email="outsider@example.com", hashed_password="x", full_name="Outsider")
+    await owner.insert()
+    await outsider.insert()
+    contract = await _org_with_contract(owner)
+
+    as_outsider = McpIdentity(user_id=str(outsider.id), email=outsider.email)
+    result = await chat_agent.run_tool(as_outsider, "get_contract", json.dumps({"contract_id": str(contract.id)}))
+    assert "result" not in result and "error" in result
+
+    as_owner = McpIdentity(user_id=str(owner.id), email=owner.email)
+    result = await chat_agent.run_tool(as_owner, "get_contract", json.dumps({"contract_id": str(contract.id)}))
+    assert result["result"]["file_name"] == "nda.txt"
+
+
+async def test_bad_tool_name_and_arguments_go_back_as_errors(db):
+    identity = McpIdentity(user_id="000000000000000000000000", email="x@example.com")
+    assert "error" in await chat_agent.run_tool(identity, "delete_everything", "{}")
+    assert "error" in await chat_agent.run_tool(identity, "get_contract", "not json")
+    assert "error" in await chat_agent.run_tool(identity, "get_contract", '{"wrong": 1}')
+
+
+async def test_endless_tool_loop_ends_in_typed_error(api, fake_llm):
+    fake_llm.rounds = [[_tool_call(0, name="list_my_contracts", arguments="{}")] for _ in range(chat_agent.MAX_TOOL_ROUNDS)]
+
+    await register(api)
+    events = _parse_sse((await api.post("/chat/stream", json={"message": "loop"})).text)
+
+    assert events[-1]["event"] == "error"
+    assert all(e["event"] != "done" for e in events)
+
+
+async def test_unreachable_model_yields_unavailable_error(api, fake_llm):
+    fake_llm.error = openai.APIConnectionError(request=None)
+
+    await register(api)
+    events = _parse_sse((await api.post("/chat/stream", json={"message": "hi"})).text)
 
     assert len(events) == 1
     assert events[0]["event"] == "error"
-    assert "message" in events[0]["data"]
+    assert "unreachable" in events[0]["data"]["message"]
 
 
-async def test_missing_hermes_config_yields_error_without_calling_hermes(api, monkeypatch):
-    monkeypatch.setattr(settings, "HERMES_BASE_URL", "")
+async def test_missing_provider_config_yields_error(api, monkeypatch):
+    monkeypatch.setattr(settings, "LLM_PROVIDER", "brev")
+    monkeypatch.setattr(settings, "BREV_LLM_API_KEY", None)
 
     await register(api)
-    resp = await api.post("/chat/stream", json={"message": "hi"})
-    events = _parse_sse(resp.text)
+    events = _parse_sse((await api.post("/chat/stream", json={"message": "hi"})).text)
 
-    assert len(events) == 1
-    assert events[0]["event"] == "error"
+    assert [e["event"] for e in events] == ["error"]
 
 
 async def test_unauthenticated_request_is_rejected(api):
