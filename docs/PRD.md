@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | Derham: AI-assisted contract lifecycle management (CLM) |
-| **Version** | 4.3 |
+| **Version** | 4.4 |
 | **Last updated** | 2026-12-18 |
 | **Source of truth** | This file defines **what** Derham must do. **Progress lives only in GitHub issues** (open = to do, closed = done). This PRD never tracks issue or implementation status. If an issue and this PRD disagree, this PRD wins until someone updates it. |
 | **Repo** | `wailbentafat/Contract-Lifecycle-Management` |
@@ -70,6 +70,7 @@ Derham exists to make each review **fast** (automatic extraction and checking), 
 | G-6 | The model can be swapped by configuration: local Ollama by default, hosted providers optional. |
 | G-7 | A reviewer sees which clauses break, or are weakened by, the applicable law, with the article quoted verbatim in Arabic and French, and never an invented citation. |
 | G-8 | Each clause is analysed by the specialist(s) of the field(s) of law it belongs to, and the reviewer sees one report per field, with honest coverage. |
+| G-9 | Across negotiation rounds, the owner sees what each new version fixed, kept, broke or slipped in, against their own decisions and requirements, and every decision is attributable. |
 
 ## 4. Non-goals
 
@@ -109,6 +110,8 @@ Agents must **not** build these unless this section is changed first:
 | **Organization (org)** | A workspace. Members have one of Admin > Editor > Viewer. |
 | **Law pack** | A versioned set of law source files (one per law, articles copied from the Journal Officiel) imported together into the law library. Global, not org-scoped, read-only to users. |
 | **Segment** | The kind of organization: `law_firm`, `enterprise` or `sme`. Sets defaults, never permissions. |
+| **Owner** | The party that wants the contract and imposes its terms. Its Editors record decisions on findings and requirements for the next version (FR-REV-05, FR-REV-06). |
+| **Review round** | One negotiation step: a new version of a contract compared with the previous one, its findings reconciled with the owner's decisions and its changes checked against the owner's requirements (§8.21). |
 
 ## 7. Core user journeys
 
@@ -160,7 +163,7 @@ Agents must **not** build these unless this section is changed first:
 |  FR-COMP-03 | THE SYSTEM SHALL roll results up into an overall score, counts by severity, missing critical clauses, an executive summary, a recommendation (approve / review) and required actions, and SHALL persist all of them on the contract (not only on the job). |
 |  FR-COMP-04 | WHEN every agent fails or times out THE SYSTEM SHALL fail the job. |
 |  FR-COMP-05 | WHEN any single agent fails THE SYSTEM SHALL record that agent as failed and exclude it from the score. It SHALL NOT contribute `score=1.0` or empty findings. |
-|  FR-COMP-06 | WHEN a clause or the contract content changes after extraction or compliance ran (clause regeneration, or `PUT /contract/{id}` with `content`) THE SYSTEM SHALL mark the results `stale` and never keep showing the old clauses or passing score as current. |
+|  FR-COMP-06 | WHEN a clause or the contract content changes after extraction or compliance ran (clause regeneration, or `PUT /contract/{id}` with `content`) THE SYSTEM SHALL mark the results `stale` and never keep showing the old clauses or passing score as current. WHEN a new version is uploaded (FR-REV-01) the previous version's analysis SHALL be kept as history (FR-REV-02), not discarded. |
 |  FR-COMP-07 | THE SYSTEM SHALL decide whether to wire the deterministic rule engine (`services/rule_engine.py`: unlimited liability, one-sided termination, missing indemnity) into compliance, or delete it. |
 |  FR-COMP-08 | BEFORE a policy finding is stored THE SYSTEM SHALL verify in code that each cited policy, and each cited policy clause, was in the context sent to the agent, and that each affected `clause_id` exists in the contract. Citations that fail SHALL be removed. A finding left with no valid policy citation SHALL be stored as `unsourced` and shown as such, never as a policy violation. Counts SHALL be recorded on the job and the contract. |
 |  FR-COMP-09 | THE SYSTEM SHALL store a contract's **jurisdictions**: governing law, parties' countries, place of performance and forum/arbitration seat, each with the source `clause_id` or `absent`. An Editor can edit them, and a value a user set is never overwritten. WHEN a policy check runs without an active policy for a detected jurisdiction THE SYSTEM SHALL report the coverage gap on the result and SHALL NOT recommend `approve`. |
@@ -211,7 +214,7 @@ Agents must **not** build these unless this section is changed first:
 |  FR-COL-03 | Members SHALL comment on a contract or on a specific clause, and resolve threads. Only the author can delete a comment. |
 |  FR-COL-04 | THE SYSTEM SHALL keep a per-contract activity feed in which every entry stores `SHA-256(prev_hash + fields)`. `GET /activity/verify` (Admin) SHALL report the first broken entry. |
 |  FR-COL-05 | THE SYSTEM SHALL deliver in-app notifications for @mentions (only to users with access), status changes, role changes, reviewer assignment and decisions. It SHALL check stored preferences *before* creating a notification. |
-|  FR-COL-06 | An Editor SHALL assign a reviewer. Only that reviewer SHALL decide (approve / request changes, with an optional note), and only once. This decision is separate from the AI status. |
+|  FR-COL-06 | An Editor SHALL assign a reviewer. Only that reviewer SHALL decide (approve / request changes, with an optional note), and only once **per contract version** (FR-REV-08). This decision is separate from the AI status. |
 |  FR-COL-07 | WHEN a save carries a stale `version` THE SYSTEM SHALL reject it with 409 (`current_version`, plus the current content so the caller can resolve without reloading blind). THE SYSTEM SHALL show live edit presence over SSE. This covers the reconnect/offline-edit case; while a session is live in the collaborative editor (FR-COL-08), concurrent edits merge automatically and this conflict path does not fire. |
 |  FR-COL-08 | THE SYSTEM SHALL support real-time collaborative editing of a contract's content: multiple connected editors' changes SHALL merge automatically (CRDT) without a conflict prompt, replacing the plain-text editor with a CRDT-bound editor. |
 |  FR-COL-09 | THE SYSTEM SHALL show each connected collaborator's live cursor position and selection (name and a distinct color) via the CRDT awareness protocol. |
@@ -349,6 +352,21 @@ Design: [`docs/superpowers/specs/2026-12-18-legal-engine-design.md`](superpowers
 |  FR-FIELD-07 | THE SYSTEM SHALL detect **cross-domain risks** from facts combined across domains, through deterministic rules (first: a service or commercial agreement whose facts indicate subordination → risk of requalification as an employment contract). Each such risk SHALL cite the articles it relies on from each domain, and those citations SHALL be verified like any other. |
 |  FR-FIELD-08 | *(Later)* THE SYSTEM SHALL group related documents into a **dossier** (base contract, annexes, amendments), analyse the consolidated version and report contradictions between documents. |
 
+### 8.21 Review rounds — `FR-REV`
+
+Principle: **the agent stays fully free, the follow-up stays human.** Each version is analysed from scratch and independently; the agent is never told what the owner decided. A separate, deterministic layer reconciles the analyses across versions and applies the owner's decisions.
+
+| ID | Requirement |
+|---|---|
+|  FR-REV-01 | THE SYSTEM SHALL let an Editor upload a **new version** of an existing, not yet `signed`, contract (a file or pasted text). The previous file is kept, the contract version is bumped, extraction and compliance run again, and the new version is linked to the previous one as a new **review round**. A `signed` contract SHALL NOT get a new version: changes after signature are amendments (FR-FIELD-08). |
+|  FR-REV-02 | THE SYSTEM SHALL store, for every contract version, a **snapshot of its clauses** (`clause_id`, heading, normalized text hash, text) and **the analysis that ran on it** (findings, score, law and policy results), instead of overwriting the previous analysis. |
+|  FR-REV-03 | THE SYSTEM SHALL give every finding a **fingerprint** (normalized clause text hash + cited article or policy clause + finding type) and, after each check on a new version, reconcile it with the previous version's findings deterministically: `carried` (same clause text, same finding: the owner's decision is kept), `resolved` (clause changed and finding gone), `persisting` (clause changed and finding still there: the decision is to be given again), `regression` (a finding dismissed or resolved earlier is back), `new`, and `needs_review` (a cited article changed since the decision, FR-LAW-12). Clauses SHALL be matched by text similarity, not only by `clause_id`, so renumbering does not break the follow-up. |
+|  FR-REV-04 | THE SYSTEM SHALL report every clause changed between two versions that answers **no** owner requirement and **no** open finding as an **unrequested change**, with the before/after text. |
+|  FR-REV-05 | THE SYSTEM SHALL let the owner record a **decision** on each finding: `must_fix`, `acceptable`, `negotiate` or `false_positive`, with a justification required for `acceptable` and `false_positive`. A decision SHALL NOT change or hide the agent's verdict: a dismissed legal finding stays visible with "dismissed by X: reason" (NFR-01, N-3). Decisions SHALL be logged in the activity chain (FR-COL-04) and SHALL never be sent to the agent as instructions. |
+|  FR-REV-06 | THE SYSTEM SHALL let the owner write **requirements for the next version** (structured: target clause or topic, expected outcome, optional numeric bound). On the next version a bounded agent SHALL rate each requirement `met / partial / not_met` with a verbatim quote from the new version. The quote SHALL be verified in code, and a requirement without a verified quote SHALL be `not_demonstrated`, never `met` (NFR-01). |
+|  FR-REV-07 | THE SYSTEM SHALL produce a **round report** per new version: requirements met / partial / not met, findings by reconciliation status, unrequested changes, new risks. |
+|  FR-REV-08 | A reviewer decision (FR-COL-06) SHALL apply to **one version**. A new version SHALL invalidate an earlier approval and move the contract back to `under_review`. An org setting MAY block approval while a critical finding of the current version has no owner decision. |
+
 ---
 
 ## 9. Non-functional requirements
@@ -423,6 +441,8 @@ backend  (FastAPI · Beanie/Mongo · agno agents)                               
 | Law graph (Neo4j, not Beanie) | `Jurisdiction`, `Law`, `Article` (FR/AR text, `nature`, numeric limits), `Topic`, org-scoped `Finding`, with `REFERS_TO`, `AMENDED_BY`, `REPEALED_BY`, `COVERS`, `CITES` |
 | Law finding (on the contract) | verdict, article_id, quote, explanation, fix, law-pack version (FR-LAW-14, FR-DEP-04) |
 | `LawDomain` · `RoutingPlan` · `DomainResult` · `CrossDomainRisk` · `ContractFamily` (later) | domain registry entry (FR-FIELD-01); clause → domains with confidence and reason (FR-FIELD-02); per-domain status, findings and coverage (FR-FIELD-05/06); cross-domain risk with its citations (FR-FIELD-07); dossier (FR-FIELD-08) |
+| `ContractVersion` | contract_id, version, content_hash, author, diff summary; a clause snapshot (`clause_id`, heading, normalized text hash, text) and an analysis snapshot (findings, score, law and policy results) (FR-REV-02) |
+| `FindingDecision` · `OwnerRequirement` · `ReviewRound` | owner decision on a finding fingerprint with justification and author (FR-REV-05); requirement for the next version with target, expected outcome and optional numeric bound (FR-REV-06); version pair, reconciliation statuses, requirement results and unrequested changes (FR-REV-03/04/06/07) |
 | `ActivityLog` | org_id, contract_id, actor, action, fields, prev_hash, hash |
 | `Comment` · `Approval` · `Notification` · `NotificationPreferences` · `ContractPresence` · `User` | — |
 
@@ -440,6 +460,8 @@ backend  (FastAPI · Beanie/Mongo · agno agents)                               
 | No official source found for policy discovery (FR-POL-06) | The dialog says "no official source found" for that jurisdiction. No candidate from a non-official host is shown. | Add the official host to the jurisdiction's allowlist, or write the policy by hand. |
 | A citation was not in the agent's context, or an excerpt is not verbatim (FR-COMP-08, FR-POL-07, FR-LAW-06) | The citation or clause is dropped and counted. A finding left with no valid citation is shown as `unsourced`, never as a violation. | Review the dropped count on the result, then rerun the check. |
 | A contract jurisdiction is not covered by any selected policy (FR-COMP-09) | The result names the coverage gap, and the recommendation is never `approve`. | Select or add a policy for that jurisdiction, then rerun. |
+| Requirement check agent failed (FR-REV-06) | Requirements are shown as `not_checked`, never `met`. The rest of the round report is still shown. | Retry the requirement check. |
+| Previous version has no snapshot (created before FR-REV-02) | The round report says "no previous analysis to compare", and every finding is `new`. | None needed; the next round reconciles normally. |
 
 ## 13. Roadmap & milestones
 
@@ -486,6 +508,7 @@ These are measured after launch; they are not release gates.
 
 | Date | Version | Change |
 |---|---|---|
+| 2026-12-18 | 4.4 | Review rounds. New goal G-9 and glossary terms *Owner* and *Review round*. New §8.21 FR-REV-01..08: new version uploaded into the same contract, per-version clause and analysis snapshots, deterministic finding reconciliation across versions (`carried/resolved/persisting/regression/new/needs_review`, clauses matched by text similarity), unrequested changes, owner decisions on findings (never sent to the agent, never hiding its verdict), owner requirements checked with code-verified quotes, round report, approval per version. FR-COL-06 now decides once per version; FR-COMP-06 keeps the previous analysis on a new version. `ContractVersion` snapshots and new entities, two failure states. |
 | 2026-12-18 | 4.3 | Law findings in Arabic: FR-LAW-14 now requires every law finding's verdict, explanation, article quote (from the official Arabic text) and proposed wording in Arabic as well; NFR-09 notes the exception to the English-only UI (#10). |
 | 2026-12-18 | 4.2 | Law domain specialization. §1 step 3b and new goal G-8. New §8.20 FR-FIELD-01..08: domain registry, per-clause routing with a stored routing plan, a coded coordinator, per-domain scope, per-domain status, aggregation after citation checks (one result per domain, no averaged legal score), cross-domain risks, dossiers (later). FR-LAW-02 and FR-LAW-05 now retrieve per law domain, not per document category. NFR-05 (per-provider domain concurrency), NFR-06 (2-domain budget), category vs. domain constraint, entities, M8 delivered domain by domain, new Q-6 and Q-7. |
 | 2026-12-18 | 4.1 | Document trust. New FR-POL-06 (official-host allowlist per jurisdiction, HTML and PDF, passage selection, explicit "no official source found") and FR-POL-07 (verbatim source excerpt verified in code). New FR-COMP-08 (policy citation check, `unsourced` findings) and FR-COMP-09 (contract jurisdictions; a coverage gap blocks `approve`). FR-LAW-09 reworded: a foreign governing law gives partial coverage. New FR-LAW-16 (overriding Algerian articles still checked under a foreign governing law; numbered 16 because FR-LAW-11 is the law chat). Three new failure states, SC-02 measured through FR-COMP-08, new SC-06. |
