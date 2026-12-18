@@ -72,12 +72,18 @@ export function ChatMessage({ message }: MessageProps) {
             </div>
           )}
 
-          <div className="text-sm whitespace-pre-wrap" aria-live={message.isStreaming ? "polite" : undefined}>
-            <CitationText
-              text={message.content}
-              citations={message.citations}
-              checking={!!message.isStreaming}
-            />
+          <div className="text-sm" aria-live={message.isStreaming ? "polite" : undefined}>
+            {message.role === "assistant" ? (
+              <CitationText
+                text={message.content}
+                citations={message.citations}
+                checking={!!message.isStreaming}
+              />
+            ) : (
+              <p className="whitespace-pre-wrap" dir="auto">
+                {message.content}
+              </p>
+            )}
             {message.isStreaming && (
               <span className="inline-block w-1.5 h-3.5 ml-0.5 -mb-0.5 bg-current animate-pulse" />
             )}

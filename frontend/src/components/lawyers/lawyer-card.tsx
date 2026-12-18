@@ -1,5 +1,6 @@
 import { EnvelopeSimpleIcon, GlobeIcon, MapPinIcon, PhoneIcon, SealCheckIcon } from "@phosphor-icons/react";
-import { LANGUAGE_LABELS, type LawDomainOption, type Lawyer } from "@/actions/lawyers";
+import { useQuery } from "@tanstack/react-query";
+import { LANGUAGE_LABELS, lawyerActions, type LawDomainOption, type Lawyer } from "@/actions/lawyers";
 import { cn } from "@/lib/utils";
 
 /** One lawyer's listing, as they wrote it. Bar membership is "self-declared"
@@ -13,7 +14,10 @@ export function LawyerCard({
   domains?: LawDomainOption[];
   compact?: boolean;
 }) {
-  const domainName = (slug: string) => domains?.find((d) => d.slug === slug)?.name_fr ?? slug;
+  // The chat shows cards without the page's domain list; fetch it (cached).
+  const { data } = useQuery({ queryKey: ["lawyers", "domains"], queryFn: lawyerActions.domains, staleTime: Infinity, enabled: !domains });
+  const known = domains ?? data?.domains;
+  const domainName = (slug: string) => known?.find((d) => d.slug === slug)?.name_fr ?? slug;
   return (
     <div className={cn("rounded-xl border bg-card", compact ? "p-3 space-y-1.5" : "p-4 space-y-2 shadow-island")}>
       <div className="flex items-start justify-between gap-2">

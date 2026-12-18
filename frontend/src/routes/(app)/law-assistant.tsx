@@ -82,6 +82,7 @@ function RouteComponent() {
           disabled={disabled}
           disabledReason={reason}
           textareaRef={textareaRef}
+          placeholder="Ask a question about Algerian law, in Arabic, French or English"
         />
       </div>
     </div>
