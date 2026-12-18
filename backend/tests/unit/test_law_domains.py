@@ -88,3 +88,20 @@ def test_keyword_domains_join_on_specific_phrases_or_law_references_only():
     assert reg.domains_for_contract("Commercial", ["Le traitement des réclamations et le transfert de propriété."]) == [
         "civil", "commercial"]
     assert reg.domains_for_contract(None, ["Signé à Alger le 18-07-2024."]) == ["civil"]
+
+
+def test_a_category_domain_joins_only_on_an_explicit_legal_reference():
+    reg = registry()
+    # A data-hosting contract that subcontracts is not under procurement law.
+    hosting = ["Le Prestataire peut sous-traiter tout ou partie des prestations.",
+               "Le Prestataire traite les données personnelles des clients du Client."]
+    assert reg.domains_for_contract("Commercial", hosting) == ["civil", "commercial", "data"]
+    # A subcontract under a public contract is.
+    works = ["Le présent contrat de sous-traitance s'inscrit dans le marché public de réalisation de 120 logements."]
+    assert reg.domains_for_contract("Commercial", works) == ["civil", "commercial", "procurement"]
+    # A worker or a salary named in passing does not make it an employment contract.
+    assert reg.domains_for_contract("Commercial", ["Le personnel du sous-traitant reste salarié de son employeur."]) == [
+        "civil", "commercial"]
+    assert reg.domains_for_contract("Commercial", ["Conformément à la loi n° 90-11."]) == ["civil", "commercial", "labor"]
+    # A date is not a law number.
+    assert reg.domains_for_contract("Commercial", ["Fait à Oran le 23-12-2026."]) == ["civil", "commercial"]

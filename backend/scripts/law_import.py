@@ -20,7 +20,7 @@ from qdrant_client import AsyncQdrantClient
 from app.config import settings
 from app.exceptions import HTTPBaseException
 from app.services.law_graph import LawGraph
-from app.services.law_library import import_law, load_law_file
+from app.services.law_library import pending_amendments, import_law, load_law_file
 
 
 async def main(paths, check_only: bool) -> int:
@@ -33,6 +33,14 @@ async def main(paths, check_only: bool) -> int:
             return 1
     for law in laws:
         print(f"{law.law_id}: {len(law.articles)} articles, review {law.review.status}")
+        # Say which amendments are not folded in: their articles are cited
+        # as "original text", which may no longer be the law in force.
+        pending = pending_amendments(law)
+        if pending:
+            print(f"  not up to date: amended by {', '.join(pending)}, not folded into the text")
+        repealed = [a.label for a in law.articles if a.repealed_by]
+        if repealed:
+            print(f"  repealed articles kept out of force: {', '.join(repealed)}")
     if check_only:
         return 0
     try:

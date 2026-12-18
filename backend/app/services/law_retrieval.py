@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, Iterable, List, Optional
 
 from qdrant_client import AsyncQdrantClient
-from qdrant_client.models import FieldCondition, Filter, MatchValue
+from qdrant_client.models import FieldCondition, Filter, MatchAny, MatchValue
 
 from app.config import settings
 from app.exceptions import LLMUnavailable
@@ -60,6 +60,7 @@ RETURN seed.article_id AS seed, cur { .* } AS current,
 _Q_LIMITS = """
 MATCH (l:Law {jurisdiction: $jurisdiction})-[:HAS_ARTICLE]->(a:Article)
 WHERE a.numeric_limits_json IS NOT NULL
+  AND ($domains IS NULL OR any(d IN coalesce(a.domains, []) WHERE d IN $domains))
   AND NOT exists { (a)-[:REPEALED_BY]->() } AND NOT exists { (l)-[:REPEALED_BY]->() }
   AND NOT exists { (a)-[:AMENDED_BY]->(:Article) }
 RETURN a.article_id AS article_id, a.number AS number, a.numeric_limits_json AS limits,
@@ -90,10 +91,11 @@ def limits_from_rows(rows: Iterable[Dict[str, Any]]) -> List[LawLimit]:
     return out
 
 
-# Laws that amend a given law (not folded into its text when consolidated=false).
+# Laws that amend a given law and are not folded into its text yet.
 _Q_AMENDING = """
 UNWIND $law_ids AS lid
-MATCH (:Law {law_id: lid})-[:AMENDED_BY]->(o:Law)
+MATCH (l:Law {law_id: lid})-[:AMENDED_BY]->(o:Law)
+WHERE NOT o.law_id IN coalesce(l.amendments_applied, [])
 RETURN lid AS law_id, collect(o.law_id) AS amended_by
 """
 
@@ -115,6 +117,12 @@ class LawArticleContext:
     amended_by: List[str] = field(default_factory=list)  # amending laws not folded in
     clause_ids: List[str] = field(default_factory=list)  # clauses it was retrieved for
     nature: Optional[str] = None  # imperative | suppletive | None = unknown (FR-LAW-14)
+    label: Optional[str] = None  # "41 bis"; the number as the JO prints it
+    wording_of: Optional[str] = None  # the amending law this text's wording comes from
+
+    @property
+    def display_number(self) -> str:
+        return self.label or str(self.number)
 
 
 @dataclass
@@ -147,11 +155,17 @@ class LawContext:
         return [a.article_id for a in self.articles]
 
 
-def _law_filter(jurisdiction: str) -> Filter:
-    return Filter(must=[
+def _law_filter(jurisdiction: str, domains: Optional[List[str]] = None) -> Filter:
+    """Articles in force of the jurisdiction; with `domains`, only those of
+    the contract's law domains (FR-LAW-02/05): a data-hosting contract is not
+    read against public procurement or labour law."""
+    must = [
         FieldCondition(key="jurisdiction", match=MatchValue(value=jurisdiction)),
         FieldCondition(key="in_force", match=MatchValue(value=True)),
-    ])
+    ]
+    if domains:
+        must.append(FieldCondition(key="domains", match=MatchAny(any=list(domains))))
+    return Filter(must=must)
 
 
 def _context_from_props(props: Dict[str, Any], law: Optional[Dict[str, Any]], score: float, role: str) -> LawArticleContext:
@@ -169,6 +183,8 @@ def _context_from_props(props: Dict[str, Any], law: Optional[Dict[str, Any]], sc
         score=score,
         role=role,
         nature=props.get("nature"),
+        label=props.get("label"),
+        wording_of=props.get("wording_of"),
     )
 
 
@@ -295,7 +311,7 @@ async def resolve_law_context(
 
     # Per clause, concurrently but capped: law relevance is clause-specific.
     limit = asyncio.Semaphore(4)
-    flt = _law_filter(jurisdiction)
+    flt = _law_filter(jurisdiction, domains)
 
     async def search(clause):
         async with limit:
@@ -314,7 +330,10 @@ async def resolve_law_context(
             seeds[aid] = max(seeds.get(aid, 0.0), hit.score)
             seed_clauses.setdefault(aid, []).append(str(clause.clause_id))
     try:
-        res = await driver.execute_query(_Q_LIMITS, {"jurisdiction": jurisdiction}, database_=settings.NEO4J_DATABASE)
+        res = await driver.execute_query(
+            _Q_LIMITS, {"jurisdiction": jurisdiction, "domains": list(domains) if domains else None},
+            database_=settings.NEO4J_DATABASE,
+        )
         ctx.limits = limits_from_rows(r.data() for r in res.records)
         checklist_articles: List[LawArticleContext] = []
         if domains:
@@ -358,7 +377,9 @@ def format_law_context(ctx: LawContext) -> Optional[str]:
         return None
     lines = []
     for a in ctx.articles:
-        meta = [a.law_title or a.law_id, f"article {a.number}", a.jo_ref or ""]
+        meta = [a.law_title or a.law_id, f"article {a.display_number}", a.jo_ref or ""]
+        if a.wording_of:
+            meta.append(f"text in force, as amended by {a.wording_of}")
         if a.amended_by:
             meta.append(f"original text; later amended by {', '.join(a.amended_by)}")
         if a.review_status and a.review_status != "reviewed":
@@ -446,11 +467,11 @@ _Q_SLICE = """
 MATCH (a:Article) WHERE a.article_id IN $ids
 OPTIONAL MATCH (l:Law)-[:HAS_ARTICLE]->(a)
 RETURN a { .article_id, .law_id, .number, .text_fr, .text_ar, .source_url_fr, .source_url_ar,
-           .review_status, .in_force, .needs_review_ar, .nature } AS article,
+           .review_status, .in_force, .needs_review_ar, .nature, .label, .wording_of } AS article,
        l { .law_id, .kind, .number, .title_fr, .title_ar, .jo_ref, .signature_date, .consolidated } AS law,
        exists { (a)-[:REPEALED_BY]->() } OR (l IS NOT NULL AND exists { (l)-[:REPEALED_BY]->() }) AS repealed,
        [(a)-[r:REFERS_TO|AMENDED_BY]->(b:Article) WHERE b.article_id IN $ids | {type: type(r), to: b.article_id}] AS out,
-       [(l)-[:AMENDED_BY]->(o:Law) | o.law_id] AS law_amended_by
+       [(l)-[:AMENDED_BY]->(o:Law) WHERE NOT o.law_id IN coalesce(l.amendments_applied, []) | o.law_id] AS law_amended_by
 """
 
 

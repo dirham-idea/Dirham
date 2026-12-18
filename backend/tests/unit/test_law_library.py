@@ -333,3 +333,83 @@ async def test_collection_is_created_once_with_dense_sparse_and_indexes(embedder
     assert creates[0]["vectors_config"]["dense"].size == settings.EMBED_DIM and "sparse" in creates[0]["sparse_vectors_config"]
     indexed = {kw["field_name"] for n, kw in qdrant.calls if n == "create_payload_index"}
     assert indexed == {"law_id", "jurisdiction", "lang", "in_force", "topics", "domains"}
+
+
+# --- amendments folded in, repealed and inserted articles (FR-LAW-05) ----------------
+
+URL_25_11 = "https://www.joradp.dz/FTP/jo-francais/2025/F2025048.pdf"
+
+
+def _amended_law(**overrides):
+    articles = [
+        {"number": 1, "text_fr": "La présente loi a pour objet …"},
+        {"number": 10, "text_fr": "Les données relatives aux infractions …", "repealed_by": "DZ-25-11"},
+        {"number": 41, "text_fr": "Toute personne agissant sous l’autorité …"},
+        {"number": 41, "suffix": "bis", "text_fr": "Le responsable du traitement … désignent … un délégué",
+         "amended_by": "DZ-25-11", "source_url_fr": URL_25_11, "page_fr": 15},
+    ]
+    return _law(articles=articles, amendments_applied=["DZ-25-11"], **overrides)
+
+
+def test_an_inserted_bis_article_gets_its_own_id_label_and_jo_issue():
+    law = _amended_law()
+    bis = law.articles[3]
+    assert bis.label == "41 bis" and law.articles[2].label == "41"
+    assert lib.article_id(law.law_id, bis.number, bis.suffix) == "DZ-18-07-art-41-bis"
+    assert lib.article_id(law.law_id, 41, "bis 1") == "DZ-18-07-art-41-bis-1"
+    p = next(x for x in lib.passages(law) if x.article_id == "DZ-18-07-art-41-bis")
+    assert p.payload["label"] == "41 bis" and p.payload["wording_of"] == "DZ-25-11"
+    # The wording was published in the 2025 JO, not in the 2018 issue of the law.
+    assert p.payload["source_url"] == f"{URL_25_11}#page=15"
+    assert p.point_id != next(x for x in lib.passages(law) if x.article_id == "DZ-18-07-art-41").point_id
+    # its Arabic wording isn't imported: no link to the law's 2018 Arabic issue
+    assert lib.article_source(law, bis, "ar") is None
+    assert lib.article_source(law, law.articles[0], "ar") == URL_AR
+
+
+def test_a_repealed_article_is_kept_out_of_force_while_the_law_stays_in_force():
+    law = _amended_law()
+    payload = {p.article_id: p.payload for p in lib.passages(law)}
+    assert payload["DZ-18-07-art-10"]["in_force"] is False
+    assert payload["DZ-18-07-art-1"]["in_force"] is True
+    stmts = lib.graph_statements(law)
+    repeals = next(params for q, params in stmts if "MERGE (a)-[:REPEALED_BY]->(o)" in q)
+    assert repeals["repeals"] == [{"article_id": "DZ-18-07-art-10", "law_id": "DZ-25-11"}]
+    props = next(params for q, params in stmts if "SET a += art.props" in q)
+    by_id = {a["article_id"]: a["props"] for a in props["articles"]}
+    assert by_id["DZ-18-07-art-10"]["in_force"] is False and by_id["DZ-18-07-art-41-bis"]["label"] == "41 bis"
+
+
+def test_an_applied_amendment_is_no_longer_pending():
+    assert lib.pending_amendments(_law()) == ["DZ-25-11"]
+    law = _amended_law()
+    assert lib.pending_amendments(law) == []
+    assert all(p.payload["amended_by"] == [] for p in lib.passages(law))
+    law_props = lib.graph_statements(law)[0][1]["props"]
+    assert law_props["amendments_applied"] == ["DZ-25-11"]
+
+
+@pytest.mark.parametrize(
+    "articles, applied, message",
+    [
+        ([{"number": 1, "text_fr": "…", "amended_by": "DZ-25-11"}], [], "not in amendments_applied"),
+        ([{"number": 1, "text_fr": "…", "repealed_by": "DZ-99-99"}], [], "not a relation of the law"),
+        ([{"number": 1, "text_fr": "…"}], ["DZ-99-99"], "are not amended_by relations"),
+        ([{"number": 41, "text_fr": "…"}, {"number": 41, "suffix": "bis", "text_fr": "…"},
+          {"number": 41, "suffix": "bis", "text_fr": "…"}], [], "duplicate article numbers"),
+        ([{"number": 41, "suffix": "bis2", "text_fr": "…"}], [], "suffix"),
+    ],
+)
+def test_amendment_bookkeeping_is_checked(articles, applied, message):
+    with pytest.raises(ValidationError, match=message):
+        _law(articles=articles, amendments_applied=applied)
+
+
+def test_the_repo_law_files_say_which_amendments_they_lack():
+    from pathlib import Path
+    files = {p.name: lib.load_law_file(p) for p in Path("app/law_corpus/dz").glob("*.yaml")}
+    data = files["loi-18-07.yaml"]
+    assert lib.pending_amendments(data) == []  # Loi 25-11 folded in
+    assert {a.label for a in data.articles if a.repealed_by} == {"10", "11"}
+    assert {"41 bis", "41 bis 1", "41 bis 2", "41 bis 3"} <= {a.label for a in data.articles}
+    assert "DZ-LOI-22-16" in lib.pending_amendments(files["loi-90-11.yaml"])

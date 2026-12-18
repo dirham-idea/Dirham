@@ -178,6 +178,7 @@ def create_compliance_agent() -> Agent:
         instructions=[
             "You are a contract compliance expert checking against company policies.",
             "Review each clause against the company policies in the prompt's 'Company Policies' block, if there is one.",
+            "Money terms (price, price revision, payment terms, late-payment penalties, fees, tariffs) belong to a separate financial reviewer: do not report them.",
             "If the prompt has no 'Company Policies' block, no policy was selected: leave policy_violations empty and never name a policy.",
             "For each issue found, create a detailed finding with:",
             "- finding_id: unique ID like 'COMP-001'",
@@ -214,7 +215,8 @@ def create_tariff_agent() -> Agent:
         **agent_model_kwargs("primary", settings.LLM_REASONING_COMPLIANCE),
         instructions=[
             "You are a Tariff and Financial Risk expert checking against company policies.",
-            "Review each clause for financial risks, missing tariff classifications, and cost-protection issues.",
+            "Review only the money terms: price, price revision, payment terms, late-payment penalties, fees, tariff classification and cost exposure.",
+            "Do not report data protection, liability, termination, duration, subcontracting, governing law or other non-financial issues: another reviewer covers them.",
             "For each issue found, create a detailed finding with:",
             "- finding_id: unique ID like 'TAR-001'",
             "- finding_type: one of: policy_violation, missing_clause, weak_provision, legal_risk, financial_risk, red_flag",

@@ -16,13 +16,27 @@ relations:
   title: Loi n° 91-29 du 21 décembre 1991
   date: '1991-12-21'
 - kind: amended_by
+  law_id: DZ-DL-94-03
+  title: Décret législatif n° 94-03 du 11 avril 1994
+  date: '1994-04-11'
+- kind: amended_by
   law_id: DZ-ORD-96-21
   title: Ordonnance n° 96-21 du 9 juillet 1996
   date: '1996-07-09'
+- kind: amended_by
+  law_id: DZ-ORD-97-02
+  title: Ordonnance n° 97-02 du 11 janvier 1997
+  date: '1997-01-11'
+# Adds arts. 56 bis to 56 bis 6 (leave to start a business) and completes
+# art. 64; its text is in the JO corpus (text_id 110509), not folded in yet.
+- kind: amended_by
+  law_id: DZ-LOI-22-16
+  title: Loi n° 22-16 du 20 juillet 2022
+  date: '2022-07-20'
 review:
   status: draft
   reviewed_by: null
-  notes: 'French text read by OCR (Tesseract 5 tessdata_best fra, 300 dpi) from the official JO scan F1990017.pdf, issue pre-2002 with no text layer (#42). Original 1990 version, not consolidated: later amendments (Loi 91-29, Ord. 96-21, ...) are not folded in. Articles 48, 54, 82, 96, 153, 155 not split by the OCR pass yet. No Arabic text yet. Check every article against the PDF before marking reviewed.'
+  notes: 'French text read by OCR (Tesseract 5 tessdata_best fra, 300 dpi) from the official JO scan F1990017.pdf, issue pre-2002 with no text layer (#42). Original 1990 version, not consolidated: later amendments (Loi 91-29, DL 94-03, Ord. 96-21, Ord. 97-02, Loi 22-16) are not folded in: the 1991-1997 ones exist only as scans without a text layer (#42), so every article is cited as the original text. Articles 48, 54, 82, 96, 153, 155 not split by the OCR pass yet. No Arabic text yet. Check every article against the PDF before marking reviewed.'
 articles:
 - number: 1
   text_fr: La présente loi a pour objet de régir les relations individuelles et collectives de travail entre les travailleurs salariés et les employeurs.

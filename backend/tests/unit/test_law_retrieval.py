@@ -185,7 +185,7 @@ async def test_resolves_filters_by_jurisdiction_and_in_force_and_expands(stub_re
     ((collection, text, flt, top_k),) = stub_retrieve
     assert (collection, text, top_k) == (settings.LAW_COLLECTION, "transfert à l'étranger", settings.LAW_TOP_K_PER_CLAUSE)
     assert {(c.key, c.match.value) for c in flt.must} == {("jurisdiction", "DZ"), ("in_force", True)}
-    assert driver.calls[0][1] == {"jurisdiction": "DZ"}
+    assert driver.calls[0][1] == {"jurisdiction": "DZ", "domains": None}
     assert driver.calls[1][1] == {"ids": ["DZ-LOI-18-07-art-44"]}
     # the jurisdiction's numeric limits come along for the rule engine (FR-LAW-07)
     (limit,) = ctx.limits
@@ -270,3 +270,23 @@ async def test_record_findings_is_org_scoped_and_best_effort():
     assert "{org_id: $org_id, contract_id: $contract_id}" in driver.calls[0][0]
     assert await lr.record_findings(None, "c1", [], ctx, _factory(driver)) is False  # no org: nothing written
     assert await lr.record_findings("org-1", "c1", [], ctx, _down) is False  # graph down: logged, not raised
+
+
+def test_law_is_searched_only_in_the_contracts_law_domains():
+    flt = lr._law_filter("DZ", ["civil", "data"])
+    keys = {c.key: c.match for c in flt.must}
+    assert keys["jurisdiction"].value == "DZ" and keys["in_force"].value is True
+    # A data-hosting contract is not read against procurement or labour law.
+    assert keys["domains"].any == ["civil", "data"]
+    assert "domains" not in {c.key for c in lr._law_filter("DZ").must}
+
+
+def test_an_article_context_shows_its_bis_number_and_the_wording_it_carries():
+    ctx = lr._context_from_props(
+        {"article_id": "DZ-LOI-18-07-art-41-bis", "law_id": "DZ-LOI-18-07", "number": 41,
+         "label": "41 bis", "wording_of": "DZ-LOI-25-11", "text_fr": "Le responsable du traitement …"},
+        {"law_id": "DZ-LOI-18-07", "title_fr": "Loi 18-07", "jo_ref": "JO n°34"}, 0.9, "retrieved",
+    )
+    assert ctx.display_number == "41 bis"
+    block = lr.format_law_context(lr.LawContext(jurisdiction="DZ", articles=[ctx]))
+    assert "article 41 bis" in block and "as amended by DZ-LOI-25-11" in block

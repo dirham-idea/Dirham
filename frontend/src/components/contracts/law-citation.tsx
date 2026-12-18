@@ -31,8 +31,62 @@ export function lawIdLabel(lawId: string): string {
   return m && KIND_LABELS[m[1]] ? `${KIND_LABELS[m[1]]} ${m[2]}` : lawId;
 }
 
-export function articleTitle(article: Pick<LawSliceArticle, "law_label" | "law_id" | "number">) {
-  return `${article.law_label ?? article.law_id} · Article ${article.number ?? "?"}`;
+export function articleNumber(article: Pick<LawSliceArticle, "number" | "label">): string {
+  return article.label ?? (article.number != null ? String(article.number) : "?");
+}
+
+export function articleTitle(article: Pick<LawSliceArticle, "law_label" | "law_id" | "number" | "label">) {
+  return `${article.law_label ?? article.law_id} · Article ${articleNumber(article)}`;
+}
+
+// Where the wording comes from: an amending law that rewrote or inserted
+// the article, or a later amendment not folded into the text yet (then the
+// text shown may no longer be the one in force).
+export function wordingNote(
+  article: Pick<LawSliceArticle, "wording_of" | "amended_by" | "consolidated">,
+): { text: string; outdated: boolean } | null {
+  if (article.wording_of) return { text: `As amended by ${lawIdLabel(article.wording_of)}`, outdated: false };
+  if (article.amended_by?.length && !article.consolidated)
+    return {
+      text: `Original text; law since amended by ${article.amended_by.map(lawIdLabel).join(", ")}`,
+      outdated: true,
+    };
+  return null;
+}
+
+/** One line a reader can quote: "Article 7 — Loi 18-07 : « … »". Shown on
+ * the finding row itself, so the legal basis is visible before opening it. */
+export function CitationLine({
+  reference,
+  article,
+}: {
+  reference: LawReference;
+  article: LawSliceArticle | undefined;
+}) {
+  const num = article ? articleNumber(article) : reference.article_id.replace(/^.*-art-/, "").replace(/-/g, " ");
+  const law = article?.law_label ?? lawIdLabel(reference.article_id.replace(/-art-.*$/, ""));
+  const note = article ? wordingNote(article) : null;
+  const quote = reference.quote ?? "";
+  return (
+    <span className="flex items-start gap-1.5 text-xs text-start w-full">
+      <GavelIcon className="size-3.5 mt-0.5 shrink-0 text-orange-700" aria-hidden />
+      <span className="min-w-0">
+        <span className="font-semibold text-foreground">
+          Article {num} — {law}
+        </span>
+        {quote && (
+          <span className="text-muted-foreground" {...langProps(quote)}>
+            {" "}: « {quote.length > 220 ? `${quote.slice(0, 217).trimEnd()}…` : quote} »
+          </span>
+        )}
+        {note?.outdated && (
+          <span className="ms-1.5 inline-flex items-center rounded-full bg-amber-500/10 px-1.5 text-[11px] font-medium text-amber-700">
+            {note.text}
+          </span>
+        )}
+      </span>
+    </span>
+  );
 }
 
 export function signedOn(date?: string | null): string | null {
@@ -169,6 +223,7 @@ export function LawCitation({
         <div className="flex items-center gap-x-3 gap-y-1 flex-wrap text-xs text-muted-foreground">
           {article.jo_ref && <span>{article.jo_ref}</span>}
           {signed && <span>Signed {signed}</span>}
+          {article.wording_of && <span>As amended by {lawIdLabel(article.wording_of)}</span>}
           {article.amended_by.length > 0 && article.consolidated === false && (
             <span>Original text; later amended by {article.amended_by.map(lawIdLabel).join(", ")}</span>
           )}

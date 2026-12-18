@@ -113,19 +113,22 @@ class DomainRegistry(BaseModel):
 
 
     def domains_for_contract(self, category: Optional[str], texts: Iterable[str]) -> List[str]:
-        """`domains_for_category`, plus every domain with no default category
-        (e.g. `data`: any contract can carry data clauses) that one of the
-        texts names through its keywords or law reference patterns. A
-        deterministic first pass; per-clause routing (FR-FIELD-02) refines it."""
+        """`domains_for_category`, plus the domains the texts call for: a
+        domain with no default category (e.g. `data`: any contract can carry
+        data clauses) through its keywords or law reference patterns; a domain
+        tied to categories only through an explicit legal reference (a
+        subcontract that says "marché public" is under procurement law; one
+        that only says "sous-traitance" is not). A deterministic first pass;
+        per-clause routing (FR-FIELD-02) refines it."""
         out = self.domains_for_category(category)
         folded = [normalize(t) for t in texts if t]
         for d in self.domains:
-            if d.slug in out or d.default_for_categories:
+            if d.slug in out:
                 continue
+            referenced = any(re.search(p, t, re.IGNORECASE) for p in d.law_reference_patterns for t in folded)
             words = [normalize(k) for ks in d.keywords.values() for k in ks]
-            if any(w and w in t for t in folded for w in words) or any(
-                re.search(p, t, re.IGNORECASE) for p in d.law_reference_patterns for t in folded
-            ):
+            named = not d.default_for_categories and any(w and w in t for t in folded for w in words)
+            if referenced or named:
                 out.append(d.slug)
         return out
 
