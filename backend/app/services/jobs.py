@@ -18,6 +18,7 @@ from app.services.compliance_check import check_compliance, convert_clauses_for_
 from app.services.embedding import TextDocumentProcessor
 from app.services.extractor import DocumentExtractor
 from app.services.law_graph import LawGraph
+from app.services.rule_engine import evaluate_law_limits
 from app.services.law_retrieval import format_law_context, record_findings, resolve_law_context
 from app.services.segmenter import extract_clauses
 from app.services.policy_discovery import (
@@ -313,6 +314,9 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
             law_context=format_law_context(law),
             law_skipped=law.skipped,
             law_failed=law.failed,
+            law=law,
+            # FR-LAW-07: deterministic, before and independent of the agents.
+            rule_findings=evaluate_law_limits(clauses, law.limits),
         )
 
         findings = [finding.model_dump() for finding in result.findings]
@@ -332,6 +336,7 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
                 "recommendation": result.recommendation,
                 "required_actions": result.required_actions,
                 "failed_checks": result.failed_checks,
+                "law_check": result.law_check,
             }
         })
         await _set_stage(contract, "compliance", StageStatus.DONE, policy_ids=job.policy_ids)
@@ -364,6 +369,7 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
                 "recommendation": result.recommendation,
                 "required_actions": result.required_actions,
                 "failed_checks": result.failed_checks,
+                "law_check": result.law_check,
             },
         )
         await _notify_creator(

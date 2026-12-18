@@ -14,7 +14,7 @@ already handle) rather than returning nothing (NFR-01).
 """
 from typing import List, Optional
 
-from neo4j import AsyncDriver, AsyncGraphDatabase
+from neo4j import AsyncDriver, AsyncGraphDatabase, NotificationDisabledClassification
 
 from app.config import settings
 from app.exceptions import LLMUnavailable
@@ -45,6 +45,9 @@ class LawGraph:
             settings.NEO4J_URI,
             auth=(settings.NEO4J_USER, settings.NEO4J_PASSWORD),
             connection_timeout=settings.NEO4J_TIMEOUT,
+            # "Relationship type REPEALED_BY does not exist" until a repeal is
+            # imported: expected for a young library, not worth a log line per query.
+            notifications_disabled_classifications=[NotificationDisabledClassification.UNRECOGNIZED],
         )
 
     @classmethod

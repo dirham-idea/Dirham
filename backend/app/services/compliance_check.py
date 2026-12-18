@@ -1,6 +1,6 @@
 import json
 import time
-from typing import List, Optional, Dict
+from typing import Any, List, Optional, Dict
 from beanie import PydanticObjectId
 from pydantic import BaseModel, Field
 from agno.agent import Agent
@@ -18,6 +18,8 @@ from datetime import datetime
 from enum import Enum
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeoutError
 import asyncio
+
+from app.services.law_citations import validate_citations
 
 
 # ============= ENUMS =============
@@ -61,6 +63,7 @@ class AnalysisSource(str, Enum):
     """Which agent/system identified this finding"""
     COMPLIANCE_AGENT = "compliance_agent"
     TARIFF_AGENT = "tariff_agent"
+    RULE_ENGINE = "rule_engine"  # deterministic numeric law limits (FR-LAW-07)
     EXTERNAL_REVIEW_AGENT = "external_review_agent"
     ORCHESTRATOR = "orchestrator"
 
@@ -107,6 +110,8 @@ class ComplianceFinding(BaseModel):
     remediation_actions: List[RemediationAction] = Field(default_factory=list)
     business_consequence: Optional[str] = None
     source: AnalysisSource
+    # It cited law, and no citation survived the check (FR-LAW-06).
+    uncited: bool = False
 
 class ComplianceMetrics(BaseModel):
     """Detailed metrics about the compliance check"""
@@ -131,6 +136,9 @@ class ComplianceCheckResult(BaseModel):
     executive_summary: str
     recommendation: str
     required_actions: List[str] = Field(default_factory=list)
+    # Law part of the check: articles given, citations checked/dropped,
+    # uncited findings, numeric-rule findings (FR-LAW-05..07).
+    law_check: Optional[Dict[str, Any]] = None
 
 class ClauseWithCompliance(BaseModel):
     clause_id: str
@@ -461,6 +469,8 @@ def check_compliance(
     law_context: Optional[str] = None,
     law_skipped: Optional[str] = None,
     law_failed: bool = False,
+    law: Optional[Any] = None,
+    rule_findings: Optional[List[Dict[str, Any]]] = None,
 ) -> ComplianceCheckResult:
     """
     Main compliance checking function that orchestrates multiple specialist agents,
@@ -572,6 +582,20 @@ def check_compliance(
         except Exception as e:
             logger.error(f"Error parsing finding for contract {contract_id}: {e}\nFinding data: {json.dumps(finding_data, indent=2, default=str)}")
     
+    # FR-LAW-06: only citations of law the agents were given, quoted as it
+    # is written, survive. Then the deterministic numeric-limit findings
+    # (FR-LAW-07), whose citations are the limits' own quotes.
+    citations = validate_citations(findings_objects, law)
+    rule_objects = []
+    for data in rule_findings or []:
+        try:
+            rule_objects.append(ComplianceFinding(**data))
+        except Exception as e:
+            failed_checks.append(f"law rules: invalid rule finding ({type(e).__name__})")
+    findings_objects.extend(rule_objects)
+    if rule_objects:
+        agents_used.append(AnalysisSource.RULE_ENGINE)
+
     # Calculate metrics
     critical_count = sum(1 for f in findings_objects if f.severity == Severity.CRITICAL)
     high_count = sum(1 for f in findings_objects if f.severity == Severity.HIGH)
@@ -607,7 +631,7 @@ def check_compliance(
     )
     
     # Generate executive summary
-    if overall_score >= 0.9:
+    if overall_score >= 0.9 and not rule_objects:
         summary = f"Contract is highly compliant with {len(findings_objects)} findings identified. Minimal risk detected."
         recommendation = "APPROVE"
     elif overall_score >= 0.7:
@@ -629,6 +653,14 @@ def check_compliance(
         summary += f" NOTE: {len(failed_checks)} check(s) failed to run and are excluded from this score: {'; '.join(failed_checks)}."
         recommendation = "REVIEW_REQUIRED"
 
+    if rule_objects:
+        # A breached legal limit is never eligible for APPROVE, whatever the agents scored.
+        summary += f" {len(rule_objects)} clause(s) exceed a limit set by law."
+        recommendation = "REVIEW_REQUIRED"
+    if citations.dropped:
+        summary += (f" {len(citations.dropped)} law citation(s) could not be verified and were removed"
+                    f"{f'; {len(citations.uncited)} finding(s) are left without a verified legal basis' if citations.uncited else ''}.")
+
     if law_skipped and not law_failed:
         # Not a failure (no law imported, or turned off), but the reader must
         # not take a policy-only check for a legal one.
@@ -646,7 +678,15 @@ def check_compliance(
         failed_checks=failed_checks,
         executive_summary=summary,
         recommendation=recommendation,
-        required_actions=required_actions[:10]  # Top 10 required actions
+        required_actions=required_actions[:10],  # Top 10 required actions
+        law_check={
+            "jurisdiction": getattr(law, "jurisdiction", None),
+            "articles": len(getattr(law, "articles", []) or []),
+            "skipped": law_skipped,
+            "failed": law_failed,
+            "citations": citations.as_dict(),
+            "rule_findings": len(rule_objects),
+        },
     )
 
 def convert_clauses_for_compliance(clauses_data: List) -> List[ClauseWithCompliance]:

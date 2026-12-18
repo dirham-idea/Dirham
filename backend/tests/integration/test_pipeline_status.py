@@ -509,3 +509,33 @@ async def test_unreachable_law_index_fails_the_job(db, monkeypatch):
     stored = await ProcessingJob.get(job.id)
     assert stored.status == JobStatus.FAILED
     assert (await ContractDocument.get(contract.id)).compliance_score is None
+
+
+async def test_numeric_law_limits_become_stored_rule_findings(db, monkeypatch):
+    from app.services import compliance_check as cc
+    from app.services.rule_engine import LawLimit
+
+    async def _resolve(clauses, qdrant, driver_factory, jurisdiction=None):
+        return LawContext(jurisdiction="DZ", limits=[LawLimit(
+            article_id="DZ-LOI-18-07-art-35", law_title="Loi 18-07", number=35, topic="data.rectification_delay",
+            max=10, unit="day", quote="dans un délai de dix (10) jours de sa saisine")])
+
+    monkeypatch.setattr(jobs_service, "resolve_law_context", _resolve)
+    for name in ("check_compliance_risks", "check_tariff_risks"):
+        monkeypatch.setattr(cc, name, lambda *a, **k: {"findings": [], "compliance_score": 1.0})
+    contract = ContractDocument(
+        file_name="dpa.txt", file_id="frule", content="v1", org_id="org-1",
+        clauses=[{"clause_id": "7", "text": "Le sous-traitant effectue toute rectification sous trente (30) jours.", "level": 1}],
+    )
+    await contract.insert()
+    job = ProcessingJob(contract_id=str(contract.id), job_type=JobType.COMPLIANCE_CHECK)
+    await job.insert()
+
+    await jobs_service.run_compliance_check_job(str(job.id), str(contract.id))
+
+    stored = await ContractDocument.get(contract.id)
+    (risk,) = stored.risks
+    assert risk["source"] == "rule_engine" and risk["law_references"][0]["article_id"] == "DZ-LOI-18-07-art-35"
+    assert stored.recommendation == "REVIEW_REQUIRED" and stored.status == ContractStatus.UNDER_REVIEW
+    assert stored.law_check["rule_findings"] == 1
+    assert (await ProcessingJob.get(job.id)).result["law_check"]["rule_findings"] == 1
