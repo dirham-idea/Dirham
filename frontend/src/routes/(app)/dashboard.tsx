@@ -60,7 +60,8 @@ function RouteComponent() {
             ))}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-[3fr_2fr] gap-4 items-start">
+      {/* Stretched so the queue and the start card end on the same line. */}
+      <div className="grid grid-cols-1 lg:grid-cols-[3fr_2fr] gap-4">
         {data ? (
           <AttentionQueue items={data.attention} toReview={pendingMine?.count ?? 0} />
         ) : (

@@ -47,7 +47,7 @@ export function AttentionQueue({ items, toReview }: Props) {
   const nothing = items.length === 0 && toReview === 0;
 
   return (
-    <section aria-labelledby={`${uid}-title`} className="p-6 border rounded-xl shadow-island bg-card">
+    <section aria-labelledby={`${uid}-title`} className="p-6 border rounded-xl shadow-island bg-card h-full">
       <div className="flex items-baseline justify-between gap-3">
         <h2 id={`${uid}-title`} className="text-lg font-semibold font-title">
           Needs attention
