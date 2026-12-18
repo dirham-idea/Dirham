@@ -18,6 +18,7 @@ from app.api.analytics import router as analytics_router
 from app.api.policy import router as policy_router
 from app.models.policy import Template
 from app.services.embedding import TextDocumentProcessor
+from app.services.law_graph import LawGraph
 from app.api.contract import router as contract_router
 from app.api.suggestions import router as suggestions_router
 from app.api.auth import router as auth_router
@@ -83,6 +84,8 @@ async def lifespan(app: FastAPI):
         minio_root_password=settings.MINIO_ROOT_PASSWORD
     )
     await TextDocumentProcessor.init(client)
+    # Law graph (#23): logs and carries on if Neo4j is down or unconfigured.
+    await LawGraph.init()
     # Establishes the connection and ensures the JOBS stream exists so the
     # very first extract-clauses/compliance-check request doesn't pay that
     # setup cost (and so a misconfigured NATS_URL fails fast at startup
@@ -97,6 +100,7 @@ async def lifespan(app: FastAPI):
     async with mcp_bridge.session_manager.run(), get_collab_server():
         yield
     await close_jetstream()
+    await LawGraph.close()
 
 
 

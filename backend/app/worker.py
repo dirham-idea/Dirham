@@ -30,6 +30,7 @@ from app.models.organization import Invite, Membership, Organization
 from app.models.policy import Template
 from app.models.user import User
 from app.services.embedding import TextDocumentProcessor
+from app.services.law_graph import LawGraph
 from app.services.jetstream import STREAM_NAME, SUBJECT_PREFIX, ensure_stream
 from app.services.jobs import (
     run_compliance_check_job,
@@ -150,6 +151,8 @@ async def main() -> None:
     # compliance checks (which always run here, never in the web process)
     # silently retrieve zero policy clauses from Qdrant (PRD D-1).
     await TextDocumentProcessor.init(AsyncQdrantClient(url=settings.QDRANT_URL, port=6333))
+    # Same reason for the law graph (#23); non-fatal if Neo4j is down.
+    await LawGraph.init()
     # Same reason: the extraction job now fetches the originally uploaded
     # file back out of MinIO to OCR/parse it (#53), which needs the bucket
     # client this worker process never had before.
@@ -198,6 +201,7 @@ async def main() -> None:
             asyncio.create_task(handle_message(msg, semaphore))
 
     await nc.close()
+    await LawGraph.close()
 
 
 if __name__ == "__main__":
