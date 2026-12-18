@@ -28,6 +28,7 @@ def _org_settings_response(settings) -> dict:
         "default_policy_id": settings.default_policy_id,
         "approval_workflow": settings.approval_workflow,
         "retention_days": settings.retention_days,
+        "require_decisions_on_critical": settings.require_decisions_on_critical,
     }
 
 
@@ -40,6 +41,7 @@ class OrgSettingsUpdate(BaseModel):
     default_policy_id: Optional[str] = None
     approval_workflow: Optional[str] = None
     retention_days: Optional[int] = None
+    require_decisions_on_critical: Optional[bool] = None
 
 
 @router.get("/me")
@@ -93,6 +95,7 @@ async def patch_my_org_settings(
         default_policy_id=fields.get("default_policy_id", UNSET),
         approval_workflow=fields.get("approval_workflow"),
         retention_days=fields.get("retention_days"),
+        require_decisions_on_critical=fields.get("require_decisions_on_critical"),
     )
 
     await log_activity(

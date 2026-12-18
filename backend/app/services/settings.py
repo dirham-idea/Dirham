@@ -41,6 +41,7 @@ async def update_org_settings(
     default_policy_id=UNSET,
     approval_workflow: Optional[str] = None,
     retention_days: Optional[int] = None,
+    require_decisions_on_critical: Optional[bool] = None,
 ) -> OrgSettings:
     if retention_days is not None and retention_days <= 0:
         raise ValidationError("retention_days must be greater than 0")
@@ -63,5 +64,7 @@ async def update_org_settings(
         settings.approval_workflow = approval_workflow
     if retention_days is not None:
         settings.retention_days = retention_days
+    if require_decisions_on_critical is not None:
+        settings.require_decisions_on_critical = require_decisions_on_critical
     await settings.save()
     return settings

@@ -14,6 +14,7 @@ from app.models.documentUploaded import ContractDocument, ContractStatus, Signat
 from app.models.policy import IndexStatus, PoStatus, Template
 from app.repositories.contract import ContractRepository
 from app.models.job import JobType, ProcessingJob
+from app.services.approvals import supersede_earlier
 from app.services.jetstream import publish_job
 from app.services.jobs import get_active_job_for_contract, job_payload
 from app.services.law_graph import LawGraph
@@ -869,6 +870,9 @@ async def upload_contract_version(
         previous_file_name=previous_file_name,
     )
 
+    # FR-REV-07: an approval of an earlier version no longer applies.
+    superseded = await supersede_earlier(str(contract_id), updated.version)
+
     job = ProcessingJob(contract_id=str(contract_id), job_type=JobType.EXTRACT_CLAUSES)
     await job.insert()
     await publish_job(JobType.EXTRACT_CLAUSES.value, str(job.id), str(contract_id))
@@ -878,6 +882,8 @@ async def upload_contract_version(
         metadata = {"version": updated.version}
         if new_file_name:
             metadata["file_name"] = new_file_name
+        if superseded:
+            metadata["approvals_superseded"] = len(superseded)
         await log_activity(
             org_id=org_id,
             actor_id=str(user.id),
@@ -887,7 +893,7 @@ async def upload_contract_version(
             metadata=metadata,
         )
 
-    return {"job_id": str(job.id), "version": updated.version}
+    return {"job_id": str(job.id), "version": updated.version, "approvals_superseded": len(superseded)}
 
 
 @router.get("/{contract_id}/versions/{version}/file")

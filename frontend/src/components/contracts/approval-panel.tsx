@@ -22,19 +22,22 @@ import {
 } from "@/components/ui/select";
 import { approvalsActions } from "@/actions/approvals";
 import { organizationsActions } from "@/actions/organizations";
-import { extractErrorMessage } from "@/actions/api";
+import { extractErrorMessage, getUndecidedCritical } from "@/actions/api";
 import { currentUserQueryOptions } from "@/routes/(app)/route";
+import { RoundSummary } from "@/components/review/round-summary";
 
 const STATUS_STYLES: Record<string, string> = {
   pending: "bg-amber-500/10 text-amber-700",
   approved: "bg-green-500/10 text-green-700",
   changes_requested: "bg-red-500/10 text-red-700",
+  superseded: "bg-gray-500/10 text-gray-700",
 };
 
 const STATUS_LABELS: Record<string, string> = {
   pending: "Pending review",
   approved: "Approved",
   changes_requested: "Changes requested",
+  superseded: "Superseded by a new version",
 };
 
 function AssignReviewerDialog({ contractId }: { contractId: string }) {
@@ -104,6 +107,8 @@ export function ApprovalPanel({ contractId }: ApprovalPanelProps) {
   const [comment, setComment] = useState("");
 
   const { data: currentUser } = useQuery(currentUserQueryOptions);
+  const { data: myOrg } = useQuery({ queryKey: ["org", "me"], queryFn: organizationsActions.getMyOrg });
+  const canEdit = myOrg?.role === "admin" || myOrg?.role === "editor";
 
   const { data: approval, isLoading } = useQuery({
     queryKey: ["approval", contractId],
@@ -118,7 +123,17 @@ export function ApprovalPanel({ contractId }: ApprovalPanelProps) {
       setComment("");
       queryClient.invalidateQueries({ queryKey: ["approval", contractId] });
     },
-    onError: (err) => toast.error(extractErrorMessage(err)),
+    onError: (err) => {
+      // FR-REV-07: the org requires a decision on each critical finding first.
+      const undecided = getUndecidedCritical(err);
+      if (undecided?.length) {
+        toast.error(
+          `Decide on ${undecided.length} critical finding${undecided.length > 1 ? "s" : ""} first (Overview tab).`
+        );
+        return;
+      }
+      toast.error(extractErrorMessage(err));
+    },
   });
 
   const { confirm, confirmDialog } = useConfirm();
@@ -158,7 +173,7 @@ export function ApprovalPanel({ contractId }: ApprovalPanelProps) {
         <div>
           <h3 className="text-sm font-semibold">Reviewer sign-off</h3>
           <p className="text-xs text-muted-foreground mt-0.5">
-            The assigned reviewer's decision, recorded once. It doesn't change the contract's status.
+            The assigned reviewer's decision, recorded once per version. It doesn't change the contract's status.
           </p>
         </div>
         <AssignReviewerDialog contractId={contractId} />
@@ -170,7 +185,13 @@ export function ApprovalPanel({ contractId }: ApprovalPanelProps) {
             className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${STATUS_STYLES[approval.status]}`}
           >
             {STATUS_LABELS[approval.status]}
+            {approval.version ? ` · v${approval.version}` : ""}
           </span>
+          {approval.status === "superseded" && (
+            <p className="text-xs text-muted-foreground">
+              v{approval.superseded_by_version} was uploaded after this decision. Assign a reviewer for the new version.
+            </p>
+          )}
           {approval.comment && (
             <p className="text-sm text-muted-foreground">"{approval.comment}"</p>
           )}
@@ -208,6 +229,7 @@ export function ApprovalPanel({ contractId }: ApprovalPanelProps) {
       ) : (
         <p className="text-sm text-muted-foreground">No reviewer assigned yet.</p>
       )}
+      <RoundSummary contractId={contractId} canEdit={canEdit} />
     </div>
   );
 }

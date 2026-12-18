@@ -11,7 +11,11 @@ from app.models.notification import NotificationType
 from app.models.organization import Role
 from app.models.user import User
 from app.services.activity import log_activity
-from app.services.approvals import assign_reviewer, decide, get_current_approval
+from app.exceptions import UndecidedCriticalFindings
+from app.models.review_round import ReviewRound
+from app.services.approvals import assign_reviewer, decide, get_current_approval, undecided_critical
+from app.services.round_report import build_report
+from app.services.settings import get_org_settings
 from app.services.notifications import create_notification
 from app.services.organizations import get_user_role_in_org
 
@@ -31,6 +35,8 @@ def _approval_response(approval: Approval) -> dict:
         "comment": approval.comment,
         "created_at": approval.created_at.isoformat(),
         "decided_at": approval.decided_at.isoformat() if approval.decided_at else None,
+        "version": approval.version,
+        "superseded_by_version": approval.superseded_by_version,
     }
 
 
@@ -58,7 +64,7 @@ async def assign_approval_reviewer(
                 status_code=400, detail="Reviewer must be a member of this contract's org"
             )
 
-    approval = await assign_reviewer(str(contract_id), reviewer_id, str(user.id))
+    approval = await assign_reviewer(str(contract_id), reviewer_id, str(user.id), version=contract.version)
 
     if org_id:
         await log_activity(
@@ -67,7 +73,7 @@ async def assign_approval_reviewer(
             action_type="approval.assigned",
             target_type="contract",
             target_id=str(contract_id),
-            metadata={"reviewer_id": reviewer_id},
+            metadata={"reviewer_id": reviewer_id, "version": contract.version},
         )
     await create_notification(
         user_id=reviewer_id,
@@ -93,13 +99,23 @@ async def decide_approval(
     if not approval:
         raise HTTPException(status_code=404, detail="No approval assigned for this contract")
 
+    org_id = getattr(contract, "org_id", None)
+    # FR-REV-07: optionally, no approval while a critical finding of this
+    # version is undecided. Only the assigned reviewer reaches it (below
+    # refuses anyone else), but checking first keeps the 409 informative.
+    if status == ApprovalStatus.APPROVED and org_id and approval.reviewer_id == str(user.id):
+        org_settings = await get_org_settings(org_id)
+        if org_settings.require_decisions_on_critical:
+            missing = await undecided_critical(str(contract_id))
+            if missing:
+                raise UndecidedCriticalFindings(extra_details={"fingerprints": missing})
+
     updated = await decide(str(approval.id), str(user.id), status, comment)
     if not updated:
         raise HTTPException(
             status_code=403, detail="Only the assigned reviewer can decide, and only once"
         )
 
-    org_id = getattr(contract, "org_id", None)
     if org_id:
         await log_activity(
             org_id=org_id,
@@ -107,7 +123,7 @@ async def decide_approval(
             action_type="approval.decided",
             target_type="contract",
             target_id=str(contract_id),
-            metadata={"status": status.value},
+            metadata={"status": status.value, "version": updated.version or contract.version},
         )
     await create_notification(
         user_id=updated.assigned_by,
@@ -116,6 +132,34 @@ async def decide_approval(
         link=f"/contracts/{contract_id}",
     )
     return _approval_response(updated)
+
+
+@router.get("/{contract_id}/rounds/latest")
+async def get_latest_round_report(
+    contract_id: PydanticObjectId,
+    _contract: ContractDocument = Depends(require_contract_role(Role.VIEWER)),
+):
+    """The newest round, or null before a second version was checked."""
+    round_ = await ReviewRound.find(ReviewRound.contract_id == str(contract_id)).sort(
+        "-to_version", "-computed_at"
+    ).first_or_none()
+    return build_report(round_) if round_ else None
+
+
+@router.get("/{contract_id}/rounds/{to_version}")
+async def get_round_report(
+    contract_id: PydanticObjectId,
+    to_version: int,
+    _contract: ContractDocument = Depends(require_contract_role(Role.VIEWER)),
+):
+    """FR-REV-07: the latest round that ended at `to_version`, as a report
+    shown next to the approval action. 404 when no round ended there."""
+    round_ = await ReviewRound.find(
+        ReviewRound.contract_id == str(contract_id), ReviewRound.to_version == to_version
+    ).sort("-computed_at").first_or_none()
+    if round_ is None:
+        raise HTTPException(status_code=404, detail="No review round ends at this version")
+    return build_report(round_)
 
 
 @my_approvals_router.get("/mine/pending-count")
