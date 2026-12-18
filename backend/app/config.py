@@ -197,6 +197,9 @@ class Settings(BaseSettings):
     # jurisdiction field yet (#18), so every check uses LAW_JURISDICTION.
     LAW_RETRIEVAL_ENABLED: bool = True
     LAW_JURISDICTION: str = "DZ"
+    # FR-FIELD-02 (#49): a clause whose best domain the router scores below
+    # this goes to every candidate domain instead of the one it guessed.
+    LAW_ROUTING_MIN_CONFIDENCE: float = 0.6
     LAW_TOP_K_PER_CLAUSE: int = 3
     LAW_CONTEXT_MAX_ARTICLES: int = 12
     # Law graph (#23, FR-LAW-03). Internal network only; unset password
@@ -263,6 +266,7 @@ class Settings(BaseSettings):
     # Contract jurisdictions (FR-COMP-09, #18): governing law, parties' countries,
     # place of performance and forum, read in the extraction job on the fast model.
     LLM_REASONING_JURISDICTION: str = "off"
+    LLM_REASONING_ROUTING: str = "off"  # law coordinator's clause → domain classification (FR-FIELD-02)
     # Clause + article text per reasoning call; a clause always fits alone.
     LEGAL_REASONING_BATCH_CHARS: int = 8000
     # Reasoning/checklist calls in flight at once. 0 = LLM_PARALLEL_CALLS

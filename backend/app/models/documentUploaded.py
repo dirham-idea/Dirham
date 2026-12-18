@@ -107,6 +107,11 @@ class ContractDocument(Document):
     # [fields an editor set, never overwritten by extraction], stale,
     # extracted_at, error}. Read in the extraction job.
     jurisdictions: Optional[dict] = None
+    # FR-FIELD-02 (#49): {status: done|failed, clauses: {clause_id: [{domain,
+    # confidence, reason: base|reference|keyword|category|llm}]},
+    # unrouted_clauses, low_confidence_clauses, model, duration_s, stale,
+    # routed_at, error}. Written by the extraction job (law_coordinator).
+    routing_plan: Optional[dict] = None
     # FR-PIPE-06: per-stage pipeline state, distinct from business `status`.
     extraction: StageState = Field(default_factory=StageState)
     compliance: StageState = Field(default_factory=StageState)
