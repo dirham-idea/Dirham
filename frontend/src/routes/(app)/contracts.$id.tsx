@@ -37,6 +37,7 @@ import { PresenceBanner } from "@/components/contracts/presence-banner";
 import { TreatmentBanner } from "@/components/contracts/treatment-banner";
 import { ContractLaw } from "@/components/contracts/contract-law";
 import { OwnerRequirements } from "@/components/review/owner-requirements";
+import { ContractJurisdictions } from "@/components/contracts/contract-jurisdictions";
 import { organizationsActions } from "@/actions/organizations";
 import type { Clause } from "@/actions/contracts";
 import {
@@ -524,6 +525,13 @@ function RouteComponent() {
                 const clause = contract.clauses?.find((c) => String(c.clause_id) === clauseId);
                 if (clause) handleRegenerateClause(clause);
               }}
+            />
+            {/* FR-COMP-09 */}
+            <ContractJurisdictions
+              contractId={id}
+              record={contract.jurisdictions}
+              canEdit={myOrg?.role === "admin" || myOrg?.role === "editor"}
+              onNavigateToClause={handleNavigateToClause}
             />
             {/* FR-REV-06: once there are clauses to point at. */}
             {!!contract.clauses?.length && (

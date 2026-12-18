@@ -288,6 +288,15 @@ export interface ContractDocument {
   executive_summary?: string;
   recommendation?: string;
   law_check?: LawCheck | null;
+  // The policy part of the last check (#46, FR-COMP-08/09).
+  policy_check?: {
+    selected: number;
+    citations_removed: number;
+    citation_checks?: Record<string, number>;
+    coverage_gaps?: string[];
+  } | null;
+  // FR-COMP-09: which laws the contract touches, read at extraction.
+  jurisdictions?: JurisdictionsRecord | null;
   // "drafted": written from a law template (#30), which then also repairs it.
   source?: string | null;
   template?: { template_id: string; version: number } | null;
@@ -305,6 +314,30 @@ export interface ContractDocument {
     result: unknown;
     error: string | null;
   } | null;
+}
+
+// FR-COMP-09: one verified fact about the contract's jurisdictions.
+export interface JurisdictionFact<T> {
+  value: T | null;
+  status: "found" | "absent" | "unclear";
+  clause_id?: string | null;
+  source_quote?: string | null;
+  note?: string | null;
+}
+
+export type JurisdictionField = "governing_law" | "parties" | "place_of_performance" | "forum";
+
+export interface JurisdictionsRecord {
+  status: "done" | "failed";
+  error?: string;
+  stale?: boolean;
+  user_set?: JurisdictionField[];
+  values?: {
+    governing_law?: JurisdictionFact<string>;
+    parties?: JurisdictionFact<{ name: string; country: string | null }[]>;
+    place_of_performance?: JurisdictionFact<string>;
+    forum?: JurisdictionFact<{ type: "court" | "arbitration"; seat: string | null; country: string | null }>;
+  };
 }
 
 // FR-LAW-05..07: the law part of the last compliance check.
@@ -508,6 +541,12 @@ export interface NewVersionResult {
 }
 
 export const contractActions = {
+  // FR-COMP-09: an editor corrects one jurisdiction field; extraction never
+  // overwrites it afterwards.
+  updateJurisdiction(contractId: string, field: JurisdictionField, value: unknown): Promise<JurisdictionsRecord> {
+    return api.patch<JurisdictionsRecord>(`/contract/${contractId}/jurisdictions`, { field, value });
+  },
+
   // Get list of contracts
   async listContracts(
     params?: ContractsListParams
