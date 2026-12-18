@@ -120,12 +120,11 @@ def test_scanned_pdf_pages_are_ocred_concurrently_and_kept_in_order(extractor, m
     fake = _FakeNim(delay=0.2)
     monkeypatch.setattr(DocumentExtractor, "_nim_request", lambda self, jpeg: fake(self, jpeg))
     monkeypatch.setattr(extractor_module.settings, "OCR_CONCURRENCY", 4)
-    started = time.monotonic()
     text = extractor.extract(_scan_pdf(tmp_path / "scan.pdf", COLOURS))
-    elapsed = time.monotonic() - started
     assert text.split("\n\n") == ["page red", "page green", "page blue", "page yellow"]
+    # several requests in flight at once: not one page after another
+    # (no wall-clock check, CI runners are too slow for one)
     assert fake.calls == 4 and fake.peak > 1
-    assert elapsed < 4 * 0.2  # not one page after another
     assert "PAGE BREAK" not in text
 
 
