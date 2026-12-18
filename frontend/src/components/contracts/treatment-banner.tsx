@@ -33,7 +33,7 @@ import {
   type StageState,
   type StageStatusValue,
 } from "@/actions/contracts";
-import { useTreatmentStatus, useUpdateContractStatus } from "@/actions/hooks/use-contracts";
+import { invalidateContract as refreshContract, useTreatmentStatus, useUpdateContractStatus } from "@/actions/hooks/use-contracts";
 import { organizationsActions } from "@/actions/organizations";
 import { currentUserQueryOptions } from "@/routes/(app)/route";
 import { extractErrorMessage } from "@/actions/api";
@@ -71,6 +71,9 @@ interface TreatmentBannerProps {
   contract: ContractDocument;
   /** Shown at the right end of the action row (e.g. "Ask AI"). */
   trailing?: ReactNode;
+  /** Leave out the re-run row when only the check is stale after an edit
+   * (the page shows its own re-check there). */
+  hideStaleRecheck?: boolean;
 }
 
 const STATUS_ACTIONS: {
@@ -142,7 +145,7 @@ function contractJurisdictionCodes(contract: ContractDocument): string[] {
   return out;
 }
 
-export function TreatmentBanner({ contractId, contract, trailing }: TreatmentBannerProps) {
+export function TreatmentBanner({ contractId, contract, trailing, hideStaleRecheck = false }: TreatmentBannerProps) {
   const queryClient = useQueryClient();
   const [runningStage, setRunningStage] = useState<"extract" | "select-policies" | "compliance" | null>(
     null
@@ -162,7 +165,7 @@ export function TreatmentBanner({ contractId, contract, trailing }: TreatmentBan
   const updateStatusMutation = useUpdateContractStatus();
 
   const invalidateContract = () => {
-    queryClient.invalidateQueries({ queryKey: ["contract", contractId] });
+    refreshContract(queryClient, contractId);
   };
 
   const runExtraction = async () => {
@@ -259,7 +262,12 @@ export function TreatmentBanner({ contractId, contract, trailing }: TreatmentBan
 
       {/* Run-treatment banner — hidden once fully treated, since there's
           nothing left to run (a stale re-run still shows via next_action). */}
-      {!treatment.treated && (
+      {!treatment.treated &&
+        !(
+          hideStaleRecheck &&
+          treatment.extraction.status === "done" &&
+          (treatment.compliance.status === "stale" || treatment.compliance.status === "failed")
+        ) && (
         <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl border bg-card shadow-island">
           <div className="flex flex-wrap items-center gap-2">
             <StagePill label="Extraction" stage={treatment.extraction} />
