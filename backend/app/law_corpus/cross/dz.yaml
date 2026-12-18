@@ -1,0 +1,67 @@
+# Cross-domain rules (FR-FIELD-07, #52): risks that only appear when facts
+# from several law domains are combined. Evaluated in code
+# (services/cross_domain_rules.py) over the contract's verified facts; a fact
+# that is absent or unclear never satisfies an indicator.
+#
+# Content rules are those of the law library (#9): every article is one in
+# app/law_corpus/<jurisdiction>/, and every quote is copied from its official
+# text (checked by the schema). A rule stays `draft` until a person with
+# legal training reviews it (`reviewed` + `reviewed_by`).
+jurisdiction: DZ
+rules:
+  - id: requalification_employment
+    title: Risk of requalification as an employment contract
+    title_ar: خطر إعادة تكييف العقد كعقد عمل
+    description: >-
+      The contract is written as a service or agency agreement, but its terms
+      show subordination: the work is done for the client, within its
+      organization and under its direction, for a fixed periodic pay. Under
+      Law 90-11 such a relation is an employment relation whatever the
+      contract calls it, with the employer's obligations that follow.
+    description_ar: >-
+      العقد محرر كعقد خدمات أو وكالة، غير أن بنوده تدل على التبعية: العمل يؤدى لحساب الزبون وفي إطار تنظيمه وتحت إدارته مقابل أجر دوري ثابت.
+    domains: [commercial, labor]
+    severity: high
+    verdict: requalification_risk
+    # The facts are read when the contract is a commercial one, or when a
+    # clause uses one of these words.
+    triggers:
+      categories: [Commercial, Procurement]
+      keywords:
+        fr: [prestataire, prestation de services, horaires, sous l'autorité, instructions du client, rémunération mensuelle, forfait mensuel, exclusivement, locaux du client]
+        ar: [مقدم الخدمة, أوقات العمل, تحت سلطة, تعليمات, أجر شهري, حصريا]
+        en: [service provider, contractor, working hours, under the direction, instructions of the client, monthly fee, exclusively]
+    condition:
+      # Subordination is a set of indicators, none decisive alone.
+      mode: weighted
+      threshold: 3
+      indicators:
+        - fact: SubordinationFacts.works_under_direction
+          equals: true
+          weight: 2
+        - fact: SubordinationFacts.imposed_working_hours
+          equals: true
+          weight: 1
+        - fact: SubordinationFacts.integrated_into_organization
+          equals: true
+          weight: 1
+        - fact: SubordinationFacts.fixed_periodic_pay
+          equals: true
+          weight: 1
+        - fact: SubordinationFacts.exclusivity
+          equals: true
+          weight: 1
+        - fact: SubordinationFacts.personal_performance
+          equals: true
+          weight: 0.5
+    articles:
+      - article_id: DZ-LOI-90-11-art-2
+        domain: labor
+        quote: travail manuel ou intellectuel moyennant rémunération dans le cadre de l’organisation et pour le compte d’une autre personne physique ou morale
+      - article_id: DZ-LOI-90-11-art-8
+        domain: labor
+        quote: Elle existe en tout état de cause du seul fait de travailler pour le compte d’un employeur.
+    remediation: >-
+      Either remove the subordination terms (fixed hours, direction, fixed monthly pay, integration) so the provider keeps its independence, or conclude an employment contract under Law 90-11.
+    review:
+      status: draft

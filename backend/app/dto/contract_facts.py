@@ -104,6 +104,19 @@ class DataFacts(BaseModel):
     security_measures: Fact[bool]
 
 
+class SubordinationFacts(BaseModel):
+    """FR-FIELD-07 (#52): indicators that a service or agency agreement is
+    in fact employment. Read when a cross-domain rule's triggers fire, not
+    as any domain's facts_schema."""
+
+    imposed_working_hours: Fact[bool] = Field(description="The client sets the provider's working hours, schedule or attendance")
+    fixed_periodic_pay: Fact[bool] = Field(description="The provider is paid a fixed amount per month or other period, whatever the work delivered")
+    works_under_direction: Fact[bool] = Field(description="The provider must follow the client's instructions or orders on how the work is done, or is supervised by the client")
+    integrated_into_organization: Fact[bool] = Field(description="The provider works within the client's organization: its premises, team, tools or hierarchy")
+    exclusivity: Fact[bool] = Field(description="The provider may not work for anyone else")
+    personal_performance: Fact[bool] = Field(description="The provider must do the work personally and may not delegate or subcontract it")
+
+
 class PartyCountry(BaseModel):
     name: str
     country: Optional[str] = Field(default=None, description="Where the party is established: ISO 3166-1 alpha-2 code (DZ, DE, FR) or EU")
@@ -132,4 +145,5 @@ FACT_SCHEMAS: Dict[str, Type[BaseModel]] = {
     "CommercialFacts": CommercialFacts,
     "DataFacts": DataFacts,
     "JurisdictionFacts": JurisdictionFacts,
+    "SubordinationFacts": SubordinationFacts,
 }

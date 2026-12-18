@@ -191,3 +191,29 @@ async def test_retry_rebuilds_the_law_report(api, monkeypatch):
 
 async def _async_noop(*a, **k):
     return None
+
+
+async def test_subordination_facts_raise_the_requalification_risk_in_the_law_report(api, monkeypatch):
+    # FR-FIELD-07 (#52): a service agreement whose facts show subordination.
+    _stubs(monkeypatch)
+    seen = {}
+
+    def facts(clauses, names, *a, **k):
+        seen["names"] = names
+        found = lambda v, c: {"value": v, "status": "found", "clause_id": c, "source_quote": "q"}
+        return {"version": 1, "schemas": names, "counts": {}, "facts": {"SubordinationFacts": {
+            "works_under_direction": found(True, "1"), "imposed_working_hours": found(True, "1"),
+            "fixed_periodic_pay": found(True, "3"),
+        }}}
+
+    monkeypatch.setattr(jobs_service, "extract_facts", facts)
+    contract = await _contract(api)
+    await contract.update({"$set": {"category": "Commercial"}})
+    stored = await _check(await ContractDocument.get(contract.id))
+    assert "SubordinationFacts" in seen["names"]
+    (risk,) = stored.law_report["cross_domain_risks"]
+    assert risk["law_domains"] == ["commercial", "labor"] and risk["source"] == "cross_domain_rule"
+    assert risk["law_references"][0]["article_id"] == "DZ-LOI-90-11-art-2"
+    assert any(r.get("source") == "cross_domain_rule" for r in stored.risks)
+    assert stored.recommendation == "REVIEW_REQUIRED"
+    assert stored.law_report["domains"]["labor"]["by_verdict"].get("requalification_risk") == 1
