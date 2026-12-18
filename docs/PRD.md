@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | **Product** | Derham: AI-assisted contract lifecycle management (CLM) |
-| **Version** | 3.9 |
-| **Last updated** | 2026-09-27 |
+| **Version** | 4.0 |
+| **Last updated** | 2026-12-18 |
 | **Source of truth** | This file defines **what** Derham must do. **Progress lives only in GitHub issues** (open = to do, closed = done). This PRD never tracks issue or implementation status. If an issue and this PRD disagree, this PRD wins until someone updates it. |
 | **Repo** | `wailbentafat/Contract-Lifecycle-Management` |
 
@@ -41,6 +41,7 @@ Derham takes a contract from upload to a signed decision:
 1. It reads the document (DOCX, PDF, scan or pasted text).
 2. It breaks the text into numbered clauses and classifies the contract type.
 3. It checks those clauses against the organization's own policy library and produces scored, cited findings.
+   - 3b. It checks the clauses against the **law in force** in the contract's jurisdiction (Algeria first), and every legal finding quotes the article it relies on.
 4. It gives a team a real review workflow: comments, @mentions, a reviewer's sign-off, a tamper-evident activity log, and conflict-safe editing.
 
 Derham is local-first. The AI runs on a self-hosted model (Ollama) rather than a metered API.
@@ -52,6 +53,8 @@ Legal, procurement and finance reviewers negotiate contracts under time pressure
 - **Missed risk.** Unlimited liability, one-sided termination or a missing indemnity gets through because nobody compared the clause with the policy.
 - **No shared state.** Nobody knows who reviewed what, which version is current, or whether the latest edit overwrote a colleague's.
 - **Untrustworthy tooling.** A generic AI tool gives a vague "looks fine". Nothing traces it back to your own policies, and it fails silently.
+
+The business model (segments, pricing, partnerships, go-to-market) lives in `docs/BUSINESS.md`; this PRD stays requirements-only.
 
 Derham exists to make each review **fast** (automatic extraction and checking), **grounded** (findings cite *your* policies), and **accountable** (every action is attributable and tamper-evident).
 
@@ -65,6 +68,7 @@ Derham exists to make each review **fast** (automatic extraction and checking), 
 | G-4 | A team can run a review together with a complete, verifiable record of who did what. |
 | G-5 | Edits are never lost. Concurrent saves are detected, not silently overwritten. |
 | G-6 | The model can be swapped by configuration: local Ollama by default, hosted providers optional. |
+| G-7 | A reviewer sees which clauses break, or are weakened by, the applicable law, with the article quoted verbatim in Arabic and French, and never an invented citation. |
 
 ## 4. Non-goals
 
@@ -72,10 +76,11 @@ Agents must **not** build these unless this section is changed first:
 
 - ~~N-1 Real-time co-editing (character-level merge, CRDT or OT)~~ **Superseded (v3.3, FR-COL-08..10).** Product direction changed: Derham now supports live CRDT-based co-editing of contract content with real collaborator cursors, replacing the plain-text editor. FR-COL-07's stale-version conflict prompt (#81) remains for the reconnect/offline-edit case, which CRDT sync alone doesn't cover. Still out of scope: office-suite-grade rich-text OT (tables, images, complex formatting) — the collaborative editor covers the existing plain-text/lightweight-markdown contract body only.
 - ~~N-2 E-signature capture~~ **Superseded (v3.2, FR-SIGN).** Product direction changed: Derham now captures a real signature (drawn or typed) as part of the `signed` transition. See §8.13.
-- **N-3 Legal advice.** Findings are decision support, and the UI must not present them as legal opinion.
+- **N-3 Legal advice.** Findings, including law-based findings (FR-LAW), are decision support prepared for a lawyer. The UI SHALL NOT present them as a legal opinion, and every law-findings view SHALL show that a qualified lawyer makes the decision.
 - **N-4 Blockchain anchoring as a shipped claim.** Never show a "Blockchain Verified" claim that isn't real. Anchoring is optional future work (FR-AUD-05) and must never be shown unless it has actually been verified.
-- **N-5 Multi-currency, tax or usage-metered billing.**
-- **N-6 Mobile-native apps.** The web app must stay responsive; there are no native clients.
+- **N-5 Multi-currency, tax or usage-metered billing.** Billing is in DZD only, through a local Algerian gateway (FR-BILL-04).
+- **N-6 Mobile-native apps** (App Store / Play Store binaries). The web app SHALL stay responsive and installable as a PWA (FR-PWA); a PWA is the web app, not a native client.
+- **N-7 Fabricated social proof.** The landing page SHALL NOT show partner logos, testimonials, customer counts or metrics that are not real and verifiable.
 
 ## 5. Users & personas
 
@@ -101,6 +106,8 @@ Agents must **not** build these unless this section is changed first:
 | **Pipeline failure** | `processing_failed`. The pipeline stopped. This is *not* a business rejection. |
 | **Job** | A `ProcessingJob` that runs on NATS JetStream, with its progress streamed over SSE. |
 | **Organization (org)** | A workspace. Members have one of Admin > Editor > Viewer. |
+| **Law pack** | A versioned set of law source files (one per law, articles copied from the Journal Officiel) imported together into the law library. Global, not org-scoped, read-only to users. |
+| **Segment** | The kind of organization: `law_firm`, `enterprise` or `sme`. Sets defaults, never permissions. |
 
 ## 7. Core user journeys
 
@@ -247,9 +254,10 @@ Agents must **not** build these unless this section is changed first:
 
 | ID | Requirement |
 |---|---|
-|  FR-BILL-01 | THE SYSTEM SHALL support Stripe Checkout, the Customer Portal, and webhook-driven `Subscription` state with idempotent `PaymentEvent`s. |
+|  FR-BILL-01 | THE SYSTEM SHALL support the payment gateway's hosted checkout, a billing portal where the gateway offers one, and webhook-driven `Subscription` state with idempotent `PaymentEvent`s. |
 |  FR-BILL-02 | THE SYSTEM SHALL gate plans on the server. An over-limit action returns 402/403 `upgrade_required`, which the UI renders as a paywall. |
 |  FR-BILL-03 | Return pages SHALL reconcile via `GET /billing/subscription` and SHALL NOT trust query parameters. |
+|  FR-BILL-04 | THE SYSTEM SHALL take payments in DZD through a local Algerian gateway supporting CIB and Edahabia cards, with webhook-driven, idempotent subscription state (same rules as FR-BILL-01/03). Enterprise plans are invoiced offline and activated by an operator. |
 
 ### 8.13 Signing & document export — `FR-SIGN`
 
@@ -272,6 +280,55 @@ Design: [`docs/superpowers/specs/2026-12-18-legal-engine-design.md`](superpowers
 |  FR-LAW-06 | THE SYSTEM SHALL validate every citation after the LLM: the cited article SHALL be one that was retrieved for that clause and its quote SHALL match the stored text; failing citations SHALL be dropped and counted, never shown as real. |
 |  FR-LAW-07 | THE SYSTEM SHALL evaluate numeric limits stated in law (e.g. trial or notice period) deterministically in the rule engine and report them as findings with their article citation. Resolves FR-COMP-07 (wire the rule engine). |
 |  FR-LAW-08 | THE SYSTEM SHALL show each finding's cited article (law, number, quote in its original language, JO reference, in-force date, source link) and a contract "Law" tab rendering the graph slice the check used. |
+|  FR-LAW-09 | WHEN no law in the library covers the contract's jurisdiction or category, or its governing-law clause names a foreign law, THE SYSTEM SHALL report "not covered by the law library", never a compliant result or an empty finding list (NFR-01). A law-agent failure follows FR-COMP-05. |
+|  FR-LAW-10 | THE SYSTEM SHALL ship an evaluation harness that runs the law pipeline on a lawyer-annotated gold set and reports precision, recall and citation accuracy per law pack. It is an operator command, not a CI test (NFR-10). |
+|  FR-LAW-11 | The AI Chat (FR-AI-10) SHALL get `search_law(query, category?, date?)` and `get_law_article(article_id)` tools over the law library. WHEN it answers a legal question THE SYSTEM SHALL cite only articles returned by those tools in that session, and SHALL run every cited quote through the FR-LAW-06 check before the answer is shown, dropping unverified citations visibly. |
+|  FR-LAW-12 | WHEN a new law-pack version is imported THE SYSTEM SHALL compute the changed, added and repealed articles, find each org's contracts whose findings or retrieved articles reference them, notify the org's editors (FR-COL-05), and mark those contracts' law check `stale` with a "law changed" reason. Proposed clause updates go through FR-AI-07 (diff, confirm). |
+|  FR-LAW-13 | WHEN a contract is treated THE SYSTEM SHALL extract a typed `ContractFacts` record for its category (e.g. employment: probation length, weekly hours, notice period, non-compete duration and scope; all: governing law, competent court, penalty amounts, interest rate, parties' capacity), each fact linked to the `clause_id` it came from or marked `absent`. Presence and numeric law rules (FR-LAW-07) SHALL be evaluated from these facts. |
+|  FR-LAW-14 | THE SYSTEM SHALL run a legal-reasoning agent per clause that receives **only** the articles retrieved for it and returns, through `structured_content`, a verdict `∈ {void, reducible_by_judge, missing_mandatory, deviation_allowed, ok}`, the `article_id`, a verbatim quote, an explanation and a proposed replacement clause, applied only through the regenerate → diff → confirm flow (FR-AI-07). Articles SHALL carry `nature ∈ {imperative, suppletive}` in the library, and a deviation from a `suppletive` article SHALL NOT be reported as a violation. |
+|  FR-LAW-15 | THE SYSTEM SHALL check each contract against its category's **mandatory-elements checklist** (from the law pack) and report every missing element as `missing_mandatory` with its article. |
+
+### 8.15 On-premise deployment — `FR-DEP`
+
+| ID | Requirement |
+|---|---|
+|  FR-DEP-01 | THE SYSTEM SHALL install on a customer's own server with no outbound internet (air-gapped): images shipped as an offline bundle, models pre-pulled, one install command. |
+|  FR-DEP-02 | In on-prem mode every model call SHALL go to a customer-hosted endpoint (Ollama or vLLM through the existing `openai-compatible`/`brev` provider path). Features that need the internet (FR-POL-05 web discovery, hosted OCR) SHALL be disabled with an explanation, never fail silently. |
+|  FR-DEP-03 | THE SYSTEM SHALL offer a self-hosted OCR path for scans, so on-prem does not depend on hosted NVIDIA NIM. |
+|  FR-DEP-04 | Law packs SHALL be updatable offline from a versioned, checksummed bundle, and the version in use SHALL be shown on each law finding. |
+
+### 8.16 Drafting — `FR-DRAFT`
+
+| ID | Requirement |
+|---|---|
+|  FR-DRAFT-01 | THE SYSTEM SHALL let a user create a contract from a **law-pack template** (first: CDD, CDI, service agreement, commercial lease) by filling a typed form. |
+|  FR-DRAFT-02 | Each generated clause SHALL record the `article_id`s it is built on. The draft SHALL be saved as a normal `draft` contract and run through the full law check (FR-LAW) before it can be submitted for review. |
+|  FR-DRAFT-03 | Form values that break a law rule (e.g. probation above the legal maximum) SHALL be rejected at form level with the article, before any LLM call. |
+
+### 8.17 Public procurement — `FR-PROC`
+
+| ID | Requirement |
+|---|---|
+|  FR-PROC-01 | THE SYSTEM SHALL accept a **tender file** (cahier des charges) and extract a typed requirements checklist: submission deadline, required documents, guarantees (amounts, validity), eligibility criteria and evaluation criteria, each linked to its source passage. |
+|  FR-PROC-02 | THE SYSTEM SHALL check a **bid file** (several documents) against that checklist and against the procurement law pack (Loi 23-12 and its implementing texts), reporting each requirement as `met / missing / insufficient / unclear` with the source passage in both documents. |
+|  FR-PROC-03 | A bid check SHALL never report "ready to submit" while any requirement is `missing`, `insufficient` or `unclear` (NFR-01). |
+
+### 8.18 Segments, onboarding & plans — `FR-ONB`, `FR-PLAN`, `FR-LAND`
+
+| ID | Requirement |
+|---|---|
+|  FR-ONB-01 | WHEN a user creates an org THE SYSTEM SHALL ask what kind of organization it is: `law_firm`, `enterprise` (bank, large company legal team, public body) or `sme` (small business, startup, freelancer). It is stored on the org and changeable by an Admin in Settings. |
+|  FR-ONB-02 | The segment SHALL set defaults only (home dashboard focus, suggested plan, default contract categories, highlighted features). It SHALL NOT bypass role or plan checks. |
+|  FR-PLAN-01 | THE SYSTEM SHALL define plans server-side: **Free** (sme: drafting and a limited number of checks per month), **Pro** (law_firm: per seat, unlimited checks, law chat, law change alerts) and **Enterprise** (enterprise: on-prem licence, procurement, yearly law-pack subscription, priced on quote). Limits are enforced per FR-BILL-02. |
+|  FR-LAND-01 | The landing page SHALL present the three segments (law firms, enterprises, SMEs) with what Derham does for each, and the plans with real prices, each linking to a register flow that preselects the segment (FR-ONB-01). It SHALL follow N-7. |
+
+### 8.19 PWA & scanning — `FR-PWA`
+
+| ID | Requirement |
+|---|---|
+|  FR-PWA-01 | The web app SHALL be an installable PWA on desktop (Chrome/Edge) and mobile: a real manifest (name, Derham icons, theme), a service worker that caches the app shell only, and an install prompt. Contract data and API responses SHALL NOT be cached by the service worker (NFR-02). |
+|  FR-PWA-02 | WHEN offline THE SYSTEM SHALL show an offline screen, never stale contract data presented as current. |
+|  FR-PWA-03 | THE SYSTEM SHALL let a user **scan** a paper contract with the device camera: capture several pages, auto-crop and deskew, reorder or delete pages, then upload them as one multi-page document into the existing OCR path (FR-EXT-02). |
 
 ---
 
@@ -289,6 +346,7 @@ Design: [`docs/superpowers/specs/2026-12-18-legal-engine-design.md`](superpowers
 |  NFR-08 **CI safety** | Every PR SHALL pass `make check` (backend critical lint + import smoke test, frontend typecheck + build, compose config) and `make test`. |
 |  NFR-10 **Tests** | Every backend change SHALL ship unit and/or integration tests (`backend/tests/`, real MongoDB, run in CI). LLM-dependent behavior is NOT tested; agents are stubbed at their boundary. The frontend has no tests by design. |
 |  NFR-09 **i18n** | Clause extraction handles Arabic/RTL. The UI is English only for now. |
+|  NFR-12 **Data residency** | In on-prem mode (FR-DEP) no contract text, embedding or log SHALL leave the customer's network. Relevant to Algeria's Loi 18-07 on personal data. |
 |  NFR-11 **Cost** | $100 of NVIDIA Brev credits SHALL cover a 4-day to 1-week demo push using the default profiles. No profile SHALL include multi-GPU types or types above $3.30/hr. |
 
 ## 10. Architecture, stack & constraints
@@ -330,6 +388,7 @@ backend  (FastAPI · Beanie/Mongo · agno agents)                               
 - **Jobs:** long AI work runs as a JetStream job, never inline in a request.
 - **Status handling:** business status and pipeline state are separate. Never write `rejected` on a pipeline error.
 - **Embeddings:** changing the embedding model or dimension means recreating the Qdrant collection and re-indexing every policy.
+- **Law text:** article text comes only from the official Journal Officiel (JORADP), is never generated, and a law pack is reviewed by a person before it is published (FR-LAW-04).
 - **NVIDIA Brev:** contract text sent to Brev goes to an org-controlled GPU instance only (never a third-party model API). Request logging stays off on the instance, and the instance's disk is destroyed on `make brev-down`.
 
 ## 11. Key entities
@@ -339,7 +398,10 @@ backend  (FastAPI · Beanie/Mongo · agno agents)                               
 | `ContractDocument` | file_name, file_id, content, clauses[], risks/findings, compliance_score, category, status, version, org_id, created_by |
 | `ProcessingJob` | job_type (`extract_clauses` / `compliance_check`), contract_id, status, progress, stage_message, result, error |
 | `Template` (policy) | name, clauses[{clause_id, title, text, limit?, mandatory}], country, policy_type, status, version, created_by |
-| `Organization` · `Membership` · `Invite` | role ∈ {admin, editor, viewer} |
+| `Organization` · `Membership` · `Invite` | role ∈ {admin, editor, viewer}; the org stores its segment (FR-ONB-01) |
+| `ContractFacts` | contract_id, category, facts[{key, value, unit?, clause_id \| absent}] (FR-LAW-13) |
+| Law graph (Neo4j, not Beanie) | `Jurisdiction`, `Law`, `Article` (FR/AR text, `nature`, numeric limits), `Topic`, org-scoped `Finding`, with `REFERS_TO`, `AMENDED_BY`, `REPEALED_BY`, `COVERS`, `CITES` |
+| Law finding (on the contract) | verdict, article_id, quote, explanation, fix, law-pack version (FR-LAW-14, FR-DEP-04) |
 | `ActivityLog` | org_id, contract_id, actor, action, fields, prev_hash, hash |
 | `Comment` · `Approval` · `Notification` · `NotificationPreferences` · `ContractPresence` · `User` | — |
 
@@ -368,7 +430,8 @@ Order matters. Derham's value is *trustworthy* review, so the AI has to stop lyi
 | **M5 Audit trail** (P2) | FR-AUD-* | Builds on the activity hash chain (FR-COL-04). |
 | **M6 Integrations** (P3) | FR-INT-* | Webhooks first, since they unblock every CRM through Zapier or Make. |
 | **M7 Billing** (P3) | FR-BILL-* | Only once there is something worth paying for. Needs M1–M4. |
-| **M8 Legal engine** (P1, hackathon 2) | FR-LAW-* | Cited, versioned law is what makes findings credible for Algerian contracts. Builds on M1 (truthful AI). |
+| **M8 Algerian law compliance** (P0 for the competition) | FR-LAW-01..10, FR-LAW-13..15, FR-DEP-*, NFR-12 | Cited, versioned law is what makes findings credible for Algerian contracts. Builds on M1 (truthful AI). Scheduled ahead of M5–M7. |
+| **M9 Expansion & go-to-market** | FR-LAW-11, FR-LAW-12, FR-DRAFT-*, FR-PROC-*, FR-ONB-*, FR-PLAN-01, FR-BILL-04, FR-LAND-01, FR-PWA-* | Turns the law engine into products for each segment. Competition priority inside M9: FR-LAW-11 (law chat), FR-ONB-01, FR-LAND-01, FR-PWA-01 and FR-PWA-03. |
 
 ## 14. Success metrics
 
@@ -388,13 +451,15 @@ These are measured after launch; they are not release gates.
 |---|---|---|---|
 | Q-1 | Which hosted provider do we support first behind `LLM_PROVIDER`: Groq (already in config) or an OpenAI-compatible endpoint in general? | Team | Open |
 | Q-2 | Copilot panel and AI Chat: wire them to the backend suggestions agent, or hide them until then? | Team | Resolved 2026-09-27: **option B**, make both real. The Copilot shows real findings and backend rewrites (FR-AI-08); AI Chat becomes a contract- and policy-grounded assistant with verified citations (FR-AI-10). |
-| Q-3 | Rule engine: wire it in as a deterministic pre-check that complements the LLM, or delete it? | Team | Open |
+| Q-3 | Rule engine: wire it in as a deterministic pre-check that complements the LLM, or delete it? | Team | Resolved 2026-12-18: wired in as the deterministic law-rules layer (FR-LAW-07, evaluated from `ContractFacts` by FR-LAW-13). |
 | Q-4 | Delete the vendored `backend/blockchain/fabric-samples` and the dead services (`services/{classifier,compliance_with_prompt,consistency_checker}.py`, `repositories/{risk_repo,templates_repo}.py`, `api/risk.py`, empty `api/analytics.py`)? | Team | Open. `services/fabric.py` resolved 2026-09-27 (#48): deleted, no real anchoring built (FR-AUD-05 stays optional/future); the hash chain's internal-only guarantee is now shown in the `/activity/verify` response and the Activity tab, not just a code comment. |
+| Q-5 | Who signs off a law pack before it is published (partner lawyer, law-faculty reviewer)? | Team | Open |
 
 ## 16. Changelog
 
 | Date | Version | Change |
 |---|---|---|
+| 2026-12-18 | 4.0 | Algerian law compliance and product expansion. §1 step 3b, §2 pointer to `docs/BUSINESS.md`, goal G-7. N-3 reworded (law findings are decision support for a lawyer), N-5 (DZD-only billing), N-6 (installable PWA allowed), new N-7 (no fabricated social proof). New FR-LAW-09..15: not-covered reporting, evaluation harness, law chat tools, law change alerts, `ContractFacts`, legal-reasoning agent with verdicts, mandatory-elements checklist. FR-LAW-01..08 were already defined, so the earlier law-library and retrieval drafts are not repeated, and FR-LAW-13..15 replace the drafts' clashing numbers 03, 05 and 07. New §8.15 FR-DEP (on-prem), §8.16 FR-DRAFT, §8.17 FR-PROC, §8.18 FR-ONB/FR-PLAN/FR-LAND, §8.19 FR-PWA; FR-BILL-01 made gateway-neutral, new FR-BILL-04 (DZD gateway). New NFR-12 (data residency), law-text constraint, entities, milestones M8 (renamed, P0) and M9, Q-3 resolved, new Q-5. |
 | 2026-12-18 | 3.9 | New §8.14 Legal engine & law library (FR-LAW-01..08): multilingual hybrid retrieval (`bge-m3` + reranker), Neo4j law graph (new runtime dependency, approved by the team), built-in Algerian law library from official sources, citation validation, deterministic numeric law rules (resolves FR-COMP-07). FR-LAW-01 supersedes FR-POL-02's embedding model. New milestone M8. |
 | 2026-12-18 | 3.8 | AI Chat moved off Hermes Agent into an in-backend tool loop: reworded FR-AI-10. Hermes's `identity_header` is a fixed value set at connect time, not copied from each request, so one shared Hermes could only call our tools as nobody or as one fixed user (a cross-tenant leak). Its default terminal/file/browser tools were a second risk. |
 | 2026-09-27 | 3.6 | AI Chat rebuilt on Hermes Agent (self-hosted, MIT-licensed) behind a permission-enforcing MCP bridge, superseding #56's plan for a simpler self-built engine (#62, closes D-12: the old `AI_RESPONSES` scripted demo — fabricated sources and confidence scores — is gone). Reworded FR-AI-10 for the new architecture (real tool-use agent, MCP bridge with per-request identity tokens, SSE `/chat/stream`, stateless per-session — no cross-tenant memory). Live verification against a real running Hermes instance was **not** done as part of this change (no service was started); required before this ships to a demo — see the PR body. |
