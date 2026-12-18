@@ -34,6 +34,7 @@ async def record_contract_version(
     old_content: Optional[str],
     new_content: Optional[str],
     changed_fields: list[str],
+    **upload_fields: Any,
 ) -> ContractVersion:
     entry = ContractVersion(
         contract_id=contract_id,
@@ -42,6 +43,7 @@ async def record_contract_version(
         author_id=author_id,
         diff_summary=summarize_diff(old_content, new_content),
         changed_fields=changed_fields,
+        **upload_fields,
     )
     await entry.insert()
     return entry

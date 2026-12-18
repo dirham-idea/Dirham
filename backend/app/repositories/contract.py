@@ -2,7 +2,7 @@ from typing import List, Optional
 from datetime import datetime
 from beanie import PydanticObjectId
 from app.models.documentUploaded import ContractDocument, ContractStatus, StageStatus
-from app.exceptions import ClauseNotFound, ContractVersionConflict
+from app.exceptions import ClauseNotFound, ContractSigned, ContractVersionConflict
 
 
 class ContractRepository:
@@ -120,6 +120,40 @@ class ContractRepository:
         if category is not None:
             contract.category = category
 
+        contract.version += 1
+        contract.last_updated = datetime.utcnow()
+        await contract.save()
+        return contract
+
+    @staticmethod
+    async def upload_new_version(
+        contract_id: PydanticObjectId,
+        file_id: str,
+        content: Optional[str],
+        expected_version: Optional[int] = None,
+    ) -> Optional[ContractDocument]:
+        """FR-REV-01: the counterparty's next version replaces the content of
+        the same contract. A file upload clears `content` so the extraction
+        job reads the new file; pasted text is the content itself. Both
+        stages go stale, as for a content edit (FR-COMP-06), and an earlier
+        decision no longer applies: the contract is back under review
+        (FR-REV-08). The previous file stays in storage, recorded on the
+        version entry by the caller."""
+        contract = await ContractDocument.get(contract_id)
+        if not contract:
+            return None
+        if contract.status == ContractStatus.SIGNED:
+            raise ContractSigned()
+        if expected_version is not None and contract.version != expected_version:
+            raise ContractVersionConflict(extra_details={"current_version": contract.version})
+
+        contract.file_id = file_id
+        contract.content = content
+        contract.extraction.status = StageStatus.STALE
+        contract.compliance.status = StageStatus.STALE
+        _mark_facts_stale(contract)
+        if contract.status in (ContractStatus.APPROVED, ContractStatus.REJECTED):
+            contract.status = ContractStatus.UNDER_REVIEW
         contract.version += 1
         contract.last_updated = datetime.utcnow()
         await contract.save()
