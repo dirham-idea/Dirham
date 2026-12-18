@@ -106,6 +106,8 @@ make brev-use p=brev
 make brev-tunnel                # host :8001 -> instance :8000 (LLM), :8002-8004 -> bge-m3 dense/sparse + reranker
 make doctor                     # "Brev vLLM reachable" = you're on Brev; /health/llm shows active: "brev"
 make policies-reindex           # once after upgrading to bge-m3: re-embed policies (DROP=1 also deletes the old 768-dim collection)
+make jo-ingest                  # load the Journal Officiel corpus from backend/data/jo/*.jsonl (resumable; ARGS="--only fulltext_fr --limit 500" for a sample)
+make jo-check                   # test queries against the loaded corpus
 ```
 
 GPU profiles (`BREV_PROFILE`, never a multi-GPU type or over $3.30/hr — NFR-11):
