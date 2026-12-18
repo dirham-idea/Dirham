@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | Derham: AI-assisted contract lifecycle management (CLM) |
-| **Version** | 3.3 |
+| **Version** | 3.7 |
 | **Last updated** | 2026-09-27 |
 | **Source of truth** | This file defines **what** Derham must do. **Progress lives only in GitHub issues** (open = to do, closed = done). This PRD never tracks issue or implementation status. If an issue and this PRD disagree, this PRD wins until someone updates it. |
 | **Repo** | `wailbentafat/Contract-Lifecycle-Management` |
@@ -160,7 +160,7 @@ Agents must **not** build these unless this section is changed first:
 | ID | Requirement |
 |---|---|
 |  FR-POL-01 | THE SYSTEM SHALL let users create, edit and delete policies: named clauses with optional numeric limit and mandatory flag, a country, a policy type, and a `draft → active → archived` lifecycle. |
-|  FR-POL-02 | WHEN a policy is saved THE SYSTEM SHALL re-embed its clauses (`nomic-embed-text`, 768-dim) into Qdrant. |
+|  FR-POL-02 | WHEN a policy is saved THE SYSTEM SHALL re-embed its clauses into Qdrant with the model FR-LAW-01 names (`bge-m3`, 1024-dim dense + sparse; was `nomic-embed-text`, 768-dim). |
 |  FR-POL-03 | THE SYSTEM SHALL support search and facets by field and country, and an "Add policies" dialog (no separate discovery tab) to import matching active policies from the catalog into "my library" under a custom name. |
 |  FR-POL-04 | THE SYSTEM SHALL enforce ownership on the server. Client-sent `created_by` is ignored. |
 |  FR-POL-05 | WHEN a user searches the "Add policies" dialog by field and country THE SYSTEM SHALL run a grounded web discovery job (search → fetch → LLM draft → verify): every candidate policy SHALL cite a `source_url` that was actually fetched, and candidates citing anything else SHALL be dropped before the caller ever sees them. Selected candidates SHALL be added in one step via a bulk-create endpoint, always as `draft` so they are reviewed before a compliance check can use them (FR-POL-01's lifecycle). A search or LLM failure SHALL surface as a retryable error, never an empty list (NFR-01). |
