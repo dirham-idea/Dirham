@@ -199,6 +199,10 @@ export interface ContractDocument {
   // Formula that computed compliance_score from the findings. Missing on
   // scores the AI agents reported themselves, which aren't comparable.
   compliance_score_version?: number | null;
+  // How the clauses were found and the share of the document they hold.
+  // Missing on contracts extracted before this was recorded.
+  extraction_method?: "numbering" | "anchors" | null;
+  extraction_coverage?: number | null;
   findings?: ComplianceFinding[];
   metrics?: ComplianceMetrics;
   executive_summary?: string;

@@ -238,7 +238,15 @@ export function OverviewContent({
           </div>
           <div className="text-2xl font-title font-semibold">{clausesTotal}</div>
           <p className="text-xs text-muted-foreground mt-1">
-            {hasClauses ? "Extracted from this document" : "Not extracted yet"}
+            {!hasClauses
+              ? "Not extracted yet"
+              : contract.extraction_coverage == null
+              ? "Extracted from this document"
+              : `${Math.round(contract.extraction_coverage * 100)}% of the document, ${
+                  contract.extraction_method === "anchors"
+                    ? "split by the AI and matched to the text"
+                    : "split on its numbering"
+                }`}
           </p>
         </motion.div>
 

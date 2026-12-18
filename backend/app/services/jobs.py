@@ -230,7 +230,7 @@ async def run_extract_clauses_job(job_id: str, contract_id: str) -> None:
                 content = ocr_text
 
         await _mark(job, progress=30, stage_message="Segmenting contract into clauses")
-        # extract_clauses is a blocking LLM call — run off the event loop so
+        # extract_clauses makes blocking LLM calls — run off the event loop so
         # the NATS connection this worker holds open can keep servicing its
         # own keepalive traffic while the job runs (a call this long would
         # otherwise starve the loop and risk the server treating the
@@ -250,10 +250,12 @@ async def run_extract_clauses_job(job_id: str, contract_id: str) -> None:
         update_fields = {
             "clauses": clauses_data,
             "status": ContractStatus.UNDER_REVIEW,
+            "extraction_method": result.method.value,
+            "extraction_coverage": result.coverage,
         }
         # Only fill in a category the extraction agent guessed if the user
         # never set one themselves — never override an explicit choice.
-        if not contract.category:
+        if not contract.category and result.category:
             update_fields["category"] = result.category.value
         await contract.update({"$set": update_fields})
         await _set_stage(contract, "extraction", StageStatus.DONE)
@@ -263,7 +265,7 @@ async def run_extract_clauses_job(job_id: str, contract_id: str) -> None:
             status=JobStatus.COMPLETED,
             progress=100,
             stage_message="Done",
-            result={"clauses": clauses_data},
+            result={"clauses": clauses_data, "method": result.method.value, "coverage": result.coverage},
         )
     except Exception as e:
         await contract.update({"$set": {"status": ContractStatus.PROCESSING_FAILED}})

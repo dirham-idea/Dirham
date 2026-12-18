@@ -46,6 +46,8 @@ def _ollama_model(role: Role) -> Ollama:
         # uniformly here instead of per call site (segmenter used to
         # miss it — FR-AI-06).
         request_params={"think": False},
+        # Explicit, or a long prompt is cut without an error (#45).
+        options={"num_ctx": settings.OLLAMA_NUM_CTX},
     )
 
 

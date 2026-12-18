@@ -75,6 +75,10 @@ class ContractDocument(Document):
     last_updated: datetime = Field(default_factory=datetime.utcnow)
     risks: Optional[list[dict]] = None
     compliance_score: Optional[float] = None
+    # How the clauses were found ("numbering" or "anchors") and the share of
+    # the document they hold (#45). None on contracts extracted before.
+    extraction_method: Optional[str] = None
+    extraction_coverage: Optional[float] = None
     # Which formula computed compliance_score (services/compliance_score.py).
     # None: an agent self-reported score from before #44, not comparable.
     compliance_score_version: Optional[int] = None
