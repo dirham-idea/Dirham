@@ -165,6 +165,9 @@ class Settings(BaseSettings):
     EMBED_MODEL: str = "bge-m3"
     RERANK_MODEL: str = "bge-reranker-v2-m3"
     EMBED_DIM: int = 1024
+    # bge-m3 / bge-reranker-v2-m3 context, in tokens. Longer texts are cut to fit
+    # (as the models do natively) instead of the vLLM servers refusing them.
+    EMBED_MAX_TOKENS: int = 8192
     EMBED_TIMEOUT: int = 60
     POLICY_COLLECTION: str = "template_clauses_bge_m3"
     # Selected policies in compliance checks (#46): searched per contract
