@@ -14,8 +14,8 @@ function Footer() {
       <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
         <img
           src="logo.svg"
-          alt="Contract Intelligence Platform"
-          className="h-8 brightness-0 invert"
+          alt="Derham"
+          className="h-8"
         />
 
         <nav className="flex flex-wrap justify-center gap-6 text-sm">
@@ -34,7 +34,7 @@ function Footer() {
         </nav>
 
         <p className="text-sm text-gray-400">
-          © 2026 Contract Intelligence Platform
+          © 2026 Derham
         </p>
       </div>
     </motion.footer>

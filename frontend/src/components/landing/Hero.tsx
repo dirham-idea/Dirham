@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { motion } from "motion/react";
-import { ArrowRightIcon, PauseIcon, PlayIcon, SparkleIcon } from "@phosphor-icons/react";
+import { ArrowRightIcon, PauseIcon, PlayIcon } from "@phosphor-icons/react";
 import { Button } from "../ui/button";
+import HeroFlowLines from "./HeroFlowLines";
 import { fadeUp, stagger } from "./motion-variants";
 
 const TEASER_SRC = "/videos/hero-teaser.mp4";
@@ -10,10 +11,18 @@ const TEASER_POSTER = "/videos/hero-teaser.jpg";
 
 function Hero() {
   return (
-    <section className="relative isolate overflow-x-clip px-4 pt-12 pb-16 md:pt-20 md:pb-20">
-      {/* Soft brand blobs — the only decoration DESIGN.md allows on marketing pages. */}
-      <div aria-hidden className="absolute -top-48 left-1/2 -z-10 size-[40rem] -translate-x-1/2 rounded-full bg-primary/10 blur-3xl" />
-      <div aria-hidden className="absolute top-1/2 -right-40 -z-10 size-96 rounded-full bg-secondary/15 blur-3xl" />
+    <section className="relative isolate overflow-x-clip px-4 pt-16 pb-16 md:pt-32 md:pb-24">
+      {/* One calm light from the top, a low warm fade under the content and
+          hairlines that flow in from each wall: no blurred colour blobs. */}
+      <div
+        aria-hidden
+        className="absolute inset-0 -z-20 bg-[radial-gradient(900px_420px_at_50%_280px,rgba(255,255,255,.9),rgba(255,255,255,0))]"
+      />
+      <div
+        aria-hidden
+        className="absolute top-[260px] left-1/2 -z-10 h-[760px] w-[1500px] -translate-x-1/2 bg-[radial-gradient(closest-side,rgba(255,165,30,.30),rgba(255,181,52,.13)_50%,rgba(255,181,52,0))]"
+      />
+      <HeroFlowLines />
 
       <motion.div
         initial="hidden"
@@ -21,55 +30,46 @@ function Hero() {
         variants={stagger}
         className="mx-auto flex max-w-4xl flex-col items-center gap-8 text-center"
       >
-        <motion.span
-          variants={fadeUp}
-          className="inline-flex items-center gap-2 rounded-full border bg-card px-3 py-1.5 text-xs font-medium shadow-island"
-        >
-          <SparkleIcon className="size-3.5 text-orange-700" weight="fill" />
-          AI contract review, grounded in your own policies
-        </motion.span>
-
         <motion.div variants={fadeUp} className="flex flex-col gap-5">
-          <h1 className="text-4xl font-extrabold leading-tight text-balance sm:text-5xl md:text-6xl">
-            Stop reading contracts.{" "}
+          <h1 className="text-4xl font-semibold tracking-[-0.025em] leading-tight text-balance sm:text-5xl md:text-6xl">
+            Stop reading{" "}
+            <span className="font-serif font-semibold tracking-[-0.015em] text-[#ca3500]">contracts</span>.{" "}
             <br className="hidden sm:block" />
-            {/* Orange is a fill, never a reading color: the brand signal
-                sits behind the ink as a highlighter stroke instead. */}
-            <span className="bg-linear-to-t from-primary/40 from-30% to-transparent to-30% box-decoration-clone px-1">
-              Start understanding them.
-            </span>
+            Start understanding them.
           </h1>
-          <p className="mx-auto max-w-2xl text-lg text-muted-foreground text-pretty md:text-xl">
-            Derham reads every clause, checks it against your policy library,
-            and cites what it found — in English or Arabic, from upload to a
-            signed decision.
+          <p className="mx-auto max-w-2xl text-lg text-[#5b5f6b] text-pretty md:text-xl">
+            Derham checks every clause against your own policies
           </p>
         </motion.div>
 
         <motion.div variants={fadeUp} className="flex flex-wrap items-center justify-center gap-3">
-          <Button asChild size="lg" className="font-bold text-foreground group">
+          <Button asChild size="lg" className="rounded-[10px] font-bold text-foreground group">
             <Link to="/dashboard">
               Get started free
               <ArrowRightIcon className="size-4 transition-transform group-hover:translate-x-1" />
             </Link>
           </Button>
-          <Button variant="outline" asChild size="lg" className="font-bold">
+          <Button
+            variant="outline"
+            asChild
+            size="lg"
+            className="rounded-[10px] border-0 bg-white font-bold shadow-[inset_0_0_0_1px_rgba(11,12,15,.12)] hover:bg-[#f7f8fb]"
+          >
             <a href="#how-it-works">See how it works</a>
           </Button>
         </motion.div>
-
-        <motion.p variants={fadeUp} className="text-sm text-muted-foreground">
-          Built for finance, legal, procurement &amp; government teams
-        </motion.p>
       </motion.div>
 
       <motion.div
         initial={{ opacity: 0, y: 32 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6, delay: 0.45, ease: [0.22, 1, 0.36, 1] }}
-        className="relative mx-auto mt-12 max-w-6xl md:mt-16"
+        className="relative mx-auto mt-16 max-w-6xl md:mt-32"
       >
-        <div aria-hidden className="absolute inset-x-12 -bottom-8 top-16 -z-10 rounded-full bg-primary/20 blur-3xl" />
+        <div
+          aria-hidden
+          className="absolute -bottom-10 left-1/2 -z-10 h-[120px] w-[1100px] max-w-[120%] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(16,18,28,.10),rgba(16,18,28,0))]"
+        />
         <HeroTeaser />
       </motion.div>
     </section>

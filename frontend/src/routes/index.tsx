@@ -1,12 +1,12 @@
-import Features from "@/components/landing/Features";
 import Hero from "@/components/landing/Hero";
 import Navbar from "@/components/landing/Navbar";
-import Problem from "@/components/landing/Problem";
+import ProblemReview from "@/components/landing/ProblemReview";
+import SectionSeam from "@/components/landing/SectionSeam";
 import HowItWorks from "@/components/landing/HowItWorks";
 import UseCases from "@/components/landing/UseCases";
-import TechStack from "@/components/landing/TechStack";
-import CTA from "@/components/landing/CTA";
+import Rules from "@/components/landing/Rules";
 import Footer from "@/components/landing/Footer";
+import AboutSection from "@/components/ui/about-section";
 import { createFileRoute } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/")({
@@ -18,12 +18,13 @@ function App() {
     <div className="min-h-screen flex flex-col">
       <Navbar />
       <Hero />
-      <Problem />
-      <Features />
+      <SectionSeam />
+      <ProblemReview />
       <HowItWorks />
       <UseCases />
-      <TechStack />
-      <CTA />
+      <SectionSeam />
+      <Rules />
+      <AboutSection />
       <Footer />
     </div>
   );
