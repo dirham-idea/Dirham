@@ -14,20 +14,39 @@ import {
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ArrowSquareOutIcon, CircleNotchIcon, GlobeIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
+import {
+  ArrowSquareOutIcon,
+  CircleNotchIcon,
+  GlobeIcon,
+  MagnifyingGlassIcon,
+  SealCheckIcon,
+} from "@phosphor-icons/react";
 import { usePolicyFacets, usePolicies } from "@/actions/hooks/use-policies";
-import { PolicyStatus, type DiscoveredPolicy, type Policy } from "@/actions/policies";
+import {
+  PolicyStatus,
+  type DiscoverPoliciesResult,
+  type DiscoveredPolicy,
+  type Policy,
+} from "@/actions/policies";
 import { extractErrorMessage } from "@/actions/api";
 import { jobsActions, type JobUpdate } from "@/actions/jobs";
 import { toast } from "sonner";
 import { format } from "date-fns";
 
 const ANY_VALUE = "__any__";
-type DiscoverResult = { candidates: DiscoveredPolicy[]; sources: unknown[] };
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+}
+type DiscoverResult = DiscoverPoliciesResult;
 type DiscoverState =
   | { status: "idle" }
   | { status: "running"; message: string }
-  | { status: "done"; candidates: DiscoveredPolicy[] }
+  | { status: "done"; candidates: DiscoveredPolicy[]; noOfficialSource?: string }
   | { status: "error"; message: string };
 
 export function PolicySearchDialog({
@@ -74,7 +93,11 @@ export function PolicySearchDialog({
         undefined,
         { country, policy_type: policyType }
       );
-      setDiscovery({ status: "done", candidates: result.candidates });
+      setDiscovery({
+        status: "done",
+        candidates: result.candidates,
+        noOfficialSource: result.no_official_source ? result.reason || "No official source found." : undefined,
+      });
     } catch (error) {
       setDiscovery({ status: "error", message: extractErrorMessage(error) || "Web discovery failed" });
     }
@@ -252,7 +275,7 @@ export function PolicySearchDialog({
 
             {discovery.status === "idle" && (
               <p className="text-sm text-muted-foreground">
-                Pick a field and a country, then search the web for grounded policy candidates.
+                Pick a field and a country, then search the official sources configured for that country.
               </p>
             )}
             {discovery.status === "running" && (
@@ -266,8 +289,19 @@ export function PolicySearchDialog({
                 </Button>
               </div>
             )}
-            {discovery.status === "done" && webCandidates.length === 0 && (
-              <p className="text-sm text-muted-foreground">No grounded candidates found. Try a broader field.</p>
+            {discovery.status === "done" && discovery.noOfficialSource && (
+              <div className="p-4 border border-dashed rounded-lg space-y-1">
+                <p className="text-sm font-medium">No official source found</p>
+                <p className="text-sm text-muted-foreground">
+                  {discovery.noOfficialSource} Only official legal sites are read, so nothing was drafted. You can
+                  start from scratch instead.
+                </p>
+              </div>
+            )}
+            {discovery.status === "done" && !discovery.noOfficialSource && webCandidates.length === 0 && (
+              <p className="text-sm text-muted-foreground">
+                The official pages found hold no obligation that could be quoted word for word. Try a broader field.
+              </p>
             )}
             {discovery.status === "done" &&
               webCandidates.map((candidate) => (
@@ -291,16 +325,43 @@ export function PolicySearchDialog({
                     {candidate.description && (
                       <p className="text-sm text-muted-foreground mt-1 line-clamp-2">{candidate.description}</p>
                     )}
-                    <a
-                      href={candidate.source_url}
-                      target="_blank"
-                      rel="noreferrer"
-                      onClick={(e) => e.stopPropagation()}
-                      className="inline-flex items-center gap-1 text-xs text-primary mt-2 hover:underline"
-                    >
-                      {candidate.source_title || candidate.source_url}
-                      <ArrowSquareOutIcon className="size-3" />
-                    </a>
+                    <div className="flex items-center gap-2 mt-2 flex-wrap">
+                      <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded bg-green-50 text-green-700 dark:bg-green-950 dark:text-green-300">
+                        <SealCheckIcon className="size-3" />
+                        Official source · {hostOf(candidate.source_url)}
+                      </span>
+                      <a
+                        href={candidate.source_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                      >
+                        {candidate.source_title || candidate.source_url}
+                        <ArrowSquareOutIcon className="size-3" />
+                      </a>
+                    </div>
+                    <ul className="mt-2 space-y-2">
+                      {candidate.clauses.map((clause, i) => (
+                        <li key={i} className="text-sm border-l-2 pl-3">
+                          <p>
+                            <span className="font-medium">{clause.title}</span>
+                            {clause.article_ref && (
+                              <span className="text-xs text-muted-foreground"> · {clause.article_ref}</span>
+                            )}
+                          </p>
+                          <p className="text-muted-foreground">{clause.text}</p>
+                          {clause.source_excerpt && (
+                            <details className="mt-1" onClick={(e) => e.stopPropagation()}>
+                              <summary className="text-xs text-primary cursor-pointer">Official text</summary>
+                              <blockquote className="mt-1 text-xs italic text-muted-foreground" dir="auto">
+                                “{clause.source_excerpt}”
+                              </blockquote>
+                            </details>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
                   </div>
                 </label>
               ))}
