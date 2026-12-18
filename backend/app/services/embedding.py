@@ -152,7 +152,12 @@ class TextDocumentProcessor:
         except Exception as e:
             raise classify_llm_error(e)
         logger.info("[embedding] indexed template %s: %d clauses", template.id, len(points))
-        return ResponseSchema(success=True, message="Template embedded successfully", data={"clauses_count": len(points)})
+        dense_only = sum(1 for p in points if not p.payload["has_sparse"])
+        return ResponseSchema(
+            success=True,
+            message="Template embedded successfully",
+            data={"clauses_count": len(points), "dense_only": dense_only},
+        )
 
     @staticmethod
     async def delete_template(template_id: str) -> None:
