@@ -331,6 +331,8 @@ async def run_chat(
         {"role": "user", "content": user_content},
     ]
     suggested: List[dict] = []
+    # Everything the user saw: text written beside a tool call counts too.
+    answer = ""
 
     session = law_tools.CitationSession()
     for round_no in range(MAX_TOOL_ROUNDS):
@@ -352,13 +354,14 @@ async def run_chat(
                 _merge_tool_call_delta(calls, delta_call)
             if delta.content:
                 content += delta.content
+                answer += delta.content
                 yield ChatEvent("token", {"text": delta.content})
 
         if not calls:
             # FR-LAW-11: every citation is checked against what the law tools
             # returned before the answer is final; the UI shows unverified
             # ones as removed.
-            citations = law_tools.verify_answer(content, session)
+            citations = law_tools.verify_answer(answer, session)
             if citations:
                 yield ChatEvent("citations", {"citations": [c.as_dict() for c in citations]})
             if suggested:

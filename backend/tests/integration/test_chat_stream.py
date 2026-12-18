@@ -253,3 +253,24 @@ async def test_law_assistant_has_only_law_tools_and_suggests_listed_lawyers(api,
 async def test_unknown_chat_mode_is_rejected(api):
     await register(api)
     assert (await api.post("/chat/stream", json={"message": "x", "mode": "admin"})).status_code == 422
+
+
+async def test_citations_written_beside_a_tool_call_are_checked_too(api, fake_llm, monkeypatch):
+    """The model may write its answer and call a tool in the same round; the
+    whole text the user saw is checked, not only the last round's."""
+    async def fake_search_law(identity, query, **kw):
+        return {"articles": [{"article_id": "DZ-LOI-90-11-art-20", "article": "20", "law_title": "Loi 90-11",
+                              "text_fr": "Durant la période d'essai la relation de travail peut être résiliée à tout moment.",
+                              "text_ar": None}]}
+
+    monkeypatch.setitem(chat_agent.TOOL_FUNCTIONS, "search_law", fake_search_law)
+    fake_llm.rounds = [
+        [_tool_call(0, name="search_law", call_id="c1", arguments='{"query": "essai"}')],
+        [_content("[[DZ-LOI-90-11-art-20: « la relation de travail peut être résiliée à tout moment »]]"),
+         _tool_call(0, name="suggest_lawyers", call_id="c2", arguments='{"domain": "labor"}')],
+        [_content("Aucun avocat listé.")],
+    ]
+    await register(api)
+    events = _parse_sse((await api.post("/chat/stream", json={"message": "essai ?", "mode": "law"})).text)
+    [cites] = [e["data"]["citations"] for e in events if e["event"] == "citations"]
+    assert [(c["id"], c["verified"]) for c in cites] == [("DZ-LOI-90-11-art-20", True)]
