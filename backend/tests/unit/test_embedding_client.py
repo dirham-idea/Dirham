@@ -100,6 +100,8 @@ async def test_embed_dense_falls_back_to_ollama_when_brev_is_down(monkeypatch):
         if request.url.host == "dense":
             raise httpx.ConnectError("refused")
         assert request.url.path == "/api/embed"
+        # Ollama may be remote (Ollama Cloud): it must never get the Brev key.
+        assert "authorization" not in request.headers
         return httpx.Response(200, json={"embeddings": [[1, 1, 1]]})
 
     _route(monkeypatch, handler)

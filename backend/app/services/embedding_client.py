@@ -42,15 +42,18 @@ def embed_provider() -> str:
     return "brev" if settings.LLM_PROVIDER.lower() == "brev" else "ollama"
 
 
-def _headers() -> Dict[str, str]:
+def _brev_headers() -> Dict[str, str]:
     key = settings.BREV_LLM_API_KEY
     return {"Authorization": f"Bearer {key}"} if key else {}
 
 
-async def _post(url: str, payload: dict) -> Any:
+async def _post(url: str, payload: dict, headers: Optional[Dict[str, str]] = None) -> Any:
+    """POST JSON and map every failure to a typed LLM error. Only the Brev
+    servers get the Brev key: Ollama may be a remote box or Ollama Cloud,
+    and must never receive it."""
     try:
         async with httpx.AsyncClient(timeout=settings.EMBED_TIMEOUT) as client:
-            resp = await client.post(url, json=payload, headers=_headers())
+            resp = await client.post(url, json=payload, headers=headers or {})
     except Exception as e:
         raise classify_llm_error(e)
     if resp.status_code >= 500 or resp.status_code in (401, 403, 404):
@@ -108,6 +111,7 @@ async def _embed_dense_brev(texts: List[str]) -> List[List[float]]:
     body = await _post(
         f"{settings.EMBED_DENSE_URL}/v1/embeddings",
         {"model": settings.EMBED_MODEL, "input": texts},
+        _brev_headers(),
     )
     return parse_dense(body, len(texts))
 
@@ -151,6 +155,7 @@ async def embed_sparse(texts: List[str]) -> Optional[List[SparseVector]]:
     body = await _post(
         f"{settings.EMBED_SPARSE_URL}/pooling",
         {"model": settings.EMBED_MODEL, "task": "token_classify", "input": texts},
+        _brev_headers(),
     )
     try:
         rows = body["data"]
@@ -162,7 +167,9 @@ async def embed_sparse(texts: List[str]) -> Optional[List[SparseVector]]:
 
     vectors: List[SparseVector] = []
     for text, token_scores in zip(texts, scores):
-        tok = await _post(f"{settings.EMBED_SPARSE_URL}/tokenize", {"model": settings.EMBED_MODEL, "prompt": text})
+        tok = await _post(
+            f"{settings.EMBED_SPARSE_URL}/tokenize", {"model": settings.EMBED_MODEL, "prompt": text}, _brev_headers()
+        )
         try:
             token_ids = tok["tokens"]
         except (KeyError, TypeError):
@@ -182,7 +189,7 @@ async def rerank(query: str, documents: List[str], top_n: Optional[int] = None) 
     payload: Dict[str, Any] = {"model": settings.RERANK_MODEL, "query": query, "documents": documents}
     if top_n is not None:
         payload["top_n"] = top_n
-    body = await _post(f"{settings.RERANK_URL}/v1/rerank", payload)
+    body = await _post(f"{settings.RERANK_URL}/v1/rerank", payload, _brev_headers())
     try:
         results = [RerankResult(index=int(r["index"]), score=float(r["relevance_score"])) for r in body["results"]]
     except (KeyError, TypeError, ValueError):
