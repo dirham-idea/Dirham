@@ -89,6 +89,9 @@ _EL = {"key": "processor_acts_on_instructions", "element": "The processor acts o
     ([{"number": 1, "text_fr": "il n’agit que sous la seule instruction", "mandatory_elements": [{**_EL, "categories": ["Leasing"]}]}],
      "unknown contract categories ['Leasing']"),
     ([{"number": 1, "text_fr": "a", "nature": "dispositive"}], "Input should be 'imperative' or 'suppletive'"),
+    ([{"number": 1, "text_fr": "il n’agit que sous la seule instruction", "text_ar": "لا يتصرف إلا بناء على تعليمات",
+       "mandatory_elements": [{**_EL, "quote_ar": "يتصرف كما يشاء"}]}],
+     "mandatory element 'processor_acts_on_instructions' quote_ar is not in the Arabic text"),
 ])
 def test_invalid_natures_and_mandatory_elements_are_rejected(articles, message):
     with pytest.raises(ValidationError) as e:
@@ -106,7 +109,7 @@ def test_nature_and_mandatory_elements_travel_to_the_graph_and_the_payload(embed
     ])
     one, two = dict(lib.graph_statements(law)[2:3])[lib._Q_ARTICLES]["articles"]
     assert (one["props"]["nature"], two["props"]["nature"]) == ("imperative", "suppletive")
-    assert json.loads(one["props"]["mandatory_elements_json"]) == [{**_EL, "categories": ["Commercial"]}]
+    assert json.loads(one["props"]["mandatory_elements_json"]) == [{**_EL, "categories": ["Commercial"], "element_ar": None, "quote_ar": None}]
     assert two["props"]["mandatory_elements_json"] is None
     assert [p.payload["nature"] for p in lib.passages(law)] == ["imperative", "suppletive"]
     assert dict(lib.graph_statements(_law())[2:3])[lib._Q_ARTICLES]["articles"][0]["props"]["nature"] is None
@@ -120,6 +123,8 @@ def test_the_seeded_loi_18_07_is_imperative_and_lists_the_processor_contract_ele
     (art,) = [a for a in law.articles if a.mandatory_elements]
     assert art.number == 39
     assert [el.key for el in art.mandatory_elements] == ["processor_acts_on_instructions", "processor_security_obligations"]
+    assert all(el.element_ar for el in art.mandatory_elements)
+    assert art.mandatory_elements[1].quote_ar == "وعلى تقيده بالالتزامات المنصوص عليها في المادة 38"
 
 
 def test_the_seeded_loi_18_07_carries_its_rectification_limit():

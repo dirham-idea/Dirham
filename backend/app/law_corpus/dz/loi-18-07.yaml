@@ -1034,12 +1034,17 @@ articles:
   mandatory_elements:
   - key: processor_acts_on_instructions
     element: The processor acts only on the controller's instructions
+    element_ar: لا يتصرف المعالج من الباطن إلا بناء على تعليمات المسؤول عن المعالجة
     applies_when: One party processes personal data on behalf of the other (sous-traitance), e.g. hosting, IT services, payroll or call-centre work on the other party's data
     quote: le sous-traitant n’agit que sous la seule instruction du responsable du traitement
   - key: processor_security_obligations
     element: The processor is bound by the security obligations of article 38
+    element_ar: يلتزم المعالج من الباطن بالتزامات السلامة المنصوص عليها في المادة 38
     applies_when: One party processes personal data on behalf of the other (sous-traitance), e.g. hosting, IT services, payroll or call-centre work on the other party's data
     quote: dans le respect des obligations prévues à l’article 38
+    # The Arabic sentence of the first element is broken in the extraction
+    # (needs_review_ar): it gets its quote_ar once the text is fixed.
+    quote_ar: وعلى تقيده بالالتزامات المنصوص عليها في المادة 38
 - number: 40
   text_fr: Le responsable du traitement ainsi que les personnes qui, dans l’exercice de leurs fonctions, ont eu connaissance de données à caractère personnel, sont tenues au respect du secret professionnel même après avoir cessé d’exercer leurs fonctions, sous peine des sanctions prévues par la législation en vigueur.
   page_fr: 18

@@ -126,6 +126,8 @@ class ChecklistElement:
     quote: str
     article_id: str
     categories: List[str] = field(default_factory=list)
+    element_ar: Optional[str] = None
+    quote_ar: Optional[str] = None
 
 
 @dataclass
@@ -189,6 +191,7 @@ def checklist_from_rows(
             ChecklistElement(
                 key=el["key"], element=el["element"], applies_when=el["applies_when"], quote=el["quote"],
                 article_id=props["article_id"], categories=list(el.get("categories") or []),
+                element_ar=el.get("element_ar"), quote_ar=el.get("quote_ar"),
             )
             for el in raw
             if el.get("key") and el.get("quote") and (not el.get("categories") or category in el["categories"])

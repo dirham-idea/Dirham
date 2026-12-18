@@ -260,3 +260,66 @@ def test_the_rewrite_prompt_carries_the_article_and_the_proposed_wording():
     prompt = _build_prompt("texte", "Données", [finding], None)
     assert "Law DZ-X-art-1: « Est nulle toute clause »" in prompt
     assert "Proposed compliant wording: Le Prestataire ne traite les données que sur instruction écrite." in prompt
+
+
+# ---- Arabic (FR-LAW-14) -----------------------------------------------------------
+
+AR_LAW = LawContext(jurisdiction="DZ", articles=[
+    LawArticleContext(article_id="DZ-X-art-1", law_id="DZ-X", number=1, text_fr=IMPERATIVE,
+                      text_ar="يعد باطلا كل بند يعالج بموجبه المعالج من الباطن المعطيات دون تعليمات من المسؤول.",
+                      law_title="Loi X", jo_ref=None, source_url=None, review_status="draft", score=0.9, role="retrieved",
+                      clause_ids=["1"], nature="imperative"),
+])
+
+
+@pytest.mark.parametrize("quote_ar, kept", [
+    ("كل بند يعالج بموجبه المعالج من الباطن المعطيات", "كل بند يعالج بموجبه المعالج من الباطن المعطيات"),
+    ("يُعَدّ باطلا كل بند يعالج", "يُعَدّ باطلا كل بند يعالج"),  # diacritics normalized
+    ("كل شرط مخالف للنظام العام باطل", None),  # not in the Arabic text: a translation, never shown as the law
+])
+def test_every_law_finding_carries_arabic_and_its_arabic_quote_is_the_official_text(monkeypatch, quote_ar, kept):
+    monkeypatch.setattr(lr, "_reason_batch", lambda batch: [
+        _v("1", "void", "DZ-X-art-1", "Est nulle toute clause par laquelle le sous-traitant", quote_ar=quote_ar,
+           explanation_ar="يسمح البند بمعالجة المعطيات دون تعليمات.", fix="Le Prestataire agit sur instruction.",
+           fix_ar="لا يتصرف مقدم الخدمة إلا بناء على التعليمات."),
+    ])
+    (data,), _, _ = lr.run_legal_reasoning(CLAUSES[:1], AR_LAW)
+    f = cc.ComplianceFinding(**data)
+    assert f.title_ar == "باطل بموجب القانون: Données"
+    assert f.description_ar == "يسمح البند بمعالجة المعطيات دون تعليمات."
+    assert f.proposed_text_ar == "لا يتصرف مقدم الخدمة إلا بناء على التعليمات."
+    assert f.law_references[0].quote_ar == kept and f.law_references[0].quote  # the finding stands on its French quote
+
+
+def test_no_arabic_wording_without_a_proposed_wording(monkeypatch):
+    monkeypatch.setattr(lr, "_reason_batch", lambda batch: [
+        _v("1", "void", "DZ-X-art-1", "Est nulle toute clause par laquelle le sous-traitant", fix_ar="نص")])
+    (data,), _, _ = lr.run_legal_reasoning(CLAUSES[:1], AR_LAW)
+    assert data["proposed_text_ar"] is None and data["description_ar"] is None
+
+
+def test_a_checklist_finding_is_titled_and_quoted_in_arabic(monkeypatch):
+    el = ChecklistElement(key="security", element="Bound by art. 38", element_ar="ملزم بالمادة 38", applies_when="w",
+                          quote="sans instruction du responsable", quote_ar="دون تعليمات من المسؤول", article_id="DZ-X-art-1")
+    monkeypatch.setattr(lr, "_check_window", lambda elements, clauses: [
+        {"key": "security", "status": "absent", "clause_id": None, "explanation": "e", "explanation_ar": "لا يوجد بند"}])
+    (data,), report, _ = lr.run_checklist(CLAUSES, LawContext(jurisdiction="DZ", articles=AR_LAW.articles, checklist=[el]))
+    f = cc.ComplianceFinding(**data)
+    assert (f.title_ar, f.description_ar, f.law_references[0].quote_ar) == (
+        "عنصر إلزامي ناقص: ملزم بالمادة 38", "لا يوجد بند", "دون تعليمات من المسؤول")
+    assert report["elements"][0]["element_ar"] == "ملزم بالمادة 38"
+    # and the citation check keeps it, since it is the Arabic text of the article
+    from app.services.law_citations import validate_citations
+    validate_citations([f], LawContext(jurisdiction="DZ", articles=AR_LAW.articles))
+    assert f.law_references[0].quote_ar == "دون تعليمات من المسؤول" and not f.uncited
+
+
+def test_the_citation_check_drops_only_an_unverified_arabic_quote():
+    from app.services.law_citations import validate_citations
+
+    f = cc.ComplianceFinding(
+        finding_id="F1", finding_type="legal_risk", domain="legal", severity="high", impact="significant",
+        confidence_score=0.8, title="t", description="d", affected_clauses=[{"clause_id": "1"}], source="compliance_agent",
+        law_references=[{"article_id": "DZ-X-art-1", "quote": "Est nulle toute clause par laquelle", "quote_ar": "ترجمة غير موجودة في النص"}])
+    validate_citations([f], AR_LAW)
+    assert f.law_references[0].quote == "Est nulle toute clause par laquelle" and f.law_references[0].quote_ar is None

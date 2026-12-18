@@ -105,8 +105,10 @@ class MandatoryElement(BaseModel):
     a missing one becomes a `missing_mandatory` finding citing `quote`."""
     key: str = Field(pattern=r"^[a-z0-9_]+$")
     element: str  # what must be in the contract, as a reader would say it
+    element_ar: Optional[str] = None  # the same, in Arabic, for the UI (FR-LAW-14)
     applies_when: str  # e.g. "one party processes personal data on behalf of the other"
     quote: str  # verbatim from the article: the finding's citation
+    quote_ar: Optional[str] = None  # the same passage from the article's Arabic text, verbatim
     categories: List[str] = []  # contract categories it applies to; empty = every contract of the domain
 
     @field_validator("categories")
@@ -160,6 +162,8 @@ class LawArticle(BaseModel):
         for el in self.mandatory_elements:
             if not any(_squash(el.quote) in _squash(t) for t in (self.text_fr, self.text_ar) if t):
                 raise ValueError(f"article {self.number}: mandatory element {el.key!r} quote is not in the article text: {el.quote!r}")
+            if el.quote_ar and _squash(el.quote_ar) not in _squash(self.text_ar or ""):
+                raise ValueError(f"article {self.number}: mandatory element {el.key!r} quote_ar is not in the Arabic text: {el.quote_ar!r}")
         return self
 
 

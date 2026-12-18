@@ -81,6 +81,9 @@ class LawReference(BaseModel):
     from the prompt's law block; #26 verifies it and the quote."""
     article_id: str
     quote: Optional[str] = None
+    # The same passage from the article's official Arabic text, when the
+    # finding gives one; kept only if it is in that text (FR-LAW-14).
+    quote_ar: Optional[str] = None
 
 
 class AffectedClause(BaseModel):
@@ -118,6 +121,12 @@ class ComplianceFinding(BaseModel):
     # applied only through regenerate → diff → confirm (FR-AI-07).
     legal_verdict: Optional[str] = None
     proposed_text: Optional[str] = None
+    # Arabic for every law finding (FR-LAW-14): title, explanation, and the
+    # proposed wording when the clause is not in Arabic (for reading; the
+    # rewrite keeps the clause's language).
+    title_ar: Optional[str] = None
+    description_ar: Optional[str] = None
+    proposed_text_ar: Optional[str] = None
 
 class ComplianceMetrics(BaseModel):
     """Detailed metrics about the compliance check"""

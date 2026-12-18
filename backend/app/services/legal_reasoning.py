@@ -44,6 +44,12 @@ VERDICT_TITLES = {
     "reducible_by_judge": "Reducible by a judge",
     "missing_mandatory": "Missing a mandatory element",
 }
+# Every law finding is also shown in Arabic (FR-LAW-14).
+VERDICT_TITLES_AR = {
+    "void": "باطل بموجب القانون",
+    "reducible_by_judge": "قابل للتخفيض من طرف القاضي",
+    "missing_mandatory": "عنصر إلزامي ناقص",
+}
 # A void clause has no effect; a reducible one stands until a judge cuts it
 # down; a missing mandatory element is a gap the law requires filled.
 _SEVERITY = {"void": "high", "reducible_by_judge": "medium", "missing_mandatory": "high"}
@@ -55,8 +61,11 @@ class ClauseVerdict(BaseModel):
     verdict: Verdict
     article_id: Optional[str] = Field(None, description="The article the verdict rests on, from the list given; none for ok")
     quote: Optional[str] = Field(None, description="Words copied exactly from that article")
+    quote_ar: Optional[str] = Field(None, description="The same passage copied exactly from the article's Arabic text (AR)")
     explanation: str = Field("", description="Why, in one to three sentences, in the contract's language")
+    explanation_ar: str = Field("", description="The same explanation in Arabic")
     fix: Optional[str] = Field(None, description="For a violation: the clause rewritten to comply, in the clause's language")
+    fix_ar: Optional[str] = Field(None, description="When the clause is not in Arabic: the same rewritten clause in Arabic")
     confidence: float = Field(0.5, ge=0.0, le=1.0)
 
 
@@ -69,6 +78,7 @@ class ElementAnswer(BaseModel):
     status: Literal["present", "absent", "not_applicable"]
     clause_id: Optional[str] = Field(None, description="The clause that contains it, when present")
     explanation: str = Field("", description="One sentence, in the contract's language")
+    explanation_ar: str = Field("", description="The same sentence in Arabic")
 
 
 class ChecklistOutput(BaseModel):
@@ -89,6 +99,9 @@ REASONING_INSTRUCTIONS = [
     "Answer once for every clause given, with its clause_id exactly as written.",
     "explanation in the language of the contract; fix, for void, reducible_by_judge or missing_mandatory only: the "
     "whole clause rewritten to comply, in the clause's language, keeping what was already lawful.",
+    "Also in Arabic, for Arabic readers: explanation_ar always; quote_ar = the same passage copied word for word from "
+    "the article's AR text (leave it empty if the AR text lacks it); fix_ar = the fix in Arabic when the clause is not "
+    "in Arabic. Never translate the law itself: quote_ar comes from the AR text only.",
 ]
 
 CHECKLIST_INSTRUCTIONS = [
@@ -96,7 +109,7 @@ CHECKLIST_INSTRUCTIONS = [
     "For every element: not_applicable when the contract is not of the kind it applies to; present when a clause "
     "contains it, with that clause's clause_id exactly as written; absent when it applies and no clause contains it.",
     "Read every clause before answering absent. Answer once for every element, with its key exactly as written.",
-    "explanation in the language of the contract.",
+    "explanation in the language of the contract, and explanation_ar: the same sentence in Arabic.",
 ]
 
 
@@ -225,6 +238,13 @@ def _reason_batch(batch: Batch) -> List[Dict[str, Any]]:
     return [v.model_dump() for v in out.verdicts]
 
 
+def _arabic_quote(v: Dict[str, Any]) -> Optional[str]:
+    """The Arabic passage, only if it is in the article's official Arabic
+    text: never a translation of the law."""
+    q = v.get("quote_ar")
+    return q if q and quote_matches(q, v["article"].text_ar) else None
+
+
 def _finding(v: Dict[str, Any], n: int) -> Dict[str, Any]:
     clause, verdict = v["clause"], v["verdict"]
     return {
@@ -235,9 +255,12 @@ def _finding(v: Dict[str, Any], n: int) -> Dict[str, Any]:
         "impact": _IMPACT[verdict],
         "confidence_score": v.get("confidence", 0.5),
         "title": f"{VERDICT_TITLES[verdict]}: {clause.heading or f'clause {clause.clause_id}'}",
+        "title_ar": f"{VERDICT_TITLES_AR[verdict]}: {clause.heading or f'البند {clause.clause_id}'}",
         "description": v.get("explanation") or VERDICT_TITLES[verdict],
+        "description_ar": v.get("explanation_ar") or None,
+        "proposed_text_ar": (v.get("fix_ar") or None) if v.get("fix") else None,
         "affected_clauses": [{"clause_id": str(clause.clause_id), "heading": clause.heading, "excerpt": clause.text[:200]}],
-        "law_references": [{"article_id": v["article_id"], "quote": v["quote"]}],
+        "law_references": [{"article_id": v["article_id"], "quote": v["quote"], "quote_ar": _arabic_quote(v)}],
         # With a proposed wording the card offers the rewrite itself.
         "remediation_actions": [] if v.get("fix") else [{
             "action_type": "revise_clause", "priority": 1,
@@ -379,14 +402,15 @@ def run_checklist(clauses: List[Any], law) -> Tuple[List[Dict[str, Any]], Dict[s
     if errors:
         # A window not read could hold the element: no answer is trusted.
         return [], {"status": "failed", "error": errors[0], "elements": [
-            {"key": e.key, "element": e.element, "article_id": e.article_id, "status": "not_checked"} for e in elements
+            {"key": e.key, "element": e.element, "element_ar": e.element_ar, "article_id": e.article_id, "status": "not_checked"}
+            for e in elements
         ]}, [f"Law checklist: {errors[0]}"]
     merged, dropped = merge_answers(per_window, elements, {str(c.clause_id) for c in clauses})
     findings, rows = [], []
     for e in elements:
         a = merged.get(e.key)
         status = a["status"] if a else "unanswered"
-        rows.append({"key": e.key, "element": e.element, "article_id": e.article_id, "status": status,
+        rows.append({"key": e.key, "element": e.element, "element_ar": e.element_ar, "article_id": e.article_id, "status": status,
                      "clause_id": a.get("clause_id") if a else None})
         if status == "absent":
             findings.append({
@@ -397,9 +421,11 @@ def run_checklist(clauses: List[Any], law) -> Tuple[List[Dict[str, Any]], Dict[s
                 "impact": "significant",
                 "confidence_score": 0.7,
                 "title": f"Missing a mandatory element: {e.element}",
+                "title_ar": f"{VERDICT_TITLES_AR['missing_mandatory']}: {e.element_ar or e.element}",
                 "description": a.get("explanation") or f"Required when: {e.applies_when}",
+                "description_ar": a.get("explanation_ar") or None,
                 "affected_clauses": [],
-                "law_references": [{"article_id": e.article_id, "quote": e.quote}],
+                "law_references": [{"article_id": e.article_id, "quote": e.quote, "quote_ar": e.quote_ar}],
                 "remediation_actions": [{"action_type": "add_clause", "description": e.element, "priority": 1}],
                 "source": "law_checklist",
                 "legal_verdict": "missing_mandatory",
