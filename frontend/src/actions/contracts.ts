@@ -303,6 +303,7 @@ export interface ContractDocument {
   } | null;
   // FR-COMP-09: which laws the contract touches, read at extraction.
   jurisdictions?: JurisdictionsRecord | null;
+  routing_plan?: RoutingPlan | null;
   // "drafted": written from a law template (#30), which then also repairs it.
   source?: string | null;
   template?: { template_id: string; version: number } | null;
@@ -826,3 +827,23 @@ export const contractActions = {
     };
   },
 };
+
+// FR-FIELD-02 (#49): which law domains each clause was sent to, and why.
+export interface RoutedDomain {
+  domain: string;
+  confidence: number;
+  reason: "base" | "reference" | "keyword" | "category" | "llm";
+}
+
+export interface RoutingPlan {
+  status: "done" | "failed";
+  clauses?: Record<string, RoutedDomain[]>;
+  unrouted_clauses?: string[];
+  low_confidence_clauses?: string[];
+  model?: string;
+  duration_s?: number;
+  min_confidence?: number;
+  stale?: boolean;
+  routed_at?: string;
+  error?: string;
+}

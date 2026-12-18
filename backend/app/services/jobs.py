@@ -25,6 +25,7 @@ from app.services.compliance_check import check_compliance, convert_clauses_for_
 from app.services.embedding import TextDocumentProcessor
 from app.services.extractor import DocumentExtractor
 from app.services.fact_extractor import extract_facts, schemas_for
+from app.services.law_coordinator import route_clauses
 from app.services.law_domains import registry as law_domain_registry
 from app.services.llm import llm_call_timeout
 from app.services.law_graph import LawGraph
@@ -283,6 +284,12 @@ async def run_extract_clauses_job(job_id: str, contract_id: str) -> None:
         await _mark(job, progress=90, stage_message="Reading jurisdictions")
         jurisdictions = await _contract_jurisdictions(contract, clauses_data)
         await contract.update({"$set": {"jurisdictions": jurisdictions}})
+        # FR-FIELD-02: which law domains each clause goes to. Recorded as
+        # failed when the router fails (never a silent base-only plan), and
+        # does not fail the extraction either.
+        await _mark(job, progress=93, stage_message="Routing clauses to law domains")
+        category = update_fields.get("category") or contract.category
+        await contract.update({"$set": {"routing_plan": await _routing_plan(contract, clauses_data, category)}})
         # FR-REV-02: the clauses of this version, kept for comparison with
         # the next one. The contract's version is not bumped by extraction.
         await attach_clauses_snapshot(
@@ -343,6 +350,23 @@ async def _contract_jurisdictions(contract, clauses: list) -> dict:
     merged = merge_extracted(existing, values)
     merged["extracted_at"] = datetime.now(timezone.utc).isoformat()
     return merged
+
+
+async def _routing_plan(contract, clauses: list, category) -> dict:
+    """FR-FIELD-02: the clause → domains plan, or a failed record."""
+    started = datetime.now(timezone.utc).isoformat()
+    try:
+        plan = await asyncio.wait_for(
+            asyncio.to_thread(route_clauses, clauses, category, law_domain_registry()),
+            timeout=llm_call_timeout() * 3 + 30,
+        )
+    except asyncio.TimeoutError:
+        return {"status": "failed", "error": "Routing clauses to law domains timed out", "stale": False, "routed_at": started}
+    except Exception as e:  # noqa: BLE001 - typed LLM errors and bugs alike end as a failed record
+        error = getattr(e, "message", None) or f"{type(e).__name__}: {e}"
+        logger.error(f"[routing] contract={contract.id} failed: {error}")
+        return {"status": "failed", "error": error, "stale": False, "routed_at": started}
+    return {**plan, "status": "done", "stale": False, "routed_at": started}
 
 
 async def _contract_facts(contract, clauses) -> dict:

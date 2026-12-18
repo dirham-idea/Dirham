@@ -46,6 +46,15 @@ def no_fact_extraction_llm(monkeypatch):
 
     monkeypatch.setattr(jobs, "extract_facts", _unreachable)
 
+    # And the law router (#49): a stub at its model boundary, so the rest of
+    # route_clauses still runs.
+    from app.services import law_coordinator
+
+    def _no_router(*args, **kwargs):
+        raise LLMUnavailable("no LLM in tests")
+
+    monkeypatch.setattr(law_coordinator, "classify", _no_router)
+
     # Same for the legal reasoning and checklist agents (#10).
     from app.services import legal_reasoning
 
