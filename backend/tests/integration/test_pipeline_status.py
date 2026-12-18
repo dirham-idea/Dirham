@@ -1,12 +1,15 @@
 """Stage state and the AI-can-never-approve rule (FR-PIPE-06/09, D-9, D-11)."""
 from datetime import datetime, timedelta, timezone
 
+import pytest
+
 from app.exceptions import ExtractionFailed
 from app.models.documentUploaded import ContractDocument, ContractStatus, StageStatus
 from app.models.job import JobStatus, JobType, ProcessingJob
 from app.models.organization import Membership, Organization, Role
 from app.services import jobs as jobs_service
 from app.services.compliance_check import ComplianceCheckResult, ComplianceMetrics
+from app.services.law_retrieval import LawArticleContext, LawContext
 from tests.conftest import register
 
 
@@ -34,6 +37,25 @@ def _perfect_result() -> ComplianceCheckResult:
         recommendation="APPROVE",
         required_actions=[],
     )
+
+
+@pytest.fixture(autouse=True)
+def _no_law(monkeypatch):
+    """No Qdrant or Neo4j here: law retrieval answers "nothing imported" and
+    the graph write is a no-op, unless a test replaces them."""
+    recorded = []
+
+    async def _resolve(clauses, qdrant, driver_factory, jurisdiction=None):
+        return LawContext(jurisdiction="DZ", skipped="no DZ law is imported yet (make law-import)")
+
+    async def _record(org_id, contract_id, findings, law, driver_factory):
+        recorded.append((org_id, contract_id, findings, law))
+        return True
+
+    monkeypatch.setattr(jobs_service, "resolve_law_context", _resolve)
+    monkeypatch.setattr(jobs_service, "record_findings", _record)
+    monkeypatch.setattr(jobs_service.TextDocumentProcessor, "_require_client", staticmethod(lambda: object()))
+    return recorded
 
 
 async def test_compliance_completion_never_auto_approves(db, monkeypatch):
@@ -411,3 +433,79 @@ async def test_policy_context_is_resolved_on_the_job_loop_and_passed_in(db, monk
     assert seen["loop"] is job_loop
     assert seen["policy_context"].startswith("[Policy: Payment Terms Policy")
     assert (await ProcessingJob.get(job.id)).status == JobStatus.COMPLETED
+
+
+async def _compliance_job(org_id="org-1"):
+    contract = ContractDocument(
+        file_name="nda.txt", file_id="flaw", content="v1", org_id=org_id,
+        clauses=[{"clause_id": "c1", "text": "Les données sont transférées à l'étranger.", "level": 1}],
+    )
+    await contract.insert()
+    job = ProcessingJob(contract_id=str(contract.id), job_type=JobType.COMPLIANCE_CHECK)
+    await job.insert()
+    return contract, job
+
+
+async def test_law_context_is_resolved_on_the_job_loop_and_labelled_as_law(db, monkeypatch, _no_law):
+    import asyncio
+
+    job_loop = asyncio.get_running_loop()
+    seen = {}
+    law = LawContext(jurisdiction="DZ", articles=[LawArticleContext(
+        article_id="DZ-LOI-18-07-art-44", law_id="DZ-LOI-18-07", number=44,
+        text_fr="Le transfert de données vers un Etat étranger ne peut être effectué que si...",
+        text_ar=None, law_title="Loi 18-07", jo_ref="JO n°34 du 2018-06-10",
+        source_url="https://www.joradp.dz/x.pdf#page=17", review_status="draft", score=0.9, role="retrieved",
+    )])
+
+    async def _resolve(clauses, qdrant, driver_factory, jurisdiction=None):
+        seen["loop"] = asyncio.get_running_loop()
+        seen["law_clauses"] = [c.clause_id for c in clauses]
+        return law
+
+    def _fake_check(**kwargs):
+        seen.update(kwargs)
+        return _perfect_result()
+
+    monkeypatch.setattr(jobs_service, "resolve_law_context", _resolve)
+    monkeypatch.setattr(jobs_service, "check_compliance", _fake_check)
+    contract, job = await _compliance_job()
+
+    await jobs_service.run_compliance_check_job(str(job.id), str(contract.id))
+
+    assert seen["loop"] is job_loop and seen["law_clauses"] == ["c1"]
+    assert seen["law_context"].startswith("[Law article_id=DZ-LOI-18-07-art-44 | Loi 18-07 | article 44")
+    assert "not yet reviewed" in seen["law_context"]
+    assert seen["law_skipped"] is None and seen["law_failed"] is False
+    # the findings go to the graph, scoped to the contract's org, with the law that was given
+    assert [(o, c, lw) for o, c, _, lw in _no_law] == [("org-1", str(contract.id), law)]
+    assert (await ProcessingJob.get(job.id)).status == JobStatus.COMPLETED
+
+
+async def test_skipped_law_is_passed_on_not_hidden(db, monkeypatch, _no_law):
+    seen = {}
+    monkeypatch.setattr(jobs_service, "check_compliance", lambda **kw: seen.update(kw) or _perfect_result())
+    contract, job = await _compliance_job()
+
+    await jobs_service.run_compliance_check_job(str(job.id), str(contract.id))
+
+    assert seen["law_context"] is None
+    assert seen["law_skipped"].startswith("no DZ law is imported")
+    assert (await ProcessingJob.get(job.id)).status == JobStatus.COMPLETED
+
+
+async def test_unreachable_law_index_fails_the_job(db, monkeypatch):
+    from app.exceptions import LLMUnavailable
+
+    async def _resolve(*a, **kw):
+        raise LLMUnavailable("Qdrant is unreachable")
+
+    monkeypatch.setattr(jobs_service, "resolve_law_context", _resolve)
+    monkeypatch.setattr(jobs_service, "check_compliance", lambda **kw: _perfect_result())
+    contract, job = await _compliance_job()
+
+    await jobs_service.run_compliance_check_job(str(job.id), str(contract.id))
+
+    stored = await ProcessingJob.get(job.id)
+    assert stored.status == JobStatus.FAILED
+    assert (await ContractDocument.get(contract.id)).compliance_score is None

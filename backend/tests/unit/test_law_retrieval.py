@@ -1,0 +1,220 @@
+"""services/law_retrieval.py (#25, FR-LAW-05): expansion rules on stubbed
+graph rows, the law prompt block, failure semantics and finding rows."""
+from types import SimpleNamespace
+
+import pytest
+
+from app.config import settings
+from app.exceptions import LLMUnavailable
+from app.services import law_retrieval as lr
+from app.services.retrieval import Hit, Retrieval
+
+
+def _art(n, law="DZ-LOI-18-07", **extra):
+    return {"article_id": f"{law}-art-{n}", "law_id": law, "number": n, "text_fr": f"Texte {n}",
+            "source_url_fr": f"https://joradp.dz/F.pdf#page={n}", "review_status": "reviewed", **extra}
+
+
+LAW = {"law_id": "DZ-LOI-18-07", "title_fr": "Loi 18-07", "jo_ref": "JO n°34 du 2018-06-10"}
+
+
+def _row(seed, current=None, refs=(), article_repealed=False, law_repealed=False):
+    return {"seed": seed, "current": current or _art(int(seed.rsplit("-", 1)[1])), "law": LAW,
+            "article_repealed": article_repealed, "law_repealed": law_repealed, "refs": list(refs)}
+
+
+# ---- expansion rules --------------------------------------------------------
+
+def test_repealed_article_or_law_is_dropped():
+    seeds = {"DZ-LOI-18-07-art-1": 0.9, "DZ-LOI-18-07-art-2": 0.8, "DZ-LOI-18-07-art-3": 0.7}
+    rows = [
+        _row("DZ-LOI-18-07-art-1"),
+        _row("DZ-LOI-18-07-art-2", article_repealed=True),
+        _row("DZ-LOI-18-07-art-3", law_repealed=True),
+    ]
+    articles, dropped = lr.apply_expansion(seeds, rows, max_articles=10)
+    assert [a.article_id for a in articles] == ["DZ-LOI-18-07-art-1"]
+    assert dropped == ["DZ-LOI-18-07-art-2", "DZ-LOI-18-07-art-3"]
+
+
+def test_amended_article_is_swapped_for_its_current_version():
+    newer = _art(7, law="DZ-LOI-25-11", text_fr="Nouvelle rédaction")
+    articles, _ = lr.apply_expansion({"DZ-LOI-18-07-art-7": 0.9}, [_row("DZ-LOI-18-07-art-7", current=newer)], 10)
+    (a,) = articles
+    assert a.article_id == "DZ-LOI-25-11-art-7" and a.text_fr == "Nouvelle rédaction"
+    assert a.replaced == "DZ-LOI-18-07-art-7" and a.role == "retrieved"
+
+
+def test_two_seeds_amended_into_one_article_appear_once_with_both_clauses():
+    newer = _art(9, law="DZ-LOI-25-11")
+    rows = [_row("DZ-LOI-18-07-art-8", current=newer), _row("DZ-LOI-18-07-art-9", current=newer)]
+    clauses = {"DZ-LOI-18-07-art-8": ["c2"], "DZ-LOI-18-07-art-9": ["c1"]}
+    articles, _ = lr.apply_expansion({"DZ-LOI-18-07-art-8": 0.5, "DZ-LOI-18-07-art-9": 0.6}, rows, 10, clauses)
+    assert [a.article_id for a in articles] == ["DZ-LOI-25-11-art-9"]
+    assert articles[0].clause_ids == ["c1", "c2"]
+
+
+def test_references_are_added_at_depth_one_after_retrieved_and_never_repealed():
+    rows = [_row("DZ-LOI-18-07-art-75", refs=[_art(56), _art(12, repealed=True), _art(75)])]
+    articles, _ = lr.apply_expansion({"DZ-LOI-18-07-art-75": 0.9}, rows, 10)
+    assert [(a.number, a.role) for a in articles] == [(75, "retrieved"), (56, "referenced")]
+
+
+def test_a_reference_into_another_law_is_not_labelled_with_the_seed_law():
+    rows = [_row("DZ-LOI-18-07-art-1", refs=[_art(3, law="DZ-ORD-75-58")])]
+    articles, _ = lr.apply_expansion({"DZ-LOI-18-07-art-1": 0.9}, rows, 10)
+    assert articles[1].law_id == "DZ-ORD-75-58" and articles[1].law_title is None
+
+
+def test_a_referenced_article_that_was_also_retrieved_keeps_its_retrieved_role():
+    rows = [_row("DZ-LOI-18-07-art-2", refs=[_art(1)]), _row("DZ-LOI-18-07-art-1")]
+    articles, _ = lr.apply_expansion({"DZ-LOI-18-07-art-2": 0.9, "DZ-LOI-18-07-art-1": 0.4}, rows, 10)
+    assert [(a.number, a.role) for a in articles] == [(2, "retrieved"), (1, "retrieved")]
+
+
+def test_size_cap_keeps_the_best_retrieved_first():
+    seeds = {f"DZ-LOI-18-07-art-{n}": n / 10 for n in range(1, 6)}
+    rows = [_row(k, refs=[_art(50 + i)]) for i, k in enumerate(seeds)]
+    articles, _ = lr.apply_expansion(seeds, rows, max_articles=3)
+    assert [a.number for a in articles] == [5, 4, 3]
+
+
+def test_seed_missing_from_the_graph_is_ignored():
+    articles, dropped = lr.apply_expansion({"x": 0.9}, [{"seed": "x", "current": None}], 10)
+    assert articles == [] and dropped == []
+
+
+# ---- prompt block -----------------------------------------------------------
+
+def test_prompt_block_labels_each_article_with_its_id_status_and_amendments():
+    a = lr.LawArticleContext(
+        article_id="DZ-LOI-18-07-art-44", law_id="DZ-LOI-18-07", number=44, text_fr="FR text", text_ar="نص",
+        law_title="Loi 18-07", jo_ref="JO n°34", source_url=None, review_status="draft", score=1, role="referenced",
+        amended_by=["DZ-LOI-25-11"],
+    )
+    block = lr.format_law_context(lr.LawContext(jurisdiction="DZ", articles=[a]))
+    head, fr, ar = block.split("\n")
+    assert head == ("[Law article_id=DZ-LOI-18-07-art-44 | Loi 18-07 | article 44 | JO n°34 | original text; "
+                    "later amended by DZ-LOI-25-11 | text draft, not yet reviewed | cited by a retrieved article]")
+    assert (fr, ar) == ("FR: FR text", "AR: نص")
+    assert lr.format_law_context(lr.LawContext(jurisdiction="DZ")) is None
+
+
+# ---- resolve_law_context ----------------------------------------------------
+
+class FakeQdrant:
+    def __init__(self, collections=("law_articles_bge_m3",), count=5, fail=False):
+        self.names, self.n, self.fail = collections, count, fail
+
+    async def get_collections(self):
+        if self.fail:
+            raise ConnectionError("refused")
+        return SimpleNamespace(collections=[SimpleNamespace(name=n) for n in self.names])
+
+    async def count(self, collection, count_filter=None, exact=True):
+        return SimpleNamespace(count=self.n)
+
+
+class FakeDriver:
+    def __init__(self, rows, fail=False):
+        self.rows, self.fail, self.calls = rows, fail, []
+
+    async def execute_query(self, query, params, database_=None):
+        self.calls.append((query, params))
+        if self.fail:
+            raise RuntimeError("boom")
+        if "UNWIND $ids" in query:
+            return SimpleNamespace(records=[SimpleNamespace(data=lambda r=r: r) for r in self.rows])
+        return SimpleNamespace(records=[{"law_id": "DZ-LOI-18-07", "amended_by": ["DZ-LOI-25-11"]}])
+
+
+def _factory(driver):
+    async def f():
+        return driver
+    return f
+
+
+async def _down():
+    raise LLMUnavailable("Neo4j unreachable")
+
+
+CLAUSES = [SimpleNamespace(clause_id="c1", text="transfert à l'étranger"), SimpleNamespace(clause_id="c2", text=" ")]
+
+
+@pytest.fixture
+def stub_retrieve(monkeypatch):
+    calls = []
+
+    async def retrieve(client, collection, text, text_of, query_filter=None, top_k=None, **kw):
+        calls.append((collection, text, query_filter, top_k))
+        p = SimpleNamespace(payload={"article_id": "DZ-LOI-18-07-art-44", "text": "t"})
+        return Retrieval(hits=[Hit(point=p, score=0.8)], candidates=1, hybrid=True, reranked=True)
+
+    monkeypatch.setattr(lr.retrieval, "retrieve", retrieve)
+    return calls
+
+
+async def test_resolves_filters_by_jurisdiction_and_in_force_and_expands(stub_retrieve):
+    driver = FakeDriver([_row("DZ-LOI-18-07-art-44")])
+    ctx = await lr.resolve_law_context(CLAUSES, FakeQdrant(), _factory(driver))
+    assert ctx.skipped is None and not ctx.failed
+    assert ctx.article_ids == ["DZ-LOI-18-07-art-44"]
+    assert ctx.articles[0].clause_ids == ["c1"] and ctx.articles[0].amended_by == ["DZ-LOI-25-11"]
+    # one search per non-empty clause, on the law collection, scoped
+    ((collection, text, flt, top_k),) = stub_retrieve
+    assert (collection, text, top_k) == (settings.LAW_COLLECTION, "transfert à l'étranger", settings.LAW_TOP_K_PER_CLAUSE)
+    assert {(c.key, c.match.value) for c in flt.must} == {("jurisdiction", "DZ"), ("in_force", True)}
+    assert driver.calls[0][1] == {"ids": ["DZ-LOI-18-07-art-44"]}
+
+
+async def test_no_law_imported_is_skipped_not_failed(stub_retrieve):
+    for qdrant in (FakeQdrant(collections=()), FakeQdrant(count=0)):
+        ctx = await lr.resolve_law_context(CLAUSES, qdrant, _factory(FakeDriver([])))
+        assert ctx.articles == [] and not ctx.failed and "no DZ law is imported" in ctx.skipped
+    assert stub_retrieve == []
+
+
+async def test_disabled_is_skipped(monkeypatch, stub_retrieve):
+    monkeypatch.setattr(settings, "LAW_RETRIEVAL_ENABLED", False)
+    ctx = await lr.resolve_law_context(CLAUSES, FakeQdrant(), _factory(FakeDriver([])))
+    assert "disabled" in ctx.skipped and not ctx.failed
+
+
+async def test_unreachable_qdrant_raises_a_typed_error(stub_retrieve):
+    with pytest.raises(LLMUnavailable):
+        await lr.resolve_law_context(CLAUSES, FakeQdrant(fail=True), _factory(FakeDriver([])))
+
+
+async def test_graph_down_or_failing_is_a_failed_check_and_no_ungraphed_articles(stub_retrieve):
+    ctx = await lr.resolve_law_context(CLAUSES, FakeQdrant(), _down)
+    assert ctx.failed and "law graph is unavailable" in ctx.skipped and ctx.articles == []
+    ctx = await lr.resolve_law_context(CLAUSES, FakeQdrant(), _factory(FakeDriver([], fail=True)))
+    assert ctx.failed and "RuntimeError" in ctx.skipped and ctx.articles == []
+
+
+# ---- findings ---------------------------------------------------------------
+
+def test_finding_rows_link_only_articles_that_were_provided():
+    from app.services.compliance_check import ComplianceFinding, LawReference
+
+    f = ComplianceFinding(
+        finding_id="COMP-001", finding_type="legal_risk", domain="data_privacy", severity="high", impact="significant",
+        confidence_score=0.8, title="Transfer abroad", description="d", affected_clauses=[], source="compliance_agent",
+        law_references=[LawReference(article_id="DZ-LOI-18-07-art-44", quote="ne peut"),
+                        LawReference(article_id="DZ-LOI-99-99-art-1")],
+    )
+    rows, dropped = lr.finding_rows([f], ["DZ-LOI-18-07-art-44"])
+    assert dropped == 1
+    assert rows == [{"finding_id": "COMP-001", "title": "Transfer abroad", "severity": "high", "domain": "data_privacy",
+                     "cites": [{"article_id": "DZ-LOI-18-07-art-44", "quote": "ne peut"}]}]
+
+
+async def test_record_findings_is_org_scoped_and_best_effort():
+    ctx = lr.LawContext(jurisdiction="DZ")
+    driver = FakeDriver([])
+    assert await lr.record_findings("org-1", "c1", [], ctx, _factory(driver))
+    params = driver.calls[0][1]
+    assert (params["org_id"], params["contract_id"], params["findings"]) == ("org-1", "c1", [])
+    assert "{org_id: $org_id, contract_id: $contract_id}" in driver.calls[0][0]
+    assert await lr.record_findings(None, "c1", [], ctx, _factory(driver)) is False  # no org: nothing written
+    assert await lr.record_findings("org-1", "c1", [], ctx, _down) is False  # graph down: logged, not raised

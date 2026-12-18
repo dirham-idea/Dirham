@@ -15,7 +15,10 @@ from app.models.job import JobStatus, JobType, ProcessingJob
 from app.repositories.contract import ContractRepository
 from app.services.activity import log_activity
 from app.services.compliance_check import check_compliance, convert_clauses_for_compliance, resolve_policy_context
+from app.services.embedding import TextDocumentProcessor
 from app.services.extractor import DocumentExtractor
+from app.services.law_graph import LawGraph
+from app.services.law_retrieval import format_law_context, record_findings, resolve_law_context
 from app.services.segmenter import extract_clauses
 from app.services.policy_discovery import (
     draft_policies,
@@ -298,6 +301,8 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
         # the shared Mongo/Qdrant clients can't be used from check_compliance's
         # thread (see resolve_policy_context).
         policy_context = await resolve_policy_context(job.policy_ids, clauses) if job.policy_ids else None
+        # Law for the jurisdiction (FR-LAW-05), resolved here for the same reason.
+        law = await resolve_law_context(clauses, TextDocumentProcessor._require_client(), LawGraph.driver)
         result = await asyncio.to_thread(
             check_compliance,
             clauses=clauses,
@@ -305,6 +310,9 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
             collection_name="company_policies",
             policy_ids=job.policy_ids,
             policy_context=policy_context,
+            law_context=format_law_context(law),
+            law_skipped=law.skipped,
+            law_failed=law.failed,
         )
 
         findings = [finding.model_dump() for finding in result.findings]
@@ -329,6 +337,7 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
         await _set_stage(contract, "compliance", StageStatus.DONE, policy_ids=job.policy_ids)
 
         org_id = getattr(contract, "org_id", None)
+        await record_findings(org_id, contract_id, result.findings, law, LawGraph.driver)
         if org_id:
             await deliver_event(
                 org_id,
