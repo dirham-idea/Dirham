@@ -66,6 +66,7 @@ async def db():
     from app.models.activity import ActivityLog
     from app.models.approval import Approval
     from app.models.comment import Comment
+    from app.models.contract_analysis import ContractAnalysis
     from app.models.contract_version import ContractVersion
     from app.models.documentUploaded import ContractDocument
     from app.models.integrations import Integration, IntegrationSyncLog
@@ -91,7 +92,7 @@ async def db():
         database=client[name],
         document_models=[
             Notification, NotificationPreferences, Template, ContractDocument, User,
-            ProcessingJob, Organization, Membership, Invite, ActivityLog, ContractVersion,
+            ProcessingJob, Organization, Membership, Invite, ActivityLog, ContractVersion, ContractAnalysis,
             Comment, Approval, ContractPresence, Integration, IntegrationSyncLog, Project,
         ],
     )

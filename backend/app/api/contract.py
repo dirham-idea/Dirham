@@ -29,8 +29,10 @@ from app.services.notifications import create_notification
 from app.models.notification import NotificationType
 from app.services.clause_regeneration import regenerate_clause, regeneration_policy_context
 from app.services.pdf_export import generate_contract_pdf
+from app.models.contract_analysis import ContractAnalysis
 from app.models.contract_version import ContractVersion
 from app.services.versioning import (
+    clauses_snapshot,
     contract_file_error,
     file_for_version,
     get_contract_versions,
@@ -690,6 +692,9 @@ async def update_clause_endpoint(
         old_content=before.text if before else None,
         new_content=text,
         changed_fields=["clauses"],
+        # FR-REV-02: a clause save leaves the clause list valid, so the
+        # version it creates carries the clauses as saved.
+        clauses_snapshot=clauses_snapshot(updated.clauses),
     )
 
     org_id = getattr(updated, "org_id", None)
@@ -741,6 +746,49 @@ async def list_contract_versions(
         }
         for v in versions
     ]
+
+
+@router.get("/{contract_id}/versions/{version}")
+async def get_contract_version(
+    contract_id: PydanticObjectId,
+    version: int,
+    contract: ContractDocument = Depends(require_contract_role(Role.VIEWER)),
+):
+    """FR-REV-02: one version's clause snapshot and the latest analysis run
+    on it. A version recorded before snapshots existed, or a number bumped
+    by a status change, loads with nulls rather than failing."""
+    if version < 1 or version > contract.version:
+        raise HTTPException(status_code=404, detail="No such version")
+    record = await ContractVersion.find_one(
+        ContractVersion.contract_id == str(contract_id), ContractVersion.version == version
+    )
+    analyses = ContractAnalysis.find(
+        ContractAnalysis.contract_id == str(contract_id), ContractAnalysis.version == version
+    )
+    count = await analyses.count()
+    latest = await analyses.sort("-checked_at").first_or_none()
+    return {
+        "version": version,
+        "record": (
+            {
+                "id": str(record.id),
+                "content_hash": record.content_hash,
+                "author_id": record.author_id,
+                "source": record.source,
+                "changed_fields": record.changed_fields,
+                "created_at": record.created_at.isoformat(),
+            }
+            if record
+            else None
+        ),
+        "clauses_snapshot": (
+            [c.model_dump() for c in record.clauses_snapshot]
+            if record and record.clauses_snapshot is not None
+            else None
+        ),
+        "analysis": latest.model_dump(mode="json", exclude={"revision_id"}) if latest else None,
+        "analyses_count": count,
+    }
 
 
 @router.post("/{contract_id}/versions", status_code=202)

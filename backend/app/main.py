@@ -32,6 +32,7 @@ from app.models.organization import Invite, Membership, Organization
 from app.api.organizations import router as organizations_router
 from app.models.activity import ActivityLog
 from app.models.contract_version import ContractVersion
+from app.models.contract_analysis import ContractAnalysis
 from app.models.integrations import Integration, IntegrationSyncLog
 from app.api.activity import router as activity_router, contract_activity_router
 from app.models.comment import Comment
@@ -63,7 +64,7 @@ mongo_db = mongo_client[settings.MONGO_DB]
 
 
 async def init_mongo():
-    await init_beanie(database=mongo_db, document_models=[ Notification,NotificationPreferences,Template,ContractDocument,User,ProcessingJob,Organization,Membership,Invite,ActivityLog,ContractVersion,Comment,Approval,ContractPresence,UserSettings,OrgSettings,Integration,IntegrationSyncLog,Project])
+    await init_beanie(database=mongo_db, document_models=[ Notification,NotificationPreferences,Template,ContractDocument,User,ProcessingJob,Organization,Membership,Invite,ActivityLog,ContractVersion,ContractAnalysis,Comment,Approval,ContractPresence,UserSettings,OrgSettings,Integration,IntegrationSyncLog,Project])
 
 async def init_qdrant():
     client =AsyncQdrantClient(url=settings.QDRANT_URL, port=6333)
