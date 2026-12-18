@@ -72,6 +72,13 @@ class PolicyReference(BaseModel):
     requirement: str
     section: Optional[str] = None
 
+class LawReference(BaseModel):
+    """A law article a finding relies on (FR-LAW-05). article_id must come
+    from the prompt's law block; #26 verifies it and the quote."""
+    article_id: str
+    quote: Optional[str] = None
+
+
 class AffectedClause(BaseModel):
     """Clause(s) affected by this finding"""
     clause_id: str
@@ -96,6 +103,7 @@ class ComplianceFinding(BaseModel):
     description: str
     affected_clauses: List[AffectedClause]
     policy_violations: List[PolicyReference] = Field(default_factory=list)
+    law_references: List[LawReference] = Field(default_factory=list)
     remediation_actions: List[RemediationAction] = Field(default_factory=list)
     business_consequence: Optional[str] = None
     source: AnalysisSource
@@ -170,12 +178,15 @@ def create_compliance_agent(collection_name: str = "company_policies", with_know
             "- description: detailed explanation",
             "- affected_clauses: list of objects with clause_id (STRING not number), heading (optional), excerpt (optional, max 200 chars)",
             "- policy_violations: list of violated policies with policy_name, requirement, section (optional)",
+            "- law_references: list of {article_id, quote} for law articles the finding relies on (empty if none)",
             "- remediation_actions: list of actions with action_type, description, priority (INTEGER 1-5, NOT string)",
             "- business_consequence: what could happen if not fixed",
             "- source: 'compliance_agent'",
             "",
             "If the prompt includes a 'Company Policies' block, each entry is prefixed like '[Policy: <name> | ...]' —",
             "use that exact <name> as policy_name in policy_violations so findings trace back to the right saved policy.",
+            "If the prompt includes an 'Applicable law' block, each entry starts with '[Law article_id=<id> | ...]'.",
+            "That block is LAW, not company policy: cite it only in law_references, with that exact article_id and a quote copied word for word from its text. Never cite an article that is not in the block.",
             "CRITICAL: clause_id MUST be a STRING (e.g., '1', '2.1'), priority MUST be an INTEGER 1-5",
             "Calculate compliance score: 1.0 = fully compliant, 0.0 = completely non-compliant.",
             "Search the knowledge base for relevant company policies before assessing each clause.",
@@ -206,12 +217,15 @@ def create_tariff_agent(collection_name: str = "company_policies", with_knowledg
             "- description: detailed explanation",
             "- affected_clauses: list of objects with clause_id (STRING not number), heading (optional), excerpt (optional, max 200 chars)",
             "- policy_violations: list of violated policies with policy_name, requirement, section (optional)",
+            "- law_references: list of {article_id, quote} for law articles the finding relies on (empty if none)",
             "- remediation_actions: list of actions with action_type, description, priority (INTEGER 1-5, NOT string)",
             "- business_consequence: financial impact if not fixed",
             "- source: 'tariff_agent'",
             "",
             "If the prompt includes a 'Company Policies' block, each entry is prefixed like '[Policy: <name> | ...]' —",
             "use that exact <name> as policy_name in policy_violations so findings trace back to the right saved policy.",
+            "If the prompt includes an 'Applicable law' block, each entry starts with '[Law article_id=<id> | ...]'.",
+            "That block is LAW, not company policy: cite it only in law_references, with that exact article_id and a quote copied word for word from its text. Never cite an article that is not in the block.",
             "CRITICAL: clause_id MUST be a STRING (e.g., '1', '2.1'), priority MUST be an INTEGER 1-5",
             "Calculate compliance score: 1.0 = fully compliant, 0.0 = completely non-compliant.",
             "Search the knowledge base for relevant financial policies before assessing.",
@@ -316,6 +330,7 @@ def _run_specialist_agent(
     contract_id: str,
     source: AnalysisSource,
     policy_context: Optional[str] = None,
+    law_context: Optional[str] = None,
 ) -> Dict:
     """Run a specialist agent and return partial findings"""
     clauses_text = "\n\n".join([
@@ -328,12 +343,18 @@ def _run_specialist_agent(
 Company Policies (use these as the source of truth instead of your knowledge base):
 {policy_context}
 """
+    law_block = ""
+    if law_context:
+        law_block = f"""
+Applicable law ({settings.LAW_JURISDICTION}; official text, cite by article_id in law_references):
+{law_context}
+"""
     prompt = f"""
 Check these contract clauses for compliance/risks.
 
 Contract ID: {contract_id}
 Total Clauses: {len(clauses)}
-{policy_block}
+{policy_block}{law_block}
 Contract Clauses:
 {clauses_text}
 
@@ -369,19 +390,21 @@ Return JSON strictly in the format defined by your instructions.
 
 
 def check_compliance_risks(
-    clauses: List[ClauseWithCompliance], contract_id: str, policy_context: Optional[str] = None
+    clauses: List[ClauseWithCompliance], contract_id: str, policy_context: Optional[str] = None,
+    law_context: Optional[str] = None,
 ) -> Dict:
     logger.info(f"Checking compliance risks for contract {contract_id}, clauses: {len(clauses)}")
     risk_agent = create_compliance_agent(with_knowledge=policy_context is None)
-    return _run_specialist_agent(risk_agent, clauses, contract_id, AnalysisSource.COMPLIANCE_AGENT, policy_context)
+    return _run_specialist_agent(risk_agent, clauses, contract_id, AnalysisSource.COMPLIANCE_AGENT, policy_context, law_context)
 
 
 def check_tariff_risks(
-    clauses: List[ClauseWithCompliance], contract_id: str, policy_context: Optional[str] = None
+    clauses: List[ClauseWithCompliance], contract_id: str, policy_context: Optional[str] = None,
+    law_context: Optional[str] = None,
 ) -> Dict:
     logger.info(f"Checking tariff risks for contract {contract_id}, clauses: {len(clauses)}")
     tariff_agent = create_tariff_agent(with_knowledge=policy_context is None)
-    return _run_specialist_agent(tariff_agent, clauses, contract_id, AnalysisSource.TARIFF_AGENT, policy_context)
+    return _run_specialist_agent(tariff_agent, clauses, contract_id, AnalysisSource.TARIFF_AGENT, policy_context, law_context)
 
 
 def check_external_context_risks(clauses: List[ClauseWithCompliance], contract_id: str) -> Dict:
@@ -435,6 +458,9 @@ def check_compliance(
     collection_name: str = "company_policies",
     policy_ids: Optional[List[str]] = None,
     policy_context: Optional[str] = None,
+    law_context: Optional[str] = None,
+    law_skipped: Optional[str] = None,
+    law_failed: bool = False,
 ) -> ComplianceCheckResult:
     """
     Main compliance checking function that orchestrates multiple specialist agents,
@@ -476,8 +502,8 @@ def check_compliance(
     # timeout under contention. This takes longer wall-clock per job but
     # keeps peak load to one LLM call at a time.
     with ThreadPoolExecutor(max_workers=1) as executor:
-        compliance_future = executor.submit(check_compliance_risks, clauses, contract_id, policy_context)
-        tariff_future = executor.submit(check_tariff_risks, clauses, contract_id, policy_context)
+        compliance_future = executor.submit(check_compliance_risks, clauses, contract_id, policy_context, law_context)
+        tariff_future = executor.submit(check_tariff_risks, clauses, contract_id, policy_context, law_context)
 
         # Collect results with timeout (150 seconds per agent — was 30s,
         # then 90s. A real measured run took ~131s under normal load, so 90s
@@ -591,6 +617,9 @@ def check_compliance(
         summary = f"Contract has significant compliance issues with {len(findings_objects)} findings, including {critical_count} critical and {high_count} high severity issues."
         recommendation = "REVIEW_REQUIRED"
 
+    if law_skipped and law_failed:
+        failed_checks.append(f"law check: {law_skipped}")
+
     if failed_checks:
         # NFR-01: a partial result must say so, and must not be eligible for
         # approval — a clean score from the agents that DID run must never
@@ -599,6 +628,11 @@ def check_compliance(
         # is #25; this just keeps the recommendation honest in the meantime.
         summary += f" NOTE: {len(failed_checks)} check(s) failed to run and are excluded from this score: {'; '.join(failed_checks)}."
         recommendation = "REVIEW_REQUIRED"
+
+    if law_skipped and not law_failed:
+        # Not a failure (no law imported, or turned off), but the reader must
+        # not take a policy-only check for a legal one.
+        summary += f" Law was not checked: {law_skipped}."
 
     # Required actions only
     required_actions = [f.title for f in findings_objects if f.severity in [Severity.CRITICAL, Severity.HIGH]]

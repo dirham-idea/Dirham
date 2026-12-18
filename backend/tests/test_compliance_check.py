@@ -53,12 +53,12 @@ def test_check_compliance_excludes_failed_agent_from_score(monkeypatch):
     monkeypatch.setattr(
         cc,
         "check_compliance_risks",
-        lambda clauses, contract_id, policy_context=None: {"findings": [], "compliance_score": 0.8},
+        lambda clauses, contract_id, policy_context=None, law_context=None: {"findings": [], "compliance_score": 0.8},
     )
     monkeypatch.setattr(
         cc,
         "check_tariff_risks",
-        lambda clauses, contract_id, policy_context=None: {"findings": [], "compliance_score": None, "error": "boom"},
+        lambda clauses, contract_id, policy_context=None, law_context=None: {"findings": [], "compliance_score": None, "error": "boom"},
     )
 
     clauses = [cc.ClauseWithCompliance(clause_id="1", text="Some clause text", level=0)]
@@ -81,3 +81,34 @@ def test_check_compliance_raises_when_selected_policy_context_is_empty(monkeypat
     clauses = [cc.ClauseWithCompliance(clause_id="1", text="Some clause text", level=0)]
     with pytest.raises(LLMUnavailable):
         cc.check_compliance(clauses=clauses, contract_id="c1", policy_ids=["policy-1"], policy_context="")
+
+
+def _clause():
+    return cc.ClauseWithCompliance(clause_id="1", text="Some clause text", level=0)
+
+
+def _clean_agents(monkeypatch):
+    for name in ("check_compliance_risks", "check_tariff_risks"):
+        monkeypatch.setattr(cc, name, lambda *a, **k: {"findings": [], "compliance_score": 1.0})
+
+
+def test_law_context_reaches_both_agents(monkeypatch):
+    seen = []
+    for name in ("check_compliance_risks", "check_tariff_risks"):
+        monkeypatch.setattr(cc, name, lambda clauses, cid, pc, lc, _n=name: seen.append((_n, lc)) or {"findings": [], "compliance_score": 1.0})
+    cc.check_compliance(clauses=[_clause()], contract_id="c1", law_context="[Law article_id=X]")
+    assert sorted(seen) == [("check_compliance_risks", "[Law article_id=X]"), ("check_tariff_risks", "[Law article_id=X]")]
+
+
+def test_law_not_imported_is_said_in_the_summary_without_failing(monkeypatch):
+    _clean_agents(monkeypatch)
+    r = cc.check_compliance(clauses=[_clause()], contract_id="c1", law_skipped="no DZ law is imported yet")
+    assert "Law was not checked: no DZ law is imported yet." in r.executive_summary
+    assert r.failed_checks == []
+
+
+def test_law_check_that_could_not_run_is_a_failed_check_and_blocks_approve(monkeypatch):
+    _clean_agents(monkeypatch)
+    r = cc.check_compliance(clauses=[_clause()], contract_id="c1", law_skipped="the law graph is unavailable", law_failed=True)
+    assert r.failed_checks == ["law check: the law graph is unavailable"]
+    assert r.recommendation == "REVIEW_REQUIRED"
