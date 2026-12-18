@@ -159,6 +159,10 @@ class Settings(BaseSettings):
     EMBED_DIM: int = 1024
     EMBED_TIMEOUT: int = 60
     POLICY_COLLECTION: str = "template_clauses_bge_m3"
+    # Selected policies in compliance checks (#46): searched per contract
+    # clause, top POLICY_TOP_K_PER_CLAUSE each, at most POLICY_CONTEXT_MAX_CLAUSES.
+    POLICY_TOP_K_PER_CLAUSE: int = 3
+    POLICY_CONTEXT_MAX_CLAUSES: int = 20
     # The Journal Officiel corpus (#41): ~480k index entries + full-text chunks.
     JO_COLLECTION: str = "jo_corpus_bge_m3"
     # Law library articles (#24): one point per article version and language.

@@ -196,6 +196,7 @@ def create_compliance_agent(collection_name: str = "company_policies", with_know
             "",
             "If the prompt includes a 'Company Policies' block, each entry is prefixed like '[Policy: <name> | ...]' —",
             "use that exact <name> as policy_name in policy_violations so findings trace back to the right saved policy.",
+            "Each entry also says which contract clause(s) it was found for: compare it with those clauses.",
             "If the prompt includes an 'Applicable law' block, each entry starts with '[Law article_id=<id> | ...]'.",
             "That block is LAW, not company policy: cite it only in law_references, with that exact article_id and a quote copied word for word from its text. Never cite an article that is not in the block.",
             "CRITICAL: clause_id MUST be a STRING (e.g., '1', '2.1'), priority MUST be an INTEGER 1-5",
@@ -234,6 +235,7 @@ def create_tariff_agent(collection_name: str = "company_policies", with_knowledg
             "",
             "If the prompt includes a 'Company Policies' block, each entry is prefixed like '[Policy: <name> | ...]' —",
             "use that exact <name> as policy_name in policy_violations so findings trace back to the right saved policy.",
+            "Each entry also says which contract clause(s) it was found for: compare it with those clauses.",
             "If the prompt includes an 'Applicable law' block, each entry starts with '[Law article_id=<id> | ...]'.",
             "That block is LAW, not company policy: cite it only in law_references, with that exact article_id and a quote copied word for word from its text. Never cite an article that is not in the block.",
             "CRITICAL: clause_id MUST be a STRING (e.g., '1', '2.1'), priority MUST be an INTEGER 1-5",
@@ -425,9 +427,67 @@ def check_external_context_risks(clauses: List[ClauseWithCompliance], contract_i
     return _run_specialist_agent(risk_review_agent, clauses, contract_id, AnalysisSource.EXTERNAL_REVIEW_AGENT)
 
 
-async def _fetch_policy_context(policy_ids: List[str], query_text: str, top_k: Optional[int] = None) -> str:
-    result = await TextDocumentProcessor.retrieve_clauses_by_template_ids(policy_ids, query_text, top_k=top_k)
-    if not result.success or not result.data:
+def merge_policy_hits(per_clause: List[Any], max_clauses: int) -> List[Any]:
+    """Policy clauses found for several contract clauses, merged.
+
+    `per_clause` is [(contract clause_id, [ClauseResponse, ...]), ...].
+    Returns [(ClauseResponse, [contract clause ids it was found for])], one
+    entry per policy clause (best score kept), best first, at most
+    `max_clauses`.
+    """
+    best: Dict[tuple, Any] = {}
+    served: Dict[tuple, List[str]] = {}
+    for contract_clause_id, hits in per_clause:
+        for hit in hits:
+            key = (hit.template_id, hit.clause_id)
+            if key not in best or hit.score > best[key].score:
+                best[key] = hit
+            ids = served.setdefault(key, [])
+            if contract_clause_id not in ids:
+                ids.append(contract_clause_id)
+    ranked = sorted(best, key=lambda k: best[k].score, reverse=True)[:max_clauses]
+    return [(best[k], served[k]) for k in ranked]
+
+
+def format_policy_context(merged: List[Any], name_by_id: Dict[str, str]) -> str:
+    """One line per policy clause, saying which contract clauses it is for."""
+    return "\n".join(
+        f"[Policy: {name_by_id.get(clause.template_id, 'Unknown Policy')} | {clause.policy_type} - {clause.country}"
+        f" | for contract clause(s) {', '.join(served)}] {clause.title}: {clause.text}"
+        for clause, served in merged
+    )
+
+
+async def resolve_policy_context(
+    policy_ids: List[str], clauses: List[ClauseWithCompliance], top_k: Optional[int] = None
+) -> str:
+    """
+    Fetch the selected policies' clauses relevant to each contract clause
+    (Qdrant, filtered by template_id) and format them as agent context.
+
+    One search per clause (#46): a single search over the first 4,000
+    characters of the contract never reached the clauses further down, and
+    one vector for many topics matched none of them well.
+
+    Must run on the caller's event loop (the worker job awaits it before
+    handing check_compliance to a thread). It used to run via asyncio.run()
+    inside that thread — a second event loop — and the shared AsyncMongoClient
+    / AsyncQdrantClient, bound to the worker's loop, failed there ("Cannot use
+    AsyncMongoClient in different event loop", or an empty result), so every
+    policy-scoped compliance check failed.
+    """
+    per_clause_k = top_k or settings.POLICY_TOP_K_PER_CLAUSE
+    limit = asyncio.Semaphore(4)
+
+    async def search(clause: ClauseWithCompliance):
+        query = f"{clause.heading}\n{clause.text}" if clause.heading else clause.text
+        async with limit:
+            found = await TextDocumentProcessor.retrieve_clauses_by_template_ids(policy_ids, query, top_k=per_clause_k)
+        return str(clause.clause_id), (found.data or []) if found.success else []
+
+    per_clause = await asyncio.gather(*(search(c) for c in clauses if (c.text or "").strip()))
+    merged = merge_policy_hits(per_clause, settings.POLICY_CONTEXT_MAX_CLAUSES)
+    if not merged:
         return ""
 
     # Resolve template_id -> the user-facing policy name (their saved/custom name),
@@ -437,31 +497,7 @@ async def _fetch_policy_context(policy_ids: List[str], query_text: str, top_k: O
     # filters defensively rather than assuming that always holds.
     valid_ids = [tid for tid in policy_ids if PydanticObjectId.is_valid(tid)]
     templates = await Template.find({"_id": {"$in": [PydanticObjectId(tid) for tid in valid_ids]}}).to_list()
-    name_by_id = {str(t.id): t.name for t in templates}
-
-    return "\n".join(
-        f"[Policy: {name_by_id.get(clause.template_id, 'Unknown Policy')} | {clause.policy_type} - {clause.country}] "
-        f"{clause.title}: {clause.text}"
-        for clause in result.data
-    )
-
-
-async def resolve_policy_context(
-    policy_ids: List[str], clauses: List[ClauseWithCompliance], top_k: Optional[int] = None
-) -> str:
-    """
-    Fetch clauses from the selected policy templates (Qdrant, filtered by
-    template_id) and format them as agent context.
-
-    Must run on the caller's event loop (the worker job awaits it before
-    handing check_compliance to a thread). It used to run via asyncio.run()
-    inside that thread — a second event loop — and the shared AsyncMongoClient
-    / AsyncQdrantClient, bound to the worker's loop, failed there ("Cannot use
-    AsyncMongoClient in different event loop", or an empty result), so every
-    policy-scoped compliance check failed.
-    """
-    query_text = "\n".join(c.text for c in clauses)[:4000]
-    return await _fetch_policy_context(policy_ids, query_text, top_k)
+    return format_policy_context(merged, {str(t.id): t.name for t in templates})
 
 
 def check_compliance(
