@@ -1,6 +1,9 @@
 // French money and date formatting for the chantier screens.
 
 export function formatMDA(value: number, digits = 1): string {
+  if (Math.abs(value) >= 1_000_000_000) {
+    return `${(value / 1_000_000_000).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} Md DA`;
+  }
   const millions = value / 1_000_000;
   return `${millions.toLocaleString("fr-FR", { maximumFractionDigits: digits })} M DA`;
 }

@@ -4,6 +4,7 @@ few insights a manager acts on (money at stake, what to do next).
 The computing functions are pure (plain values in, plain dicts out) so
 they are unit-tested without a database; `project_dashboard` only loads.
 """
+import math
 from datetime import datetime
 from typing import Iterable, Optional
 
@@ -91,7 +92,7 @@ def upcoming_deadlines(obligations: Iterable[Obligation], now: datetime) -> list
             "kind": o.kind.value,
             "label": o.label,
             "due_date": o.due_date,
-            "days_left": (o.due_date - now).days,
+            "days_left": math.ceil((o.due_date - now).total_seconds() / 86400),
             "contract_id": o.contract_id,
             "law_ref": o.law_ref,
             "meta": o.meta,

@@ -235,14 +235,14 @@ function Dashboard({ dashboard, liveInterest }: { dashboard: ProjectDashboard; l
   return (
     <div className="space-y-4 pb-8">
       <AtStakeHero dashboard={dashboard} liveInterest={liveInterest} />
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-6 gap-4">
         {cards.map((card, i) => (
           <motion.div
             key={card.key}
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.25, delay: 0.05 * i }}
-            className="flex [&>article]:flex-1"
+            className={`flex [&>article]:flex-1 ${i < 3 ? "xl:col-span-2" : "xl:col-span-3"}`}
           >
             {card}
           </motion.div>
