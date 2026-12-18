@@ -143,3 +143,10 @@ def test_clauseless_findings_match_on_what_they_cite():
 def test_counts():
     r = reconcile([finding("A", ["2"]), finding("B", ["3"])], V1, [finding("A2", ["2"])], V1, threshold=T)
     assert r.counts() == {CARRIED: 1, NEEDS_REVIEW: 1}
+
+
+def test_enum_members_and_their_values_fingerprint_alike():
+    from app.services.compliance_check import ComplianceDomain, FindingType
+    raw = finding("A", ["1"], ftype="weak_provision", domain="legal")
+    enums = {**raw, "finding_type": FindingType.WEAK_PROVISION, "domain": ComplianceDomain.LEGAL}
+    assert fingerprint(raw, V1) == fingerprint(enums, V1)

@@ -143,8 +143,14 @@ def _citation_key(finding: dict) -> str:
     return "|".join(laws + policies)
 
 
+def _plain(value: Any) -> str:
+    # A fresh model_dump() keeps enum members, a finding read back from
+    # Mongo has their values: both must give the same fingerprint.
+    return str(getattr(value, "value", value) or "")
+
+
 def _what_key(finding: dict) -> str:
-    return f"{finding.get('finding_type')}/{finding.get('domain')}/{_citation_key(finding)}"
+    return f"{_plain(finding.get('finding_type'))}/{_plain(finding.get('domain'))}/{_citation_key(finding)}"
 
 
 def _clause_ids(finding: dict) -> list[str]:
@@ -197,7 +203,7 @@ def reconcile(
         lineage = {cur_to_prev[cid].from_clause_id for cid in cur_ids if cid in cur_to_prev}
         base = dict(
             fingerprint=fp, finding_id=f.get("finding_id"), title=f.get("title"),
-            severity=str(f.get("severity")) if f.get("severity") is not None else None, clause_ids=cur_ids,
+            severity=_plain(f.get("severity")) or None, clause_ids=cur_ids,
         )
 
         match_i = next((i for i, (_, pfp) in enumerate(prev) if i not in matched_prev and pfp == fp), None)
@@ -240,7 +246,7 @@ def reconcile(
             else contract_changed
         resolved = dict(
             fingerprint=pfp, previous_finding_id=pf.get("finding_id"), previous_fingerprint=pfp,
-            title=pf.get("title"), severity=str(pf.get("severity")) if pf.get("severity") is not None else None,
+            title=pf.get("title"), severity=_plain(pf.get("severity")) or None,
             clause_ids=ids, addressed_in_version=pf.get("addressed_in_version"),
         )
         if touched:
