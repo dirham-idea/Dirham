@@ -2,9 +2,11 @@
 
 Pick a template, fill its form, get a contract whose clauses come from the
 template's skeletons (no free generation) and carry the articles they rest
-on. The new contract is a normal `draft`, already split into clauses, and its
-law check is queued at once, so the mandatory-elements checklist that guided
-the form is the same one that then checks the result.
+on. The new contract is a normal contract, already split into clauses and
+already checked: the template's own rules (mandatory elements, legal limits)
+run in code at creation, so the findings are there when the contract opens.
+The AI review can be queued on top (`ai_review`), and replaces that result
+when it finishes.
 """
 from datetime import datetime
 from typing import Any, Dict, Optional
@@ -12,7 +14,7 @@ from typing import Any, Dict, Optional
 from fastapi import APIRouter, Body, Depends
 
 from app import exceptions
-from app.models.documentUploaded import ContractDocument, StageState, StageStatus
+from app.models.documentUploaded import ContractDocument, ContractStatus, StageState, StageStatus
 from app.models.job import JobType, ProcessingJob
 from app.models.organization import Role, role_at_least
 from app.models.user import User
@@ -36,12 +38,18 @@ def _summary(t: ct.ContractTemplate) -> Dict[str, Any]:
     return {
         "template_id": t.template_id, "version": t.version, "title": t.title_fr, "title_ar": t.title_ar,
         "description": t.description_fr, "category": t.category, "law_domain": t.law_domain,
-        "fields": [f.model_dump() | {"limit": f.limit.model_dump() | {"article_id": f.limit.article_id} if f.limit else None}
+        "fields": [f.model_dump(exclude={"articles"})
+                   | {"limit": f.limit.model_dump() | {"article_id": f.limit.article_id} if f.limit else None,
+                      "articles": ct.field_articles(t, f)}
                    for f in t.fields],
-        "elements": [{"id": e.id, "label": e.label_fr, "severity": e.severity,
+        "elements": [{"id": e.id, "label": e.label_fr, "severity": e.severity, "fields": e.fields,
                       "article_id": e.article.article_id, "quote": e.article.quote} for e in t.elements],
-        "clauses": [{"id": c.id, "heading": c.heading, "elements": c.elements,
+        "clauses": [{"id": c.id, "heading": ct._HEADING_NUMBER.sub("", c.heading), "elements": c.elements,
                      "fields": sorted(set(ct._PLACEHOLDER.findall(c.text)))} for c in t.clauses],
+        "examples": [{"id": k, "label": ex.label_fr, "description": ex.description_fr, "values": ex.values}
+                     for k, ex in t.examples.items()],
+        # The law text behind every chip, for hover cards (copied from the JO).
+        "articles": ct.article_texts(t),
     }
 
 
@@ -55,24 +63,11 @@ async def get_template(template_id: str):
     return _summary(_template_or_404(template_id))
 
 
-def _progress(t: ct.ContractTemplate, values: Dict[str, Any]) -> list[Dict[str, Any]]:
-    """Each mandatory element is done once every field its clauses use is
-    filled: the side checklist turns green as the form is completed."""
-    filled = {f.key for f in t.fields if str(values.get(f.key, f.default) or "").strip()}
-    out = []
-    for e in t.elements:
-        needed = {k for c in t.clauses if e.id in c.elements for k in ct._PLACEHOLDER.findall(c.text)}
-        out.append({"id": e.id, "label": e.label_fr, "article_id": e.article.article_id, "quote": e.article.quote,
-                    "done": needed <= filled, "missing_fields": sorted(needed - filled)})
-    return out
-
-
 @router.post("/templates/{template_id}/preview")
 async def preview(template_id: str, values: Dict[str, Any] = Body(default_factory=dict, embed=True)):
-    t = _template_or_404(template_id)
-    errors = [e.model_dump() for e in ct.validate_values(t, values) if str(values.get(e.key, "") or "").strip()
-              or e.article_id]
-    return {"clauses": ct.render(t, values), "checklist": _progress(t, values), "errors": errors}
+    """The contract as it stands, with the same rules that check it once
+    created: mandatory elements, legal limits, and where each issue sits."""
+    return ct.assess(_template_or_404(template_id), values)
 
 
 @router.post("/templates/{template_id}/contracts", status_code=201)
@@ -80,6 +75,7 @@ async def create_from_template(
     template_id: str,
     values: Dict[str, Any] = Body(..., embed=True),
     org_id: Optional[str] = Body(default=None, embed=True),
+    ai_review: bool = Body(default=False, embed=True),
     user: User = Depends(get_current_user),
 ):
     t = _template_or_404(template_id)
@@ -95,7 +91,10 @@ async def create_from_template(
     else:
         org_id = str((await get_or_create_personal_org(str(user.id), user.full_name)).id)
 
-    clauses = ct.render(t, values)
+    assessment = ct.assess(t, values)
+    clauses = [{k: c[k] for k in ("clause_id", "heading", "text", "level", "elements", "articles")}
+               for c in assessment["clauses"] if not c["omitted"]]
+    check = ct.rule_check_result(t, assessment["findings"], assessment["checklist"], ai_review)
     now = datetime.utcnow()
     contract = ContractDocument(
         file_name=ct.contract_title(t, values),
@@ -112,13 +111,21 @@ async def create_from_template(
         extraction=StageState(status=StageStatus.DONE, updated_at=now),
         extraction_method="template",
         extraction_coverage=1.0,
+        compliance=StageState(status=StageStatus.RUNNING if ai_review else StageStatus.DONE, updated_at=now),
+        status=ContractStatus.UNDER_REVIEW,
     )
+    for key, value in check.items():
+        setattr(contract, key, value)
     await contract.insert()
     await log_activity(org_id=org_id, actor_id=str(user.id), action_type="contract.created",
                        target_type="contract", target_id=str(contract.id),
                        metadata={"file_name": contract.file_name, "template_id": t.template_id})
 
-    job = ProcessingJob(contract_id=str(contract.id), job_type=JobType.COMPLIANCE_CHECK)
-    await job.insert()
-    await publish_job(JobType.COMPLIANCE_CHECK.value, str(job.id), str(contract.id))
-    return {"contract_id": str(contract.id), "job_id": str(job.id)}
+    job_id = None
+    if ai_review:
+        job = ProcessingJob(contract_id=str(contract.id), job_type=JobType.COMPLIANCE_CHECK)
+        await job.insert()
+        await publish_job(JobType.COMPLIANCE_CHECK.value, str(job.id), str(contract.id))
+        job_id = str(job.id)
+    return {"contract_id": str(contract.id), "job_id": job_id,
+            "compliance_score": check["compliance_score"], "findings": len(check["risks"])}
