@@ -33,6 +33,20 @@ TEST_MONGO_URI = os.environ.get("TEST_MONGO_URI", "mongodb://localhost:27018")
 os.environ["MONGO_URI"] = TEST_MONGO_URI
 
 
+@pytest.fixture(autouse=True)
+def no_fact_extraction_llm(monkeypatch):
+    """The compliance job reads contract facts with an agent (#4). A test
+    that doesn't stub it must never reach a model: fail it fast, the way an
+    unreachable model would."""
+    from app.exceptions import LLMUnavailable
+    from app.services import jobs
+
+    def _unreachable(clauses, names):
+        raise LLMUnavailable("no LLM in tests")
+
+    monkeypatch.setattr(jobs, "extract_facts", _unreachable)
+
+
 @pytest.fixture
 async def db():
     """Fresh Beanie-initialized database per test, dropped afterwards."""

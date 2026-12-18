@@ -93,6 +93,11 @@ class ContractDocument(Document):
     law_check: Optional[dict] = None
     # Policies selected for the last check, and policy citations it removed (#46).
     policy_check: Optional[dict] = None
+    # Typed facts from the last check (FR-LAW-13, #4): {status: done|failed,
+    # schemas, facts: {Schema: {field: Fact}}, counts, contract_version,
+    # stale, extracted_at} or {status: failed, error}. `stale` turns true
+    # when the content or a clause changes after it (FR-COMP-06).
+    facts: Optional[dict] = None
     # FR-PIPE-06: per-stage pipeline state, distinct from business `status`.
     extraction: StageState = Field(default_factory=StageState)
     compliance: StageState = Field(default_factory=StageState)
