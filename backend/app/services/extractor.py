@@ -29,6 +29,10 @@ TALL_ASPECT_THRESHOLD = 1.8
 TILE_ASPECT = 1.4
 TILE_OVERLAP_RATIO = 0.15
 
+# A page with almost no text is OCR'd when one image covers at least this
+# share of it.
+SCANNED_PAGE_COVERAGE = 0.5
+
 
 def _clamp_to_max_dimension(pil_image: Image.Image) -> Image.Image:
     longest_side = max(pil_image.width, pil_image.height)
@@ -247,7 +251,17 @@ def _page_text(page) -> str:
 
 
 def _has_image(page) -> bool:
-    return any(True for _ in page.get_objects(filter=[pdfium_c.FPDF_PAGEOBJ_IMAGE], max_depth=2))
+    """True when an image covers most of the page, as a scanned page's does.
+    A logo, stamp or signature image doesn't count: OCRing those pages cost
+    a round-trip for nothing (and needs the OCR service at all)."""
+    width, height = page.get_size()
+    if not width or not height:
+        return False
+    for obj in page.get_objects(filter=[pdfium_c.FPDF_PAGEOBJ_IMAGE], max_depth=2):
+        left, bottom, right, top = obj.get_pos()
+        if (right - left) * (top - bottom) >= SCANNED_PAGE_COVERAGE * width * height:
+            return True
+    return False
 
 
 def _tiles(pil_image: Image.Image) -> list:

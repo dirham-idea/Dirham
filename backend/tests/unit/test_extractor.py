@@ -177,3 +177,19 @@ def test_docx_keeps_tables_in_place_and_adds_no_markers(extractor, tmp_path):
     doc.add_paragraph("Article 2 - Durée")
     doc.save(tmp_path / "c.docx")
     assert extractor.extract(tmp_path / "c.docx") == "Article 1 - Prix\n\nLot 1 | 100 DA\n\nArticle 2 - Durée"
+
+
+def test_a_text_light_page_with_only_a_small_image_is_not_ocred(extractor, monkeypatch, tmp_path):
+    monkeypatch.setattr(DocumentExtractor, "_nim_request", lambda *_: pytest.fail("a logo page is not a scan"))
+    # a page with a small stamp-sized image (about 4% of the page)
+    stamp = pdfium.PdfDocument.new()
+    stamp_page = stamp.new_page(595, 842)
+    image = pdfium.PdfImage.new(stamp)
+    image.set_bitmap(pdfium.PdfBitmap.from_pil(Image.new("RGB", (100, 100), (255, 0, 0))))
+    image.set_matrix(pdfium.PdfMatrix().scale(120, 120).translate(400, 60))
+    stamp_page.insert_obj(image)
+    stamp_page.gen_content()
+    mixed = pdfium.PdfDocument(FIXTURE_PDF)
+    mixed.import_pages(stamp)
+    mixed.save(tmp_path / "with-stamp.pdf")
+    assert "Article 1 - Objet" in extractor.extract(tmp_path / "with-stamp.pdf")
