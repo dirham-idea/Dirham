@@ -117,6 +117,11 @@ class ContractDocument(Document):
     # error, duration_s, stale, finished_at}}, one per law domain of the last
     # check. Law findings carry `law_domain`.
     law_domains: Optional[dict] = None
+    # FR-FIELD-06 (#51): the aggregated law review: {domains: {slug: results
+    # and coverage}, findings (merged, arbitrated), conflicts, coverage,
+    # natures, summary, summary_error, stale, aggregated_at}. No averaged
+    # legal score. Built by law_aggregator after citation checks.
+    law_report: Optional[dict] = None
     # FR-PIPE-06: per-stage pipeline state, distinct from business `status`.
     extraction: StageState = Field(default_factory=StageState)
     compliance: StageState = Field(default_factory=StageState)

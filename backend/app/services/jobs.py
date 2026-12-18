@@ -34,6 +34,7 @@ from app.services.domain_analysis import (
     run_domain,
     run_domains,
 )
+from app.services.law_aggregator import aggregate, allowed_from_reports, summarize as summarize_law_report
 from app.services.law_coordinator import route_clauses
 from app.services.law_domains import registry as law_domain_registry
 from app.services.llm import llm_call_timeout
@@ -409,6 +410,31 @@ async def _law_by_domain(job, contract, clauses, coverage):
     return merged["law"], merged["legal"], merged["rule_findings"], {r.slug: r.record() for r in runs}
 
 
+async def _law_report(findings: list, law_domains: dict, law, law_check: Optional[dict],
+                      previous_natures: Optional[dict] = None) -> dict:
+    """FR-FIELD-06: aggregate, then the optional summary. A summary failure
+    is said on the report, never hides it."""
+    natures = {**(previous_natures or {}), **{a.article_id: a.nature for a in (getattr(law, "articles", None) or [])}}
+    report = aggregate(
+        findings, law_domains, natures=natures, allowed=allowed_from_reports((law_check or {}).get("reasoning")),
+        law_coverage=(law_check or {}).get("coverage"), law_coverage_reason=(law_check or {}).get("coverage_reason"),
+    )
+    report["stale"] = False
+    if not report["findings"] and not report["conflicts"]:
+        report["summary"], report["summary_error"] = None, None
+        return report
+    try:
+        report["summary"] = await asyncio.wait_for(asyncio.to_thread(summarize_law_report, report),
+                                                   timeout=llm_call_timeout() + 30)
+        report["summary_error"] = None
+    except asyncio.TimeoutError:
+        report["summary"], report["summary_error"] = None, "The summary timed out"
+    except Exception as e:  # noqa: BLE001 - the results stand without a summary
+        report["summary"] = None
+        report["summary_error"] = getattr(e, "message", None) or f"{type(e).__name__}: {e}"
+    return report
+
+
 async def _routing_plan(contract, clauses: list, category) -> dict:
     """FR-FIELD-02: the clause → domains plan, or a failed record."""
     started = datetime.now(timezone.utc).isoformat()
@@ -524,6 +550,8 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
         for finding in findings:
             finding["fingerprint"] = fingerprint(finding, snapshot)
         compliance_score = result.metrics.overall_score
+        # FR-FIELD-06: the law review across domains, from the verified findings.
+        law_report = await _law_report(findings, law_domains, law, result.law_check) if law_domains else None
         facts = await facts_task
 
         # FR-PIPE-09/D-9: compliance completing never moves the contract
@@ -545,6 +573,7 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
                 "policy_check": result.policy_check,
                 "facts": facts,
                 "law_domains": law_domains,
+                "law_report": law_report,
             }
         })
         await _set_stage(contract, "compliance", StageStatus.DONE, policy_ids=job.policy_ids)
@@ -665,6 +694,10 @@ async def run_law_domain_job(job_id: str, contract_id: str) -> None:
             graph_driver_factory=LawGraph.driver, category=contract.category, coverage=coverage,
         )
         update = rescore_with_domain(contract, run, reg, clauses_snapshot(contract.clauses))
+        update["law_report"] = await _law_report(
+            update["risks"], update["law_domains"], run.law, update["law_check"],
+            previous_natures=(contract.law_report or {}).get("natures"),
+        )
         await contract.update({"$set": update})
         analysis = await ContractAnalysis.find(
             ContractAnalysis.contract_id == contract_id, ContractAnalysis.version == contract.version,

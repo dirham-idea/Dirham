@@ -200,14 +200,20 @@ def _finding_key(f: Dict[str, Any]) -> tuple:
 
 def _distinct(findings: Iterable[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """An article filed under two domains (`also_domains`) gives the same
-    finding in both runs: kept once, from the first domain in run order.
-    Merging different findings about one clause is the aggregator's (#51)."""
-    seen, out = set(), []
+    finding in both runs: kept once, from the first domain in run order,
+    listing every domain that raised it (`law_domains`). Merging different
+    findings about one clause is the aggregator's (#51)."""
+    seen: Dict[tuple, Dict[str, Any]] = {}
+    out = []
     for f in findings:
         key = _finding_key(f)
         if key in seen:
+            kept = seen[key]
+            if f.get("law_domain") not in kept["law_domains"]:
+                kept["law_domains"].append(f.get("law_domain"))
             continue
-        seen.add(key)
+        f["law_domains"] = [f.get("law_domain")]
+        seen[key] = f
         out.append(f)
     return out
 
@@ -330,6 +336,11 @@ def rescore_with_domain(contract: Any, run: DomainRun, reg: DomainRegistry, snap
         recommendation = "REVIEW_REQUIRED"
     domains = {**(contract.law_domains or {}), run.slug: run.record()}
     law_check["domains"] = domains
+    # The domain's new reasoning report (its allowed departures feed the
+    # aggregator's arbitration, #51).
+    reasoning = dict(law_check.get("reasoning") or {})
+    reasoning["domains"] = {**(reasoning.get("domains") or {}), run.slug: run.reasoning}
+    law_check["reasoning"] = reasoning
     return {
         "risks": risks,
         "failed_checks": failed,

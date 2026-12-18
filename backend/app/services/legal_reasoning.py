@@ -181,6 +181,10 @@ class ReasoningReport:
     unanswered: List[str] = field(default_factory=list)
     not_checked: List[str] = field(default_factory=list)  # clauses of failed batches
     errors: List[str] = field(default_factory=list)
+    # Verified departures from a suppletive article ({clause_id, article_id}):
+    # not findings, but the aggregator (#51) weighs them against another
+    # domain's violation of the same clause.
+    allowed: List[Dict[str, str]] = field(default_factory=list)
 
 
 def verify_verdicts(verdicts: List[Dict[str, Any]], batch: Batch, report: ReasoningReport) -> List[Dict[str, Any]]:
@@ -212,6 +216,8 @@ def verify_verdicts(verdicts: List[Dict[str, Any]], batch: Batch, report: Reason
                 report.suppletive_downgraded += 1
         answered.add(cid)
         report.verdicts[verdict] += 1
+        if verdict == "deviation_allowed" and v.get("article_id"):
+            report.allowed.append({"clause_id": cid, "article_id": str(v["article_id"])})
         if verdict in VIOLATIONS:
             kept.append({**v, "clause_id": cid, "verdict": verdict, "clause": clauses[cid], "article": articles[v["article_id"]]})
     report.unanswered += [cid for cid in clauses if cid not in answered]

@@ -270,7 +270,8 @@ class Settings(BaseSettings):
     # Contract jurisdictions (FR-COMP-09, #18): governing law, parties' countries,
     # place of performance and forum, read in the extraction job on the fast model.
     LLM_REASONING_JURISDICTION: str = "off"
-    LLM_REASONING_ROUTING: str = "off"  # law coordinator's clause → domain classification (FR-FIELD-02)
+    LLM_REASONING_ROUTING: str = "off"
+    LLM_REASONING_LAW_SUMMARY: str = "off"  # law aggregator's reviewer summary (FR-FIELD-06)  # law coordinator's clause → domain classification (FR-FIELD-02)
     # Clause + article text per reasoning call; a clause always fits alone.
     LEGAL_REASONING_BATCH_CHARS: int = 8000
     # Reasoning/checklist calls in flight at once. 0 = LLM_PARALLEL_CALLS

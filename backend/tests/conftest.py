@@ -54,6 +54,13 @@ def no_fact_extraction_llm(monkeypatch):
 
     monkeypatch.setattr(law_coordinator, "classify", lambda clauses, reg: ([], "test-router"))
 
+    # The law review summary (#51): unreachable, as a down model would be;
+    # the report must stand without it.
+    def _no_summary(report):
+        raise LLMUnavailable("no LLM in tests")
+
+    monkeypatch.setattr(jobs, "summarize_law_report", _no_summary)
+
     # Same for the legal reasoning and checklist agents (#10).
     from app.services import legal_reasoning
 

@@ -224,3 +224,5 @@ def _mark_facts_stale(contract) -> None:
     # And each law domain's analysis of them (FR-FIELD-05).
     if contract.law_domains:
         contract.law_domains = {slug: {**rec, "stale": True} for slug, rec in contract.law_domains.items()}
+    if contract.law_report:
+        contract.law_report = {**contract.law_report, "stale": True}

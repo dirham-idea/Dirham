@@ -158,3 +158,36 @@ async def test_a_failed_routing_is_a_failed_law_check(api, monkeypatch):
     assert stored.law_domains is None and stored.routing_plan["status"] == "failed"
     assert any(f.startswith("Law domain routing:") for f in stored.failed_checks)
     assert stored.recommendation == "REVIEW_REQUIRED"
+
+
+async def test_law_report_is_stored_per_domain_and_stands_without_its_summary(api, monkeypatch):
+    # FR-FIELD-06 (#51): conftest's summary stub fails, as a down model would.
+    _stubs(monkeypatch, failing=("data",))
+    stored = await _check(await _contract(api))
+    report = stored.law_report
+    assert set(report["domains"]) == {"labor", "data", "civil"}
+    assert report["domains"]["data"]["coverage"] == "failed" and report["domains"]["data"]["clean"] is None
+    assert report["domains"]["labor"]["by_verdict"] == {"void": 1}
+    assert report["coverage"] == "failed" and report["summary"] is None and report["summary_error"]
+    assert "score" not in repr(report["domains"])
+    # Clause 1 is void under labor (90-11) and under civil (75-58): the same
+    # verdict on two articles is two findings, not a conflict.
+    assert report["conflicts"] == []
+    assert sorted(f["law_domain"] for f in report["findings"]) == ["civil", "labor"]
+
+
+async def test_retry_rebuilds_the_law_report(api, monkeypatch):
+    _stubs(monkeypatch, failing=("data",))
+    contract = await _contract(api)
+    await _check(contract)
+    monkeypatch.setattr("app.api.contract.publish_job", _async_noop)
+    job_id = (await api.post(f"/contract/{contract.id}/retry?domain=data")).json()["job_id"]
+    _stubs(monkeypatch)
+    await jobs_service.run_law_domain_job(job_id, str(contract.id))
+    stored = await ContractDocument.get(contract.id)
+    assert stored.law_report["domains"]["data"]["coverage"] == "covered"
+    assert stored.law_report["coverage"] == "covered"
+
+
+async def _async_noop(*a, **k):
+    return None

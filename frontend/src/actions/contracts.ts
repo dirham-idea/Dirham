@@ -305,6 +305,7 @@ export interface ContractDocument {
   jurisdictions?: JurisdictionsRecord | null;
   routing_plan?: RoutingPlan | null;
   law_domains?: Record<string, LawDomainRun> | null;
+  law_report?: LawReport | null;
   // "drafted": written from a law template (#30), which then also repairs it.
   source?: string | null;
   template?: { template_id: string; version: number } | null;
@@ -866,4 +867,47 @@ export interface LawDomainRun {
   duration_s?: number;
   stale?: boolean;
   finished_at?: string;
+}
+
+// FR-FIELD-06 (#51): the law review aggregated across domains. One result
+// per domain, never an averaged legal score.
+export type DomainCoverage = "covered" | "partial" | "not_covered" | "failed" | "stale";
+
+export interface LawDomainResult {
+  coverage: DomainCoverage;
+  coverage_reason: string | null;
+  clauses: number;
+  articles: number;
+  findings: number;
+  by_verdict: Record<string, number>;
+  by_severity: Record<string, number>;
+  clean: boolean | null; // null when the domain was not (fully) checked
+}
+
+export interface LawConflictSide {
+  finding_id: string | null;
+  domains: string[];
+  verdict: string;
+  severity: string | null;
+  article_ids: string[];
+  imperative: boolean;
+}
+
+export interface LawConflict {
+  clause_id: string;
+  domains: string[];
+  verdicts: LawConflictSide[];
+  resolution: { kept: string | null; verdict: string; rule: "imperative_over_suppletive" | "higher_severity" };
+}
+
+export interface LawReport {
+  version: number;
+  domains: Record<string, LawDomainResult>;
+  findings: Record<string, unknown>[];
+  conflicts: LawConflict[];
+  coverage: "covered" | "partial" | "not_covered" | "failed";
+  summary: string | null;
+  summary_error: string | null;
+  stale?: boolean;
+  aggregated_at: string;
 }

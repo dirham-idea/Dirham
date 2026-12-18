@@ -139,6 +139,7 @@ class ComplianceFinding(BaseModel):
     proposed_text_ar: Optional[str] = None
     # FR-FIELD-04: the law domain whose run produced it (law findings only).
     law_domain: Optional[str] = None
+    law_domains: List[str] = Field(default_factory=list)  # every domain that raised it
 
 class ComplianceMetrics(BaseModel):
     """Detailed metrics about the compliance check"""
