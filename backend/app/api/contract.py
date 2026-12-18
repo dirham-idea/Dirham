@@ -29,7 +29,13 @@ from app.services.notifications import create_notification
 from app.models.notification import NotificationType
 from app.services.clause_regeneration import regenerate_clause, regeneration_policy_context
 from app.services.pdf_export import generate_contract_pdf
-from app.services.versioning import get_contract_versions, record_contract_version
+from app.models.contract_version import ContractVersion
+from app.services.versioning import (
+    contract_file_error,
+    file_for_version,
+    get_contract_versions,
+    record_contract_version,
+)
 from app.services.integrations import hubspot
 from app.services.integrations.webhook import deliver_event
 
@@ -330,7 +336,10 @@ async def retry_processing_endpoint(
     if await get_active_job_for_contract(str(contract_id)):
         raise HTTPException(status_code=409, detail="A job is already running for this contract")
 
-    if not contract.clauses:
+    # Extraction reruns whenever it never finished, not only when there are
+    # no clauses: after a new version (FR-REV-01) the old version's clauses
+    # are still there, and compliance must never run on them.
+    if not contract.clauses or contract.extraction.status != StageStatus.DONE:
         job = ProcessingJob(contract_id=str(contract_id), job_type=JobType.EXTRACT_CLAUSES)
         await job.insert()
         await publish_job(JobType.EXTRACT_CLAUSES.value, str(job.id), str(contract_id))
@@ -711,6 +720,9 @@ async def list_contract_versions(
     """FR-AUD-02: real per-version records — content hash, author, diff
     summary — backed by ContractVersion, never generated client-side."""
     versions = await get_contract_versions(str(contract_id), skip=skip, limit=limit)
+    uploads = await ContractVersion.find(
+        ContractVersion.contract_id == str(contract_id), ContractVersion.source == "upload"
+    ).to_list()
     return [
         {
             "id": str(v.id),
@@ -720,9 +732,133 @@ async def list_contract_versions(
             "diff_summary": v.diff_summary,
             "changed_fields": v.changed_fields,
             "created_at": v.created_at.isoformat(),
+            "source": v.source,
+            "file_name": v.file_name,
+            "previous_file_name": v.previous_file_name,
+            # Whether GET /versions/{n}/file has a file for this version
+            # (FR-REV-01), so the UI only offers downloads that exist.
+            "has_file": file_for_version(v.version, _contract.version, _contract.file_id, uploads) is not None,
         }
         for v in versions
     ]
+
+
+@router.post("/{contract_id}/versions", status_code=202)
+async def upload_contract_version(
+    contract_id: PydanticObjectId,
+    request: Request,
+    user: User = Depends(get_current_user),
+    contract: ContractDocument = Depends(require_contract_role(Role.EDITOR)),
+):
+    """FR-REV-01: the counterparty's next version of the same contract, as
+    a file or pasted text (multipart form: `file` or `content`, plus
+    `expected_version`). The previous file is kept, the version is bumped,
+    both stages go stale and extraction is queued as a job; the client then
+    chains compliance as for any treatment (FR-PIPE-07)."""
+    form = await request.form()
+    file = form.get("file")
+    content = form.get("content")
+    raw_version = form.get("expected_version")
+    try:
+        expected_version = int(raw_version) if raw_version not in (None, "") else None
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="expected_version must be a number.")
+
+    has_file = bool(file is not None and hasattr(file, "filename") and file.filename)
+    text = content.strip() if isinstance(content, str) else ""
+    if not has_file and not text:
+        raise HTTPException(status_code=400, detail="Either a file or content must be provided.")
+    if has_file:
+        error = contract_file_error(file.filename, getattr(file, "size", None))
+        if error:
+            raise HTTPException(status_code=400, detail=error)
+
+    # Every refusal happens before the file is stored, so a refused upload
+    # leaves nothing behind in MinIO. The repository checks again on write.
+    if contract.status == ContractStatus.SIGNED:
+        raise exceptions.ContractSigned()
+    if expected_version is not None and contract.version != expected_version:
+        raise exceptions.ContractVersionConflict(extra_details={"current_version": contract.version})
+    if await get_active_job_for_contract(str(contract_id)):
+        raise HTTPException(status_code=409, detail="A job is already running for this contract")
+
+    previous_file_id = contract.file_id
+    previous_file_name = contract.file_name
+    new_file_id = str(uuid.uuid4())
+    new_file_name = None
+    if has_file:
+        new_file_id = await DocumentBucket(file_prefix="contracts").put(file=file, object_name=new_file_id)
+        new_file_name = file.filename
+
+    updated = await ContractRepository.upload_new_version(
+        contract_id,
+        file_id=new_file_id,
+        content=None if has_file else text,
+        expected_version=expected_version,
+    )
+    if not updated:
+        raise HTTPException(status_code=404, detail="Contract not found")
+
+    await record_contract_version(
+        contract_id=str(contract_id),
+        version=updated.version,
+        author_id=str(user.id),
+        old_content=contract.content,
+        new_content=updated.content,
+        changed_fields=["file"] if has_file else ["content"],
+        source="upload",
+        # Pasted text has no stored file; the uuid on the contract is only
+        # a placeholder key, as for a first upload of text.
+        file_id=new_file_id if has_file else None,
+        file_name=new_file_name,
+        previous_file_id=previous_file_id,
+        previous_file_name=previous_file_name,
+    )
+
+    job = ProcessingJob(contract_id=str(contract_id), job_type=JobType.EXTRACT_CLAUSES)
+    await job.insert()
+    await publish_job(JobType.EXTRACT_CLAUSES.value, str(job.id), str(contract_id))
+
+    org_id = getattr(updated, "org_id", None)
+    if org_id:
+        metadata = {"version": updated.version}
+        if new_file_name:
+            metadata["file_name"] = new_file_name
+        await log_activity(
+            org_id=org_id,
+            actor_id=str(user.id),
+            action_type="contract.version_uploaded",
+            target_type="contract",
+            target_id=str(contract_id),
+            metadata=metadata,
+        )
+
+    return {"job_id": str(job.id), "version": updated.version}
+
+
+@router.get("/{contract_id}/versions/{version}/file")
+async def get_contract_version_file(
+    contract_id: PydanticObjectId,
+    version: int,
+    contract: ContractDocument = Depends(require_contract_role(Role.VIEWER)),
+):
+    """FR-REV-01: the original file of an earlier version. 404 when that
+    version had no file (pasted text) or is out of range."""
+    uploads = await ContractVersion.find(
+        ContractVersion.contract_id == str(contract_id), ContractVersion.source == "upload"
+    ).to_list()
+    file_id = file_for_version(version, contract.version, contract.file_id, uploads)
+    if not file_id:
+        raise HTTPException(status_code=404, detail="No file for this version")
+    try:
+        data, filename, content_type = await DocumentBucket(file_prefix="contracts").get(file_id)
+    except exceptions.NotFound:
+        raise HTTPException(status_code=404, detail="File not found in storage")
+    return Response(
+        content=data,
+        media_type=content_type,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @router.post("/{contract_id}/sync")

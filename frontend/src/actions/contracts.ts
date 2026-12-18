@@ -30,6 +30,30 @@ async function uploadFormData(formData: FormData): Promise<ContractDocument> {
   return response.json();
 }
 
+// Same as uploadFormData, for a multipart endpoint whose errors the caller
+// needs structured (a 409 version conflict carries current_version): the
+// error is thrown as the JSON body, like api.request does.
+async function postFormData<T>(path: string, formData: FormData): Promise<T> {
+  const doFetch = () =>
+    fetch(`${api.baseUrl}${path}`, {
+      method: "POST",
+      credentials: "include",
+      body: formData,
+    });
+
+  let response = await doFetch();
+  if (response.status === 401 && (await refreshSession())) {
+    response = await doFetch();
+  }
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({
+      error: { message: "Unknown error occurred", code: response.status },
+    }));
+    throw new Error(JSON.stringify(error));
+  }
+  return response.json();
+}
+
 export enum ContractStatus {
   DRAFT = "draft",
   UNDER_REVIEW = "under_review",
@@ -432,6 +456,18 @@ export interface ContractVersionEntry {
   diff_summary: DiffSummary;
   changed_fields: string[];
   created_at: string;
+  // FR-REV-01: "upload" when this version was uploaded as a new review
+  // round; file_name is its file (null for pasted text) and
+  // previous_file_name the one it replaced.
+  source: string | null;
+  file_name: string | null;
+  previous_file_name: string | null;
+  has_file: boolean;
+}
+
+export interface NewVersionResult {
+  job_id: string;
+  version: number;
 }
 
 export const contractActions = {
@@ -476,6 +512,25 @@ export const contractActions = {
     return api.get<ContractVersionEntry[]>(
       `/contract/${id}/versions?skip=${skip}&limit=${limit}`
     );
+  },
+
+  // FR-REV-01: the counterparty's next version, as a file or pasted text.
+  // Extraction is queued server-side; the page's active-job screen takes
+  // over from there.
+  async uploadNewVersion(
+    id: string,
+    input: { file?: File; content?: string; expectedVersion: number }
+  ): Promise<NewVersionResult> {
+    const formData = new FormData();
+    if (input.file) formData.append("file", input.file);
+    if (input.content) formData.append("content", input.content);
+    formData.append("expected_version", String(input.expectedVersion));
+    return postFormData<NewVersionResult>(`/contract/${id}/versions`, formData);
+  },
+
+  // The original file of one version (GET /contract/{id}/versions/{n}/file).
+  async getVersionFile(id: string, version: number): Promise<Blob> {
+    return api.getBlob(`/contract/${id}/versions/${version}/file`);
   },
 
   // URL of the original uploaded/scanned file (see GET /contract/{id}/file)

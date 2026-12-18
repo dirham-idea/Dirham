@@ -119,6 +119,22 @@ export function useUploadContract() {
   });
 }
 
+// FR-REV-01: upload a new version into the same contract. Conflicts and
+// other errors are left to the caller, which shows them inline.
+export function useUploadNewVersion(id: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (input: { file?: File; content?: string; expectedVersion: number }) =>
+      contractActions.uploadNewVersion(id, input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: contractKeys.detail(id) });
+      queryClient.invalidateQueries({ queryKey: ["contract", id] });
+      queryClient.invalidateQueries({ queryKey: contractKeys.lists() });
+    },
+  });
+}
+
 // Hook to update contract status
 export function useUpdateContractStatus() {
   const queryClient = useQueryClient();
