@@ -1,3 +1,4 @@
+import { useEffect, useMemo, useState } from "react";
 import { useHeader } from "@/stores/header";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -10,6 +11,9 @@ import { ActivityChart } from "@/components/dashboard/activity-chart";
 import { FindingsBreakdown } from "@/components/dashboard/findings-breakdown";
 import { useContractAnalytics } from "@/actions/hooks/use-contracts";
 import { approvalsActions } from "@/actions/approvals";
+import { ChecksInProgress, isRunning } from "@/components/dashboard/checks-in-progress";
+import { CheckBasis } from "@/components/dashboard/check-basis";
+import { RecentActivity } from "@/components/dashboard/recent-activity";
 
 export const Route = createFileRoute("/(app)/dashboard")({
   component: RouteComponent,
@@ -21,7 +25,11 @@ function Skeleton({ className }: { className: string }) {
 
 function RouteComponent() {
   useHeader("Dashboard");
-  const { data, isLoading, error } = useContractAnalytics();
+  // While anything runs, refresh so a finished check moves to its new place.
+  const [polling, setPolling] = useState(false);
+  const { data, isLoading, error } = useContractAnalytics({ refetchInterval: polling ? 5000 : false });
+  const running = useMemo(() => (data?.contracts ?? []).filter(isRunning), [data]);
+  useEffect(() => setPolling(running.length > 0), [running.length]);
   const { data: pendingMine } = useQuery({
     queryKey: ["approvals", "mine", "pending-count"],
     queryFn: () => approvalsActions.getMinePendingCount(),
@@ -77,18 +85,23 @@ function RouteComponent() {
 
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,8fr)_minmax(0,5fr)] items-start">
             <div className="space-y-5 min-w-0">
+              <ChecksInProgress contracts={running} />
               {data ? <AttentionQueue items={data.attention} toReview={toReview} /> : <Skeleton className="h-64" />}
               {data ? <ActivityChart days={data.days} /> : <Skeleton className="h-[420px]" />}
             </div>
-            {data ? (
-              <FindingsBreakdown
-                severity={data.severity}
-                checkedContracts={data.checkedContracts}
-                domains={data.domains}
-              />
-            ) : (
-              <Skeleton className="h-[420px]" />
-            )}
+            <div className="space-y-5 min-w-0">
+              {data ? (
+                <FindingsBreakdown
+                  severity={data.severity}
+                  checkedContracts={data.checkedContracts}
+                  domains={data.domains}
+                />
+              ) : (
+                <Skeleton className="h-64" />
+              )}
+              <CheckBasis />
+              {data && <RecentActivity contracts={data.contracts} />}
+            </div>
           </div>
         </>
       )}

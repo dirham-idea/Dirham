@@ -174,3 +174,9 @@
 @media (prefers-reduced-motion: reduce) {
   .uc-spot { animation: none; mask-position: 50% 0%; }
 }
+
+/* Dashboard: a job that reports no percentage (checks-in-progress.tsx). */
+@keyframes indeterminate {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(300%); }
+}

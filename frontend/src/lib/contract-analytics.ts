@@ -48,6 +48,8 @@ export interface Pipeline {
 }
 
 export interface ContractAnalytics {
+  /** The contracts these figures came from, for panels that list them. */
+  contracts: ContractDocument[];
   total: number;
   pipeline: Pipeline;
   open: number;
@@ -153,6 +155,7 @@ export function analyzeContracts(contracts: ContractDocument[], now = new Date()
   };
 
   return {
+    contracts,
     total: contracts.length,
     pipeline,
     open: contracts.filter((c) => OPEN.has(c.status)).length,

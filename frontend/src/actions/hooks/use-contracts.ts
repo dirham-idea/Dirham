@@ -88,8 +88,9 @@ export function useContractVersions(id: string) {
 
 // Hook to get everything the dashboard charts, from one list fetch. Same
 // 1000-contract window as getDashboardStats.
-export function useContractAnalytics() {
+export function useContractAnalytics(options?: { refetchInterval?: number | false }) {
   return useQuery({
+    refetchInterval: options?.refetchInterval,
     // Under the stats key, so every mutation that refreshes the figures refreshes the charts too.
     queryKey: contractKeys.stats(),
     queryFn: async () => analyzeContracts(await contractActions.listContracts({ limit: 1000 })),
