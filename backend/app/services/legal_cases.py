@@ -42,8 +42,10 @@ def locate(text: str, quote: str, taken: list[tuple[int, int]]) -> Optional[tupl
     return None
 
 
-def place_highlights(text: str, items: list[dict], field_keys: set[str]) -> tuple[list[Highlight], int]:
-    """The model's items as highlights on `text`. Returns (highlights, dropped)."""
+def place_highlights(text: str, items: list[dict], field_kinds: dict[str, str]) -> tuple[list[Highlight], int]:
+    """The model's items as highlights on `text`. Returns (highlights, dropped).
+    A point that fills a known field takes that field's kind: on Brev the
+    model labeled every point "fact", which hid the parties, dates and amounts."""
     out: list[Highlight] = []
     taken: list[tuple[int, int]] = []
     dropped = 0
@@ -53,8 +55,8 @@ def place_highlights(text: str, items: list[dict], field_keys: set[str]) -> tupl
             dropped += 1
             continue
         taken.append(span)
-        kind = item.get("kind") if item.get("kind") in HIGHLIGHT_KINDS else "fact"
-        key = item.get("field") if item.get("field") in field_keys else None
+        key = item.get("field") if item.get("field") in field_kinds else None
+        kind = field_kinds[key] if key else item.get("kind") if item.get("kind") in HIGHLIGHT_KINDS else "fact"
         value = (item.get("value") or "").strip() or text[span[0]:span[1]]
         out.append(Highlight(start=span[0], end=span[1], kind=kind, field=key, value=value, label=item.get("label")))
     out.sort(key=lambda h: h.start)
@@ -271,8 +273,8 @@ def apply_reading(case: LegalCase, reading: IntakeReading) -> LegalCase:
     """Puts a verified reading on the case (in memory)."""
     suggested = reading.case_type if cat.get_case_type(reading.case_type) else None
     case_type = cat.get_case_type(case.case_type or suggested)
-    keys = {f.key for f in cat.fields_for(case_type)}
-    highlights, dropped = place_highlights(case.intake_text, [i.model_dump() for i in reading.items], keys)
+    kinds = {f.key: f.kind for f in cat.fields_for(case_type)}
+    highlights, dropped = place_highlights(case.intake_text, [i.model_dump() for i in reading.items], kinds)
     case.highlights = highlights
     case.fields = merge_fields(case.fields, highlights)
     if not case.case_type and suggested:

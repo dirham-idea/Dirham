@@ -7,6 +7,13 @@ from app.services import legal_case_catalog as cat
 from app.services import legal_cases as svc
 from app.services.legal_cases import IntakeItem, IntakeReading
 
+
+def _case(**kw) -> LegalCase:
+    # model_construct: a Beanie document can't be built before init_beanie,
+    # and these tests touch no database.
+    return LegalCase.model_construct(org_id="o", created_by="u", **kw)
+
+
 NOTE = "Mon client Karim Benali a été licencié le 3 mars 2026 par SARL Batimed.  Il réclame 450000 DA."
 
 
@@ -19,15 +26,17 @@ def test_locate_ignores_case_and_spacing_and_skips_taken_spans():
 
 def test_place_highlights_drops_quotes_not_in_the_note():
     items = [
-        {"kind": "party", "field": "client_name", "quote": "Karim Benali", "value": "Karim Benali"},
+        {"kind": "fact", "field": "client_name", "quote": "Karim Benali", "value": "Karim Benali"},
         {"kind": "amount", "field": "amount_claimed", "quote": "450000 DA", "value": "450000"},
         {"kind": "date", "field": "nope", "quote": "12 avril", "value": "2026-04-12"},
         {"kind": "weird", "field": None, "quote": "SARL Batimed", "value": None},
     ]
-    highlights, dropped = svc.place_highlights(NOTE, items, {"client_name", "amount_claimed"})
+    highlights, dropped = svc.place_highlights(NOTE, items, {"client_name": "party", "amount_claimed": "amount"})
     assert dropped == 1
     assert [NOTE[h.start:h.end] for h in highlights] == ["Karim Benali", "SARL Batimed", "450000 DA"]
     assert highlights[1].kind == "fact" and highlights[1].value == "SARL Batimed"
+    # a known field sets the kind, whatever the model said
+    assert highlights[0].kind == "party" and highlights[2].kind == "amount"
 
 
 def test_merge_fields_never_overwrites_the_lawyer():
@@ -65,7 +74,7 @@ def test_deadlines_add_calendar_months():
 
 
 def test_missing_required_needs_a_type_then_its_facts():
-    case = LegalCase(org_id="o", created_by="u", client_name="Karim")
+    case = _case(client_name="Karim")
     assert svc.missing_required(case)[0] == "case_type"
     case.case_type = "civil"
     case.fields = {"opponent_name": "B", "facts_summary": "x", "client_request": "y"}
@@ -73,12 +82,12 @@ def test_missing_required_needs_a_type_then_its_facts():
 
 
 def test_apply_reading_keeps_a_chosen_type_and_ignores_an_unknown_one():
-    case = LegalCase(org_id="o", created_by="u", client_name="Karim", intake_text=NOTE, case_type="civil")
+    case = _case(client_name="Karim", intake_text=NOTE, case_type="civil")
     svc.apply_reading(case, IntakeReading(case_type="labor", items=[
         IntakeItem(kind="party", field="opponent_name", quote="SARL Batimed", value="SARL Batimed")]))
     assert case.case_type == "civil" and case.analysis.suggested_case_type == "labor"
     assert case.fields["opponent_name"] == "SARL Batimed"
 
-    other = LegalCase(org_id="o", created_by="u", client_name="Karim", intake_text=NOTE)
+    other = _case(client_name="Karim", intake_text=NOTE)
     svc.apply_reading(other, IntakeReading(case_type="maritime"))
     assert other.case_type is None and other.analysis.suggested_case_type is None
