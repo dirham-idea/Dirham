@@ -11,6 +11,12 @@ source_url_fr: https://www.joradp.dz/FTP/jo-francais/2018/F2018034.pdf
 source_url_ar: https://www.joradp.dz/FTP/jo-arabe/2018/A2018034.pdf
 corpus_text_id: 098850
 consolidated: false
+# Loi 25-11 (JO n°48 du 2025-07-24) is folded in for every provision that
+# applies to contracts: arts. 3 and 6 rewritten, 10 and 11 repealed, 41 bis
+# to 41 bis 3 inserted. Not imported: art. 27 bis (the Authority's regional
+# offices) and Titre V bis (processing by police and judicial authorities).
+amendments_applied:
+- DZ-LOI-25-11
 # Public-order law (penal sanctions, art. 54 ff.): a contract can't set it
 # aside. To be confirmed by the reviewer with the rest of the file.
 default_nature: imperative
@@ -62,92 +68,20 @@ articles:
   text_fr: |-
     Aux fins de la présente loi, on entend par : « Données à caractère personnel » : toute information, quel qu'en soit son support, concernant une personne identifiée ou identifiable, ci-dessous dénommée « personne concernée », d’une manière directe ou indirecte, notamment par référence à un numéro d’identification ou à un ou plusieurs éléments spécifiques de son identité physique, physiologique, génétique, biométrique, psychique, économique, culturelle ou sociale ; « Personne concernée » : toute personne physique dont les données à caractère personnel font l’objet d’un traitement ; « Traitement des données à caractère personnel », ci-dessous dénommé « traitement » : toute opération ou tout ensemble d’opérations effectués à l’aide de moyens ou de procédés automatisés ou non et appliquées à des données à caractère personnel, telles que la collecte, l’enregistrement, l’organisation, la conservation, l’adaptation ou la modification, l’extraction, la consultation, l’utilisation, la communication par transmission, la diffusion ou toute autre forme de mise à disposition, le rapprochement ou l’interconnexion, ainsi que le verrouillage, le cryptage, l’effacement ou la destruction ;
     « Consentement de la personne concernée » : toute manifestation de volonté, en connaissance de cause, par laquelle la personne concernée ou son représentant légal, accepte que ses données personnelles fassent l’objet d’un traitement manuel ou électronique ; « Traitement automatisé » : opérations effectuées en totalité ou en partie à l’aide de procédés automatisés tels que l’enregistrement des données, l’application à ces données d’opérations logiques et/ou arithmétiques, leur modification, effacement, extraction ou diffusion ; « Données sensibles » : données à caractère personnel qui révèlent l’origine raciale ou ethnique, les opinions politiques, les convictions religieuses ou philosophiques ou l’appartenance syndicale de la personne concernée ou qui sont relatives à sa santé y compris ses données génétiques ; « Contenu illicite » : tout contenu contraire aux lois en vigueur, notamment, le contenu à caractère subversif ou pouvant porter atteinte à l’ordre public et le contenu à caractère pornographique ou contraire aux bonnes mœurs ;
-    11
     « Données génétiques » : toutes données concernant les caractères héréditaires d’un individu ou d’un groupe d’individus apparentés ; « Données dans le domaine de la santé » : toute information concernant l’état physique et/ou mental de la personne concernée, y compris ses données génétiques ; « Fichier » tout ensemble de données structuré et regroupé susceptible d’être consulté selon des critères déterminés ; « Communication électronique » : toute émission, transmission ou réception de signes, de signaux, d’écrits, d’images ou de sons, de données, ou de renseignements de toute nature par fil, voie optique ou électromagnétique ; « Responsable du traitement » : personne physique ou morale, publique ou privée ou toute autre entité qui, seule ou conjointement avec d’autres, détermine les finalités et les moyens du traitement de données ; « Sous-traitant » : toute personne physique ou morale, publique ou privée ou toute autre entité qui traite des données à caractère personnel pour le compte du responsable du traitement ; « Tiers » : toute personne physique ou morale, publique ou privée ou toute autre entité autre que la personne concernée, le responsable du traitement, le sous-traitant et les personnes qui, placés sous l’autorité directe du responsable du traitement ou du sous-traitant, sont habilités à traiter les données ; « Destinataire » : personne physique ou morale, autorité publique, service ou toute autre entité qui reçoit communication des données à caractère personnel ; « Cession ou communication » : toute divulgation ou communication d’une donnée portée à la connaissance d’une personne autre que la personne concernée ;
     « Interconnexion des données » : tout mécanisme de connexion consistant en la mise en relation de données traitées pour une finalité déterminée avec d’autres données traitées pour des finalités identiques ou non par le même responsable du traitement ou par un ou plusieurs autres responsables de traitement ; « L’Autorité nationale » : autorité nationale de protection des données à caractère personnel prévue dans la présente loi ; « Fournisseur de services » : 1 - toute entité publique ou privée qui offre aux utilisateurs de ses services, la possibilité de communiquer au moyen d’un système informatique et/ou d’un système de télécommunication ; 2- toute autre entité traitant ou stockant des données informatiques pour ce service de communication ou les utilisateurs. « Prospection directe » : toute sollicitation effectuée au moyen de l’envoi de message, quel qu’en soit le support ou la nature, destinée à promouvoir, directement ou indirectement, des biens, des services ou l’image d’une personne vendant des biens ou fournissant des services. « Fermeture des données » : les rendre inaccessibles.
-  page_fr: 11
-  text_ar: |-
-    لأغراض هذا القانون، يقصد بما يأتي :
-    “المعطيات ذات الطابع الشخصي” : كل معلومة
-    بغض النظر عن دعامتها متعلقة بشخص معرف أو قابل
-    للتعرف عليه والمشار إليه أدناه، “الشخص المعني” بصفة
-    مباشرة أو غير مباشرة، لاسيما بالرجوع إلى رقم
-    التعريف أو عنصر أو عدة عناصر خاصة بهويته البدنية أو
-    الفيزيولوجية أو الجينية أو البيومترية أو النفسية أو
-    الاقتصادية أو الثقافية أو الاجتماعية،
-    “الشخص المعني” : كل شخص طبيعي تكون
-    المعطيات ذات الطابع الشخصي المتعلقة به موضوع معالجة،
-    “معالجة المعطيات ذات الطابع الشخصي”
-    المشار إليها أدناه “معالجة” : كل عملية أو مجموعة
-    عمليات منجزة بطرق أو بوسائل آلية أو بدونها على
-    معطيات ذات طابع شخصي، مثل الجمع أو التسجيل أو
-    التنظيم أو الحفظ أو الملاءمة أو التغيير أو الاستخراج أو
-    الاطلاع أو الاستعمال أو الإيصال عن طريق الإرسال أو
-    النشر أو أي شكل آخر من أشكال الإتاحة أو التقريب أو
-    الربط البيني وكذا الإغلاق أو التشفير أو المسح أو الإتلاف،
-    “موافقة الشخص المعني” : كل تعبير عن الإرادة
-    المميزة يقبل بموجبه الشخص المعني أو ممثله الشرعي
-    معالجة المعطيات الشخصية المتعلقة به بطريقة يدوية أو
-    إلكترونية.
-    25 رمضان عام 1439 ه 10 يونيو سنة 2018 م
-    “المعالجة الآلية” : العمليات المنجزة كليا أو جزئيا
-    بواسطة طرق آلية مثل تسجيل المعطيات وتطبيق
-    عمليات منطقية و/أو حسابية على هذه المعطيات أو
-    تغييرها أو مسحها أو استخراجها أو نشرها،
-    “معطيات حساسة” : معطيات ذات طابع شخصي
-    تبين الأصل العرقي أو الإثني أو الآراء السياسية أو
-    القناعات الدينية أو الفلسفية أو الانتماء النقابي للشخص
-    المعني أو تكون متعلقة بصحته بما فيها معطياته الجينية،
-    “مضمون غير شرعي” : كل مضمون مخالف
-    للقوانين السارية لاسيما مضمون ذو طابع تخريبي أو من
-    شأنه المساس بالنظام العام والمضمون ذو الطابع الإباحي
-    أو المنافي للآداب العامة،
-    “معطيات جينية” : كل معطيات متعلقة بالصفات
-    الوراثية لشخص أو عدة أشخاص ذوي قرابة،
-    “معطيات في مجال الصحة” : كل معلومة تتعلق
-    بالحالة البدنية و/أو العقلية للشخص المعني، بما في ذلك
-    معطياته الجينية،
-    “ملف” : كل مجموعة معطيات مهيكلة ومجمعة
-    يمكن الولوج إليها وفق معايير محددة،
-    “الاتصال الإلكتروني” : كل إرسال أو تراسل أو
-    استقبال علامات أو إشارات أو كتابات أو صور أو أصوات
-    أو بيانات أو معلومات، مهما كانت طبيعتها، عبر الأسلاك
-    أو الألياف البصرية أو بطريقة كهرومغناطيسية،
-    “المسؤول عن المعالجة” : شخص طبيعي أو معنوي
-    عمومي أو خاص أو أي كيان آخر يقوم بمفرده أو بالاشتراك
-    مع الغير بتحديد الغايات من معالجة المعطيات ووسائلها،
-    “معالج من الباطن” : كل شخص طبيعي أو معنوي،
-    عمومي أو خاص أو أي كيان آخر يعالج معطيات ذات طابع
-    شخصي لحساب المسؤول عن المعالجة،
-    “الغير” : كل شخص طبيعي أو معنوي، عمومي أو
-    خاص أو أي كيان آخر غير الشخص المعني والمسؤول عن
-    المعالجة والمعالج من الباطن والأشخاص المؤهلون
-    لمعالجة المعطيات الخاضعون للسلطة المباشرة للمسؤول
-    عن المعالجة أو المعالج من الباطن،
-    “المرسل إليه” : الشخص الطبيعي أو المعنوي أو
-    السلطة العمومية أو المصلحة أو أي كيان آخر يتلقى
-    معطيات ذات طابع شخصي،
-    “تنازل أو إيصال” : كل كشف أو إعلام بمعطيات
-    لشخص غير الشخص المعني،
-    “الربط البيني للمعطيات” : أي شكل من أشكال
-    المعالجة التي تتمثل في إقامة ترابط بين معطيات معالجة
-    لغاية محددة مع معطيات أخرى يمسكها مسؤول أو مسؤولون آخرون عن المعالجة أو يمسكها نفس المسؤول لنفس الغرض أو لأغراض أخرى،
-    “السلطة الوطنية” : السلطة الوطنية لحماية
-    المعطيات ذات الطابع الشخصي المنصوص عليها في هذا
-    القانون.
-    “مقدم الخدمات” :
-    1 – أي كيان عام أو خاص يقدم لمستعملي خدماته،
-    القدرة على الاتصال بواسطة منظومة معلوماتية و/ أو نظام
-    للاتصالات،
-    2 – أي كيان آخر يقوم بمعالجة أو تخزين معطيات
-    معلوماتية لفائدة خدمة الاتصال المذكورة أو للمستعملين،
-    “الاستكشاف المباشر” : إرسال أي رسالة، مهما
-    كانت دعامتها وطبيعتها، موجهة للترويج المباشر أو غير
-    المباشر لسلع أو خدمات أو لسمعة شخص يبيع سلعا أو
-    يقدم خدمات.
-    “غلق المعطيات” : جعل الدخول إليها غير ممكن.
-  page_ar: 12
+    - Données biométriques : données à caractère personnel résultant d'un traitement technique spécifique, relatives aux caractéristiques physiques, physiologiques ou comportementales d'une personne physique, qui permettent ou confirment son identification unique ;
+    - Profilage : toute forme d’utilisation des données à caractère personnel pour évaluer certains aspects personnels relatifs à une personne physique, notamment pour analyser ou prédire des éléments concernant le rendement au travail, la situation économique, la santé, les préférences personnelles, les intérêts personnels, la fiabilité, le comportement, la localisation ou les déplacements de cette personne ;
+    - Pseudonymisation : traitement des données à caractère personnel de telle manière qu’elles ne puissent désormais être attribuées à une personne concernée sans recourir à des informations supplémentaires ;
+    - Autorité compétente : toute autorité publique compétente en matière de prévention et de détection des infractions, d’investigations, d’enquête et de poursuites, ainsi que d’exécution et d’application des peines, ou tout organisme ou entité jouissant des prérogatives de puissance publique et exerçant des pouvoirs de la force publique à des fins de prévention et de détection des infractions, d’investigations, d’enquête, de poursuites pénales, d’exécution et d’application des peines ;
+    - Violation des données à caractère personnel : toute violation de la sécurité entraînant, de manière accidentelle ou illicite, la destruction, la perte, la modification, la divulgation ou l'accès non autorisés aux données à caractère personnel transmises, conservées ou traitées d'une autre manière ;
+    - Organisation internationale : toute entité et ses organes affiliés régis par le droit international public, ou tout autre organisme créé par un accord entre deux Etats ou plus, ou en vertu d'un tel accord.
+  page_fr: 14
   refers_to: []
+  amended_by: DZ-LOI-25-11
+  source_url_fr: https://www.joradp.dz/FTP/jo-francais/2025/F2025048.pdf
+  needs_review_ar:
+  - 'Arabic wording of Loi 25-11 not imported yet: the 2018 Arabic text was removed because it is no longer in force'
 - number: 4
   text_fr: 'La présente loi s’applique au traitement automatisé en tout ou en partie des données à caractère personnel, ainsi qu’au traitement non automatisé de données à caractère personnel contenues ou appelées à figurer dans des fichiers manuels. La présente loi s’applique au traitement des données à caractère personnel effectué par des organismes publics ou des personnes privées : 1- lorsqu''il est effectué par une personne physique ou morale dont le responsable est établi sur le territoire algérien ou sur le territoire d’un Etat dont la législation est reconnue équivalente à la législation nationale en matière de protection des données à caractère personnel. Est considéré comme établi en Algérie, le responsable d’un traitement qui exerce une activité sur le territoire algérien dans le cadre d’une installation, quelle que soit sa forme juridique ; 2- lorsque le responsable n''est pas établi sur le territoire algérien mais recourt, à des fins de traitement des données à caractère personnel,
     à des moyens automatisés ou non, situés sur le territoire algérien, à l''exclusion des traitements qui ne sont utilisés qu''à des fins de transit sur le territoire national. Dans ce cas, le responsable du traitement doit notifier à l’autorité nationale, l''identité de son représentant installé en Algérie qui, sans préjudice de sa responsabilité personnelle, se substitue à lui dans tous ses droits et obligations résultant des dispositions de la présente loi et des textes pris pour son application.'
@@ -207,32 +141,13 @@ articles:
   refers_to:
   - 10
 - number: 6
-  text_fr: |-
-    Sont exclues de l’application de la présente loi, les données à caractère personnel : 1- traitées par une personne physique dans le cadre exclusif de ses activités personnelles ou domestiques, à condition qu’elles ne soient pas destinées à une communication à des tiers ou à la diffusion ;
-    — à l’exécution d’une mission d’intérêt public ou relevant de l’exercice de l’autorité publique, dont est investi le responsable du traitement ou le tiers auquel les données sont communiquées ;
-  page_fr: 12
-  text_ar: |-
-    تستثنى من مجال تطبيق هذا القانون
-    المعطيات ذات الطابع الشخصي :
-    1 – المعالجة من طرف شخص طبيعي لغايات
-    لا تتجاوز الاستعمال الشخصي أو العائلي، شرط عدم
-    إحالتها للغير أو نشرها،
-    2 – المحصل عليها والمعالجة لمصلحة الدفاع والأمن
-    الوطنيين،
-    3 – المحصل عليها والمعالجة لأغراض الوقاية من
-    الجرائم ومتابعة مرتكبيها وقمعها وتلك المحتواة في قواعد
-    البيانات القضائية التي تخضع إلى النص الذي أحدثت
-    بموجبه ولأحكام المادة 10 من هذا القانون.
-    الباب الثاني
-    المبادئ الأساسية لحماية المعطيات ذات الطابع
-    الشخصي
-    الفصل الأول
-    الموافقة المسبقة ونوعية المعطيات
-  page_ar: 13
-  refers_to:
-  - 10
+  text_fr: 'Sont exclues du champ d’application de la présente loi, les données à caractère personnel : 1- traitées par une personne physique dans le cadre exclusif de ses activités personnelles ou domestiques, à condition qu’elles ne soient pas destinées à une communication à des tiers ou à la diffusion ; 2- relatives à la défense et à la sécurité nationales.'
+  page_fr: 14
+  refers_to: []
   needs_review_ar:
-  - line starts mid-word
+  - 'Arabic wording of Loi 25-11 not imported yet: the 2018 Arabic text was removed because it is no longer in force'
+  amended_by: DZ-LOI-25-11
+  source_url_fr: https://www.joradp.dz/FTP/jo-francais/2025/F2025048.pdf
 - number: 7
   text_fr: |-
     Le traitement des données à caractère personnel ne peut être effectué qu’avec le consentement exprès de la personne concernée. Si la personne concernée est incapable ou interdite, le consentement est régi par les règles du droit commun. La personne concernée peut, à tout moment, se rétracter. Les données à caractère personnel objet du traitement ne peuvent être communiquées à un tiers que pour la réalisation de fins directement liées aux fonctions du responsable du traitement et du destinataire et sous réserve du consentement préalable de la personne concernée. Toutefois, ledit consentement n’est pas exigé si le traitement est nécessaire : — au respect d’une obligation légale à laquelle est soumise la personne concernée ou le responsable du traitement ; — à la sauvegarde de la vie de la personne concernée ; — à l’exécution d’un contrat auquel la personne concernée est partie ou à l’exécution de mesures précontractuelles prises à la demande de celle-ci ;
@@ -340,6 +255,7 @@ articles:
   needs_review_ar:
   - broken word (spaced shadda)
   - line starts mid-word
+  repealed_by: DZ-LOI-25-11
 - number: 11
   text_fr: Aucune décision de justice impliquant une appréciation sur le comportement d’une personne ne peut avoir pour fondement un traitement automatisé de données personnelles destiné à évaluer certains aspects de sa personnalité. Aucune autre décision produisant des effets juridiques à l’égard d’une personne, ne peut être prise sur le seul fondement d’un traitement automatisé de données destiné à définir le profil de l’intéressé ou à évaluer certains aspects de sa personnalité. Ne sont pas considérées comme prises sur le seul fondement d’un traitement automatisé, les décisions prises dans le cadre de la conclusion ou de l’exécution d’un contrat et pour lesquelles la personne concernée a été mise à même de présenter ses observations, ni celles satisfaisant les demandes de la personne concernée. Chapitre II Des procédures préalables au traitement
   page_fr: 13
@@ -362,6 +278,7 @@ articles:
   refers_to: []
   needs_review_ar:
   - line starts mid-word
+  repealed_by: DZ-LOI-25-11
 - number: 12
   text_fr: Nonobstant toute disposition législative contraire, toute opération de traitement des données à caractère personnel, est soumise à une déclaration préalable à l’autorité nationale ou à son autorisation conformément aux dispositions prévues par la présente loi.
   page_fr: 13
@@ -1072,6 +989,62 @@ articles:
   refers_to: []
   needs_review_ar:
   - line starts mid-word
+- number: 41
+  suffix: bis
+  amended_by: DZ-LOI-25-11
+  text_fr: |-
+    Le responsable du traitement et l’autorité compétente désignent, chacun en ce qui le concerne, un délégué à la protection des données à caractère personnel, choisi en fonction de ses qualités professionnelles, notamment de ses connaissances spécialisées du droit et des pratiques relatives à la protection des données.
+    Les juridictions sont dispensées de cette obligation lorsqu’elles exercent leurs fonctions juridictionnelles.
+    Il peut être désigné un seul délégué à la protection des données à caractère personnel, auprès de plusieurs autorités compétentes et responsables de traitement, eu égard à leur structure organisationnelle et à leur taille. Le responsable du traitement et les autorités compétentes communiquent à l’autorité nationale les informations qui permettent de contacter le délégué à la protection des données.
+  source_url_fr: https://www.joradp.dz/FTP/jo-francais/2025/F2025048.pdf
+  page_fr: 15
+  refers_to: []
+  needs_review_ar:
+  - 'Arabic wording of Loi 25-11 not imported yet: the 2018 Arabic text was removed because it is no longer in force'
+- number: 41
+  suffix: bis 1
+  amended_by: DZ-LOI-25-11
+  text_fr: |-
+    Le délégué à la protection des données à caractère personnel est chargé, notamment :
+    — d’informer et de conseiller le responsable du traitement et les personnels en charge du traitement des obligations qui leur incombent en vertu de la présente loi ;
+    — de contrôler le respect de la présente loi ainsi que des procédures internes du responsable du traitement en matière de protection des données à caractère personnel, y compris la répartition des responsabilités, la sensibilisation et la formation des personnels participant aux opérations de traitement et aux opérations d’audits pertinentes ;
+    — de fournir des conseils, sur demande, en ce qui concerne l’analyse de l’impact du traitement sur la protection des données à caractère personnel et de surveiller sa mise en œuvre, conformément aux dispositions de l’article 45 bis 6 de la présente loi.
+    Le délégué à la protection des données à caractère personnel est le point focal avec l’autorité nationale.
+  source_url_fr: https://www.joradp.dz/FTP/jo-francais/2025/F2025048.pdf
+  page_fr: 15
+  refers_to: []
+  needs_review_ar:
+  - 'Arabic wording of Loi 25-11 not imported yet: the 2018 Arabic text was removed because it is no longer in force'
+- number: 41
+  suffix: bis 2
+  amended_by: DZ-LOI-25-11
+  text_fr: |-
+    Le responsable du traitement tient un registre des activités de traitement effectuées sous sa responsabilité, comprenant, notamment :
+    — les noms et les coordonnées de contact du responsable du traitement et de son délégué ;
+    — les finalités et le fondement juridique de l’opération de traitement ;
+    — une description des catégories de personnes et de données à caractère personnel concernées ;
+    — les catégories des destinataires auxquels les données à caractère personnel ont été ou seront communiquées, y compris les destinataires dans les autres Etats ou Organisations internationales ;
+    — la mention, dans la mesure du possible, des délais prévus pour l’effacement partiel ou total des données à caractère personnel ;
+    — une description générale des mesures techniques et organisationnelles de sécurité mises en place.
+    Le sous-traitant tient également un registre des activités de traitement effectuées pour le compte du responsable du traitement, comprenant notamment, le nom et les coordonnées de contact du sous-traitant ainsi que les catégories de traitement réalisées pour le compte du responsable du traitement et, dans la mesure du possible, une description générale des mesures techniques et organisationnelles de sécurité mises en œuvre.
+    Les registres prévus par le présent article doivent être tenus sous format papier ou électronique et mis, sur sa demande, à la disposition de l’autorité nationale.
+  source_url_fr: https://www.joradp.dz/FTP/jo-francais/2025/F2025048.pdf
+  page_fr: 15
+  refers_to: []
+  needs_review_ar:
+  - 'Arabic wording of Loi 25-11 not imported yet: the 2018 Arabic text was removed because it is no longer in force'
+- number: 41
+  suffix: bis 3
+  amended_by: DZ-LOI-25-11
+  text_fr: |-
+    Le responsable du traitement ainsi que le sous-traitant tiennent chacun un carnet automatisé des opérations de traitement des données à caractère personnel comprenant, au moins, les opérations de collecte, d’inscription, d’organisation, de conservation, d’adaptation, de modification, d’extraction, de consultation, d’utilisation ou de communication par transmission, de diffusion ou de toute autre forme de mise à disposition, de rapprochement ou d’interconnexion, ainsi que de verrouillage, de chiffrement, d’effacement ou de destruction.
+    Le carnet des opérations permet d’identifier les motifs, la date et l’heure des opérations susvisées et, dans la mesure du possible, la détermination de l’identité de la personne ayant utilisé, consulté ou divulgué les données, ainsi que l’identité des destinataires. Il est mis, sur sa demande, à la disposition de l’autorité nationale.
+    Le carnet des opérations est utilisé, exclusivement, aux fins de vérification de la légalité du traitement, du contrôle interne, de la garantie de l’intégrité et de la sécurité des données ainsi que pour les besoins des procédures pénales.
+  source_url_fr: https://www.joradp.dz/FTP/jo-francais/2025/F2025048.pdf
+  page_fr: 15
+  refers_to: []
+  needs_review_ar:
+  - 'Arabic wording of Loi 25-11 not imported yet: the 2018 Arabic text was removed because it is no longer in force'
 - number: 42
   text_fr: |-
     Sauf consentement exprès de la personne concernée, les données à caractère personnel recueillies par les prestataires de services de certification électronique pour les besoins de la délivrance et de la conservation des certificats liés aux signatures électroniques doivent l'être directement auprès de la personne concernée et ne peuvent être traitées que pour les fins en vue desquelles elles ont été recueillies.
