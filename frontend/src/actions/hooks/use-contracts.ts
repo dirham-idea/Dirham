@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { extractErrorMessage, getVersionConflict } from "../api";
+import { analyzeContracts } from "@/lib/contract-analytics";
 import {
   contractActions,
   type ContractStatus,
@@ -85,19 +86,13 @@ export function useContractVersions(id: string) {
   });
 }
 
-// Hook to get dashboard statistics
-export function useDashboardStats() {
+// Hook to get everything the dashboard charts, from one list fetch. Same
+// 1000-contract window as getDashboardStats.
+export function useContractAnalytics() {
   return useQuery({
+    // Under the stats key, so every mutation that refreshes the figures refreshes the charts too.
     queryKey: contractKeys.stats(),
-    queryFn: () => contractActions.getDashboardStats(),
-  });
-}
-
-// Hook to get recent contracts
-export function useRecentContracts(limit: number = 5) {
-  return useQuery({
-    queryKey: [...contractKeys.lists(), "recent", limit],
-    queryFn: () => contractActions.listContracts({ limit }),
+    queryFn: async () => analyzeContracts(await contractActions.listContracts({ limit: 1000 })),
   });
 }
 
