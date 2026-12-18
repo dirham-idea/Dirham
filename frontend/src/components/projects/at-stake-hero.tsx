@@ -36,7 +36,7 @@ export function AtStakeHero({ dashboard, liveInterest }: AtStakeHeroProps) {
             >
               {formatMDA(total)}
             </motion.span>{" "}
-            <span className="text-muted-foreground font-semibold">en jeu sur ce chantier</span>
+            <span className="text-muted-foreground font-semibold">en jeu dans ce dossier</span>
           </h2>
         </div>
         <p className="text-sm text-muted-foreground">

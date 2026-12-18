@@ -43,7 +43,7 @@ export function ContractTree({ contracts }: { contracts: ProjectContractRow[] })
   return (
     <section className="border rounded-xl shadow-island bg-card overflow-hidden">
       <header className="px-5 py-4 border-b">
-        <h3 className="text-lg font-semibold">Tous les contrats du chantier</h3>
+        <h3 className="text-lg font-semibold">Tous les contrats du dossier</h3>
         <p className="text-sm text-muted-foreground">
           {contracts.length} contrats, chacun vérifié par le même moteur.
         </p>
