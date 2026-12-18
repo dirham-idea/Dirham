@@ -3,11 +3,15 @@ need a database, and how decisions follow a contract into its next version
 (through the review round, #78)."""
 from __future__ import annotations
 
+import asyncio
 from typing import Any, Iterable, Optional
 
 from app.dto.contract_facts import FACT_SCHEMAS
 from app.models.owner_feedback import DISMISSING, DecisionKind, FindingDecision, OwnerRequirement
+from app.models.review_round import ReviewRound
+from app.services import requirement_check as rc
 from app.services import round_reconciliation as rr
+from app.services.llm import llm_call_timeout
 
 MAX_JUSTIFICATION = 1000
 MAX_EXPECTED = 300
@@ -113,3 +117,41 @@ async def carry_decisions(contract_id: str, to_version: int, plan: list[tuple[di
             decision=previous.decision, justification=previous.justification, author_id=previous.author_id,
             author_name=previous.author_name, carried_from_version=previous.carried_from_version or previous.version,
         ).insert()
+
+
+async def apply_requirement_check(round_: ReviewRound, clauses: list[Any], facts: Optional[dict[str, Any]]) -> ReviewRound:
+    """FR-REV-06: checks the requirements written for a version after the
+    round's starting one against the new version, and stores the results on
+    the round. A model failure or timeout leaves every result that needed it
+    `not_checked`, with the error, never `met`."""
+    requirements = await OwnerRequirement.find(
+        OwnerRequirement.contract_id == round_.contract_id, OwnerRequirement.for_version > round_.from_version,
+    ).sort("created_at").to_list()
+    if not requirements:
+        round_.requirement_results, round_.requirement_check = [], {"status": "none"}
+    else:
+        clause_dicts = [
+            c if isinstance(c, dict) else {"clause_id": c.clause_id, "heading": c.heading, "text": c.text}
+            for c in clauses or []
+        ]
+        try:
+            results = await asyncio.wait_for(
+                asyncio.to_thread(rc.check_requirements, requirements, clause_dicts, facts),
+                timeout=llm_call_timeout() + 30,
+            )
+            round_.requirement_results, round_.requirement_check = results, {"status": "done"}
+        except asyncio.TimeoutError:
+            round_.requirement_results, round_.requirement_check = rc.not_checked(
+                requirements, facts, "The requirement check timed out."
+            )
+        except Exception as e:  # noqa: BLE001 - every failure must end as not_checked
+            round_.requirement_results, round_.requirement_check = rc.not_checked(
+                requirements, facts, getattr(e, "message", None) or str(e)
+            )
+        texts = {str(r.id): r for r in requirements}
+        for result in round_.requirement_results:
+            r = texts.get(result["requirement_id"])
+            if r is not None:
+                result.update(expected=r.expected, target_clause_id=r.target_clause_id, target_topic=r.target_topic)
+    await round_.save()
+    return round_

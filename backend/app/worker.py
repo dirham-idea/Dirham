@@ -40,6 +40,7 @@ from app.services.jetstream import STREAM_NAME, SUBJECT_PREFIX, ensure_stream
 from app.services.jobs import (
     run_compliance_check_job,
     run_discover_policies_job,
+    run_requirement_check_job,
     run_extract_clauses_job,
 )
 
@@ -54,7 +55,12 @@ EXTRACTION_CONSUMER_NAME = "contract-extraction-worker"
 # Clause extraction is light now (#45: numbering is split by code, then one
 # small classifier call; OCR is remote), so it gets its own lane and a new
 # upload no longer waits minutes behind someone's compliance check.
-HEAVY_SUBJECTS = [f"{SUBJECT_PREFIX}.compliance_check", f"{SUBJECT_PREFIX}.discover_policies"]
+# The requirement check's Retry (FR-REV-06) is an LLM call too: heavy lane.
+HEAVY_SUBJECTS = [
+    f"{SUBJECT_PREFIX}.compliance_check",
+    f"{SUBJECT_PREFIX}.discover_policies",
+    f"{SUBJECT_PREFIX}.requirement_check",
+]
 EXTRACTION_SUBJECT = f"{SUBJECT_PREFIX}.extract_clauses"
 
 # JetStream's default ack-wait (30s) is far shorter than these jobs take —
@@ -72,6 +78,7 @@ JOB_HANDLERS = {
     "extract_clauses": run_extract_clauses_job,
     "compliance_check": run_compliance_check_job,
     "discover_policies": run_discover_policies_job,
+    "requirement_check": run_requirement_check_job,
 }
 
 
