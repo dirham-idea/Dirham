@@ -54,6 +54,7 @@ def main() -> int:
     p.add_argument("--corpus", default="data/jo")
     p.add_argument("--expected-last", type=int, help="number of the law's last article, to detect gaps")
     p.add_argument("--out", required=True)
+    p.add_argument("--domain", required=True, help="law domain from app/law_corpus/domains.yaml: civil, labor, commercial, data")
     args = p.parse_args()
 
     corpus = Path(args.corpus)
@@ -70,7 +71,7 @@ def main() -> int:
 
     fr = list(_chunks(corpus / "fulltext_fr.jsonl", args.text_id))
     ar = list(_chunks(corpus / "fulltext_ar.jsonl", args.text_id))
-    source, report = build_law_source(entry, fr, ar, index, args.expected_last)
+    source, report = build_law_source(entry, fr, ar, index, args.expected_last, domain=args.domain)
     LawSource.model_validate(source)  # the draft must at least be importable
 
     out = Path(args.out)

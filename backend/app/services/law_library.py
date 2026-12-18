@@ -42,6 +42,7 @@ from app.config import settings
 from app.exceptions import LLMTimeout, LLMUnavailable
 from app.logger import logger
 from app.services import embedding_client
+from app.services.law_domains import registry as domain_registry
 from app.services.llm import classify_llm_error
 
 DENSE = "dense"
@@ -109,6 +110,16 @@ class LawArticle(BaseModel):
     topics: List[str] = []
     numeric_limits: List[NumericLimit] = []
     needs_review_ar: List[str] = []  # extraction defects the reviewer must fix
+    # Domains this article also belongs to, beyond its law's (FR-FIELD-01),
+    # e.g. a labor-code article on personal data in `data`.
+    also_domains: List[str] = []
+
+    @field_validator("also_domains")
+    @classmethod
+    def _registered_domains(cls, v: List[str]) -> List[str]:
+        for slug in v:
+            domain_registry().require(slug)
+        return v
 
     @model_validator(mode="after")
     def _has_text(self):
@@ -123,6 +134,9 @@ class LawArticle(BaseModel):
 class LawSource(BaseModel):
     law_id: str  # DZ-18-07
     jurisdiction: str = "DZ"
+    # Its law domain (app/law_corpus/domains.yaml, FR-FIELD-01): civil,
+    # labor, commercial, data…
+    domain: str
     kind: str  # loi, ordonnance, decret_executif, ...
     number: str
     title_fr: Optional[str] = None
@@ -138,6 +152,12 @@ class LawSource(BaseModel):
     relations: List[RelatedLaw] = []
     review: Review = Review()
     articles: List[LawArticle]
+
+    @field_validator("domain")
+    @classmethod
+    def _registered_domain(cls, v: str) -> str:
+        domain_registry().require(v)
+        return v
 
     @field_validator("law_id")
     @classmethod
@@ -173,6 +193,11 @@ def article_id(law_id: str, number: int) -> str:
 
 def point_id(law_id: str, number: int, lang: str, version: int = 1) -> str:
     return str(uuid.uuid5(_POINT_NAMESPACE, f"{article_id(law_id, number)}:v{version}:{lang}"))
+
+
+def article_domains(law: "LawSource", article: "LawArticle") -> List[str]:
+    """The law's domain first, then the article's extra ones."""
+    return [law.domain] + [d for d in article.also_domains if d != law.domain]
 
 
 def source_link(base: Optional[str], page: Optional[int]) -> Optional[str]:
@@ -239,6 +264,7 @@ def passages(law: LawSource) -> List[Passage]:
                     "lang": lang,
                     "in_force": not any(r.kind == "repealed_by" for r in law.relations),
                     "topics": a.topics,
+                    "domains": article_domains(law, a),
                     "text": text,
                     "law_title": getattr(law, f"title_{lang}"),
                     "law_kind": law.kind,
@@ -282,6 +308,12 @@ MERGE (j:Jurisdiction {code: $jurisdiction})
 MERGE (l:Law {law_id: $law_id})
 SET l += $props, l.stub = false
 MERGE (l)-[:IN]->(j)
+WITH l
+OPTIONAL MATCH (l)-[old:IN_DOMAIN]->(:Domain)
+DELETE old
+WITH l
+MERGE (d:Domain {slug: $domain})
+MERGE (l)-[:IN_DOMAIN]->(d)
 """
 _Q_DROP_REMOVED = """
 MATCH (:Law {law_id: $law_id})-[:HAS_ARTICLE]->(a:Article)
@@ -336,6 +368,7 @@ def graph_statements(law: LawSource) -> List[Tuple[str, Dict[str, Any]]]:
         "jurisdiction": law.jurisdiction, "kind": law.kind, "number": law.number,
         "title_fr": law.title_fr, "title_ar": law.title_ar,
         "signature_date": law.signature_date.isoformat() if law.signature_date else None,
+        "domain": law.domain,
         "jo_ref": law.jo_ref, "source_url_fr": law.source_url_fr, "source_url_ar": law.source_url_ar,
         "corpus_text_id": law.corpus_text_id, "consolidated": law.consolidated,
         "review_status": law.review.status, "reviewed_by": law.review.reviewed_by,
@@ -346,6 +379,7 @@ def graph_statements(law: LawSource) -> List[Tuple[str, Dict[str, Any]]]:
             "article_id": article_id(law.law_id, a.number),
             "props": {
                 "law_id": law.law_id, "number": a.number, "version": 1, "in_force": in_force,
+                "domains": article_domains(law, a),
                 "text_fr": a.text_fr, "text_ar": a.text_ar,
                 "source_url_fr": source_link(law.source_url_fr, a.page_fr),
                 "source_url_ar": source_link(law.source_url_ar, a.page_ar),
@@ -364,7 +398,7 @@ def graph_statements(law: LawSource) -> List[Tuple[str, Dict[str, Any]]]:
     topics = [{"article_id": article_id(law.law_id, a.number), "key": t} for a in law.articles for t in a.topics]
     base = {"law_id": law.law_id}
     statements = [
-        (_Q_LAW, {**base, "jurisdiction": law.jurisdiction, "props": law_props}),
+        (_Q_LAW, {**base, "jurisdiction": law.jurisdiction, "domain": law.domain, "props": law_props}),
         (_Q_DROP_REMOVED, {**base, "article_ids": [a["article_id"] for a in articles]}),
         (_Q_ARTICLES, {**base, "articles": articles}),
         (_Q_RESET_EDGES, base),
@@ -385,19 +419,21 @@ def graph_statements(law: LawSource) -> List[Tuple[str, Dict[str, Any]]]:
 async def ensure_law_collection(client: AsyncQdrantClient, name: Optional[str] = None) -> str:
     name = name or settings.LAW_COLLECTION
     existing = await client.get_collections()
-    if name in [c.name for c in existing.collections]:
-        return name
-    await client.create_collection(
-        collection_name=name,
-        vectors_config={DENSE: VectorParams(size=settings.EMBED_DIM, distance=Distance.COSINE)},
-        sparse_vectors_config={SPARSE: SparseVectorParams()},
-    )
+    if name not in [c.name for c in existing.collections]:
+        await client.create_collection(
+            collection_name=name,
+            vectors_config={DENSE: VectorParams(size=settings.EMBED_DIM, distance=Distance.COSINE)},
+            sparse_vectors_config={SPARSE: SparseVectorParams()},
+        )
+    # Every time (idempotent): a collection made before a field existed,
+    # e.g. `domains` (#48), gets its index on the next import.
     for field_name, schema in [
         ("law_id", PayloadSchemaType.KEYWORD),
         ("jurisdiction", PayloadSchemaType.KEYWORD),
         ("lang", PayloadSchemaType.KEYWORD),
         ("in_force", PayloadSchemaType.BOOL),
         ("topics", PayloadSchemaType.KEYWORD),
+        ("domains", PayloadSchemaType.KEYWORD),
     ]:
         await client.create_payload_index(collection_name=name, field_name=field_name, field_schema=schema)
     return name
