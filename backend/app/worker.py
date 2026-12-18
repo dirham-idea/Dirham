@@ -12,9 +12,11 @@ Run with: uv run python -m app.worker
 import asyncio
 import json
 import signal
+from datetime import datetime, timezone
 
 import nats
-from beanie import init_beanie
+from beanie import PydanticObjectId, init_beanie
+from beanie.operators import In
 from nats.js.api import ConsumerConfig
 from pymongo import AsyncMongoClient
 from qdrant_client import AsyncQdrantClient
@@ -74,6 +76,8 @@ EXTRACTION_SUBJECT = f"{SUBJECT_PREFIX}.extract_clauses"
 # needs to cover the gap between heartbeats, not the whole job.
 ACK_WAIT_SECONDS = 60
 HEARTBEAT_INTERVAL_SECONDS = 20
+# Refresh the job's updated_at every third beat (once a minute).
+JOB_TOUCH_EVERY_BEATS = 3
 MAX_DELIVER = 3
 
 JOB_HANDLERS = {
@@ -121,20 +125,44 @@ async def init_db() -> None:
     await init_beanie(database=mongo_db, document_models=WORKER_DOCUMENT_MODELS)
 
 
-async def _heartbeat_in_progress(msg) -> None:
+async def _touch_job(job_id: str) -> None:
+    """Moves a running job's updated_at forward. The page treats a job with
+    no update for STALE_JOB_THRESHOLD_SECONDS as orphaned and fails it, and a
+    single agent stage (the compliance agents on a long contract) can run
+    longer than that without reporting progress: without this the check was
+    marked failed while the worker was still running it."""
+    await ProcessingJob.find(
+        ProcessingJob.id == PydanticObjectId(job_id),
+        In(ProcessingJob.status, [JobStatus.PENDING, JobStatus.RUNNING]),
+    ).update({"$set": {"updated_at": datetime.now(timezone.utc)}})
+
+
+async def _heartbeat_in_progress(msg, job_id: str | None = None) -> None:
     """Keeps telling JetStream "still working on it" for as long as the job
     runs, so a long LLM call never crosses the (deliberately short)
-    ack_wait and gets redelivered/duplicated mid-flight."""
+    ack_wait and gets redelivered/duplicated mid-flight. Every few beats it
+    also refreshes the job's own updated_at (see _touch_job)."""
+    beats = 0
     while True:
         await asyncio.sleep(HEARTBEAT_INTERVAL_SECONDS)
         try:
             await msg.in_progress()
         except Exception:
             return
+        beats += 1
+        if job_id and beats % JOB_TOUCH_EVERY_BEATS == 0:
+            try:
+                await _touch_job(job_id)
+            except Exception as e:
+                print(f"Couldn't refresh job {job_id}: {e}")
 
 
 async def handle_message(msg) -> None:
-    heartbeat = asyncio.create_task(_heartbeat_in_progress(msg))
+    try:
+        job_id = json.loads(msg.data.decode()).get("job_id")
+    except Exception:
+        job_id = None
+    heartbeat = asyncio.create_task(_heartbeat_in_progress(msg, job_id))
     try:
         data = json.loads(msg.data.decode())
         job_type = msg.subject.split(".", 1)[1]

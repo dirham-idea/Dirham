@@ -217,9 +217,10 @@ async def test_law_answer_ends_with_its_citations_checked(api, fake_llm, monkeyp
     assert {"search_law", "get_law_article", "search_journal"} <= tools_offered
 
 
-async def test_law_assistant_has_only_law_tools_and_suggests_listed_lawyers(api, fake_llm, monkeypatch):
-    """FR-LAW-17/19: the law assistant never reaches a contract tool, and the
-    lawyers its tool returned come back as their own event."""
+async def test_one_assistant_reaches_contracts_law_and_lawyers(api, fake_llm, monkeypatch):
+    """FR-LAW-17/19: one assistant offers the contract, law and lawyer tools,
+    keeps the conversation's history, and the lawyers its tool returned come
+    back as their own event."""
     from app.models.lawyer import LawyerProfile
 
     await LawyerProfile(user_id="l1", full_name="Maître Data", bar="Barreau d'Alger", wilaya="Alger",
@@ -232,27 +233,21 @@ async def test_law_assistant_has_only_law_tools_and_suggests_listed_lawyers(api,
 
     await register(api)
     resp = await api.post("/chat/stream", json={
-        "message": "J'ai besoin d'un avocat", "mode": "law", "contract_id": "abc",
+        "message": "J'ai besoin d'un avocat",
         "history": [{"role": "user", "content": "Bonjour"}, {"role": "assistant", "content": "Bonjour !"}],
     })
     events = _parse_sse(resp.text)
 
-    offered = {t["function"]["name"] for t in chat_agent.MODES["law"][1]}
-    assert offered == {"search_law", "get_law_article", "search_journal", "suggest_lawyers"}
+    offered = {t["function"]["name"] for t in chat_agent.TOOLS}
+    assert {"list_my_contracts", "get_contract", "search_clauses", "search_policies", "search_law",
+            "get_law_article", "search_journal", "suggest_lawyers"} <= offered
     first_call = fake_llm.calls[0]
-    assert "Algerian law assistant" in first_call[0]["content"]
     assert [m["role"] for m in first_call] == ["system", "user", "assistant", "user"]
-    assert "contract_id" not in first_call[-1]["content"]
     tool_results = [json.loads(m["content"]) for m in fake_llm.calls[1] if m["role"] == "tool"]
-    assert "error" in tool_results[0] and "result" not in tool_results[0]
+    assert tool_results[0] == {"result": []}  # a new user has no contracts yet
     assert [x["full_name"] for x in tool_results[1]["result"]["lawyers"]] == ["Maître Data"]
     assert [e["event"] for e in events][-2:] == ["lawyers", "done"]
     assert events[-2]["data"]["lawyers"][0]["full_name"] == "Maître Data"
-
-
-async def test_unknown_chat_mode_is_rejected(api):
-    await register(api)
-    assert (await api.post("/chat/stream", json={"message": "x", "mode": "admin"})).status_code == 422
 
 
 async def test_citations_written_beside_a_tool_call_are_checked_too(api, fake_llm, monkeypatch):
@@ -271,6 +266,6 @@ async def test_citations_written_beside_a_tool_call_are_checked_too(api, fake_ll
         [_content("Aucun avocat listé.")],
     ]
     await register(api)
-    events = _parse_sse((await api.post("/chat/stream", json={"message": "essai ?", "mode": "law"})).text)
+    events = _parse_sse((await api.post("/chat/stream", json={"message": "essai ?"})).text)
     [cites] = [e["data"]["citations"] for e in events if e["event"] == "citations"]
     assert [(c["id"], c["verified"]) for c in cites] == [("DZ-LOI-90-11-art-20", True)]

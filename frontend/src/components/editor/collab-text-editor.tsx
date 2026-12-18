@@ -176,6 +176,8 @@ export const CollabTextEditor = forwardRef<CollabEditorHandle, CollabTextEditorP
     const [docText, setDocText] = useState("");
     const [status, setStatus] = useState<CollabStatus>("connecting");
     const [peers, setPeers] = useState<{ name: string; color: string }[]>([]);
+    // The editor opens only once the room's text has arrived (see onSynced).
+    const [synced, setSynced] = useState(false);
 
     const editorParentRef = useRef<HTMLDivElement | null>(null);
     const viewRef = useRef<EditorView | null>(null);
@@ -212,11 +214,27 @@ export const CollabTextEditor = forwardRef<CollabEditorHandle, CollabTextEditorP
       connection.awareness.on("change", syncPeers);
 
       const unsubscribeStatus = connection.onStatus(setStatus);
+      // CodeMirror reads "\r\n" as one line break while the Y.Text counts two
+      // characters, so with "\r" in the room every edit lands at a shifted
+      // offset and garbles the text. Rooms seeded before the backend
+      // normalized line endings still hold it: rewrite them once, as soon as
+      // the server's state is in and before CodeMirror binds to it.
+      const unsubscribeSynced = connection.onSynced(() => {
+        const raw = ytext.toString();
+        if (raw.includes("\r")) {
+          connection.doc.transact(() => {
+            ytext.delete(0, ytext.length);
+            ytext.insert(0, raw.replace(/\r\n?/g, "\n"));
+          });
+        }
+        setSynced(true);
+      });
 
       connection.connect();
 
       return () => {
         unsubscribeStatus();
+        unsubscribeSynced();
         connection.awareness.off("change", syncPeers);
         ytext.unobserve(syncText);
         connection.disconnect();
@@ -234,7 +252,7 @@ export const CollabTextEditor = forwardRef<CollabEditorHandle, CollabTextEditorP
     // so a remount here never loses or duplicates content.
     useEffect(() => {
       const connection = connectionRef.current;
-      if (mode !== "write" || status === "denied" || !editorParentRef.current || !connection) {
+      if (mode !== "write" || status === "denied" || !synced || !editorParentRef.current || !connection) {
         return;
       }
       const ytext = connection.doc.getText("content");
@@ -263,7 +281,7 @@ export const CollabTextEditor = forwardRef<CollabEditorHandle, CollabTextEditorP
         view.destroy();
         viewRef.current = null;
       };
-    }, [mode, status === "denied"]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [mode, status === "denied", synced]); // eslint-disable-line react-hooks/exhaustive-deps
 
     useImperativeHandle(
       ref,
@@ -452,10 +470,17 @@ export const CollabTextEditor = forwardRef<CollabEditorHandle, CollabTextEditorP
               {initialContent || "You don't have permission to edit this contract."}
             </div>
           ) : (
-            <div
-              ref={editorParentRef}
-              className="min-h-[250px] h-[calc(95vh-30.5rem)] overflow-y-auto rounded-md border border-border bg-muted/80 [&_.cm-editor]:h-full [&_.cm-editor]:outline-none"
-            />
+            <div className="relative">
+              <div
+                ref={editorParentRef}
+                className="min-h-[250px] h-[calc(95vh-30.5rem)] overflow-y-auto rounded-md border border-border bg-muted/80 [&_.cm-editor]:h-full [&_.cm-editor]:outline-none"
+              />
+              {!synced && (
+                <p className="absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">
+                  Loading the shared text…
+                </p>
+              )}
+            </div>
           )
         ) : (
           <div className="min-h-[250px] h-[calc(95vh-30.5rem)] overflow-y-auto rounded-md border border-border bg-muted/80 p-4">

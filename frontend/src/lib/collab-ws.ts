@@ -25,6 +25,8 @@ export interface CollabConnection {
   connect(): void;
   disconnect(): void;
   onStatus(listener: (status: CollabStatus, code?: number) => void): () => void;
+  /** Called each time the server's state has been applied (sync step 2). */
+  onSynced(listener: () => void): () => void;
 }
 
 interface CollabConnectionOptions {
@@ -56,6 +58,7 @@ export function createCollabConnection(
   const remoteOrigin = { from: "collab-server" };
 
   const listeners = new Set<(status: CollabStatus, code?: number) => void>();
+  const syncedListeners = new Set<() => void>();
   let ws: WebSocket | null = null;
   let stopped = false;
   let failures = 0;
@@ -92,7 +95,10 @@ export function createCollabConnection(
     const messageType = decoding.readVarUint(decoder);
     if (messageType === MESSAGE_SYNC) {
       encoding.writeVarUint(encoder, MESSAGE_SYNC);
-      syncProtocol.readSyncMessage(decoder, encoder, doc, remoteOrigin);
+      const syncType = syncProtocol.readSyncMessage(decoder, encoder, doc, remoteOrigin);
+      if (syncType === syncProtocol.messageYjsSyncStep2) {
+        for (const listener of syncedListeners) listener();
+      }
       if (encoding.length(encoder) > 1) {
         ws?.readyState === WebSocket.OPEN &&
           ws.send(encoding.toUint8Array(encoder));
@@ -219,6 +225,12 @@ export function createCollabConnection(
       listeners.add(listener);
       return () => {
         listeners.delete(listener);
+      };
+    },
+    onSynced(listener) {
+      syncedListeners.add(listener);
+      return () => {
+        syncedListeners.delete(listener);
       };
     },
   };

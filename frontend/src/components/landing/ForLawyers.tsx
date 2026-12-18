@@ -42,7 +42,7 @@ const STEPS = [
   {
     icon: ChatsCircleIcon,
     title: "Get suggested where it matters",
-    text: "When someone asks Ask the law a question in one of your areas, your listing appears under the answer, lawyers in their wilaya first.",
+    text: "When someone asks the assistant a question in one of your areas, your listing appears under the answer, lawyers in their wilaya first.",
   },
   {
     icon: FunnelSimpleIcon,

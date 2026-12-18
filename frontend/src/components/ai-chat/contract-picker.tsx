@@ -17,11 +17,11 @@ export function ContractPicker({
       value={contractId || ALL_POLICIES}
       onValueChange={(v) => onChange(v === ALL_POLICIES ? undefined : v)}
     >
-      <SelectTrigger className="w-56 bg-card!" aria-label="Ask about">
-        <SelectValue placeholder="All my policies" />
+      <SelectTrigger className="w-64 bg-card!" aria-label="Ask about">
+        <SelectValue placeholder="All my contracts and the law" />
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value={ALL_POLICIES}>All my policies</SelectItem>
+        <SelectItem value={ALL_POLICIES}>All my contracts and the law</SelectItem>
         {(contracts || []).map((c) => (
           <SelectItem key={c._id} value={c._id}>
             {c.file_name}

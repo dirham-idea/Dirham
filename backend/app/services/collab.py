@@ -24,6 +24,10 @@ from app.services.collab_broadcast import Broadcaster, NatsBroadcaster, RoomBroa
 STORE_DIR = Path(settings.COLLAB_STORE_DIR)
 
 
+def normalize_newlines(text: str) -> str:
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
 def _store_for(contract_id: str) -> SQLiteYStore:
     """Build the persistence handle for one contract's room.
 
@@ -92,7 +96,11 @@ class ContractCollabServer(WebsocketServer):
                 else:
                     contract = await ContractRepository.get_contract_by_id(PydanticObjectId(name))
                     if contract and contract.content:
-                        ydoc.get("content", type=Text).insert(0, contract.content)
+                        # CodeMirror counts "\r\n" as one character and the
+                        # Y.Text as two, so a room seeded with Windows line
+                        # endings applies every edit at a shifted position
+                        # and garbles the text. Seed it with "\n" only.
+                        ydoc.get("content", type=Text).insert(0, normalize_newlines(contract.content))
                         seeded = True
                 if seeded:
                     # Persist the seed itself as the log's first update: the

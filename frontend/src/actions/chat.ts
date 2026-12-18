@@ -4,7 +4,6 @@ import type { Lawyer } from "./lawyers";
 
 export type ChatEventType = "token" | "tool_call" | "citations" | "lawyers" | "error" | "done";
 
-export type ChatMode = "contracts" | "law";
 
 export interface ChatTurn {
   role: "user" | "assistant";
@@ -77,9 +76,9 @@ export const chatActions = {
    */
   async *streamChat(
     message: string,
-    options: { contractId?: string; mode?: ChatMode; history?: ChatTurn[] } = {},
+    options: { contractId?: string; history?: ChatTurn[] } = {},
   ): AsyncGenerator<ChatEvent> {
-    const { contractId, mode = "contracts", history = [] } = options;
+    const { contractId, history = [] } = options;
     const parseEvent = (block: string): ChatEvent | null => {
       const lines = block.split("\n");
       let eventType: string | null = null;
@@ -100,7 +99,7 @@ export const chatActions = {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message, contract_id: contractId ?? null, mode, history }),
+      body: JSON.stringify({ message, contract_id: contractId ?? null, history }),
     });
 
     if (!response.ok || !response.body) {
