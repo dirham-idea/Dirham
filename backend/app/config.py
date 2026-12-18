@@ -163,6 +163,12 @@ class Settings(BaseSettings):
     JO_COLLECTION: str = "jo_corpus_bge_m3"
     # Law library articles (#24): one point per article version and language.
     LAW_COLLECTION: str = "law_articles_bge_m3"
+    # Law in compliance checks (#25, FR-LAW-05). Contracts have no
+    # jurisdiction field yet (#18), so every check uses LAW_JURISDICTION.
+    LAW_RETRIEVAL_ENABLED: bool = True
+    LAW_JURISDICTION: str = "DZ"
+    LAW_TOP_K_PER_CLAUSE: int = 3
+    LAW_CONTEXT_MAX_ARTICLES: int = 12
     # Law graph (#23, FR-LAW-03). Internal network only; unset password
     # disables the graph instead of failing startup (services/law_graph.py).
     NEO4J_URI: str = "bolt://neo4j:7687"
