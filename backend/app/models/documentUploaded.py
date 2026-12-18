@@ -87,6 +87,8 @@ class ContractDocument(Document):
     failed_checks: Optional[list[str]] = None
     # Law part of the last check (FR-LAW-05..07): articles, citation check, rule findings.
     law_check: Optional[dict] = None
+    # Policies selected for the last check, and policy citations it removed (#46).
+    policy_check: Optional[dict] = None
     # FR-PIPE-06: per-stage pipeline state, distinct from business `status`.
     extraction: StageState = Field(default_factory=StageState)
     compliance: StageState = Field(default_factory=StageState)

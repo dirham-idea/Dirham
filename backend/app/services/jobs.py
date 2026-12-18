@@ -308,7 +308,6 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
             check_compliance,
             clauses=clauses,
             contract_id=contract_id,
-            collection_name="company_policies",
             policy_ids=job.policy_ids,
             policy_context=policy_context,
             law_context=format_law_context(law),
@@ -338,6 +337,7 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
                 "required_actions": result.required_actions,
                 "failed_checks": result.failed_checks,
                 "law_check": result.law_check,
+                "policy_check": result.policy_check,
             }
         })
         await _set_stage(contract, "compliance", StageStatus.DONE, policy_ids=job.policy_ids)
@@ -371,6 +371,7 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
                 "required_actions": result.required_actions,
                 "failed_checks": result.failed_checks,
                 "law_check": result.law_check,
+                "policy_check": result.policy_check,
             },
         )
         await _notify_creator(
