@@ -349,6 +349,11 @@ export interface JurisdictionsRecord {
 // FR-LAW-05..07: the law part of the last compliance check.
 export interface LawCheck {
   jurisdiction: string | null;
+  // FR-LAW-09/16: covered | partial (overriding articles only) | not_covered
+  // | assumed (governing law unknown, checked against the default).
+  coverage?: "covered" | "partial" | "not_covered" | "assumed" | null;
+  not_covered_law?: string | null;
+  coverage_reason?: string | null;
   articles: number;
   skipped: string | null;
   failed: boolean;
