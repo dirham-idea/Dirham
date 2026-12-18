@@ -18,14 +18,11 @@ function RouteComponent() {
 
   return (
     <>
-      <div className="flex items-center justify-between rounded-xl bg-card p-4 shadow-island border border-border">
-        <div>
-          <h2 className="text-lg font-semibold">Your policy library</h2>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            Active policies are what the compliance check compares contracts against.
-          </p>
-        </div>
-        <Button onClick={() => setSearchOpen(true)}>
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
+        <p className="max-w-xl text-sm text-zinc-600">
+          Your company&apos;s own rules. Every check compares contracts against the active ones, alongside Algerian law.
+        </p>
+        <Button className="text-zinc-950" onClick={() => setSearchOpen(true)}>
           <PlusIcon className="size-4" />
           Add policy
         </Button>

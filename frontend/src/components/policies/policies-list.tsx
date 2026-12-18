@@ -1,4 +1,3 @@
-import { Accordion } from "@/components/ui/accordion";
 import { CircleNotchIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -8,11 +7,11 @@ import {
 } from "@/actions/hooks/use-policies";
 import { currentUserQueryOptions } from "@/routes/(app)/route";
 import { PolicyStatus } from "@/actions/policies";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { PolicyStatusDialog } from "./policy-status-dialog";
 import { PolicyItem } from "./policy-item";
-import { motion } from "motion/react";
+import { useContractAnalytics } from "@/actions/hooks/use-contracts";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -44,6 +43,34 @@ export function PoliciesList({ onEdit }: { onEdit: (policyId: string) => void })
     { enabled: !!currentUser?.email }
   );
   const updatePolicy = useUpdatePolicy();
+  const { data: analytics } = useContractAnalytics();
+  // Findings name the policy they come from, so each card can say how often
+  // its policy was actually triggered on this user's contracts.
+  const findingsByPolicy = useMemo(() => {
+    if (!analytics) return undefined;
+    const counts = new Map<string, number>();
+    for (const c of analytics.contracts) {
+      for (const f of c.findings || c.risks || []) {
+        for (const name of new Set((f.policy_violations || []).map((v) => v.policy_name))) {
+          counts.set(name, (counts.get(name) ?? 0) + 1);
+        }
+      }
+    }
+    return counts;
+  }, [analytics]);
+  const [activatingId, setActivatingId] = useState<string | null>(null);
+
+  const activate = async (id: string) => {
+    setActivatingId(id);
+    try {
+      await updatePolicy.mutateAsync({ id, data: { status: PolicyStatus.ACTIVE } });
+      toast.success("Policy activated. Checks now compare contracts against it.");
+    } catch {
+      toast.error("The policy could not be activated. Try again.");
+    } finally {
+      setActivatingId(null);
+    }
+  };
   const [selectedPolicy, setSelectedPolicy] = useState<{
     id: string;
     currentStatus: PolicyStatus;
@@ -60,11 +87,11 @@ export function PoliciesList({ onEdit }: { onEdit: (policyId: string) => void })
           status: newStatus,
         },
       });
-      toast.success(`Policy status changed to ${newStatus}`);
+      toast.success(`Policy is now ${newStatus}`);
       setIsDialogOpen(false);
       setSelectedPolicy(null);
     } catch (error) {
-      toast.error("Failed to update policy status");
+      toast.error("The status could not be changed. Try again.");
     }
   };
 
@@ -83,15 +110,12 @@ export function PoliciesList({ onEdit }: { onEdit: (policyId: string) => void })
         isPending={updatePolicy.isPending}
       />
 
-      <div className="px-6 py-4 border rounded-xl shadow-island bg-card min-h-[calc(90vh-5rem)] mb-2 flex flex-col">
-        <div className="flex flex-wrap items-end gap-4 pb-4 border-b mb-2">
-          <div className="w-48">
-            <Label className="mb-2 block text-xs">Field</Label>
-            <Select
-              value={policyType || ANY_VALUE}
-              onValueChange={(v) => setPolicyType(v === ANY_VALUE ? "" : v)}
-            >
-              <SelectTrigger className="w-full bg-muted!">
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="w-full sm:w-48">
+            <Label className="mb-1.5 block text-xs text-zinc-600">Field</Label>
+            <Select value={policyType || ANY_VALUE} onValueChange={(v) => setPolicyType(v === ANY_VALUE ? "" : v)}>
+              <SelectTrigger className="w-full bg-card" aria-label="Field">
                 <SelectValue placeholder="Any field" />
               </SelectTrigger>
               <SelectContent>
@@ -104,13 +128,10 @@ export function PoliciesList({ onEdit }: { onEdit: (policyId: string) => void })
               </SelectContent>
             </Select>
           </div>
-          <div className="w-48">
-            <Label className="mb-2 block text-xs">Country</Label>
-            <Select
-              value={country || ANY_VALUE}
-              onValueChange={(v) => setCountry(v === ANY_VALUE ? "" : v)}
-            >
-              <SelectTrigger className="w-full bg-muted!">
+          <div className="w-full sm:w-48">
+            <Label className="mb-1.5 block text-xs text-zinc-600">Country</Label>
+            <Select value={country || ANY_VALUE} onValueChange={(v) => setCountry(v === ANY_VALUE ? "" : v)}>
+              <SelectTrigger className="w-full bg-card" aria-label="Country">
                 <SelectValue placeholder="Any country" />
               </SelectTrigger>
               <SelectContent>
@@ -124,50 +145,43 @@ export function PoliciesList({ onEdit }: { onEdit: (policyId: string) => void })
             </Select>
           </div>
         </div>
-        <div className="flex-1 overflow-y-auto overflow-x-hidden">
-          {isLoading && (
-            <div className="flex items-center justify-center py-12">
-              <CircleNotchIcon className="size-6 animate-spin text-muted-foreground" />
-            </div>
-          )}
 
-          {error && (
-            <div className="p-12 border border-dashed rounded-lg text-center">
-              <p className="text-destructive">Failed to load policies</p>
-            </div>
-          )}
+        {isLoading && (
+          <div className="flex items-center justify-center py-16">
+            <CircleNotchIcon className="size-6 animate-spin text-zinc-600" aria-label="Loading policies" />
+          </div>
+        )}
 
-          {!isLoading && !error && policies && policies.length === 0 && (
-            <div className="p-12 border border-dashed rounded-lg text-center">
-              <p className="text-muted-foreground">
-                No policies yet. Create your first policy to get started.
-              </p>
-            </div>
-          )}
+        {error && (
+          <p role="alert" className="rounded-xl border bg-card px-4 py-12 text-center text-sm text-rust">
+            The policies could not be loaded. Reload the page to try again.
+          </p>
+        )}
 
-          {!isLoading && !error && policies && policies.length > 0 && (
-            <Accordion type="single" collapsible>
-              {policies.map((policy, index) => (
-                <motion.div
-                  key={policy.id}
-                  initial={{ opacity: 0, x: 10 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{
-                    duration: 0.2,
-                    ease: "easeInOut",
-                    delay: index * 0.075,
-                  }}
-                >
-                  <PolicyItem
-                    policy={policy}
-                    onEdit={onEdit}
-                    onChangeStatus={openStatusDialog}
-                  />
-                </motion.div>
-              ))}
-            </Accordion>
-          )}
-        </div>
+        {!isLoading && !error && policies && policies.length === 0 && (
+          <div className="rounded-xl border border-dashed bg-card px-4 py-16 text-center">
+            <p className="font-medium">No policies yet</p>
+            <p className="mt-1 text-sm text-zinc-600">
+              Add your company&apos;s rules so every check compares contracts against them, not only the law.
+            </p>
+          </div>
+        )}
+
+        {!isLoading && !error && policies && policies.length > 0 && (
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] items-start gap-4">
+            {policies.map((policy) => (
+              <PolicyItem
+                key={policy.id}
+                policy={policy}
+                findingsRaised={findingsByPolicy ? (findingsByPolicy.get(policy.name) ?? 0) : undefined}
+                onEdit={onEdit}
+                onChangeStatus={openStatusDialog}
+                onActivate={activate}
+                activating={activatingId === policy.id}
+              />
+            ))}
+          </div>
+        )}
       </div>
     </>
   );
