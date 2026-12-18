@@ -49,12 +49,39 @@ def test_a_valid_law_parses():
         ({"articles": [{"number": 1}]}, "has no text"),
         ({"articles": [{"number": 1, "text_fr": "a", "refers_to": [9]}]}, "unknown articles [9]"),
         ({"review": {"status": "reviewed"}}, "needs review.reviewed_by"),
+        ({"articles": [{"number": 1, "text_fr": "dans un délai de dix (10) jours", "numeric_limits": [
+            {"topic": "data.rectification_delay", "max": 10, "unit": "day", "quote": "dans un délai de trente jours"}]}]},
+         "numeric limit quote is not in the article text"),
+        ({"articles": [{"number": 1, "text_fr": "dix (10) jours", "numeric_limits": [
+            {"topic": "t", "unit": "day", "quote": "dix (10) jours"}]}]}, "needs max or min"),
     ],
 )
 def test_invalid_sources_are_rejected(overrides, message):
     with pytest.raises(ValidationError) as e:
         _law(**overrides)
     assert message in str(e.value)
+
+
+def test_numeric_limits_must_quote_the_article_and_travel_to_the_graph_as_json():
+    import json
+
+    text = "Le responsable procède aux rectifications\n dans un délai de dix (10) jours de sa saisine."
+    law = _law(articles=[{"number": 1, "text_fr": text, "numeric_limits": [
+        {"topic": "data.rectification_delay", "max": 10, "unit": "day",
+         "quote": "dans un délai de dix (10) jours de sa saisine"}]}])  # line break in the text is fine
+    (art,) = dict(lib.graph_statements(law)[2:3])[lib._Q_ARTICLES]["articles"]
+    assert json.loads(art["props"]["numeric_limits_json"]) == [{
+        "topic": "data.rectification_delay", "max": 10.0, "min": None, "unit": "day",
+        "quote": "dans un délai de dix (10) jours de sa saisine", "exceptions": []}]
+    assert dict(lib.graph_statements(_law())[2:3])[lib._Q_ARTICLES]["articles"][0]["props"]["numeric_limits_json"] is None
+
+
+def test_the_seeded_loi_18_07_carries_its_rectification_limit():
+    from pathlib import Path
+
+    law = lib.load_law_file(Path(lib.__file__).parents[1] / "law_corpus" / "dz" / "loi-18-07.yaml")
+    (limit,) = [lim for a in law.articles for lim in a.numeric_limits]
+    assert (limit.topic, limit.max, limit.unit) == ("data.rectification_delay", 10, "day")
 
 
 def test_load_law_file_reads_yaml(tmp_path):

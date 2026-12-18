@@ -21,6 +21,24 @@ type, paraphrase or generate it, and never fill it from memory or an AI.**
    not checked by a person. `draft` means problems remain.
 4. `make law-check` validates, `make law-import` loads.
 
+## Numeric limits
+
+A limit the law sets on contracts (a trial period, a notice period, a deadline)
+goes on its article, so the rule engine can check clauses against it without
+an LLM (FR-LAW-07):
+
+```yaml
+  numeric_limits:
+  - topic: data.rectification_delay   # a topic of rule_engine.LAW_TOPICS
+    max: 10                           # or min:, or both
+    unit: day                         # day | week | month | year
+    quote: dans un délai de dix (10) jours de sa saisine   # verbatim from the article
+    exceptions: []                    # cases where another limit applies, in words
+```
+
+`make law-check` refuses a quote that is not in the article. Add a limit only
+when the article states it, and review it like the text.
+
 `consolidated: false` means amending laws (in `relations`) are not folded into
 the text yet: the text is the original version, and retrieval must say so.
 
