@@ -28,6 +28,10 @@ export interface Policy {
   updated_at: string;
   status: PolicyStatus;
   source_policy_id?: string | null;
+  // Whether the last save reached the policy index. "failed": a compliance
+  // check refuses the policy until it is saved again. Missing on older policies.
+  index_status?: "indexed" | "failed" | null;
+  index_error?: string | null;
 }
 
 export interface PolicyCreate {
