@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "Dirham Avocat",
+  "short_name": "Dirham Avocat",
+  "description": "Du premier entretien avec le client au dossier ouvert.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "lang": "fr",
+  "background_color": "#f5f2ea",
+  "theme_color": "#f5f2ea",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }],
+  "shortcuts": [{ "name": "Nouvel entretien", "url": "/new" }]
+}
