@@ -258,7 +258,9 @@ function DraftForm({ template }: { template: ContractTemplateSummary }) {
                   <ArticleChip key={a.article_id} articleId={a.article_id} template={template} />
                 ))}
               </div>
-              <p className="text-sm leading-relaxed whitespace-pre-wrap">{c.text}</p>
+              <p className="text-sm leading-relaxed whitespace-pre-wrap">
+                <FilledText text={c.text} template={template} />
+              </p>
             </motion.div>
           ))}
         </div>
@@ -328,5 +330,24 @@ function ArticleChip({ articleId, template }: { articleId: string; template: Con
       <TooltipTrigger asChild>{chip}</TooltipTrigger>
       <TooltipContent className="max-w-xs">« {quote} »</TooltipContent>
     </Tooltip>
+  );
+}
+
+// Unfilled fields come back as "[key]": show them as labelled blanks.
+function FilledText({ text, template }: { text: string; template: ContractTemplateSummary }) {
+  const parts = text.split(/(\[[a-z_]+\])/g);
+  return (
+    <>
+      {parts.map((p, i) => {
+        const m = p.match(/^\[([a-z_]+)\]$/);
+        if (!m) return <span key={i}>{p}</span>;
+        const label = template.fields.find((f) => f.key === m[1])?.label_fr ?? m[1];
+        return (
+          <span key={i} className="px-1 rounded bg-orange-500/10 text-orange-700 text-xs align-baseline">
+            {label}
+          </span>
+        );
+      })}
+    </>
   );
 }
