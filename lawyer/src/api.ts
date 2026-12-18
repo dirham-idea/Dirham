@@ -25,7 +25,21 @@ export interface CaseField {
   label: string;
   label_ar: string;
   kind: Kind;
+  type: "text" | "textarea" | "date" | "number" | "select";
   required: boolean;
+  // What to ask the client when this fact is missing (from the template).
+  question: string;
+  // The templates that print it.
+  documents: string[];
+}
+
+export interface ToAsk {
+  key: string;
+  label: string;
+  label_ar: string;
+  question: string;
+  required: boolean;
+  documents: string[];
 }
 
 export interface CaseType {
@@ -47,6 +61,7 @@ export interface LegalCase {
   fields: Record<string, string>;
   analysis: {
     status: "none" | "running" | "done" | "failed";
+    stage: "transcribing" | "reading" | null;
     error: string | null;
     suggested_case_type: string | null;
     dropped: number;
@@ -71,6 +86,7 @@ export interface Deadline {
 export interface Preview {
   prerequisite: string | null;
   missing_required: string[];
+  to_ask: ToAsk[];
   documents: { template_id: string; title: string; sections: { heading: string; text: string }[]; missing: string[] }[];
   deadlines: Deadline[];
 }
@@ -96,7 +112,8 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     fetch(`${API}${path}`, {
       ...init,
       credentials: "include",
-      headers: { "Content-Type": "application/json", ...init.headers },
+      // A FormData body sets its own multipart Content-Type.
+      headers: init.body instanceof FormData ? init.headers : { "Content-Type": "application/json", ...init.headers },
     });
   let res: Response;
   try {
@@ -127,6 +144,13 @@ export const api = {
   create: (client_name: string, intake_text: string) => request<LegalCase>("/legal-cases", body({ client_name, intake_text })),
   update: (id: string, patch: Partial<Pick<LegalCase, "client_name" | "intake_text" | "case_type" | "fields" | "highlights">>) =>
     request<LegalCase>(`/legal-cases/${id}`, body(patch, "PATCH")),
+  record: (id: string, audio: Blob, language: string | null) => {
+    const form = new FormData();
+    const ext = audio.type.includes("mp4") ? "m4a" : audio.type.includes("ogg") ? "ogg" : "webm";
+    form.append("file", audio, `entretien.${ext}`);
+    if (language) form.append("language", language);
+    return request<{ job_id: string }>(`/legal-cases/${id}/recording`, { method: "POST", body: form });
+  },
   analyze: (id: string) => request<{ job_id: string }>(`/legal-cases/${id}/analyze`, { method: "POST" }),
   preview: (id: string) => request<Preview>(`/legal-cases/${id}/preview`),
   open: (id: string) => request<{ case: LegalCase; project_id: string }>(`/legal-cases/${id}/open`, { method: "POST" }),

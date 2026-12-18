@@ -110,7 +110,9 @@ function NotesStep({ c, types, next }: { c: LegalCase; types: CaseType[]; next: 
         (running ? (
           <Card className="flex items-center gap-3 p-4 text-[15px]">
             <span className="size-2.5 animate-pulse rounded-full bg-gold" aria-hidden />
-            <span role="status">Lecture de vos notes…</span>
+            <span role="status">
+              {a.stage === "transcribing" ? "Transcription de l'enregistrement…" : "Dirham remplit les documents…"}
+            </span>
           </Card>
         ) : a.status === "failed" ? (
           <Card className="flex flex-col gap-2 border-k-claim/30 bg-k-claim-bg p-4 text-k-claim">
@@ -243,6 +245,9 @@ function FactsStep({ c, types, type, next }: { c: LegalCase; types: CaseType[]; 
   const common = types[0]?.fields.filter((f) => types.every((t) => t.fields.some((x) => x.key === f.key))) ?? [];
   const fields = (type?.fields ?? common).filter((f) => f.key !== "client_name");
   const fromNotes = new Set(c.highlights.map((h) => h.field));
+  const ask = [{ key: "client_name", label: "Client", question: "Quel est le nom complet du client ?", required: true }, ...fields]
+    .filter((f) => !(f.key === "client_name" ? client : values[f.key] ?? "").trim())
+    .sort((a, b) => Number(b.required) - Number(a.required));
   const dirty = client !== c.client_name || JSON.stringify(values) !== JSON.stringify(c.fields);
 
   return (
@@ -279,11 +284,39 @@ function FactsStep({ c, types, type, next }: { c: LegalCase; types: CaseType[]; 
         )}
       </div>
 
+      {type && ask.length > 0 && !opened && (
+        <Card className="p-5">
+          <h2 className="text-[16px] font-semibold">
+            À demander au client <span className="tabular-nums text-ink-soft">({ask.length})</span>
+          </h2>
+          <p className="mt-0.5 text-[13px] text-ink-soft">Ce que les documents attendent et que l'entretien n'a pas dit.</p>
+          <ol className="mt-3 flex flex-col">
+            {ask.map((f) => (
+              <li key={f.key}>
+                <button
+                  onClick={() => document.getElementById(`f-${f.key}`)?.focus()}
+                  className="flex w-full items-start gap-3 border-t border-line py-3 text-start first:border-t-0"
+                >
+                  <span className={cx("mt-2 size-1.5 shrink-0 rounded-full", f.required ? "bg-danger" : "bg-gold")} aria-hidden />
+                  <span className="flex-1 text-[15px] leading-snug">
+                    {f.question}
+                    {f.required && <span className="ms-1 text-[12px] font-medium text-danger">requis</span>}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        </Card>
+      )}
+
       <Card className="flex flex-col gap-4 p-5">
-        <Field label="Client" ar="الموكل" required value={client} onChange={setClient} fromNotes={fromNotes.has("client_name")} disabled={opened} />
+        <Field id="client_name" label="Client" ar="الموكل" required value={client} onChange={setClient} fromNotes={fromNotes.has("client_name")} disabled={opened} />
         {fields.map((f) => (
           <Field
             key={f.key}
+            id={f.key}
+            placeholder={f.question}
+            type={f.type}
             label={f.label}
             ar={f.label_ar}
             required={f.required}
@@ -313,6 +346,9 @@ function FactsStep({ c, types, type, next }: { c: LegalCase; types: CaseType[]; 
 }
 
 function Field(p: {
+  id: string;
+  placeholder?: string;
+  type?: string;
   label: string;
   ar: string;
   value: string;
@@ -334,9 +370,15 @@ function Field(p: {
         {p.fromNotes && p.value && <span className="ms-auto text-[12px] font-medium text-gold">des notes</span>}
       </span>
       {p.long ? (
-        <textarea dir="auto" rows={3} value={p.value} disabled={p.disabled} onChange={(e) => p.onChange(e.target.value)} className={cx(cls, "py-3 leading-7")} />
+        <textarea id={`f-${p.id}`} placeholder={p.placeholder} dir="auto" rows={3} value={p.value} disabled={p.disabled} onChange={(e) => p.onChange(e.target.value)} className={cx(cls, "py-3 leading-7 placeholder:text-[15px] placeholder:text-ink-soft/60")} />
       ) : (
-        <input dir="auto" value={p.value} disabled={p.disabled} onChange={(e) => p.onChange(e.target.value)} className={cx(cls, "h-13")} />
+        <input
+          id={`f-${p.id}`}
+          placeholder={p.placeholder}
+          type={p.type === "date" ? "date" : "text"}
+          inputMode={p.type === "number" ? "numeric" : undefined}
+          dir="auto"
+          value={p.value} disabled={p.disabled} onChange={(e) => p.onChange(e.target.value)} className={cx(cls, "h-13 placeholder:text-[15px] placeholder:text-ink-soft/60")} />
       )}
     </label>
   );
@@ -376,7 +418,9 @@ function OpenStep({ c, back }: { c: LegalCase; back: () => void }) {
         <Card className="bg-k-date-bg p-5 text-k-date">
           <p className="font-semibold">Il manque pour ouvrir le dossier :</p>
           <ul className="mt-2 list-disc ps-5 text-[15px]">
-            {p.missing_required.map((k) => <li key={k}>{labels.get(k) ?? k}</li>)}
+            {p.missing_required.map((k) => (
+              <li key={k}>{p.to_ask.find((a) => a.key === k)?.question ?? labels.get(k) ?? k}</li>
+            ))}
           </ul>
           <Button variant="outline" className="mt-3" onClick={back}>Compléter les faits</Button>
         </Card>
@@ -421,11 +465,20 @@ function OpenStep({ c, back }: { c: LegalCase; back: () => void }) {
               <summary className="flex cursor-pointer list-none items-center gap-3 p-4">
                 <div className="min-w-0 flex-1">
                   <p className="text-[16px] font-semibold">{d.title}</p>
-                  <p className="text-[13px] text-ink-soft">{d.missing.length ? `${d.missing.length} élément(s) à compléter` : "Complet"}</p>
+                  <p className={cx("text-[13px]", d.missing.length ? "text-k-date" : "text-k-amount")}>
+                    {d.missing.length ? `${d.missing.length} information(s) à demander` : "Rempli"}
+                  </p>
                 </div>
                 <CaretDownIcon size={16} className="text-ink-soft transition-transform group-open:rotate-180" />
               </summary>
               <div className="flex flex-col gap-3 border-t border-line px-5 pb-5 pt-4">
+                {d.missing.length > 0 && (
+                  <ul className="rounded-2xl bg-k-date-bg p-3 text-[14px] text-k-date">
+                    {d.missing.map((k) => (
+                      <li key={k}>· {p.to_ask.find((a) => a.key === k)?.question ?? labels.get(k) ?? k}</li>
+                    ))}
+                  </ul>
+                )}
                 {d.sections.map((s, i) => (
                   <div key={i}>
                     <p className="text-[12px] font-semibold uppercase tracking-wide text-ink-soft">{s.heading}</p>
