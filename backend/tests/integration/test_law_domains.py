@@ -217,3 +217,22 @@ async def test_subordination_facts_raise_the_requalification_risk_in_the_law_rep
     assert any(r.get("source") == "cross_domain_rule" for r in stored.risks)
     assert stored.recommendation == "REVIEW_REQUIRED"
     assert stored.law_report["domains"]["labor"]["by_verdict"].get("requalification_risk") == 1
+
+
+async def test_summary_retry_rewrites_only_the_summary(api, monkeypatch):
+    # FR-FIELD-06 (#53): the summary failed (conftest), its Retry writes it.
+    _stubs(monkeypatch)
+    contract = await _contract(api)
+    stored = await _check(contract)
+    assert stored.law_report["summary"] is None and stored.law_report["summary_error"]
+    monkeypatch.setattr("app.api.contract.publish_job", _async_noop)
+    res = await api.post(f"/contract/{contract.id}/law-report/summary")
+    assert res.status_code == 202, res.text
+    monkeypatch.setattr(jobs_service, "summarize_law_report", lambda report: "Labor law: one void clause.")
+    await jobs_service.run_law_summary_job(res.json()["job_id"], str(contract.id))
+    after = await ContractDocument.get(contract.id)
+    assert after.law_report["summary"] == "Labor law: one void clause." and after.law_report["summary_error"] is None
+    assert after.law_report["domains"] == stored.law_report["domains"]
+
+    await api.put(f"/contract/{contract.id}", json={"content": "v2", "expected_version": after.version})
+    assert (await api.post(f"/contract/{contract.id}/law-report/summary")).status_code == 404

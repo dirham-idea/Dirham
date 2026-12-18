@@ -365,6 +365,23 @@ async def retry_processing_endpoint(
     return {"job_id": str(job.id)}
 
 
+@router.post("/{contract_id}/law-report/summary", status_code=202)
+async def retry_law_summary(
+    contract_id: PydanticObjectId,
+    contract: ContractDocument = Depends(require_contract_role(Role.EDITOR)),
+):
+    """FR-FIELD-06: writes the law report's summary again, as a job."""
+    if await get_active_job_for_contract(str(contract_id)):
+        raise HTTPException(status_code=409, detail="A job is already running for this contract")
+    report = contract.law_report or {}
+    if not report or report.get("stale"):
+        raise HTTPException(status_code=404, detail="No current law report to summarize")
+    job = ProcessingJob(contract_id=str(contract_id), job_type=JobType.LAW_SUMMARY)
+    await job.insert()
+    await publish_job(JobType.LAW_SUMMARY.value, str(job.id), str(contract_id))
+    return {"job_id": str(job.id)}
+
+
 @router.get("/{contract_id}/file")
 async def get_contract_file(
     contract_id: PydanticObjectId,
