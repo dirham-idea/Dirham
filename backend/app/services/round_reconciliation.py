@@ -183,8 +183,9 @@ def reconcile(
 
     `earlier_resolved`/`dismissed` are fingerprints from earlier rounds and
     owner decisions (#79): a finding that matches one and is back is a
-    `regression`. `requirement_clause_ids` are current clause ids that an
-    owner requirement targets (#79): a change there was asked for."""
+    `regression`. `requirement_clause_ids` are clause ids an owner
+    requirement targets (#79), in either version: a change there was asked
+    for."""
     previous_snapshot = list(previous_snapshot)
     current_snapshot = list(current_snapshot)
     changes = match_clauses(previous_snapshot, current_snapshot, threshold)
@@ -270,5 +271,6 @@ def reconcile(
         if c.kind != UNCHANGED
         and not (c.from_clause_id and c.from_clause_id in finding_clauses)
         and not (c.to_clause_id and c.to_clause_id in required)
+        and not (c.from_clause_id and c.from_clause_id in required)
     ]
     return Reconciliation(clause_changes=changes, findings=statuses, unrequested_changes=unrequested)

@@ -32,6 +32,10 @@ import {
 import { getStatusColor, getStatusLabel } from "@/lib/contract-status";
 import { humanize } from "@/lib/format";
 import { useContractLaw } from "@/actions/hooks/use-contracts";
+import { useDecisions } from "@/actions/hooks/use-review-rounds";
+import { organizationsActions } from "@/actions/organizations";
+import { DecisionPill, FindingDecisionControl } from "@/components/review/finding-decision";
+import { useQuery } from "@tanstack/react-query";
 import { useAiActionsDisabled } from "@/actions/hooks/use-health";
 import { Button } from "@/components/ui/button";
 import { CitationLine, LawCitation } from "@/components/contracts/law-citation";
@@ -142,6 +146,13 @@ export function OverviewContent({
   const citesLaw = (contract.risks ?? []).some((r) => r.law_references?.length);
   const law = useContractLaw(contract._id, citesLaw);
   const lawArticles = new Map((law.data?.articles ?? []).map((a) => [a.article_id, a]));
+  // FR-REV-05: the owner's decisions, keyed by finding fingerprint. They
+  // sit next to each finding and never change it.
+  const hasFingerprints = (contract.risks ?? []).some((r) => r.fingerprint);
+  const decisions = useDecisions(contract._id, hasFingerprints);
+  const decisionByFp = new Map((decisions.data?.decisions ?? []).map((d) => [d.fingerprint, d]));
+  const { data: org } = useQuery({ queryKey: ["org", "me"], queryFn: organizationsActions.getMyOrg });
+  const canEdit = org?.role === "admin" || org?.role === "editor";
   const [expandedRisks, setExpandedRisks] = useState<Set<string>>(new Set());
   const [showAllRisks, setShowAllRisks] = useState(false);
   const [severityFilter, setSeverityFilter] = useState<string | null>(null);
@@ -497,6 +508,9 @@ export function OverviewContent({
                                   Legal basis not verified
                                 </span>
                               )}
+                              {risk.fingerprint && decisionByFp.get(risk.fingerprint) && (
+                                <DecisionPill decision={decisionByFp.get(risk.fingerprint)!} />
+                              )}
                               {risk.legal_verdict && VERDICT_MEANING[risk.legal_verdict] && (
                                 <span
                                   className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-muted text-foreground"
@@ -543,6 +557,14 @@ export function OverviewContent({
 
                     {isExpanded && (
                       <div className="px-3 pb-3 space-y-3 border-t border-border/50 animate-in slide-in-from-top-2">
+                        <div className="pt-3">
+                          <FindingDecisionControl
+                            contractId={contract._id}
+                            fingerprint={risk.fingerprint}
+                            decision={risk.fingerprint ? decisionByFp.get(risk.fingerprint) : undefined}
+                            canEdit={canEdit}
+                          />
+                        </div>
                         {/* FR-LAW-14: every law finding in Arabic too */}
                         {(risk.title_ar || risk.description_ar) && (
                           <div className="pt-3">

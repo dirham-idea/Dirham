@@ -36,6 +36,8 @@ import { ContractVersions } from "@/components/contracts/contract-versions";
 import { PresenceBanner } from "@/components/contracts/presence-banner";
 import { TreatmentBanner } from "@/components/contracts/treatment-banner";
 import { ContractLaw } from "@/components/contracts/contract-law";
+import { OwnerRequirements } from "@/components/review/owner-requirements";
+import { organizationsActions } from "@/actions/organizations";
 import type { Clause } from "@/actions/contracts";
 import {
   suggestionsActions,
@@ -171,6 +173,8 @@ function RouteComponent() {
   // Set when an Activity entry's "v{N}" link is clicked (#47 follow-up) —
   // jumps to and rings that version's row in the Versions tab.
   const [highlightVersion, setHighlightVersion] = useState<number | null>(null);
+
+  const { data: myOrg } = useQuery({ queryKey: ["org", "me"], queryFn: organizationsActions.getMyOrg });
 
   const { activeTab, setActiveTab } = useTabs({
     tabs: [
@@ -521,6 +525,14 @@ function RouteComponent() {
                 if (clause) handleRegenerateClause(clause);
               }}
             />
+            {/* FR-REV-06: once there are clauses to point at. */}
+            {!!contract.clauses?.length && (
+              <OwnerRequirements
+                contractId={id}
+                clauses={contract.clauses}
+                canEdit={myOrg?.role === "admin" || myOrg?.role === "editor"}
+              />
+            )}
           </div>
         </TabContent>
 

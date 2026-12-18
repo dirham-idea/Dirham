@@ -20,6 +20,7 @@ from app.models.policy import Template
 from app.services.embedding import TextDocumentProcessor
 from app.services.law_graph import LawGraph
 from app.api.contract import router as contract_router
+from app.api.owner_feedback import router as owner_feedback_router
 from app.api.suggestions import router as suggestions_router
 from app.api.auth import router as auth_router
 from app.api.jobs import router as jobs_router
@@ -34,6 +35,7 @@ from app.models.activity import ActivityLog
 from app.models.contract_version import ContractVersion
 from app.models.contract_analysis import ContractAnalysis
 from app.models.review_round import ReviewRound
+from app.models.owner_feedback import FindingDecision, OwnerRequirement
 from app.models.integrations import Integration, IntegrationSyncLog
 from app.api.activity import router as activity_router, contract_activity_router
 from app.models.comment import Comment
@@ -65,7 +67,7 @@ mongo_db = mongo_client[settings.MONGO_DB]
 
 
 async def init_mongo():
-    await init_beanie(database=mongo_db, document_models=[ Notification,NotificationPreferences,Template,ContractDocument,User,ProcessingJob,Organization,Membership,Invite,ActivityLog,ContractVersion,ContractAnalysis,ReviewRound,Comment,Approval,ContractPresence,UserSettings,OrgSettings,Integration,IntegrationSyncLog,Project])
+    await init_beanie(database=mongo_db, document_models=[ Notification,NotificationPreferences,Template,ContractDocument,User,ProcessingJob,Organization,Membership,Invite,ActivityLog,ContractVersion,ContractAnalysis,ReviewRound,FindingDecision,OwnerRequirement,Comment,Approval,ContractPresence,UserSettings,OrgSettings,Integration,IntegrationSyncLog,Project])
 
 async def init_qdrant():
     client =AsyncQdrantClient(url=settings.QDRANT_URL, port=6333)
@@ -197,6 +199,7 @@ app.include_router(integrations_router, dependencies=[Depends(get_current_user)]
 # collab_endpoint authenticates the same session cookie manually instead.
 app.include_router(collab_router)
 app.include_router(contract_router, dependencies=[Depends(get_current_user)])
+app.include_router(owner_feedback_router, dependencies=[Depends(get_current_user)])
 app.include_router(jobs_router, dependencies=[Depends(get_current_user)])
 app.include_router(law_router, dependencies=[Depends(get_current_user)])
 app.include_router(drafting_router, dependencies=[Depends(get_current_user)])

@@ -215,6 +215,9 @@ export interface ComplianceFinding {
   title_ar?: string | null;
   description_ar?: string | null;
   proposed_text_ar?: string | null;
+  // FR-REV-03: the finding's identity across versions (its finding_id is
+  // per run). Owner decisions are keyed by it.
+  fingerprint?: string;
 }
 
 // FR-AI-07: a proposed clause rewrite, returned by /clauses/{id}/regenerate
