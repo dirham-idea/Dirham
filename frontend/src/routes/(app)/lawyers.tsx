@@ -39,8 +39,8 @@ function RouteComponent() {
       <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
         <p className="max-w-2xl text-sm text-zinc-600">
           Lawyers practising Algerian law, listed by themselves. Find one by area of law and wilaya, or{" "}
-          <Link to="/law-assistant" className="font-medium text-primary hover:underline">
-            ask the law
+          <Link to="/ai-chat" className="font-medium text-primary hover:underline">
+            ask the assistant
           </Link>{" "}
           first: it suggests lawyers listed for your question.
         </p>
@@ -147,9 +147,9 @@ function RouteComponent() {
               List me
             </Button>
             <Button variant="outline" asChild>
-              <Link to="/law-assistant">
+              <Link to="/ai-chat">
                 <ChatsCircleIcon className="size-4" />
-                Ask the law
+                Ask the assistant
               </Link>
             </Button>
           </div>
