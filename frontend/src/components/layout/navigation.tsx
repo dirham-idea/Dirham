@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ChatCircleDotsIcon, ClipboardTextIcon, GearIcon, PlusIcon, ScalesIcon, SignOutIcon, SquaresFourIcon, UserIcon } from "@phosphor-icons/react";
+import { BuildingsIcon, ChatCircleDotsIcon, ClipboardTextIcon, GearIcon, PlusIcon, ScalesIcon, SignOutIcon, SquaresFourIcon, UserIcon } from "@phosphor-icons/react";
 import logo from "@/assets/logo-square.svg";
 import { NavItem } from "@/components/layout/nav-item";
 import { logout } from "@/actions/auth";
@@ -16,6 +16,11 @@ const topNavItems = [
     icon: ClipboardTextIcon,
     label: "Contracts",
     to: "/contracts",
+  },
+  {
+    icon: BuildingsIcon,
+    label: "Chantiers",
+    to: "/projects",
   },
   {
     icon: ScalesIcon,
@@ -74,7 +79,7 @@ export function Navigation() {
               icon={item.icon}
               label={item.label}
               to={item.to}
-              active={location.pathname === item.to}
+              active={location.pathname === item.to || location.pathname.startsWith(`${item.to}/`)}
             />
           ))}
           <li>

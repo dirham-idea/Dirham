@@ -116,7 +116,7 @@ URLs: web http://localhost:3001 · API docs http://localhost:8000/docs · MinIO 
 **Never**
 - Commit `.env` or any secret. Only `.env.example` is tracked. Never print resolved env or config values.
 - Make an AI or infrastructure failure look like success: no `score=1.0`, empty findings or suggestions, or `rejected` on error (PRD NFR-01).
-- Show fake data as real (the fake blockchain history was removed in #46; keep it removed).
+- Show fake data as real (the fake blockchain history was removed in #46; keep it removed). **Demo data exception:** `backend/scripts/seed_demo.py` (`make seed-demo email=…`) writes the scripted Batimed chantier for the competition demo. Every document it writes carries `demo_seed: True` and `make unseed-demo` deletes exactly those. Product code never branches on `demo_seed`; it renders whatever is stored.
 - Build anything listed in PRD §4 Non-goals.
 - Add frontend tests (no vitest/Playwright files under `frontend/`).
 - Push directly to `main` from `implement-issue`, force-push shared branches, or hand-edit `frontend/src/routeTree.gen.ts`.
