@@ -514,6 +514,10 @@ function RouteComponent() {
               setActiveTab={setActiveTab}
               onNavigateToClause={handleNavigateToClause}
               onOpenLawArticle={openLawArticle}
+              onRewriteClause={(clauseId) => {
+                const clause = contract.clauses?.find((c) => String(c.clause_id) === clauseId);
+                if (clause) handleRegenerateClause(clause);
+              }}
             />
           </div>
         </TabContent>

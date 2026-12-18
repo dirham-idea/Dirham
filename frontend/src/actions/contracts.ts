@@ -94,7 +94,13 @@ export enum AnalysisSource {
   ORCHESTRATOR = "orchestrator",
   // Deterministic numeric law limits (FR-LAW-07): no LLM involved.
   RULE_ENGINE = "rule_engine",
+  // Per-clause verdicts over the retrieved law (FR-LAW-14).
+  LEGAL_REASONING_AGENT = "legal_reasoning_agent",
+  // Elements the law requires the contract to contain (FR-LAW-15).
+  LAW_CHECKLIST = "law_checklist",
 }
+
+export type LegalVerdict = "void" | "reducible_by_judge" | "missing_mandatory";
 
 export interface PolicyReference {
   policy_name: string;
@@ -138,6 +144,10 @@ export interface ComplianceFinding {
   law_references?: LawReference[];
   // It cited law and none of its citations could be verified.
   uncited?: boolean;
+  // From the legal review (FR-LAW-14/15), with the clause rewritten to
+  // comply. Applied only through regenerate → diff → confirm (FR-AI-07).
+  legal_verdict?: LegalVerdict | null;
+  proposed_text?: string | null;
 }
 
 // FR-AI-07: a proposed clause rewrite, returned by /clauses/{id}/regenerate
@@ -239,6 +249,38 @@ export interface LawCheck {
     uncited: string[];
   };
   used?: { article_id: string; role: string; clause_ids: string[]; replaced: string | null }[];
+  reasoning?: LegalReasoningReport;
+  checklist?: LawChecklistReport;
+}
+
+// FR-LAW-14: the per-clause legal review of the last check.
+export interface LegalReasoningReport {
+  status: "done" | "partial" | "failed" | "skipped";
+  reason?: string;
+  error?: string;
+  batches?: number;
+  clauses?: number;
+  verdicts?: Record<"ok" | "deviation_allowed" | LegalVerdict, number>;
+  suppletive_downgraded?: number;
+  dropped?: { clause_id: string; article_id: string; reason: string }[];
+  unanswered?: string[];
+  not_checked?: string[];
+  errors?: string[];
+}
+
+// FR-LAW-15: the mandatory-elements checklist of the last check.
+export interface LawChecklistReport {
+  status: "done" | "partial" | "failed" | "skipped";
+  reason?: string;
+  error?: string;
+  elements?: {
+    key: string;
+    element: string;
+    article_id: string;
+    status: "present" | "absent" | "not_applicable" | "unanswered" | "not_checked";
+    clause_id?: string | null;
+  }[];
+  dropped?: { key: string; reason: string }[];
 }
 
 // FR-LAW-08: GET /contract/{id}/law — the graph slice the check used.
@@ -260,7 +302,8 @@ export interface LawSliceArticle {
   consolidated: boolean | null;
   amended_by: string[];
   repealed: boolean;
-  role: "retrieved" | "referenced" | "cited";
+  role: "retrieved" | "referenced" | "cited" | "checklist";
+  nature?: "imperative" | "suppletive" | null;
   clause_ids: string[];
   replaced: string | null;
 }

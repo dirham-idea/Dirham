@@ -443,7 +443,7 @@ _Q_SLICE = """
 MATCH (a:Article) WHERE a.article_id IN $ids
 OPTIONAL MATCH (l:Law)-[:HAS_ARTICLE]->(a)
 RETURN a { .article_id, .law_id, .number, .text_fr, .text_ar, .source_url_fr, .source_url_ar,
-           .review_status, .in_force, .needs_review_ar } AS article,
+           .review_status, .in_force, .needs_review_ar, .nature } AS article,
        l { .law_id, .kind, .number, .title_fr, .title_ar, .jo_ref, .signature_date, .consolidated } AS law,
        exists { (a)-[:REPEALED_BY]->() } OR (l IS NOT NULL AND exists { (l)-[:REPEALED_BY]->() }) AS repealed,
        [(a)-[r:REFERS_TO|AMENDED_BY]->(b:Article) WHERE b.article_id IN $ids | {type: type(r), to: b.article_id}] AS out,
