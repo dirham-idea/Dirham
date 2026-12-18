@@ -1,0 +1,19 @@
+# Contabo VPS: install as /etc/caddy/sites/derham.caddy (the main Caddyfile
+# imports /etc/caddy/sites/*.caddy), then `systemctl reload caddy`.
+# App on /, API under /api/ (prefix stripped). Caddy handles the certificate.
+derham.164-68-103-224.sslip.io {
+	encode zstd gzip
+	request_body {
+		max_size 55MB
+	}
+	handle_path /api/* {
+		reverse_proxy 127.0.0.1:8000 {
+			# FastAPI's trailing-slash 307 builds its Location from the stripped,
+			# plain-http request it sees: put the scheme and /api prefix back.
+			header_down Location ^https?://derham.164-68-103-224.sslip.io/ https://derham.164-68-103-224.sslip.io/api/
+		}
+	}
+	handle {
+		reverse_proxy 127.0.0.1:3001
+	}
+}
