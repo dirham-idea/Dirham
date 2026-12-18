@@ -1,3 +1,6 @@
+import type { ChatCitation } from "@/actions/chat";
+import type { Lawyer } from "@/actions/lawyers";
+
 // A tool call Hermes made while answering (get_contract, search_clauses,
 // ...), surfaced live so the user sees the agent working instead of a
 // blank screen until the final answer (#62 acceptance: "tool calls are
@@ -39,6 +42,10 @@ export interface Message {
   timestamp: Date;
   toolCalls?: ToolCallTrace[];
   richBlock?: RichBlock;
+  // The answer's law citations, checked once the answer is complete.
+  citations?: ChatCitation[];
+  // Lawyers the law assistant suggested for this answer.
+  lawyers?: Lawyer[];
   // Streaming assistant message still receiving tokens.
   isStreaming?: boolean;
   // Terminal failure for this turn (Hermes/LLM unreachable, etc).

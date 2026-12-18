@@ -11,6 +11,7 @@ interface ChatInputProps {
   disabled?: boolean;
   disabledReason?: string;
   textareaRef: React.RefObject<HTMLTextAreaElement | null>;
+  placeholder?: string;
 }
 
 export function ChatInput({
@@ -21,6 +22,7 @@ export function ChatInput({
   disabled,
   disabledReason,
   textareaRef,
+  placeholder = "Ask about your contracts or policies",
 }: ChatInputProps) {
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -46,12 +48,13 @@ export function ChatInput({
       <Textarea
         ref={textareaRef}
         placeholder={
-          disabled ? (disabledReason ?? "AI chat is unavailable right now") : "Ask about your contracts or policies"
+          disabled ? (disabledReason ?? "AI chat is unavailable right now") : placeholder
         }
         value={input}
         onChange={(e) => setInput(e.target.value)}
         onKeyDown={handleKeyDown}
         rows={2}
+        dir="auto"
         disabled={disabled}
         className="resize-none bg-card!"
       />

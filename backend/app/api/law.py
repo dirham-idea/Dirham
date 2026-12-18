@@ -4,11 +4,12 @@ the articles of one domain (its laws' articles plus articles that list it in
 itself: any logged-in user can read it."""
 from typing import Optional
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Response
 
 from app.config import settings
 from app.exceptions import HTTPBaseException
 from app.logger import logger
+from app.services import jo_pages
 from app.services.law_domains import registry
 from app.services.law_graph import LawGraph
 from app.services.llm import classify_llm_error
@@ -35,6 +36,29 @@ RETURN size(rows) AS total,
          law_title_fr: r.law.title_fr, law_title_ar: r.law.title_ar, jo_ref: r.law.jo_ref
        }] AS articles
 """
+
+
+@router.get("/page-image")
+async def page_image(
+    url: str = Query(..., max_length=500),
+    page: Optional[int] = Query(None, ge=1, le=2000),
+    q: Optional[str] = Query(None, max_length=1500),
+):
+    """The real Journal Officiel page behind a citation, as a PNG with the
+    quote highlighted (FR-LAW-18). Headers say which page of how many, and
+    whether the quote was found on it."""
+    img = await jo_pages.page_image(url, page, q)
+    return Response(
+        content=img.png,
+        media_type="image/png",
+        headers={
+            "Cache-Control": "private, max-age=86400",
+            "X-Page": str(img.page),
+            "X-Pages": str(img.pages),
+            "X-Quote-Found": "1" if img.quote_found else "0",
+            "Access-Control-Expose-Headers": "X-Page, X-Pages, X-Quote-Found",
+        },
+    )
 
 
 @router.get("/domains")

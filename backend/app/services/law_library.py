@@ -558,6 +558,7 @@ async def ensure_law_collection(client: AsyncQdrantClient, name: Optional[str] =
     # e.g. `domains` (#48), gets its index on the next import.
     for field_name, schema in [
         ("law_id", PayloadSchemaType.KEYWORD),
+        ("article_id", PayloadSchemaType.KEYWORD),
         ("jurisdiction", PayloadSchemaType.KEYWORD),
         ("lang", PayloadSchemaType.KEYWORD),
         ("in_force", PayloadSchemaType.BOOL),

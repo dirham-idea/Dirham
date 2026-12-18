@@ -332,7 +332,7 @@ async def test_collection_is_created_once_with_dense_sparse_and_indexes(embedder
     assert len(creates) == 1
     assert creates[0]["vectors_config"]["dense"].size == settings.EMBED_DIM and "sparse" in creates[0]["sparse_vectors_config"]
     indexed = {kw["field_name"] for n, kw in qdrant.calls if n == "create_payload_index"}
-    assert indexed == {"law_id", "jurisdiction", "lang", "in_force", "topics", "domains", "overriding"}
+    assert indexed == {"law_id", "article_id", "jurisdiction", "lang", "in_force", "topics", "domains", "overriding"}
 
 
 # --- amendments folded in, repealed and inserted articles (FR-LAW-05) ----------------
