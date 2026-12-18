@@ -44,6 +44,9 @@ case "$BREV_PROFILE" in
   # 48 GB, and the pooling servers below take ~15% of it: 32k keeps one
   # max-length sequence inside the KV cache that's left.
   a6000) MAX_MODEL_LEN=32768 ;;
+  # Also 48 GB (46 GB usable). Measured on derham-llm: at 0.80 next to the
+  # pooling servers (~5.7 GB together), 65k fits and 131k doesn't.
+  l40s)  MAX_MODEL_LEN=65536 ;;
   h100)  EXTRA_FLAGS+=(--kv-cache-dtype fp8) ;;
 esac
 
