@@ -156,6 +156,15 @@ export function LawCitation({
           {reference.quote}
         </blockquote>
       )}
+      {reference.quote_ar && reference.quote_ar !== reference.quote && (
+        <blockquote
+          dir="rtl"
+          lang="ar"
+          className="text-sm text-foreground/90 border-s-2 border-primary/50 ps-3 max-w-prose me-auto text-pretty"
+        >
+          {reference.quote_ar}
+        </blockquote>
+      )}
       {article && (
         <div className="flex items-center gap-x-3 gap-y-1 flex-wrap text-xs text-muted-foreground">
           {article.jo_ref && <span>{article.jo_ref}</span>}

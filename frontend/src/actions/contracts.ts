@@ -113,6 +113,8 @@ export interface PolicyReference {
 export interface LawReference {
   article_id: string;
   quote?: string | null;
+  // The same passage from the article's official Arabic text (verified).
+  quote_ar?: string | null;
 }
 
 export interface AffectedClause {
@@ -148,6 +150,11 @@ export interface ComplianceFinding {
   // comply. Applied only through regenerate → diff → confirm (FR-AI-07).
   legal_verdict?: LegalVerdict | null;
   proposed_text?: string | null;
+  // Arabic for every law finding (FR-LAW-14); the Arabic wording is for
+  // reading, the rewrite keeps the clause's language.
+  title_ar?: string | null;
+  description_ar?: string | null;
+  proposed_text_ar?: string | null;
 }
 
 // FR-AI-07: a proposed clause rewrite, returned by /clauses/{id}/regenerate
@@ -276,6 +283,7 @@ export interface LawChecklistReport {
   elements?: {
     key: string;
     element: string;
+    element_ar?: string | null;
     article_id: string;
     status: "present" | "absent" | "not_applicable" | "unanswered" | "not_checked";
     clause_id?: string | null;

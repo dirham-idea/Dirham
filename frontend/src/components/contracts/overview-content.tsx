@@ -477,6 +477,16 @@ export function OverviewContent({
 
                     {isExpanded && (
                       <div className="px-3 pb-3 space-y-3 border-t border-border/50 animate-in slide-in-from-top-2">
+                        {/* FR-LAW-14: every law finding in Arabic too */}
+                        {(risk.title_ar || risk.description_ar) && (
+                          <div className="pt-3">
+                            <h5 className="text-xs font-semibold text-muted-foreground mb-1.5 uppercase">Arabic</h5>
+                            <div dir="rtl" lang="ar" className="p-2 bg-muted/40 rounded-lg flex flex-col gap-1">
+                              {risk.title_ar && <p className="text-sm font-semibold text-pretty">{risk.title_ar}</p>}
+                              {risk.description_ar && <p className="text-sm text-pretty">{risk.description_ar}</p>}
+                            </div>
+                          </div>
+                        )}
                         {/* Affected Clauses — deep-link to the Clauses tab */}
                         {risk.affected_clauses &&
                           risk.affected_clauses.length > 0 && (
@@ -598,6 +608,20 @@ export function OverviewContent({
                               >
                                 {risk.proposed_text}
                               </p>
+                              {risk.proposed_text_ar && (
+                                <>
+                                  <p className="mt-2 mb-1 text-xs text-muted-foreground">
+                                    In Arabic, to read: the rewrite keeps the clause's language.
+                                  </p>
+                                  <p
+                                    dir="rtl"
+                                    lang="ar"
+                                    className="p-2 bg-muted/40 rounded-lg text-sm whitespace-pre-wrap text-pretty"
+                                  >
+                                    {risk.proposed_text_ar}
+                                  </p>
+                                </>
+                              )}
                               <div className="mt-2 flex items-center gap-3 flex-wrap">
                                 <span title={reason}>
                                   <Button

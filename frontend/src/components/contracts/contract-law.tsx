@@ -728,8 +728,13 @@ function LegalReview({
               const st = CHECKLIST_STATUS[el.status] ?? CHECKLIST_STATUS.unanswered;
               return (
                 <li key={el.key} className="flex items-start justify-between gap-3 p-3 text-sm">
-                  <div className="flex flex-col gap-1 min-w-0">
+                  <div className="flex flex-1 flex-col gap-1 min-w-0">
                     <span className="text-pretty">{el.element}</span>
+                    {el.element_ar && (
+                      <span dir="rtl" lang="ar" className="self-stretch text-pretty text-muted-foreground">
+                        {el.element_ar}
+                      </span>
+                    )}
                     <span className="flex items-center gap-3 flex-wrap text-xs">
                       <button
                         type="button"
