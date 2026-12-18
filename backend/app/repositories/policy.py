@@ -3,22 +3,32 @@ from typing import List, Optional
 from beanie import PydanticObjectId
 from beanie.operators import Or, RegEx
 from datetime import datetime
-from app.models.policy import Template,  PoStatus  ,Clause
+from app.models.policy import Template,  PoStatus  ,Clause, IndexStatus
 from app.dto.policy import TemplateCreateSchema, TemplateUpdateSchema, TemplateFacetsSchema
 from app.exceptions import HTTPBaseException
 from app.logger import logger
 from app.services.embedding import TextDocumentProcessor
 
 
+async def record_index_status(template: Template, error: Optional[str] = None) -> None:
+    """Store whether the policy's clauses reached the index (#46)."""
+    status = IndexStatus.FAILED if error else IndexStatus.INDEXED
+    await template.set({Template.index_status: status, Template.index_error: error})
+
+
 async def _reindex(template: Template) -> None:
     """Re-embed a saved template (FR-POL-02). The save itself already
-    succeeded, so an embedder outage is logged (never the clause text) rather
-    than failing the request; a compliance check scoped to an unindexed policy
-    then fails loudly, and `make policies-reindex` repairs the index."""
+    succeeded, so an embedder outage doesn't fail the request: it is logged
+    (never the clause text) and stored on the policy as `index_status:
+    failed`, which the UI shows and the compliance endpoint refuses (#46).
+    Saving again, or `make policies-reindex`, repairs the index."""
     try:
         await TextDocumentProcessor.embed_template(template)
     except HTTPBaseException as e:
         logger.error("[policy] template %s saved but not indexed: %s", template.id, e.message)
+        await record_index_status(template, e.message)
+        return
+    await record_index_status(template)
 
 
 class TemplateRepository:

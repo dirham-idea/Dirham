@@ -51,6 +51,8 @@ class TemplateReadSchema(BaseModel):
     source_policy_id: Optional[str] = None
     source_url: Optional[str] = None
     source_title: Optional[str] = None
+    index_status: Optional[str] = None
+    index_error: Optional[str] = None
 
 
 class TemplateImportSchema(BaseModel):

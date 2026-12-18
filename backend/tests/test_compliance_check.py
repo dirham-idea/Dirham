@@ -190,7 +190,7 @@ def test_no_findings_from_both_agents_scores_one_and_approves(monkeypatch):
     _clean_agents(monkeypatch)
     r = cc.check_compliance(clauses=[_clause()], contract_id="c1")
     assert (r.metrics.overall_score, r.recommendation) == (1.0, "APPROVE")
-    assert r.executive_summary == "No compliance issues were found by the 2 check(s) that ran."
+    assert r.executive_summary.startswith("No compliance issues were found by the 2 check(s) that ran.")
 
 
 def test_same_findings_give_the_same_score(monkeypatch):
@@ -203,6 +203,43 @@ def test_same_findings_give_the_same_score(monkeypatch):
 
 def test_agents_are_not_asked_to_score():
     for build in (cc.create_compliance_agent, cc.create_tariff_agent, cc.create_risk_review_agent):
-        kwargs = {} if build is cc.create_risk_review_agent else {"with_knowledge": False}
-        text = " ".join(build(**kwargs).instructions)
+        text = " ".join(build().instructions)
         assert "compliance_score" not in text and "compliance score" not in text.lower()
+
+
+def _cited_finding():
+    f = _finding("COMP-001", "medium", 0.5)
+    f["policy_violations"] = [{"policy_name": "Invented Policy", "requirement": "r"}]
+    return f
+
+
+def test_without_selected_policies_the_agents_search_no_knowledge_base():
+    for build in (cc.create_compliance_agent, cc.create_tariff_agent):
+        agent = build()
+        assert agent.knowledge is None and not agent.search_knowledge
+
+
+def test_without_selected_policies_policy_citations_are_removed_and_said(monkeypatch):
+    monkeypatch.setattr(cc, "check_compliance_risks", lambda *a, **k: {"findings": [_cited_finding()]})
+    monkeypatch.setattr(cc, "check_tariff_risks", lambda *a, **k: {"findings": []})
+    r = cc.check_compliance(clauses=[_clause()], contract_id="c1")
+    (f,) = r.findings
+    assert f.policy_violations == []  # the finding itself is kept
+    assert r.policy_check == {"selected": 0, "citations_removed": 1}
+    assert "No company policy was selected" in r.executive_summary
+    assert "1 policy citation(s) were removed" in r.executive_summary
+
+
+def test_with_selected_policies_policy_citations_are_kept(monkeypatch):
+    monkeypatch.setattr(cc, "check_compliance_risks", lambda *a, **k: {"findings": [_cited_finding()]})
+    monkeypatch.setattr(cc, "check_tariff_risks", lambda *a, **k: {"findings": []})
+    r = cc.check_compliance(clauses=[_clause()], contract_id="c1", policy_ids=["p1"], policy_context="[Policy: X | a - b] t: x")
+    assert [v.policy_name for v in r.findings[0].policy_violations] == ["Invented Policy"]
+    assert r.policy_check == {"selected": 1, "citations_removed": 0}
+    assert "No company policy was selected" not in r.executive_summary
+
+
+def test_nothing_grounded_checked_never_recommends_approve(monkeypatch):
+    _clean_agents(monkeypatch)
+    r = cc.check_compliance(clauses=[_clause()], contract_id="c1", law_skipped="no DZ law is imported yet")
+    assert r.recommendation == "REVIEW_REQUIRED"

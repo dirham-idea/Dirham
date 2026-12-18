@@ -6,12 +6,16 @@ import { Button } from "@/components/ui/button";
 import { usePolicies } from "@/actions/hooks/use-policies";
 import { useOrgSettings } from "@/actions/hooks/use-settings";
 import { currentUserQueryOptions } from "@/routes/(app)/route";
-import { PolicyStatus } from "@/actions/policies";
+import { PolicyStatus, type Policy } from "@/actions/policies";
 import { extractErrorMessage } from "@/actions/api";
 
 interface PolicySelectorProps {
   onContinue: (policyIds: string[]) => void;
 }
+
+// A policy whose clauses never reached the index would match nothing, and
+// the backend refuses it (#46).
+const usable = (policy: Policy) => policy.index_status !== "failed";
 
 export default function PolicySelector({ onContinue }: PolicySelectorProps) {
   const { data: currentUser } = useQuery(currentUserQueryOptions);
@@ -38,23 +42,30 @@ export default function PolicySelector({ onContinue }: PolicySelectorProps) {
   useEffect(() => {
     if (!policies) return;
     const defaultId = orgSettings?.default_policy_id;
-    if (defaultId && policies.some((p) => p.id === defaultId)) {
+    if (defaultId && policies.some((p) => p.id === defaultId && usable(p))) {
       setSelected({ [defaultId]: true });
       return;
     }
     setSelected(
-      Object.fromEntries(policies.map((p) => [p.id, true] as const))
+      Object.fromEntries(
+        policies.filter(usable).map((p) => [p.id, true] as const)
+      )
     );
   }, [policies, orgSettings]);
 
-  const selectedIds = Object.keys(selected).filter((id) => selected[id]);
+  const usableIds = new Set((policies || []).filter(usable).map((p) => p.id));
+  const selectedIds = Object.keys(selected).filter(
+    (id) => selected[id] && usableIds.has(id)
+  );
 
   const toggle = (id: string) =>
     setSelected((prev) => ({ ...prev, [id]: !prev[id] }));
 
   const setAll = (value: boolean) =>
     setSelected(
-      Object.fromEntries((policies || []).map((p) => [p.id, value] as const))
+      Object.fromEntries(
+        (policies || []).filter(usable).map((p) => [p.id, value] as const)
+      )
     );
 
   if (isLoading) {
@@ -105,9 +116,10 @@ export default function PolicySelector({ onContinue }: PolicySelectorProps) {
       {(!policies || policies.length === 0) && (
         <div className="p-6 border border-dashed rounded-lg text-center">
           <p className="text-muted-foreground text-sm">
-            No active policies in your library yet. You can discover and save
-            policies from the Policies page, or continue without a specific
-            set.
+            No active policies in your library yet. You can add policies from
+            the Policies page, or continue without one: the contract is then
+            checked against the law and a general review, not against your
+            policies.
           </p>
         </div>
       )}
@@ -135,15 +147,24 @@ export default function PolicySelector({ onContinue }: PolicySelectorProps) {
             {policies.map((policy) => (
               <label
                 key={policy.id}
-                className="flex items-start gap-3 p-3 border rounded-lg cursor-pointer hover:bg-accent/50"
+                className={`flex items-start gap-3 p-3 border rounded-lg ${
+                  usable(policy)
+                    ? "cursor-pointer hover:bg-accent/50"
+                    : "cursor-not-allowed"
+                }`}
               >
                 <Checkbox
-                  checked={!!selected[policy.id]}
+                  checked={usable(policy) && !!selected[policy.id]}
                   onCheckedChange={() => toggle(policy.id)}
+                  disabled={!usable(policy)}
                   className="mt-0.5"
                 />
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
+                  <div
+                    className={`flex items-center gap-2 flex-wrap ${
+                      usable(policy) ? "" : "opacity-60"
+                    }`}
+                  >
                     <span className="font-medium text-sm">{policy.name}</span>
                     <span className="text-xs px-2 py-0.5 rounded bg-muted text-muted-foreground">
                       {policy.policy_type}
@@ -152,11 +173,24 @@ export default function PolicySelector({ onContinue }: PolicySelectorProps) {
                       {policy.country}
                     </span>
                   </div>
+                  {!usable(policy) && (
+                    <p className="text-xs text-amber-700 mt-1">
+                      Its clauses could not be indexed when it was saved. Save
+                      it again from the Policies page to use it.
+                    </p>
+                  )}
                 </div>
               </label>
             ))}
           </div>
         </>
+      )}
+
+      {policies && policies.length > 0 && selectedIds.length === 0 && (
+        <p className="text-xs text-muted-foreground">
+          No policy selected: the contract will not be checked against your
+          policies.
+        </p>
       )}
 
       <div className="flex justify-end">
