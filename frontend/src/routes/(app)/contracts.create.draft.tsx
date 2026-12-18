@@ -1,35 +1,31 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { motion } from "motion/react";
 import { toast } from "sonner";
 import {
-  ArrowLeftIcon,
-  CheckCircleIcon,
-  CircleIcon,
-  FileTextIcon,
-  ScalesIcon,
-  WarningCircleIcon,
+  ArrowRightIcon,
+  CaretLeftIcon,
+  CircleNotchIcon,
+  ShieldCheckIcon,
+  ShieldWarningIcon,
+  StopIcon,
 } from "@phosphor-icons/react";
 import { useHeader } from "@/stores/header";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
-  articleLabel,
   draftingActions,
   type ContractTemplateSummary,
+  type DraftPreview,
   type DraftValues,
 } from "@/actions/drafting";
 import { extractErrorMessage, type ApiError } from "@/actions/api";
+import { DraftDocument } from "@/components/drafting/draft-document";
+import { DraftForm, formSections, isFilled } from "@/components/drafting/draft-form";
+import { TemplateCards } from "@/components/drafting/template-cards";
+import { useExamplePlayer } from "@/components/drafting/use-example-player";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/(app)/contracts/create/draft")({
   validateSearch: (search: Record<string, unknown>): { template?: string } => ({
@@ -41,17 +37,24 @@ export const Route = createFileRoute("/(app)/contracts/create/draft")({
 function RouteComponent() {
   useHeader("Rédiger un contrat");
   const { template: templateId } = Route.useSearch();
-  const navigate = useNavigate();
   const templates = useQuery({ queryKey: ["drafting", "templates"], queryFn: draftingActions.listTemplates });
 
   if (templates.isLoading) {
-    return <p className="text-sm text-muted-foreground p-6">Chargement des modèles…</p>;
+    return (
+      <div className="grid gap-4 md:grid-cols-2">
+        {[0, 1].map((i) => (
+          <div key={i} className="h-48 rounded-xl bg-muted animate-pulse" />
+        ))}
+      </div>
+    );
   }
   if (templates.isError) {
     return (
-      <div className="p-6 space-y-3">
+      <div className="flex flex-col items-start gap-3">
         <p className="text-sm text-destructive">Impossible de charger les modèles.</p>
-        <Button variant="outline" onClick={() => templates.refetch()}>Réessayer</Button>
+        <Button variant="outline" onClick={() => templates.refetch()}>
+          Réessayer
+        </Button>
       </div>
     );
   }
@@ -59,51 +62,16 @@ function RouteComponent() {
   const selected = list.find((t) => t.template_id === templateId);
   if (!selected) {
     return (
-      <TemplatePicker
-        templates={list}
-        onPick={(id) => navigate({ to: "/contracts/create/draft", search: { template: id } })}
-      />
+      <div className="flex flex-col gap-4">
+        <p className="text-sm text-muted-foreground max-w-prose text-pretty">
+          Choisissez un modèle. Chaque clause obligatoire est rédigée à partir de l'article de loi qui l'exige, et
+          vérifiée pendant que vous remplissez le formulaire.
+        </p>
+        <TemplateCards templates={list} />
+      </div>
     );
   }
-  return <DraftForm key={selected.template_id} template={selected} />;
-}
-
-function TemplatePicker({
-  templates,
-  onPick,
-}: {
-  templates: ContractTemplateSummary[];
-  onPick: (id: string) => void;
-}) {
-  if (templates.length === 0) {
-    return <p className="text-sm text-muted-foreground p-6">Aucun modèle disponible.</p>;
-  }
-  return (
-    <div className="space-y-4 max-w-3xl">
-      <p className="text-sm text-muted-foreground">
-        Choisissez un modèle. Chaque clause obligatoire est rédigée à partir de l'article de loi qui
-        l'exige.
-      </p>
-      <div className="grid gap-4 md:grid-cols-2">
-        {templates.map((t) => (
-          <button
-            key={t.template_id}
-            onClick={() => onPick(t.template_id)}
-            className="text-left p-5 border rounded-xl shadow-island bg-card hover:border-primary/40 transition-colors"
-          >
-            <div className="flex items-center gap-2 font-semibold">
-              <FileTextIcon className="size-5 text-primary" /> {t.title}
-            </div>
-            {t.description && <p className="text-sm text-muted-foreground mt-1">{t.description}</p>}
-            <p className="text-xs text-muted-foreground mt-3">
-              {t.elements.length} mentions obligatoires ·{" "}
-              {[...new Set(t.elements.map((e) => articleLabel(e.article_id).split(",")[0]))].join(", ")}
-            </p>
-          </button>
-        ))}
-      </div>
-    </div>
-  );
+  return <DraftWorkspace key={selected.template_id} template={selected} />;
 }
 
 function useDebounced<T>(value: T, ms: number): T {
@@ -115,36 +83,88 @@ function useDebounced<T>(value: T, ms: number): T {
   return v;
 }
 
-function DraftForm({ template }: { template: ContractTemplateSummary }) {
+// Scrolls a container (not the page) so `el` sits a third of the way down.
+function scrollWithin(container: HTMLElement | null, el: Element | null) {
+  if (!container || !el) return;
+  const top = el.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop;
+  container.scrollTo({ top: Math.max(0, top - container.clientHeight / 3), behavior: "smooth" });
+}
+
+function DraftWorkspace({ template }: { template: ContractTemplateSummary }) {
   const navigate = useNavigate();
-  const [values, setValues] = useState<DraftValues>(() =>
-    Object.fromEntries(
-      template.fields.filter((f) => f.default != null).map((f) => [f.key, f.default as string | number]),
-    ),
+  const sections = useMemo(() => formSections(template), [template]);
+  const orderedFields = useMemo(() => sections.flatMap((s) => s.fields), [sections]);
+  const defaults = useMemo<DraftValues>(
+    () =>
+      Object.fromEntries(
+        template.fields.filter((f) => f.default != null).map((f) => [f.key, f.default as string | number]),
+      ),
+    [template],
   );
-  const debounced = useDebounced(values, 250);
+  const [values, setValues] = useState<DraftValues>(defaults);
+  const [activeField, setActiveField] = useState<string | null>(null);
+  const [openSections, setOpenSections] = useState<Set<string>>(new Set());
+  const [aiReview, setAiReview] = useState(false);
+  const formRef = useRef<HTMLDivElement>(null);
+  const docRef = useRef<HTMLDivElement>(null);
+
+  const debounced = useDebounced(values, 200);
   const preview = useQuery({
     queryKey: ["drafting", "preview", template.template_id, debounced],
     queryFn: () => draftingActions.preview(template.template_id, debounced),
     placeholderData: (prev) => prev,
   });
 
-  const errorsByKey = useMemo(
-    () => Object.fromEntries((preview.data?.errors ?? []).map((e) => [e.key, e])),
-    [preview.data],
-  );
-  const checklist = preview.data?.checklist ?? [];
-  const done = checklist.filter((i) => i.done).length;
-  const blocking = (preview.data?.errors ?? []).length > 0;
-  const complete = checklist.length > 0 && done === checklist.length;
-  const requiredMissing = template.fields.some(
-    (f) => f.required && String(values[f.key] ?? "").trim() === "",
+  const focusField = useCallback(
+    (key: string | null) => {
+      setActiveField(key);
+      if (!key) return;
+      const section = sections.find((s) => s.fields.some((f) => f.key === key));
+      const field = template.fields.find((f) => f.key === key);
+      if (section && field?.default != null) {
+        setOpenSections((prev) => (prev.has(section.id) ? prev : new Set(prev).add(section.id)));
+      }
+    },
+    [sections, template],
   );
 
+  // Follow the active field in both panes: its input in the form, its value
+  // in the contract.
+  useEffect(() => {
+    if (!activeField) return;
+    const id = requestAnimationFrame(() => {
+      scrollWithin(formRef.current, formRef.current?.querySelector(`[data-field-row="${activeField}"]`) ?? null);
+      scrollWithin(docRef.current, docRef.current?.querySelector(`[data-field="${activeField}"]`) ?? null);
+    });
+    return () => cancelAnimationFrame(id);
+  }, [activeField]);
+
+  const player = useExamplePlayer({ fields: orderedFields, defaults, setValues, onField: focusField });
+
+  // When an example finishes, bring the contract's first issue into view (or
+  // its top, when there is none): that is what the example is there to show.
+  const wasPlaying = useRef<string | null>(null);
+  useEffect(() => {
+    const finished = wasPlaying.current && !player.playing;
+    wasPlaying.current = player.playing;
+    if (!finished) return;
+    const id = setTimeout(() => {
+      const first = docRef.current?.querySelector("[data-finding]") ?? null;
+      if (first) scrollWithin(docRef.current, first);
+      else docRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+      formRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+    }, 700);
+    return () => clearTimeout(id);
+  }, [player.playing]);
+
   const create = useMutation({
-    mutationFn: () => draftingActions.create(template.template_id, values),
-    onSuccess: ({ contract_id }) => {
-      toast.success("Contrat créé. La vérification juridique est lancée.");
+    mutationFn: () => draftingActions.create(template.template_id, values, aiReview),
+    onSuccess: ({ contract_id, findings }) => {
+      toast.success(
+        findings
+          ? `Contrat créé et vérifié : ${findings} point${findings > 1 ? "s" : ""} à corriger.`
+          : "Contrat créé et vérifié : conforme au modèle.",
+      );
       navigate({ to: "/contracts/$id", params: { id: contract_id } });
     },
     onError: (error) => {
@@ -162,192 +182,198 @@ function DraftForm({ template }: { template: ContractTemplateSummary }) {
     },
   });
 
-  const set = (key: string, v: string) => setValues((prev) => ({ ...prev, [key]: v }));
-  const fieldsByClause = template.clauses.filter((c) => c.fields.length > 0);
-  const placed = new Set<string>();
+  const requiredMissing = template.fields.filter((f) => f.required && !isFilled(values[f.key]));
+  const blocking = (preview.data?.errors ?? []).length > 0;
+  const syncing = preview.isFetching || debounced !== values;
+  const canCreate = !requiredMissing.length && !blocking && !player.playing && !syncing && !create.isPending;
+  const blockReason = player.playing
+    ? "Attendez la fin du remplissage."
+    : blocking
+      ? "Corrigez les champs signalés."
+      : requiredMissing.length
+        ? `Encore ${requiredMissing.length} champ${requiredMissing.length > 1 ? "s" : ""} à remplir : ${requiredMissing
+            .slice(0, 3)
+            .map((f) => f.label_fr.toLowerCase())
+            .join(", ")}${requiredMissing.length > 3 ? "…" : ""}`
+        : null;
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center gap-3">
-        <Button variant="ghost" size="sm" onClick={() => navigate({ to: "/contracts/create/draft", search: {} })}>
-          <ArrowLeftIcon className="size-4 mr-1" /> Modèles
+    <div className="flex flex-col gap-4 h-[calc(100dvh-8.5rem)] min-h-[34rem]">
+      {/* Command bar: where you are, the law check at a glance, the examples, create. */}
+      <div className="flex items-center gap-4 bg-card border rounded-xl shadow-island px-4 py-3">
+        <Button variant="ghost" size="icon" asChild className="shrink-0">
+          <Link to="/contracts/create/draft" search={{}} aria-label="Retour aux modèles">
+            <CaretLeftIcon className="size-4" />
+          </Link>
         </Button>
-        <h2 className="font-title font-bold text-lg">{template.title}</h2>
-      </div>
+        <div className="min-w-0 flex-1">
+          <p className="font-title text-base font-bold leading-tight truncate">{template.title}</p>
+          <p className="text-xs text-muted-foreground truncate">Rédigé depuis le modèle · vérifié pendant la saisie</p>
+        </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)_280px]">
-        {/* Form, grouped by the clause each field fills */}
-        <div className="p-5 border rounded-xl shadow-island bg-card space-y-5 h-fit">
-          {fieldsByClause.map((c) => {
-            const keys = c.fields.filter((k) => !placed.has(k));
-            keys.forEach((k) => placed.add(k));
-            if (keys.length === 0) return null;
+        <LawStatus
+          preview={preview.data}
+          onJump={() => scrollWithin(docRef.current, docRef.current?.querySelector("[data-finding]") ?? null)}
+        />
+
+        <div className="flex items-center gap-1.5 shrink-0 pl-4 border-l">
+          <span className="text-xs text-muted-foreground mr-1">Exemples</span>
+          {template.examples.map((ex) => {
+            const risky = ex.id !== "conforme";
+            const Icon = risky ? ShieldWarningIcon : ShieldCheckIcon;
+            const isPlaying = player.playing === ex.id;
             return (
-              <div key={c.id} className="space-y-3">
-                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                  {c.heading.replace(/^Article \d+ — /, "")}
-                </p>
-                {keys.map((k) => {
-                  const f = template.fields.find((x) => x.key === k)!;
-                  const err = errorsByKey[k];
-                  return (
-                    <div key={k} className="space-y-1.5">
-                      <Label htmlFor={k}>
-                        {f.label_fr}
-                        {f.limit && (
-                          <span className="ml-2 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-blue-500/10 text-blue-700">
-                            {articleLabel(f.limit.article_id)}
-                          </span>
-                        )}
-                      </Label>
-                      {f.type === "select" ? (
-                        <Select value={String(values[k] ?? "")} onValueChange={(v) => set(k, v)}>
-                          <SelectTrigger id={k} className="w-full">
-                            <SelectValue placeholder="Choisir" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {f.options.map((o) => (
-                              <SelectItem key={o} value={o}>{o}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      ) : (
-                        <Input
-                          id={k}
-                          type={f.type === "date" ? "date" : f.type === "number" ? "number" : "text"}
-                          value={String(values[k] ?? "")}
-                          onChange={(e) => set(k, e.target.value)}
-                          aria-invalid={!!err}
-                        />
-                      )}
-                      {err && (
-                        <p className="text-xs text-red-700 flex gap-1">
-                          <WarningCircleIcon className="size-3.5 shrink-0 mt-0.5" />
-                          <span>
-                            {err.message}
-                            {err.quote && (
-                              <span className="block text-muted-foreground italic">
-                                « {err.quote} » ({articleLabel(err.article_id ?? "")})
-                              </span>
-                            )}
-                          </span>
-                        </p>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
+              <Tooltip key={ex.id}>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => (isPlaying ? player.stop() : player.play(ex))}
+                    disabled={!!player.playing && !isPlaying}
+                    className="gap-1.5"
+                  >
+                    {isPlaying ? (
+                      <StopIcon weight="fill" className="size-3.5" />
+                    ) : (
+                      <Icon weight="fill" className={cn("size-4", risky ? "text-red-700" : "text-green-700")} />
+                    )}
+                    {isPlaying ? "Arrêter" : risky ? "À risques" : "Conforme"}
+                  </Button>
+                </TooltipTrigger>
+                {ex.description && <TooltipContent className="max-w-xs">{ex.description}</TooltipContent>}
+              </Tooltip>
             );
           })}
         </div>
 
-        {/* Live preview: the contract as it will be created */}
-        <div className="p-6 border rounded-xl shadow-island bg-card space-y-4 h-fit">
-          <p className="text-center font-title font-bold">{template.title.toUpperCase()}</p>
-          {preview.isError && (
-            <div className="text-sm text-destructive flex items-center gap-2">
-              Aperçu indisponible.
-              <Button size="sm" variant="outline" onClick={() => preview.refetch()}>Réessayer</Button>
-            </div>
-          )}
-          {(preview.data?.clauses ?? []).map((c) => (
-            <motion.div key={c.clause_id} layout className="space-y-1">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-sm font-semibold">{c.heading}</span>
-                {c.articles.map((a) => (
-                  <ArticleChip key={a.article_id} articleId={a.article_id} template={template} />
-                ))}
-              </div>
-              <p className="text-sm leading-relaxed whitespace-pre-wrap">
-                <FilledText text={c.text} template={template} />
-              </p>
-            </motion.div>
-          ))}
-        </div>
-
-        {/* Mandatory elements: green as their fields are filled */}
-        <div className="space-y-3">
-          <div className="p-5 border rounded-xl shadow-island bg-card space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold flex items-center gap-2">
-                <ScalesIcon className="size-4 text-muted-foreground" /> Mentions obligatoires
-              </h3>
-              <span className="text-xs font-medium">{done}/{checklist.length}</span>
-            </div>
-            <ul className="space-y-2.5">
-              {checklist.map((i) => (
-                <li key={i.id} className="flex gap-2 text-sm">
-                  {i.done ? (
-                    <CheckCircleIcon weight="fill" className="size-4 shrink-0 mt-0.5 text-green-700" />
-                  ) : (
-                    <CircleIcon className="size-4 shrink-0 mt-0.5 text-muted-foreground" />
-                  )}
-                  <span>
-                    <span className={i.done ? "" : "text-muted-foreground"}>{i.label}</span>
-                    <span className="block text-[11px] text-muted-foreground">{articleLabel(i.article_id)}</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
+        <div className="flex items-center gap-3 shrink-0 pl-4 border-l">
           <Tooltip>
             <TooltipTrigger asChild>
-              <span className="block">
-                <Button
-                  className="w-full"
-                  disabled={!complete || blocking || requiredMissing || create.isPending}
-                  onClick={() => create.mutate()}
-                >
-                  {create.isPending ? "Création…" : "Créer et vérifier"}
+              <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer select-none">
+                <Checkbox checked={aiReview} onCheckedChange={(v) => setAiReview(v === true)} />
+                Analyse IA
+              </label>
+            </TooltipTrigger>
+            <TooltipContent className="max-w-xs">
+              Les règles de la loi sont vérifiées tout de suite, dans tous les cas. L'analyse IA, plus large, prend 2 à 3
+              minutes et remplace ce résultat quand elle se termine.
+            </TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span>
+                <Button disabled={!canCreate} onClick={() => create.mutate()} className="gap-1.5">
+                  {create.isPending ? (
+                    <CircleNotchIcon className="size-4 animate-spin" />
+                  ) : (
+                    <ArrowRightIcon className="size-4" />
+                  )}
+                  Créer le contrat
                 </Button>
               </span>
             </TooltipTrigger>
-            {(!complete || blocking || requiredMissing) && (
-              <TooltipContent>
-                {blocking ? "Corrigez les champs signalés." : "Remplissez tous les champs obligatoires."}
-              </TooltipContent>
-            )}
+            {blockReason && <TooltipContent className="max-w-xs">{blockReason}</TooltipContent>}
           </Tooltip>
-          <p className="text-[11px] text-muted-foreground leading-snug">
-            Outil documentaire, pas un avis juridique. Faites valider le contrat par un avocat avant signature.
-          </p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-[minmax(20rem,26rem)_minmax(0,1fr)] gap-4 flex-1 min-h-0">
+        <div ref={formRef} className="bg-card border rounded-xl shadow-island p-5 overflow-y-auto overscroll-contain">
+          <DraftForm
+            template={template}
+            sections={sections}
+            values={values}
+            preview={preview.data}
+            activeField={activeField}
+            openSections={openSections}
+            onToggleSection={(id) =>
+              setOpenSections((prev) => {
+                const next = new Set(prev);
+                if (next.has(id)) next.delete(id);
+                else next.add(id);
+                return next;
+              })
+            }
+            onChange={(key, v) => setValues((prev) => ({ ...prev, [key]: v }))}
+            onFocusField={setActiveField}
+          />
+        </div>
+        <div ref={docRef} className="bg-card border rounded-xl shadow-island overflow-y-auto overscroll-contain">
+          {preview.isError && !preview.data ? (
+            <div className="p-10 flex flex-col items-start gap-3">
+              <p className="text-sm text-destructive">Aperçu indisponible.</p>
+              <Button size="sm" variant="outline" onClick={() => preview.refetch()}>
+                Réessayer
+              </Button>
+            </div>
+          ) : (
+            <DraftDocument
+              template={template}
+              preview={preview.data}
+              activeField={activeField}
+              onFieldClick={(key) => {
+                focusField(key);
+                requestAnimationFrame(() => document.getElementById(`field-${key}`)?.focus({ preventScroll: true }));
+              }}
+            />
+          )}
         </div>
       </div>
     </div>
   );
 }
 
-function ArticleChip({ articleId, template }: { articleId: string; template: ContractTemplateSummary }) {
-  const quote = template.elements.find((e) => e.article_id === articleId && e.quote)?.quote;
-  const chip = (
-    <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-blue-500/10 text-blue-700">
-      {articleLabel(articleId)}
-    </span>
-  );
-  if (!quote) return chip;
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>{chip}</TooltipTrigger>
-      <TooltipContent className="max-w-xs">« {quote} »</TooltipContent>
-    </Tooltip>
-  );
-}
+const DOT = {
+  present: "bg-green-600",
+  vague: "bg-red-600",
+  missing: "bg-red-600",
+  pending: "bg-muted-foreground/30",
+} as const;
 
-// Unfilled fields come back as "[key]": show them as labelled blanks.
-function FilledText({ text, template }: { text: string; template: ContractTemplateSummary }) {
-  const parts = text.split(/(\[[a-z_]+\])/g);
+/** The law check at a glance: one dot per mandatory mention, then what needs fixing. */
+function LawStatus({ preview, onJump }: { preview: DraftPreview | undefined; onJump: () => void }) {
+  if (!preview) return null;
+  const { items, present, total } = preview.checklist;
+  const issues = preview.findings.length;
   return (
-    <>
-      {parts.map((p, i) => {
-        const m = p.match(/^\[([a-z_]+)\]$/);
-        if (!m) return <span key={i}>{p}</span>;
-        const label = template.fields.find((f) => f.key === m[1])?.label_fr ?? m[1];
-        return (
-          <span key={i} className="px-1 rounded bg-orange-500/10 text-orange-700 text-xs align-baseline">
-            {label}
-          </span>
-        );
-      })}
-    </>
+    <div className="flex items-center gap-2 shrink-0">
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <div className="flex items-center gap-2 rounded-full bg-muted/60 px-3 py-1.5">
+            <div className="flex gap-1">
+              {items.map((i) => (
+                <span key={i.element_id} className={cn("size-2 rounded-full transition-colors duration-300", DOT[i.status])} />
+              ))}
+            </div>
+            <span className="text-xs font-medium tabular-nums">
+              {present}/{total} mentions obligatoires
+            </span>
+          </div>
+        </TooltipTrigger>
+        <TooltipContent className="max-w-xs">
+          <ul className="flex flex-col gap-0.5">
+            {items.map((i) => (
+              <li key={i.element_id}>
+                {i.status === "present" ? "✓" : i.status === "pending" ? "·" : "✗"} {i.label}
+              </li>
+            ))}
+          </ul>
+        </TooltipContent>
+      </Tooltip>
+      {issues > 0 ? (
+        <button
+          type="button"
+          onClick={onJump}
+          className="inline-flex items-center gap-1.5 rounded-full bg-red-500/10 text-red-700 px-3 py-1.5 text-xs font-semibold tabular-nums hover:bg-red-500/15 transition-colors"
+        >
+          <ShieldWarningIcon weight="fill" className="size-4" />
+          {issues} point{issues > 1 ? "s" : ""} à corriger
+        </button>
+      ) : preview.complete ? (
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-green-500/10 text-green-700 px-3 py-1.5 text-xs font-semibold">
+          <ShieldCheckIcon weight="fill" className="size-4" /> Conforme
+        </span>
+      ) : null}
+    </div>
   );
 }
