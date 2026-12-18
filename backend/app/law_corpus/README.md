@@ -51,6 +51,34 @@ an LLM (FR-LAW-07):
 `make law-check` refuses a quote that is not in the article. Add a limit only
 when the article states it, and review it like the text.
 
+## Nature
+
+Whether a contract can set an article aside (FR-LAW-14): `default_nature:` on the
+law (`imperative` or `suppletive`), and `nature:` on an article that differs from
+it. An imperative article (d'ordre public) binds whatever the contract says; a
+suppletive one applies only when the contract is silent, so the legal-reasoning
+agent reports a clause that departs from it as `deviation_allowed`, never as a
+violation. Unset means unknown: the agent is told so. Set it only from the law
+itself (« nonobstant toute clause contraire », « sauf convention contraire »…)
+or the doctrine, and review it like the text.
+
+## Mandatory elements
+
+What a contract must contain because an article says so goes on that article,
+for the checklist (FR-LAW-15). A contract the element applies to and that lacks
+it gets a `missing_mandatory` finding citing the quote:
+
+```yaml
+  mandatory_elements:
+  - key: processor_acts_on_instructions       # unique across the file
+    element: The processor acts only on the controller's instructions
+    applies_when: One party processes personal data on behalf of the other
+    quote: le sous-traitant n’agit que sous la seule instruction du responsable du traitement
+    categories: []                            # contract categories; empty = every contract of the law's domains
+```
+
+`make law-check` refuses a quote that is not in the article, word for word.
+
 `consolidated: false` means amending laws (in `relations`) are not folded into
 the text yet: the text is the original version, and retrieval must say so.
 

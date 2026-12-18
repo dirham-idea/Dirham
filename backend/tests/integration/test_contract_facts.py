@@ -22,7 +22,7 @@ RECORD = {"version": 1, "schemas": ["CommonFacts", "EmploymentFacts"],
 
 @pytest.fixture(autouse=True)
 def _stubs(monkeypatch):
-    async def _resolve(clauses, qdrant, driver_factory, jurisdiction=None):
+    async def _resolve(clauses, qdrant, driver_factory, jurisdiction=None, **kw):
         return LawContext(jurisdiction="DZ", skipped="no DZ law is imported yet")
 
     async def _record(*args):

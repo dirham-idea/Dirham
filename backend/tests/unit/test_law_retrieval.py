@@ -1,5 +1,6 @@
 """services/law_retrieval.py (#25, FR-LAW-05): expansion rules on stubbed
 graph rows, the law prompt block, failure semantics and finding rows."""
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -97,7 +98,7 @@ def test_prompt_block_labels_each_article_with_its_id_status_and_amendments():
     block = lr.format_law_context(lr.LawContext(jurisdiction="DZ", articles=[a]))
     head, fr, ar = block.split("\n")
     assert head == ("[Law article_id=DZ-LOI-18-07-art-44 | Loi 18-07 | article 44 | JO n°34 | original text; "
-                    "later amended by DZ-LOI-25-11 | text draft, not yet reviewed | cited by a retrieved article]")
+                    "later amended by DZ-LOI-25-11 | text draft, not yet reviewed | cited by a retrieved article | nature unknown]")
     assert (fr, ar) == ("FR: FR text", "AR: نص")
     assert lr.format_law_context(lr.LawContext(jurisdiction="DZ")) is None
 
@@ -127,11 +128,25 @@ class FakeDriver:
             raise RuntimeError("boom")
         if "UNWIND $ids" in query:
             return SimpleNamespace(records=[SimpleNamespace(data=lambda r=r: r) for r in self.rows])
+        if "mandatory_elements_json" in query:
+            return SimpleNamespace(records=[SimpleNamespace(data=lambda r=r: r) for r in CHECKLIST_ROWS])
         if "numeric_limits_json" in query:
             row = {"article_id": "DZ-LOI-18-07-art-35", "number": 35, "law_kind": "loi", "law_number": "18-07",
                    "limits": '[{"topic": "data.rectification_delay", "max": 10, "unit": "day", "quote": "dix (10) jours"}]'}
             return SimpleNamespace(records=[SimpleNamespace(data=lambda: row)])
         return SimpleNamespace(records=[{"law_id": "DZ-LOI-18-07", "amended_by": ["DZ-LOI-25-11"]}])
+
+
+_ELEMENTS = [
+    {"key": "processor_acts_on_instructions", "element": "Acts on instructions", "applies_when": "processing on behalf",
+     "quote": "n’agit que sous la seule instruction", "categories": []},
+    {"key": "only_for_employment", "element": "x", "applies_when": "y", "quote": "z z z z", "categories": ["Employment"]},
+]
+CHECKLIST_ROWS = [{
+    "article": {"article_id": "DZ-LOI-18-07-art-39", "law_id": "DZ-LOI-18-07", "number": 39, "text_fr": "…", "nature": "imperative",
+                "mandatory_elements_json": json.dumps(_ELEMENTS, ensure_ascii=False)},
+    "law": {"law_id": "DZ-LOI-18-07", "title_fr": "Loi 18-07", "jo_ref": "JO n°34"},
+}]
 
 
 def _factory(driver):
@@ -176,6 +191,32 @@ async def test_resolves_filters_by_jurisdiction_and_in_force_and_expands(stub_re
     (limit,) = ctx.limits
     assert (limit.article_id, limit.topic, limit.max, limit.unit, limit.law_title) == (
         "DZ-LOI-18-07-art-35", "data.rectification_delay", 10, "day", "Loi 18-07")
+
+
+async def test_the_checklist_of_the_contracts_domains_joins_the_context(stub_retrieve):
+    driver = FakeDriver([_row("DZ-LOI-18-07-art-44")])
+    ctx = await lr.resolve_law_context(CLAUSES, FakeQdrant(), _factory(driver), domains=["civil", "data"], category="Commercial")
+    (el,) = ctx.checklist  # the Employment-only element is left out of a Commercial contract
+    assert (el.key, el.article_id) == ("processor_acts_on_instructions", "DZ-LOI-18-07-art-39")
+    assert ctx.article_ids == ["DZ-LOI-18-07-art-44", "DZ-LOI-18-07-art-39"]
+    art = ctx.articles[1]
+    assert (art.role, art.nature, art.clause_ids, art.law_title) == ("checklist", "imperative", [], "Loi 18-07")
+    (query, params), = [c for c in driver.calls if "mandatory_elements_json" in c[0]]
+    assert params == {"jurisdiction": "DZ", "domains": ["civil", "data"]}
+    ctx = await lr.resolve_law_context(CLAUSES, FakeQdrant(), _factory(driver), domains=["civil", "labor"], category="Employment")
+    assert [e.key for e in ctx.checklist] == ["processor_acts_on_instructions", "only_for_employment"]
+
+
+async def test_no_domains_means_no_checklist_query(stub_retrieve):
+    driver = FakeDriver([_row("DZ-LOI-18-07-art-44")])
+    ctx = await lr.resolve_law_context(CLAUSES, FakeQdrant(), _factory(driver))
+    assert ctx.checklist == [] and not any("mandatory_elements_json" in q for q, _ in driver.calls)
+
+
+def test_a_malformed_checklist_row_is_skipped():
+    rows = [{"article": {"article_id": "a", "mandatory_elements_json": "{not json"}},
+            {"article": {"article_id": "b", "mandatory_elements_json": '[{"key": "k", "element": "e", "applies_when": "w"}]'}}]
+    assert lr.checklist_from_rows(rows, None) == ([], [])
 
 
 async def test_no_law_imported_is_skipped_not_failed(stub_retrieve):

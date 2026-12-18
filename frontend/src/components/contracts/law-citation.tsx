@@ -73,6 +73,23 @@ export function ForceChip({ article }: { article: Pick<LawSliceArticle, "repeale
   );
 }
 
+// FR-LAW-14: whether a contract can set the article aside.
+export function NatureChip({ nature }: { nature?: LawSliceArticle["nature"] }) {
+  if (!nature) return null;
+  return (
+    <span
+      className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-muted text-foreground"
+      title={
+        nature === "imperative"
+          ? "Binds the parties whatever the contract says (d'ordre public)"
+          : "Applies only when the contract says nothing else; the parties may set it aside"
+      }
+    >
+      {nature === "imperative" ? "Imperative" : "Suppletive"}
+    </span>
+  );
+}
+
 export function SourceLinks({ article }: { article: Pick<LawSliceArticle, "source_url_fr" | "source_url_ar"> }) {
   const links = [
     { url: article.source_url_fr, label: "JO (FR)" },
@@ -129,6 +146,7 @@ export function LawCitation({
         )}
         {article && <ReviewChip status={article.review_status} />}
         {article && <ForceChip article={article} />}
+        {article && <NatureChip nature={article.nature} />}
       </div>
       {reference.quote && (
         <blockquote
@@ -136,6 +154,15 @@ export function LawCitation({
           className="text-sm text-foreground/90 border-s-2 border-primary/50 ps-3 max-w-prose me-auto text-pretty"
         >
           {reference.quote}
+        </blockquote>
+      )}
+      {reference.quote_ar && reference.quote_ar !== reference.quote && (
+        <blockquote
+          dir="rtl"
+          lang="ar"
+          className="text-sm text-foreground/90 border-s-2 border-primary/50 ps-3 max-w-prose me-auto text-pretty"
+        >
+          {reference.quote_ar}
         </blockquote>
       )}
       {article && (

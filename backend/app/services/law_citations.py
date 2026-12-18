@@ -79,6 +79,10 @@ def validate_citations(findings: List[Any], law) -> CitationReport:
             if reason:
                 report.dropped.append({"finding_id": f.finding_id, "article_id": ref.article_id, "reason": reason})
             else:
+                # The Arabic passage, when given, must be in the official
+                # Arabic text too; otherwise only it goes (never re-typed law).
+                if getattr(ref, "quote_ar", None) and not quote_matches(ref.quote_ar, articles[ref.article_id].text_ar):
+                    ref.quote_ar = None
                 kept.append(ref)
         report.kept += len(kept)
         f.law_references = kept
