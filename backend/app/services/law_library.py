@@ -152,6 +152,11 @@ class LawArticle(BaseModel):
     # suppletive (applies unless the contract says otherwise, FR-LAW-14).
     # Unset = the law's default_nature.
     nature: Optional[Nature] = None
+    # FR-LAW-16: applies whatever law the parties chose (an overriding
+    # mandatory rule, e.g. for a party established in Algeria). Set only by
+    # the pack's legal reviewer, with the reason, never by a model.
+    overriding: bool = False
+    overriding_justification: Optional[str] = None
     mandatory_elements: List[MandatoryElement] = []
     needs_review_ar: List[str] = []  # extraction defects the reviewer must fix
     # Domains this article also belongs to, beyond its law's (FR-FIELD-01),
@@ -169,6 +174,8 @@ class LawArticle(BaseModel):
     def _has_text(self):
         if not (self.text_fr or self.text_ar):
             raise ValueError(f"article {self.number} has no text")
+        if self.overriding and not (self.overriding_justification or "").strip():
+            raise ValueError(f"article {self.number}: overriding: true needs the reviewer's overriding_justification")
         for limit in self.numeric_limits:
             if not any(_squash(limit.quote) in _squash(t) for t in (self.text_fr, self.text_ar) if t):
                 raise ValueError(f"article {self.number}: numeric limit quote is not in the article text: {limit.quote!r}")
@@ -367,6 +374,7 @@ def passages(law: LawSource) -> List[Passage]:
                     "topics": a.topics,
                     "domains": article_domains(law, a),
                     "nature": article_nature(law, a),
+                    "overriding": a.overriding,
                     "text": text,
                     "law_title": getattr(law, f"title_{lang}"),
                     "law_kind": law.kind,
@@ -498,6 +506,7 @@ def graph_statements(law: LawSource) -> List[Tuple[str, Dict[str, Any]]]:
                 "numeric_limits_json": json.dumps([lim.model_dump() for lim in a.numeric_limits], ensure_ascii=False)
                 if a.numeric_limits else None,
                 "nature": article_nature(law, a),
+                "overriding": a.overriding,
                 "mandatory_elements_json": json.dumps([el.model_dump() for el in a.mandatory_elements], ensure_ascii=False)
                 if a.mandatory_elements else None,
             },
@@ -555,6 +564,7 @@ async def ensure_law_collection(client: AsyncQdrantClient, name: Optional[str] =
         ("in_force", PayloadSchemaType.BOOL),
         ("topics", PayloadSchemaType.KEYWORD),
         ("domains", PayloadSchemaType.KEYWORD),
+        ("overriding", PayloadSchemaType.BOOL),  # FR-LAW-16 partial coverage
     ]:
         await client.create_payload_index(collection_name=name, field_name=field_name, field_schema=schema)
     return name
