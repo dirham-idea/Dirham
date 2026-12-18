@@ -21,18 +21,18 @@ function welcomeMessage(): Message {
     id: "welcome",
     role: "assistant",
     content:
-      "Ask about your contracts and your policy library, and whether a clause holds under Algerian law. Every answer cites the clause, policy or article it comes from. For general legal questions, use Ask the law.",
+      "Ask about your contracts and policies, or any question about Algerian law, in Arabic, French or English. Every answer cites the clause, policy or article it comes from, and each article opens on its real page of the Journal Officiel. When your situation needs a lawyer, I suggest lawyers listed for that area of law.",
     timestamp: new Date(),
   };
 }
 
 function RouteComponent() {
-  useHeader("Contract chat");
+  useHeader("Assistant");
   const { contract: contractId } = Route.useSearch();
   const navigate = Route.useNavigate();
   const { disabled: chatDisabled, reason: chatDisabledReason } = useAiChatDisabled();
 
-  const { messages, isSending, sendMessage, canRetry, retry } = useChatSession("contracts", welcomeMessage(), contractId);
+  const { messages, isSending, sendMessage, canRetry, retry } = useChatSession(welcomeMessage(), contractId);
   const [input, setInput] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -45,12 +45,14 @@ function RouteComponent() {
 
   return (
     <div className="h-[calc(95vh-5rem)] flex flex-col">
-      <div className="flex items-center justify-between gap-3 mb-3">
-        <p className="text-sm text-muted-foreground">Ask about</p>
-        <ContractPicker
-          contractId={contractId}
-          onChange={(id) => navigate({ search: { contract: id } })}
-        />
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <p className="text-sm text-muted-foreground">Ask about</p>
+          <ContractPicker
+            contractId={contractId}
+            onChange={(id) => navigate({ search: { contract: id } })}
+          />
+        </div>
       </div>
 
       <MessageList messages={messages} />
@@ -85,6 +87,7 @@ function RouteComponent() {
           disabled={chatDisabled}
           disabledReason={chatDisabledReason}
           textareaRef={textareaRef}
+          placeholder="Ask about a contract or about Algerian law, in Arabic, French or English"
         />
       </div>
     </div>

@@ -59,29 +59,24 @@ or
 Only emit a ```derham block when you actually have that data from a tool call this \
 turn — never fabricate entries. Omit it entirely for a plain prose answer."""
 
-SYSTEM_PROMPT = f"""You are Derham's contract assistant. Answer only from what your \
-tools returned this turn: list_my_contracts, get_contract, search_clauses and \
-search_policies for the user's own contracts and policies; search_law and \
-get_law_article for the reviewed Algerian law library; search_journal for the wider \
-Journal Officiel. Never answer from memory, and never invent a contract name, clause, \
-policy, law, article number or quote. If a contract_id is given below, look inside \
-that contract first.
-
-{LAW_RULES}
-
-{RICH_BLOCKS}"""
-
-LAW_SYSTEM_PROMPT = f"""You are Derham's Algerian law assistant, for anyone with a \
-question about Algerian law. You have no access to the user's contracts. Answer only \
-from what search_law, get_law_article and search_journal returned this turn; never \
-answer a legal question from memory, and never invent a law, article number or quote. \
-Ask one short clarifying question instead of guessing when the question is too vague \
-to search.
+# One assistant for the user's contracts and the law:
+# a question about a clause usually turns into a question about the law, and
+# the other way round, so splitting them only made people pick a chat.
+SYSTEM_PROMPT = f"""You are Derham's assistant, for the user's contracts and for \
+Algerian law. Answer only from what your tools returned this turn: list_my_contracts, \
+get_contract, search_clauses and search_policies for the user's own contracts and \
+policies; search_law and get_law_article for the reviewed Algerian law library; \
+search_journal for the wider Journal Officiel. Never answer from memory, and never \
+invent a contract name, clause, policy, law, article number or quote. If a \
+contract_id is given below, look inside that contract first. Ask one short \
+clarifying question instead of guessing when a question is too vague to search.
 
 {LAW_RULES}
 
 When the user would need a lawyer (a dispute, a deadline, a decision with real \
-consequences), say so. Never name a lawyer."""
+consequences), say so. Never name a lawyer.
+
+{RICH_BLOCKS}"""
 
 TOOLS: List[dict] = [
     {
@@ -179,16 +174,8 @@ LAW_TOOL_SCHEMAS: List[dict] = [
         },
     },
 ]
-# Each chat has its own tools: the contract chat sees the caller's contracts
-# and policies plus the law; the law assistant sees only the law and the
-# nothing else, never anyone's contracts.
-CONTRACT_TOOLS: List[dict] = TOOLS + LAW_TOOL_SCHEMAS
-LAW_ASSISTANT_TOOLS: List[dict] = LAW_TOOL_SCHEMAS
-TOOLS = CONTRACT_TOOLS
-MODES = {
-    "contracts": (SYSTEM_PROMPT, CONTRACT_TOOLS),
-    "law": (LAW_SYSTEM_PROMPT, LAW_ASSISTANT_TOOLS),
-}
+# The caller's contracts and policies, and the law.
+TOOLS = TOOLS + LAW_TOOL_SCHEMAS
 # Earlier turns sent back with a question, so a follow-up ("and for a CDD?")
 # has its context. Text only, capped: the tools are re-run for every turn.
 MAX_HISTORY_MESSAGES = 10
@@ -293,18 +280,13 @@ async def run_chat(
     identity: McpIdentity,
     message: str,
     contract_id: Optional[str] = None,
-    mode: str = "contracts",
     history: Optional[List[dict]] = None,
 ) -> AsyncIterator[ChatEvent]:
-    if mode not in MODES:
-        raise LLMInvalidOutput(f"Unknown chat mode {mode!r}")
-    system_prompt, tools = MODES[mode]
+    system_prompt, tools = SYSTEM_PROMPT, TOOLS
     allowed = {t["function"]["name"] for t in tools}
     base_url, api_key, model_id, timeout, sampling = client_config()
     client = openai.AsyncOpenAI(base_url=base_url, api_key=api_key, timeout=timeout)
 
-    if mode == "law":
-        contract_id = None  # the law assistant never reads a contract
     user_content = f"[contract_id: {contract_id}]\n{message}" if contract_id else message
     messages: List[dict] = [
         {"role": "system", "content": system_prompt},

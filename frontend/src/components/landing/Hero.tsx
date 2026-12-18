@@ -72,7 +72,7 @@ function Hero() {
               <ArrowRightIcon size={16} weight="bold" className="transition-transform group-hover:translate-x-1" />
             </Link>
             <Link
-              to="/law-assistant"
+              to="/ai-chat"
               className="inline-flex h-12 items-center px-2 text-[15px] font-semibold underline decoration-white/40 underline-offset-[6px] transition-colors hover:text-[#ffb54b] hover:decoration-[#ffb54b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
               Ask a question

@@ -3,6 +3,7 @@ import {
   useMutation,
   useQueryClient,
   useInfiniteQuery,
+  type QueryClient,
 } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { extractErrorMessage, getVersionConflict } from "../api";
@@ -64,6 +65,15 @@ export function useContract(id: string) {
     queryFn: () => contractActions.getContract(id),
     enabled: !!id,
   });
+}
+
+// The contract page reads its contract under ["contract", id], the shared
+// hooks under contractKeys.detail(id) (with treatment status and the law
+// slice below it). A change to a contract refreshes both, or the page keeps
+// showing the state from before the change.
+export function invalidateContract(queryClient: QueryClient, id: string) {
+  queryClient.invalidateQueries({ queryKey: ["contract", id] });
+  queryClient.invalidateQueries({ queryKey: contractKeys.detail(id) });
 }
 
 // Hook to get the law slice the last compliance check used (FR-LAW-08)
@@ -304,9 +314,7 @@ export function useUpdateClause() {
       clauseId: string;
       data: { text: string; heading?: string; expected_version?: number };
     }) => contractActions.updateClause(contractId, clauseId, data),
-    onSuccess: (_, { contractId }) => {
-      queryClient.invalidateQueries({ queryKey: contractKeys.detail(contractId) });
-    },
+    onSuccess: (_, { contractId }) => invalidateContract(queryClient, contractId),
     onError: (error) => {
       if (getVersionConflict(error)) return;
       toast.error(extractErrorMessage(error) || "Couldn't save the clause");

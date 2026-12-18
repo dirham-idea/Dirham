@@ -11,6 +11,15 @@ const ACTION_LABELS: Record<string, string> = {
   "contract.status_changed": "changed the status",
   "contract.deleted": "deleted this contract",
   "comment.created": "added a comment",
+  "contract.clause_updated": "rewrote a clause",
+  "contract.version_uploaded": "uploaded a new version",
+  "contract.jurisdiction_updated": "corrected the jurisdictions",
+  "contract.signed": "signed the contract",
+  "contract.manual_sync": "synced the contract",
+  "contract.extraction_done": "Clauses read from the document",
+  "contract.compliance_done": "Compliance check finished",
+  "approval.assigned": "assigned a reviewer",
+  "approval.decided": "recorded a decision",
 };
 
 function describeEntry(entry: { action_type: string; metadata: Record<string, unknown> }) {

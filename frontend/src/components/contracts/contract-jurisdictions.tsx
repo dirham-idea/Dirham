@@ -1,3 +1,4 @@
+import { invalidateContract } from "@/actions/hooks/use-contracts";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -104,7 +105,7 @@ function EditDialog({
     mutationFn: () => contractActions.updateJurisdiction(contractId, field, value),
     onSuccess: () => {
       toast.success(`${LABEL[field]} saved`);
-      queryClient.invalidateQueries({ queryKey: ["contract", contractId] });
+      invalidateContract(queryClient, contractId);
       onClose();
     },
     onError: (err) => setError(extractErrorMessage(err)),
