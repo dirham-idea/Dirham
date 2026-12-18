@@ -145,8 +145,10 @@ async def list_rounds(
     newer version's upload (date, author) and the approval decided on it,
     when there is one. Only the latest round per target version is kept
     (a version checked twice has two rounds)."""
+    # _id breaks ties: Mongo keeps milliseconds, so two checks of one
+    # version can share a computed_at.
     rounds = await ReviewRound.find(ReviewRound.contract_id == str(contract_id)).sort(
-        "to_version", "-computed_at"
+        "to_version", "-computed_at", "-_id"
     ).to_list()
     latest: dict[int, ReviewRound] = {}
     for r in rounds:
@@ -198,7 +200,7 @@ async def get_round_report(
     shown next to the approval action. 404 when no round ended there."""
     round_ = await ReviewRound.find(
         ReviewRound.contract_id == str(contract_id), ReviewRound.to_version == to_version
-    ).sort("-computed_at").first_or_none()
+    ).sort("-computed_at", "-_id").first_or_none()
     if round_ is None:
         raise HTTPException(status_code=404, detail="No review round ends at this version")
     return build_report(round_)

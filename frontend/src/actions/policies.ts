@@ -13,6 +13,11 @@ export interface Clause {
   text: string;
   numeric_limits?: Record<string, number>;
   mandatory: boolean;
+  // FR-POL-07: set on clauses drafted from an official page.
+  source_excerpt?: string | null;
+  article_ref?: string | null;
+  source_url?: string | null;
+  retrieved_at?: string | null;
 }
 
 export interface Policy {
@@ -79,12 +84,24 @@ export interface DiscoveredPolicy {
   policy_type: string;
   source_url: string;
   source_title: string;
-  clauses: { title: string; text: string }[];
+  clauses: DiscoveredClause[];
+}
+
+export interface DiscoveredClause {
+  title: string;
+  text: string;
+  source_excerpt: string; // verified word for word on source_url
+  article_ref?: string | null;
+  source_url: string;
+  retrieved_at?: string | null;
 }
 
 export interface DiscoverPoliciesResult {
   candidates: DiscoveredPolicy[];
   sources: { url: string; title: string }[];
+  // FR-POL-06: set when no allowlisted official page was found or read.
+  no_official_source?: boolean;
+  reason?: string;
 }
 
 export interface BulkCreateResult {

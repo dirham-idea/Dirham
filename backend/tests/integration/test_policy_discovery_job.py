@@ -6,7 +6,9 @@ from app.services import jobs
 from app.services.policy_discovery import DiscoveredClause, DiscoveredPolicy, SearchHit, Source
 from tests.conftest import register
 
-SOURCE = Source(url="https://www.gesetze-im-internet.de/bdsg_2018/", title="BDSG", text="...")
+PAGE = "§ 26 Personenbezogene Daten von Beschäftigten dürfen nur verarbeitet werden, wenn dies erforderlich ist."
+SOURCE = Source(url="https://www.gesetze-im-internet.de/bdsg_2018/", title="BDSG", text="...", full_text=PAGE)
+EXCERPT = "Personenbezogene Daten von Beschäftigten dürfen nur verarbeitet werden"
 
 
 async def _job(created_by: str = "a@example.com") -> ProcessingJob:
@@ -19,7 +21,7 @@ async def _job(created_by: str = "a@example.com") -> ProcessingJob:
 
 def _stub_pipeline(monkeypatch, hits=None, sources=None, drafted=None, draft_error=None):
     monkeypatch.setattr(jobs, "search_sources", lambda f, c: [SearchHit(SOURCE.url, "BDSG")] if hits is None else hits)
-    monkeypatch.setattr(jobs, "fetch_sources", lambda h: [SOURCE] if sources is None else sources)
+    monkeypatch.setattr(jobs, "fetch_sources", lambda h, field="": [SOURCE] if sources is None else sources)
 
     def draft(field, country, srcs):
         if draft_error:
@@ -51,26 +53,44 @@ async def test_discover_endpoint_validates_input(api):
 
 
 async def test_job_completes_with_only_grounded_candidates(db, monkeypatch):
-    clause = [DiscoveredClause(title="Lawful basis", text="Only with a lawful basis.")]
+    clause = [DiscoveredClause(title="Lawful basis", text="Only with a lawful basis.", source_excerpt=EXCERPT)]
+    off_page = [DiscoveredClause(title="Fines", text="Fines.", source_excerpt="Ein Bußgeld bis zu fünfzigtausend Euro wird verhängt.")]
     _stub_pipeline(monkeypatch, drafted=[
-        DiscoveredPolicy(name="BDSG", description="d", source_url=SOURCE.url, clauses=clause),
+        DiscoveredPolicy(name="BDSG", description="d", source_url=SOURCE.url, clauses=clause + off_page),
         DiscoveredPolicy(name="Invented Act", description="d", source_url="https://nowhere.example", clauses=clause),
+        DiscoveredPolicy(name="Off-page Act", description="d", source_url=SOURCE.url, clauses=off_page),
     ])
     job = await _job()
     await jobs.run_discover_policies_job(str(job.id))
     job = await ProcessingJob.get(job.id)
     assert job.status == JobStatus.COMPLETED
     assert [c["name"] for c in job.result["candidates"]] == ["BDSG"]
+    assert [c["title"] for c in job.result["candidates"][0]["clauses"]] == ["Lawful basis"]  # off-page excerpt never reaches it
     assert job.result["sources"] == [{"url": SOURCE.url, "title": "BDSG"}]
 
 
-async def test_job_with_no_search_hits_completes_empty(db, monkeypatch):
+async def test_no_official_hit_gives_the_explicit_no_official_source_result(db, monkeypatch):
     _stub_pipeline(monkeypatch, hits=[])
     job = await _job()
     await jobs.run_discover_policies_job(str(job.id))
     job = await ProcessingJob.get(job.id)
-    assert job.status == JobStatus.COMPLETED
-    assert job.result == {"candidates": [], "sources": []}
+    assert job.status == JobStatus.COMPLETED and job.stage_message == "No official source found"
+    assert job.result["candidates"] == [] and job.result["no_official_source"] is True
+    assert "official sources for Germany" in job.result["reason"]
+
+
+async def test_a_country_without_configured_sources_is_said_without_searching(db, monkeypatch):
+    def _never(field, country):
+        raise AssertionError("searched")
+
+    monkeypatch.setattr(jobs, "search_sources", _never)
+    job = ProcessingJob(job_type=JobType.DISCOVER_POLICIES, created_by="a@example.com",
+                        params={"country": "Qatar", "policy_type": "Labor"})
+    await job.insert()
+    await jobs.run_discover_policies_job(str(job.id))
+    job = await ProcessingJob.get(job.id)
+    assert job.status == JobStatus.COMPLETED and job.result["no_official_source"] is True
+    assert job.result["reason"] == "No official sources are configured for Qatar yet."
 
 
 async def test_agent_failure_fails_the_job_instead_of_returning_nothing(db, monkeypatch):

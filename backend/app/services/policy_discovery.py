@@ -1,15 +1,19 @@
-"""Web policy discovery (FR-POL-05): search → fetch → structure → verify.
+"""Web policy discovery (FR-POL-05/06/07): search → fetch → structure → verify.
 
 An LLM alone would happily invent statutes, so every candidate must be
 grounded in a page this module actually fetched: the agent only sees the
 fetched text, and `verify_candidates` drops anything citing a URL outside
-that set. Plain scraping can't do it alone either — legal sources differ per
-country, so there is no one page structure to parse.
+that set, or a clause whose verbatim excerpt is not on that page. Only the
+official hosts configured for the policy's country are read
+(POLICY_SOURCE_ALLOWLIST): a blog is dropped, never ranked lower.
 """
+import io
+import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from typing import List, Optional
+from datetime import datetime, timezone
+from typing import Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
 import httpx
@@ -21,30 +25,22 @@ from pydantic import BaseModel, Field
 from app.exceptions import WebSearchUnavailable
 from app.logger import logger
 from app.config import settings
+from app.services.jurisdictions import EU_MEMBERS, to_code
 from app.services.llm import agent_model_kwargs, classify_llm_error, structured_content
+from app.services.rule_engine import normalize
 
 MAX_SOURCES = 5
 RESULTS_PER_QUERY = 8
 FETCH_TIMEOUT_SECONDS = 10
 MAX_PAGE_BYTES = 2 * 1024 * 1024
 # Keeps the whole prompt within what a local 14B model handles inside
-# LLM_TIMEOUT; the start of a legal page carries its scope and key duties.
+# LLM_TIMEOUT. Filled with the page's most relevant articles (select_passages),
+# not its first characters, which were often a table of contents.
 MAX_SOURCE_CHARS = 5000
 MIN_SOURCE_CHARS = 300
-
-# Government / legislation hosts rank first: they are the primary source a
-# reviewer would check anyway.
-# Written as whole dot-delimited labels and matched against ".host.", so
-# ".gov." hits "justice.gov" but not "govtech-blog.com".
-OFFICIAL_MARKERS = (
-    ".gov.", ".gouv.", ".gob.", ".go.", ".gv.", ".govt.", ".legislation.", ".legifrance.",
-    ".europa.eu.", ".gesetze-im-internet.de.", ".ilo.org.", ".almeezan.qa.",
-)
-# Social, video and shopping hosts never hold usable legal text.
-BLOCKED_MARKERS = (
-    "youtube.", "facebook.", "linkedin.", "twitter.", "x.com", "instagram.", "tiktok.",
-    "reddit.", "pinterest.", "amazon.", "quora.",
-)
+# Shorter "excerpts" ("la loi", "Article 3") would match any page (FR-POL-07).
+MIN_EXCERPT_CHARS = 40
+MAX_QUERIES = 6
 
 USER_AGENT = "Mozilla/5.0 (compatible; DerhamPolicyDiscovery/1.0)"
 
@@ -60,12 +56,18 @@ class SearchHit:
 class Source:
     url: str
     title: str
-    text: str
+    text: str  # what the agent reads: the selected passages
+    full_text: str = ""  # the whole page, which excerpts are checked against
+    retrieved_at: str = ""
 
 
 class DiscoveredClause(BaseModel):
     title: str = Field(description="Short name of the obligation")
     text: str = Field(description="The obligation, paraphrased as one or two plain sentences")
+    source_excerpt: str = Field(
+        default="", description="The words of the source that state this obligation, copied character for character (at least one full sentence)"
+    )
+    article_ref: Optional[str] = Field(default=None, description="The article it comes from, as the source numbers it (e.g. 'Article 39')")
 
 
 class DiscoveredPolicy(BaseModel):
@@ -87,34 +89,74 @@ def _normalize_url(url: str) -> str:
     return url.strip().rstrip("/").lower()
 
 
-def _is_official(url: str) -> bool:
-    host = f".{_host(url)}."
-    return any(marker in host for marker in OFFICIAL_MARKERS)
+def allowed_patterns(country: str) -> List[str]:
+    """The configured official hosts for a policy's country (a catalog name
+    or an ISO code); an EU member state also gets the EU's."""
+    code = to_code(country)
+    if not code:
+        return []
+    table = settings.POLICY_SOURCE_ALLOWLIST or {}
+    patterns = list(table.get(code, []))
+    if code in EU_MEMBERS and code != "EU":
+        patterns += [p for p in table.get("EU", []) if p not in patterns]
+    return patterns
 
 
-def rank_hits(hits: List[SearchHit], limit: int = MAX_SOURCES) -> List[SearchHit]:
-    """Drop junk hosts, keep one page per host, official hosts first (stable
-    otherwise, so the search engine's relevance order still counts)."""
-    seen_hosts: set[str] = set()
-    unique: List[SearchHit] = []
+def host_allowed(url: str, patterns: List[str]) -> bool:
+    """Exact host or a subdomain of it, on whole labels: "legifrance.gouv.fr"
+    allows www.legifrance.gouv.fr but never legifrance.gouv.fr.evil.com or
+    notlegifrance.gouv.fr. "*.gov.dz" allows any subdomain of gov.dz."""
+    if not url.startswith("https://") and not url.startswith("http://"):
+        return False
+    host = _host(url).rstrip(".")
+    if not host:
+        return False
+    for pattern in patterns:
+        base = pattern.lower().strip().lstrip("*").lstrip(".")
+        if not base:
+            continue
+        if pattern.startswith("*."):
+            if host.endswith("." + base):
+                return True
+        elif host == base or host.endswith("." + base):
+            return True
+    return False
+
+
+def rank_hits(hits: List[SearchHit], patterns: List[str], limit: int = MAX_SOURCES) -> List[SearchHit]:
+    """Only allowlisted pages (FR-POL-06), each once, at most two per host so
+    one site can't fill every slot, in the search engine's order."""
+    seen_urls: set[str] = set()
+    per_host: Dict[str, int] = {}
+    kept: List[SearchHit] = []
     for hit in hits:
-        host = _host(hit.url)
-        if not host or not hit.url.startswith(("http://", "https://")):
+        if not host_allowed(hit.url, patterns):
             continue
-        if any(marker in host for marker in BLOCKED_MARKERS) or host in seen_hosts:
+        url, host = _normalize_url(hit.url), _host(hit.url)
+        if url in seen_urls or per_host.get(host, 0) >= 2:
             continue
-        seen_hosts.add(host)
-        unique.append(hit)
-    unique.sort(key=lambda h: not _is_official(h.url))
-    return unique[:limit]
+        seen_urls.add(url)
+        per_host[host] = per_host.get(host, 0) + 1
+        kept.append(hit)
+    return kept[:limit]
 
 
-def _queries(field: str, country: str) -> List[str]:
-    return [
-        f"{country} {field} law",
-        f"{country} {field} regulation official",
-        f"{country} {field} compliance requirements for companies",
-    ]
+# The word for "law" in each country's language, so searches reach texts
+# that are not in English (Algeria: French and Arabic).
+_LAW_WORDS: Dict[str, Tuple[str, ...]] = {
+    "DZ": ("loi", "قانون"), "FR": ("loi",), "BE": ("loi", "wet"), "LU": ("loi",), "DE": ("Gesetz",),
+    "AT": ("Gesetz",), "MA": ("loi", "قانون"), "TN": ("loi", "قانون"), "EU": ("regulation", "règlement"),
+}
+
+
+def _queries(field: str, country: str, patterns: List[str]) -> List[str]:
+    """`site:` queries on the allowlisted hosts, in the country's languages."""
+    code = to_code(country) or ""
+    words = _LAW_WORDS.get(code, ()) or ("law",)
+    hosts = [p.lstrip("*").lstrip(".") for p in patterns]
+    queries = [f"{field} {word} site:{host}" for host in hosts for word in words]
+    queries.append(f"{country} {field} law official")
+    return queries[:MAX_QUERIES]
 
 
 def _ddg_text(query: str) -> List[dict]:
@@ -122,12 +164,16 @@ def _ddg_text(query: str) -> List[dict]:
 
 
 def search_sources(field: str, country: str) -> List[SearchHit]:
-    """Runs the queries and returns ranked hits. Raises WebSearchUnavailable
-    only when the search engine itself failed — zero results from a working
-    search is a truthful empty answer, not an error."""
+    """Runs the queries and returns the allowlisted hits. Raises
+    WebSearchUnavailable only when the search engine itself failed — zero
+    official results from a working search is a truthful "no official source
+    found", not an error. A country with no configured hosts gets none."""
+    patterns = allowed_patterns(country)
+    if not patterns:
+        return []
     hits: List[SearchHit] = []
     errors: List[str] = []
-    for query in _queries(field, country):
+    for query in _queries(field, country, patterns):
         try:
             results = _ddg_text(query)
         except Exception as e:
@@ -139,41 +185,139 @@ def search_sources(field: str, country: str) -> List[SearchHit]:
             hits.append(SearchHit(url=url, title=r.get("title") or url, snippet=r.get("body") or ""))
     if not hits and errors:
         raise WebSearchUnavailable(f"Web search failed: {errors[-1]}")
-    return rank_hits(hits)
+    kept = rank_hits(hits, patterns)
+    if len(kept) < len(hits):
+        logger.info(f"[PolicyDiscovery] dropped {len(hits) - len(kept)} non-allowlisted or repeated hit(s)")
+    return kept
 
 
-def _fetch_one(hit: SearchHit) -> Optional[Source]:
+def pdf_text(data: bytes) -> str:
+    """The text layer of a PDF (JORADP issues are digital PDFs), pdfium
+    first (keeps Arabic in logical order), pdfminer as the fallback. No OCR:
+    a scanned page simply yields no text."""
+    try:
+        import pypdfium2 as pdfium
+
+        pdf = pdfium.PdfDocument(data)
+        try:
+            pages = []
+            for i in range(len(pdf)):
+                page = pdf[i]
+                textpage = page.get_textpage()
+                pages.append(textpage.get_text_bounded())
+                textpage.close()
+                page.close()
+            return "\n\n".join(p.strip() for p in pages if p.strip())
+        finally:
+            pdf.close()
+    except Exception as e:
+        logger.info(f"[PolicyDiscovery] pdfium could not read a PDF ({type(e).__name__}); trying pdfminer")
+    try:
+        from pdfminer.high_level import extract_text
+
+        return extract_text(io.BytesIO(data)) or ""
+    except Exception as e:
+        logger.info(f"[PolicyDiscovery] pdfminer could not read a PDF ({type(e).__name__})")
+        return ""
+
+
+# Where an article starts: "Article 12", "Art. 12", "Article premier",
+# "المادة 12", "§ 12" at the start of a line.
+_ARTICLE_START = re.compile(
+    r"(?m)^\s*(?:Article\s+(?:\d+|premier|1er)\b|Art\.\s*\d+|المادة\s*[\d٠-٩]+|المادة\s+\S+|§\s*\d+)"
+)
+_WORD = re.compile(r"\w{4,}", re.UNICODE)
+
+
+def split_passages(text: str) -> List[str]:
+    """The page cut at its article headers; without any, into paragraphs of
+    up to ~1,200 characters."""
+    starts = [m.start() for m in _ARTICLE_START.finditer(text)]
+    if len(starts) >= 2:
+        bounds = ([0] if starts[0] > 0 else []) + starts + [len(text)]
+        return [text[a:b].strip() for a, b in zip(bounds, bounds[1:]) if text[a:b].strip()]
+    out, buf = [], ""
+    for para in re.split(r"\n\s*\n", text):
+        if buf and len(buf) + len(para) > 1200:
+            out.append(buf.strip())
+            buf = ""
+        buf += para + "\n\n"
+    if buf.strip():
+        out.append(buf.strip())
+    return out
+
+
+def select_passages(text: str, field: str, budget: int = MAX_SOURCE_CHARS) -> str:
+    """The passages that share most words with the field, kept in the page's
+    order, within the prompt budget. A passage larger than the budget is cut
+    at it."""
+    passages = split_passages(text)
+    terms = {w.lower() for w in _WORD.findall(normalize(field))}
+
+    def score(p: str) -> int:
+        words = [w.lower() for w in _WORD.findall(normalize(p))]
+        return sum(1 for w in words if w in terms)
+
+    ranked = sorted(range(len(passages)), key=lambda i: (-score(passages[i]), i))
+    chosen, used = [], 0
+    for i in ranked:
+        size = len(passages[i])
+        if used + size > budget:
+            if not chosen:
+                chosen.append(i)
+                passages[i] = passages[i][:budget]
+                used = budget
+            continue
+        chosen.append(i)
+        used += size
+    return "\n\n".join(passages[i] for i in sorted(chosen))
+
+
+def _fetch_one(hit: SearchHit, field: str = "") -> Optional[Source]:
     try:
         with httpx.Client(
             follow_redirects=True, timeout=FETCH_TIMEOUT_SECONDS, headers={"User-Agent": USER_AGENT}
         ) as client, client.stream("GET", hit.url) as response:
             if response.status_code != 200:
                 return None
+            # A redirect may leave the allowlist: the page read must be official too.
+            final_url = str(response.url)
+            if final_url != hit.url and not host_allowed(final_url, [_host(hit.url)]):
+                logger.info(f"[PolicyDiscovery] {hit.url} redirected off its host; skipped")
+                return None
             content_type = response.headers.get("content-type", "")
-            if "html" not in content_type and "text/plain" not in content_type:
+            is_pdf = "application/pdf" in content_type
+            if not is_pdf and "html" not in content_type and "text/plain" not in content_type:
                 return None
             body = b""
             for chunk in response.iter_bytes():
                 body += chunk
                 if len(body) > MAX_PAGE_BYTES:
                     break
-            html = body.decode(response.encoding or "utf-8", errors="replace")
+            encoding = response.encoding or "utf-8"
     except Exception as e:
         logger.info(f"[PolicyDiscovery] fetch failed for {hit.url}: {e}")
         return None
 
-    text = trafilatura.extract(html, include_comments=False, include_tables=True) or ""
+    if is_pdf:
+        text = pdf_text(body)
+    else:
+        html = body.decode(encoding, errors="replace")
+        text = trafilatura.extract(html, include_comments=False, include_tables=True) or ""
     if len(text) < MIN_SOURCE_CHARS:
         return None
-    return Source(url=hit.url, title=hit.title, text=text[:MAX_SOURCE_CHARS])
+    return Source(
+        url=hit.url, title=hit.title, text=select_passages(text, field), full_text=text,
+        retrieved_at=datetime.now(timezone.utc).isoformat(),
+    )
 
 
-def fetch_sources(hits: List[SearchHit]) -> List[Source]:
+def fetch_sources(hits: List[SearchHit], field: str = "") -> List[Source]:
     """Fetches pages in parallel; unreadable pages are skipped, not fatal."""
     if not hits:
         return []
     with ThreadPoolExecutor(max_workers=len(hits)) as pool:
-        fetched = list(pool.map(_fetch_one, hits))
+        fetched = list(pool.map(lambda h: _fetch_one(h, field), hits))
     return [s for s in fetched if s is not None]
 
 
@@ -183,6 +327,8 @@ INSTRUCTIONS = [
     "Each policy is one law, regulation or official guideline found in the sources.",
     "Copy source_url exactly from the source it came from.",
     "Give each policy 2-8 clauses; each clause is one concrete obligation, paraphrased in plain English.",
+    "For each clause, source_excerpt is the source's own words that state it, copied character for character in the source's language (at least one full sentence), and article_ref the article it is in, as the source numbers it.",
+    "A clause you cannot back with words copied from the source must be left out.",
     "Skip sources that are unrelated to the requested field and country.",
     "If no source contains usable obligations, return an empty policies list.",
 ]
@@ -220,17 +366,43 @@ def draft_policies(field: str, country: str, sources: List[Source]) -> List[Disc
     return structured_content(response, DiscoveredPolicies, "PolicyDiscoveryAgent").policies
 
 
+def excerpt_on_page(excerpt: Optional[str], page: str) -> bool:
+    """FR-POL-07: the excerpt, normalized (case, accents, Arabic marks,
+    spacing, apostrophes), is long enough and occurs in the fetched page."""
+    norm = " ".join(normalize(excerpt or "").split())
+    if len(norm) < MIN_EXCERPT_CHARS:
+        return False
+    return norm in " ".join(normalize(page or "").split())
+
+
 def verify_candidates(
     drafted: List[DiscoveredPolicy], sources: List[Source], field: str, country: str
 ) -> List[dict]:
-    """Keeps only candidates that cite a fetched source and carry clauses,
-    shaped as a bulk-create body (plus source_title for display)."""
+    """Keeps only candidates that cite a fetched source, and in them only the
+    clauses whose verbatim excerpt is on that source's page, shaped as a
+    bulk-create body (plus source_title for display). Drops are logged with
+    the URL and the reason, never the text."""
     by_url = {_normalize_url(s.url): s for s in sources}
     candidates: List[dict] = []
     for policy in drafted:
         source = by_url.get(_normalize_url(policy.source_url))
-        clauses = [c for c in policy.clauses if c.title.strip() and c.text.strip()]
-        if source is None or not clauses or not policy.name.strip():
+        if source is None:
+            logger.info(f"[PolicyDiscovery] dropped a policy: its source {policy.source_url!r} was not fetched")
+            continue
+        page = source.full_text or source.text
+        clauses, dropped = [], 0
+        for c in policy.clauses:
+            if not (c.title.strip() and c.text.strip()):
+                continue
+            if not excerpt_on_page(c.source_excerpt, page):
+                dropped += 1
+                continue
+            clauses.append(c)
+        if dropped:
+            logger.info(f"[PolicyDiscovery] {source.url}: dropped {dropped} clause(s) whose excerpt is not on the page")
+        if not clauses or not policy.name.strip():
+            if clauses == [] and policy.clauses:
+                logger.info(f"[PolicyDiscovery] {source.url}: dropped a policy left with no verified clause")
             continue
         candidates.append({
             "name": policy.name.strip(),
@@ -239,6 +411,16 @@ def verify_candidates(
             "policy_type": field,
             "source_url": source.url,
             "source_title": source.title,
-            "clauses": [{"title": c.title.strip(), "text": c.text.strip()} for c in clauses],
+            "clauses": [
+                {
+                    "title": c.title.strip(),
+                    "text": c.text.strip(),
+                    "source_excerpt": c.source_excerpt.strip(),
+                    "article_ref": (c.article_ref or "").strip() or None,
+                    "source_url": source.url,
+                    "retrieved_at": source.retrieved_at or None,
+                }
+                for c in clauses
+            ],
         })
     return candidates

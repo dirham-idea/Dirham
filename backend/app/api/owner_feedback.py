@@ -252,7 +252,7 @@ async def retry_requirement_check(
     """FR-REV-06: the Retry of a requirement check that failed, as a job."""
     round_ = await ReviewRound.find(
         ReviewRound.contract_id == str(contract_id), ReviewRound.status == "done"
-    ).sort("-computed_at").first_or_none()
+    ).sort("-computed_at", "-_id").first_or_none()
     if round_ is None:
         raise HTTPException(status_code=404, detail="No review round to check")
     if await get_active_job_for_contract(str(contract_id)):
