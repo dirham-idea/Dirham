@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | Derham: AI-assisted contract lifecycle management (CLM) |
-| **Version** | 3.3 |
+| **Version** | 3.9 |
 | **Last updated** | 2026-09-27 |
 | **Source of truth** | This file defines **what** Derham must do. **Progress lives only in GitHub issues** (open = to do, closed = done). This PRD never tracks issue or implementation status. If an issue and this PRD disagree, this PRD wins until someone updates it. |
 | **Repo** | `wailbentafat/Contract-Lifecycle-Management` |
@@ -160,7 +160,7 @@ Agents must **not** build these unless this section is changed first:
 | ID | Requirement |
 |---|---|
 |  FR-POL-01 | THE SYSTEM SHALL let users create, edit and delete policies: named clauses with optional numeric limit and mandatory flag, a country, a policy type, and a `draft → active → archived` lifecycle. |
-|  FR-POL-02 | WHEN a policy is saved THE SYSTEM SHALL re-embed its clauses (`nomic-embed-text`, 768-dim) into Qdrant. |
+|  FR-POL-02 | WHEN a policy is saved THE SYSTEM SHALL re-embed its clauses into Qdrant with the model FR-LAW-01 names (`bge-m3`, 1024-dim dense + sparse; was `nomic-embed-text`, 768-dim). |
 |  FR-POL-03 | THE SYSTEM SHALL support search and facets by field and country, and an "Add policies" dialog (no separate discovery tab) to import matching active policies from the catalog into "my library" under a custom name. |
 |  FR-POL-04 | THE SYSTEM SHALL enforce ownership on the server. Client-sent `created_by` is ignored. |
 |  FR-POL-05 | WHEN a user searches the "Add policies" dialog by field and country THE SYSTEM SHALL run a grounded web discovery job (search → fetch → LLM draft → verify): every candidate policy SHALL cite a `source_url` that was actually fetched, and candidates citing anything else SHALL be dropped before the caller ever sees them. Selected candidates SHALL be added in one step via a bulk-create endpoint, always as `draft` so they are reviewed before a compliance check can use them (FR-POL-01's lifecycle). A search or LLM failure SHALL surface as a retryable error, never an empty list (NFR-01). |
@@ -258,6 +258,21 @@ Agents must **not** build these unless this section is changed first:
 |  FR-SIGN-01 | WHEN an Editor or Admin moves an `approved` contract to `signed` THE SYSTEM SHALL require a captured signature (drawn on a canvas, or typed and rendered) from the signer. THE SYSTEM SHALL store the signature image, the signer's identity, and a timestamp immutably alongside that transition — once captured, a signature SHALL NOT be edited or replaced. |
 |  FR-SIGN-02 | THE SYSTEM SHALL let a user export a contract as a paginated PDF containing its content, key metadata (title, version, status), and — once `signed` — the captured signature block with signer name and timestamp. |
 
+### 8.14 Legal engine & law library — `FR-LAW`
+
+Design: [`docs/superpowers/specs/2026-12-18-legal-engine-design.md`](superpowers/specs/2026-12-18-legal-engine-design.md).
+
+| ID | Requirement |
+|---|---|
+|  FR-LAW-01 | THE SYSTEM SHALL embed law articles and policy clauses with a multilingual model (`bge-m3`, dense + sparse) so Arabic, French and English text retrieve each other. Embedding and reranking SHALL be served next to the LLM; when unreachable THE SYSTEM SHALL raise `LLMUnavailable`, never return an empty retrieval. Supersedes FR-POL-02's `nomic-embed-text` model. |
+|  FR-LAW-02 | THE SYSTEM SHALL retrieve by hybrid search (dense + sparse fused with RRF), rerank with a multilingual reranker, and keep only results above a configurable score threshold. |
+|  FR-LAW-03 | THE SYSTEM SHALL store the law graph in Neo4j: jurisdictions, laws (with Journal Officiel reference and `source_url`), versioned articles, topics, and `REFERS_TO`, `AMENDED_BY`, `REPEALED_BY`, `COVERS` relations. Neo4j SHALL be reachable only on the internal network. |
+|  FR-LAW-04 | THE SYSTEM SHALL ship an Algerian law library (Labour law 90-11, Civil Code contracts book, Commercial Code, personal data law 18-07), imported article by article from official sources by an idempotent importer. Every article SHALL store the official `source_url`; no article text SHALL be generated. |
+|  FR-LAW-05 | WHEN a compliance check runs THE SYSTEM SHALL retrieve law for the contract's jurisdiction alongside the selected policies, expand it through the graph to the version in force plus referenced articles, and SHALL NOT cite a repealed or superseded article as current. |
+|  FR-LAW-06 | THE SYSTEM SHALL validate every citation after the LLM: the cited article SHALL be one that was retrieved for that clause and its quote SHALL match the stored text; failing citations SHALL be dropped and counted, never shown as real. |
+|  FR-LAW-07 | THE SYSTEM SHALL evaluate numeric limits stated in law (e.g. trial or notice period) deterministically in the rule engine and report them as findings with their article citation. Resolves FR-COMP-07 (wire the rule engine). |
+|  FR-LAW-08 | THE SYSTEM SHALL show each finding's cited article (law, number, quote in its original language, JO reference, in-force date, source link) and a contract "Law" tab rendering the graph slice the check used. |
+
 ---
 
 ## 9. Non-functional requirements
@@ -353,6 +368,7 @@ Order matters. Derham's value is *trustworthy* review, so the AI has to stop lyi
 | **M5 Audit trail** (P2) | FR-AUD-* | Builds on the activity hash chain (FR-COL-04). |
 | **M6 Integrations** (P3) | FR-INT-* | Webhooks first, since they unblock every CRM through Zapier or Make. |
 | **M7 Billing** (P3) | FR-BILL-* | Only once there is something worth paying for. Needs M1–M4. |
+| **M8 Legal engine** (P1, hackathon 2) | FR-LAW-* | Cited, versioned law is what makes findings credible for Algerian contracts. Builds on M1 (truthful AI). |
 
 ## 14. Success metrics
 
@@ -379,6 +395,7 @@ These are measured after launch; they are not release gates.
 
 | Date | Version | Change |
 |---|---|---|
+| 2026-12-18 | 3.9 | New §8.14 Legal engine & law library (FR-LAW-01..08): multilingual hybrid retrieval (`bge-m3` + reranker), Neo4j law graph (new runtime dependency, approved by the team), built-in Algerian law library from official sources, citation validation, deterministic numeric law rules (resolves FR-COMP-07). FR-LAW-01 supersedes FR-POL-02's embedding model. New milestone M8. |
 | 2026-12-18 | 3.8 | AI Chat moved off Hermes Agent into an in-backend tool loop: reworded FR-AI-10. Hermes's `identity_header` is a fixed value set at connect time, not copied from each request, so one shared Hermes could only call our tools as nobody or as one fixed user (a cross-tenant leak). Its default terminal/file/browser tools were a second risk. |
 | 2026-09-27 | 3.6 | AI Chat rebuilt on Hermes Agent (self-hosted, MIT-licensed) behind a permission-enforcing MCP bridge, superseding #56's plan for a simpler self-built engine (#62, closes D-12: the old `AI_RESPONSES` scripted demo — fabricated sources and confidence scores — is gone). Reworded FR-AI-10 for the new architecture (real tool-use agent, MCP bridge with per-request identity tokens, SSE `/chat/stream`, stateless per-session — no cross-tenant memory). Live verification against a real running Hermes instance was **not** done as part of this change (no service was started); required before this ships to a demo — see the PR body. |
 | 2026-09-27 | 3.5 | Policies page: the Discover/New Policy tabs are gone, replaced by one "Add policies" (+) dialog (#59). Reworded FR-POL-03 (discovery tab → dialog); new FR-POL-05 (grounded web discovery: search → fetch → LLM draft → verify, every candidate cites a fetched `source_url`, added via a bulk-create endpoint, always `draft`). |
