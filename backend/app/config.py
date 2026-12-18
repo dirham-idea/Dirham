@@ -161,6 +161,13 @@ class Settings(BaseSettings):
     POLICY_COLLECTION: str = "template_clauses_bge_m3"
     # The Journal Officiel corpus (#41): ~480k index entries + full-text chunks.
     JO_COLLECTION: str = "jo_corpus_bge_m3"
+    # Hybrid retrieval (#22, FR-LAW-02): dense + sparse fused with RRF this many
+    # deep, reranked, then kept at or above RETRIEVAL_MIN_SCORE (the reranker's
+    # 0–1 relevance), at most RETRIEVAL_TOP_K. The cut-off is deliberately low
+    # (drops clear noise only) until it is tuned on the gold set (#12).
+    RETRIEVAL_CANDIDATES: int = 20
+    RETRIEVAL_TOP_K: int = 8
+    RETRIEVAL_MIN_SCORE: float = 0.02
 
     # --- NVIDIA Brev (vLLM, OpenAI-compatible) ------------------------------
     # The org's own GPU instance, reached through `brev port-forward`
