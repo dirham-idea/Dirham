@@ -110,6 +110,7 @@ class ContractRepository:
         if content is not None and content != contract.content:
             contract.extraction.status = StageStatus.STALE
             contract.compliance.status = StageStatus.STALE
+            _mark_facts_stale(contract)
 
         # Update fields if provided
         if content is not None:
@@ -155,6 +156,7 @@ class ContractRepository:
             target.heading = heading
 
         contract.compliance.status = StageStatus.STALE
+        _mark_facts_stale(contract)
         contract.version += 1
         contract.last_updated = datetime.utcnow()
         await contract.save()
@@ -167,3 +169,9 @@ class ContractRepository:
             return False
         await contract.delete()
         return True
+
+
+def _mark_facts_stale(contract) -> None:
+    """Facts were read from text that just changed (FR-COMP-06)."""
+    if contract.facts:
+        contract.facts = {**contract.facts, "stale": True}

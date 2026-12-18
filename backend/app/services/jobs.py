@@ -17,6 +17,8 @@ from app.services.activity import log_activity
 from app.services.compliance_check import check_compliance, convert_clauses_for_compliance, resolve_policy_context
 from app.services.embedding import TextDocumentProcessor
 from app.services.extractor import DocumentExtractor
+from app.services.fact_extractor import extract_facts, schemas_for
+from app.services.llm import llm_call_timeout
 from app.services.law_graph import LawGraph
 from app.services.rule_engine import evaluate_law_limits
 from app.services.law_retrieval import format_law_context, record_findings, resolve_law_context
@@ -276,6 +278,25 @@ async def run_extract_clauses_job(job_id: str, contract_id: str) -> None:
         await _notify_creator(contract, f'Extraction failed for "{contract.file_name}"')
 
 
+async def _contract_facts(contract, clauses) -> dict:
+    """The contract's typed facts record, or a failed one with its error.
+    Facts feed the law rules later (#8); a failure here is recorded on the
+    record, never turned into all-`absent` facts (NFR-01)."""
+    clause_dicts = [{"clause_id": c.clause_id, "heading": c.heading, "text": c.text} for c in clauses]
+    names = schemas_for(contract.category, [c["text"] for c in clause_dicts])
+    base = {"schemas": names, "contract_version": contract.version, "stale": False,
+            "extracted_at": datetime.now(timezone.utc).isoformat()}
+    try:
+        record = await asyncio.wait_for(
+            asyncio.to_thread(extract_facts, clause_dicts, names), timeout=llm_call_timeout() + 30
+        )
+    except asyncio.TimeoutError:
+        return {**base, "status": "failed", "error": exceptions.LLMTimeout().message}
+    except exceptions.HTTPBaseException as e:
+        return {**base, "status": "failed", "error": e.message}
+    return {**base, **record, "status": "done"}
+
+
 async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
     job = await ProcessingJob.get(PydanticObjectId(job_id))
     if not job:
@@ -294,6 +315,7 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
 
     await _set_stage(contract, "compliance", StageStatus.RUNNING, policy_ids=job.policy_ids)
 
+    facts_task = None
     try:
         clauses = convert_clauses_for_compliance(contract.clauses)
 
@@ -302,6 +324,9 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
             progress=30,
             stage_message="Running compliance and tariff risk agents",
         )
+        # Facts run beside the compliance agents (FR-LAW-13): they read the
+        # same clauses and nothing here waits on them until the save.
+        facts_task = asyncio.create_task(_contract_facts(contract, clauses))
         # Resolve the selected policies here, on the worker's event loop —
         # the shared Mongo/Qdrant clients can't be used from check_compliance's
         # thread (see resolve_policy_context).
@@ -324,6 +349,7 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
 
         findings = [finding.model_dump() for finding in result.findings]
         compliance_score = result.metrics.overall_score
+        facts = await facts_task
 
         # FR-PIPE-09/D-9: compliance completing never moves the contract
         # past under_review on its own — approved/rejected/signed come only
@@ -342,6 +368,7 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
                 "failed_checks": result.failed_checks,
                 "law_check": result.law_check,
                 "policy_check": result.policy_check,
+                "facts": facts,
             }
         })
         await _set_stage(contract, "compliance", StageStatus.DONE, policy_ids=job.policy_ids)
@@ -383,6 +410,8 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
         )
         await _notify_org_admins_ready_for_review(contract)
     except Exception as e:
+        if facts_task and not facts_task.done():
+            facts_task.cancel()
         await contract.update({"$set": {"status": ContractStatus.PROCESSING_FAILED}})
         await _set_stage(contract, "compliance", StageStatus.FAILED, error=str(e), policy_ids=job.policy_ids)
         await _mark(job, status=JobStatus.FAILED, error=f"Compliance check failed: {e}")
