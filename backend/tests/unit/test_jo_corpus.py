@@ -318,10 +318,33 @@ def test_build_filter():
     assert f.must_not[0].key == "repealed"
 
 
-async def test_search_queries_dense_with_headroom_and_groups(monkeypatch, embedder):
+async def test_search_is_hybrid_reranked_and_grouped(monkeypatch, embedder):
+    from app.services.embedding_client import RerankResult
+
+    seen = {}
+
+    async def rerank(query, documents, top_n=None):
+        seen["docs"] = documents
+        # the amending law's chunk scored first by fusion; the reranker prefers the base law
+        return [RerankResult(index=2, score=0.95), RerankResult(index=0, score=0.40), RerankResult(index=1, score=0.30)]
+
+    monkeypatch.setattr(jo.embedding_client, "rerank", rerank)
     client = FakeQdrant()
-    client.points = [_point(0.9, "A", "a1"), _point(0.8, "A", "a2")]
-    hits = await jo.search_jo(client, "loi de finances 2024", limit=5, collection="jo_test", edition="fr")
-    assert client.query["using"] == "dense" and client.query["limit"] == 20
-    assert client.query["query_filter"].must[0].match.value == "fr"
-    assert len(hits) == 1
+    client.points = [_point(0.9, "AMEND", "m1"), _point(0.8, "AMEND", "m2"), _point(0.7, "BASE", "b1", text_repaired="جمادى")]
+    hits = await jo.search_jo(client, "code civil", limit=5, collection="jo_test", edition="fr")
+    assert client.query["query"].fusion == "rrf" and client.query["limit"] == 20
+    for branch in client.query["prefetch"]:
+        assert branch.filter.must[0].match.value == "fr"
+    assert seen["docs"][2] == "h — t\nجمادى"  # reranker reads heading, title and the repaired text
+    assert [(h.text_id, h.score) for h in hits] == [("BASE", 0.95), ("AMEND", 0.40)]
+
+
+async def test_search_without_reranker_still_groups_by_fused_score(monkeypatch, embedder):
+    async def no_rerank(query, documents, top_n=None):
+        raise LLMUnavailable("ollama has no reranker")
+
+    monkeypatch.setattr(jo.embedding_client, "rerank", no_rerank)
+    client = FakeQdrant()
+    client.points = [_point(0.9, "A", "a1"), _point(0.8, "A", "a2"), _point(0.7, "B", "b1")]
+    hits = await jo.search_jo(client, "q", limit=5, collection="jo_test")
+    assert [(h.text_id, h.score) for h in hits] == [("A", 0.9), ("B", 0.7)]

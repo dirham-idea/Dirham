@@ -23,6 +23,7 @@ import json
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Awaitable, Callable, Dict, Iterator, List, Optional, Tuple
 
 from qdrant_client import AsyncQdrantClient
@@ -46,7 +47,7 @@ from qdrant_client.models import SparseVector as QdrantSparseVector
 from app.config import settings
 from app.exceptions import LLMTimeout, LLMUnavailable
 from app.logger import logger
-from app.services import embedding_client
+from app.services import embedding_client, retrieval
 from app.services.arabic_text import repair_reversed_arabic
 from app.services.llm import classify_llm_error
 
@@ -389,6 +390,12 @@ def build_filter(
     return Filter(must=must, must_not=must_not) if (must or must_not) else None
 
 
+def _rerank_passage(point: Any) -> str:
+    pl = point.payload
+    body = pl.get("text_repaired") or pl.get("text") or ""
+    return f"{pl.get('heading') or ''} — {pl.get('title') or ''}\n{body}"
+
+
 async def search_jo(
     client: AsyncQdrantClient,
     query: str,
@@ -396,18 +403,17 @@ async def search_jo(
     collection: Optional[str] = None,
     **filters: Any,
 ) -> List[JoHit]:
-    """Dense search over the corpus, grouped by legal text. Hybrid (dense +
-    sparse, RRF) and reranking arrive with #22."""
-    [vector] = await embedding_client.embed_dense([query])
-    try:
-        response = await client.query_points(
-            collection_name=collection or settings.JO_COLLECTION,
-            query=vector,
-            using=DENSE,
-            query_filter=build_filter(**filters),
-            limit=limit * 4,  # several chunks of one text collapse into one hit
-            with_payload=True,
-        )
-    except Exception as e:
-        raise classify_llm_error(e)
-    return group_hits(response.points, limit)
+    """Hybrid search + rerank (services/retrieval.py, #22), grouped by legal
+    text. Several chunks of one text collapse into one hit, so the candidate
+    pool is deeper than `limit`."""
+    found = await retrieval.retrieve(
+        client,
+        collection or settings.JO_COLLECTION,
+        query,
+        text_of=_rerank_passage,
+        query_filter=build_filter(**filters),
+        top_k=limit * 4,
+        candidates=max(settings.RETRIEVAL_CANDIDATES, limit * 4),
+    )
+    scored = [SimpleNamespace(score=h.score, payload=h.point.payload) for h in found.hits]
+    return group_hits(scored, limit)

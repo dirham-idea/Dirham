@@ -168,6 +168,13 @@ class Settings(BaseSettings):
     NEO4J_PASSWORD: Optional[str] = None
     NEO4J_DATABASE: str = "neo4j"
     NEO4J_TIMEOUT: float = 5.0
+    # Hybrid retrieval (#22, FR-LAW-02): dense + sparse fused with RRF this many
+    # deep, reranked, then kept at or above RETRIEVAL_MIN_SCORE (the reranker's
+    # 0–1 relevance), at most RETRIEVAL_TOP_K. The cut-off is deliberately low
+    # (drops clear noise only) until it is tuned on the gold set (#12).
+    RETRIEVAL_CANDIDATES: int = 20
+    RETRIEVAL_TOP_K: int = 8
+    RETRIEVAL_MIN_SCORE: float = 0.02
 
     # --- NVIDIA Brev (vLLM, OpenAI-compatible) ------------------------------
     # The org's own GPU instance, reached through `brev port-forward`

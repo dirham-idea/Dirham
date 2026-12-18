@@ -81,8 +81,15 @@ def embedder(monkeypatch):
             return None
         return [SparseVector(indices=[5, 9], values=[0.4, 0.2]) for _ in texts]
 
+    async def rerank(query, documents, top_n=None):
+        if state.get("rerank") is None:
+            raise LLMUnavailable("no reranker")
+        state["rerank_docs"] = documents
+        return state["rerank"]
+
     monkeypatch.setattr(emb.embedding_client, "embed_dense", dense)
     monkeypatch.setattr(emb.embedding_client, "embed_sparse", sparse)
+    monkeypatch.setattr(emb.embedding_client, "rerank", rerank)
     return state
 
 
@@ -154,19 +161,36 @@ async def test_uninitialized_index_raises_instead_of_returning_empty(monkeypatch
         await emb.TextDocumentProcessor.retrieve_clauses_by_template_ids(["t1"], "clause")
 
 
-async def test_retrieval_queries_dense_scoped_to_templates(qdrant, embedder):
-    qdrant.points = [
-        SimpleNamespace(id="p", score=0.8, payload={
-            "clause_id": "1", "template_id": "t1", "title": "T", "text": "x",
-            "country": "Algeria", "policy_type": "Employment", "version": 2,
-        })
-    ]
+def _policy_point(pid, clause_id, score):
+    return SimpleNamespace(id=pid, score=score, payload={
+        "clause_id": clause_id, "template_id": "t1", "title": f"T{clause_id}", "text": f"text {clause_id}",
+        "country": "Algeria", "policy_type": "Employment", "version": 2,
+    })
+
+
+async def test_retrieval_is_hybrid_scoped_to_templates_and_reranked(qdrant, embedder):
+    from app.services.embedding_client import RerankResult
+
+    qdrant.points = [_policy_point("p1", "1", 0.03), _policy_point("p2", "2", 0.02)]
+    embedder["rerank"] = [RerankResult(index=1, score=0.91), RerankResult(index=0, score=0.001)]
     result = await emb.TextDocumentProcessor.retrieve_clauses_by_template_ids(["t1"], "clause")
     [(name, kwargs)] = qdrant.calls
-    assert name == "query_points" and kwargs["using"] == "dense"
-    assert kwargs["query_filter"].must[0].match.any == ["t1"]
+    assert name == "query_points" and kwargs["query"].fusion == "rrf"
+    for branch in kwargs["prefetch"]:
+        assert branch.filter.must[0].match.any == ["t1"]
+    assert embedder["rerank_docs"] == ["T1\ntext 1", "T2\ntext 2"]
+    # reranked best first, the 0.001 noise dropped by RETRIEVAL_MIN_SCORE
     [clause] = result.data
-    assert (clause.clause_id, clause.template_id, clause.score, clause.version) == ("1", "t1", 0.8, 2)
+    assert (clause.clause_id, clause.template_id, clause.score, clause.version) == ("2", "t1", 0.91, 2)
+
+
+async def test_retrieval_without_reranker_keeps_fused_order(qdrant, embedder):
+    embedder["sparse"] = "none"
+    qdrant.points = [_policy_point("p1", "1", 0.8), _policy_point("p2", "2", 0.4)]
+    result = await emb.TextDocumentProcessor.retrieve_clauses_by_template_ids(["t1"], "clause")
+    [(_, kwargs)] = qdrant.calls
+    assert kwargs["using"] == "dense"
+    assert [(c.clause_id, c.score) for c in result.data] == [("1", 0.8), ("2", 0.4)]
 
 
 async def test_retrieval_with_no_templates_makes_no_call(qdrant, embedder):
