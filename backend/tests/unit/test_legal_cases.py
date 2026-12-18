@@ -3,6 +3,7 @@ code with visible gaps, deadlines are computed from the case's dates."""
 from datetime import date
 
 from app.models.legal_case import Highlight, LegalCase
+from app.services import contract_templates as ct
 from app.services import legal_case_catalog as cat
 from app.services import legal_cases as svc
 from app.services.legal_cases import IntakeItem, IntakeReading
@@ -46,23 +47,54 @@ def test_merge_fields_never_overwrites_the_lawyer():
         "opponent_name": "SARL Batimed", "amount_claimed": "450000"}
 
 
-def test_render_marks_each_missing_fact_once():
-    t = cat.TEMPLATES["mise_en_demeure"]
-    out = svc.render_document(t, {"client_name": "Karim", "opponent_name": "Batimed"}, {"client_request": "Demande du client"})
+def test_render_marks_each_missing_fact_once_and_drops_empty_optional_passages():
+    t = ct.get_template("mise-en-demeure")
+    out = svc.render_document(t, {"client_name": "Karim", "opponent_name": "Batimed"})
     text = "\n".join(s["text"] for s in out["sections"])
-    assert "Karim" in text and "{{" not in text
+    assert "Karim" in text and "{" not in text and "[[" not in text
     assert "[à compléter : Demande du client]" in text
-    assert out["missing"].count("client_request") == 1
+    assert out["missing"].count("client_name") == 0 and out["missing"].count("client_request") == 1
+    # The amount is an optional passage: absent, it is left out, not asked for.
+    assert "Montant dû" not in text and "amount_claimed" not in out["missing"]
+    shown = svc.render_document(t, {"amount_claimed": "450000", "contract_date": "2024-02-01"})
+    assert "Montant dû : 450 000 DA" in "".join(s["text"] for s in shown["sections"])
+    assert "01/02/2024" in "".join(s["text"] for s in shown["sections"])
 
 
-def test_every_template_placeholder_is_a_known_field():
-    known = {f.key for c in [None, *cat.CASE_TYPES.values()] for f in cat.fields_for(c)} | set(cat.SYSTEM_FIELDS)
-    for t in cat.TEMPLATES.values():
-        for s in t.sections:
-            assert set(svc._PLACEHOLDER.findall(s.text)) <= known, t.template_id
-    for c in cat.CASE_TYPES.values():
-        assert all(d in cat.TEMPLATES for d in cat.documents_for(c))
-        assert all(d.from_field in {f.key for f in cat.fields_for(c)} for d in c.deadlines)
+def test_a_case_needs_exactly_its_templates_fields():
+    labor = cat.get_case_type("labor")
+    keys = {f.key for f in cat.fields_for(labor)}
+    from_templates = {f.key for t in cat.templates_for(labor) for f in t.fields}
+    assert keys == from_templates
+    salary = next(f for f in cat.fields_for(labor) if f.key == "monthly_salary")
+    assert salary.kind == "amount" and salary.question.endswith("?")
+    assert set(salary.documents) == {"saisine-inspection", "requete-sociale"}
+    # A deadline date no document prints is declared by its case type.
+    civil = {f.key for f in cat.fields_for(cat.get_case_type("civil"))}
+    assert "judgment_notified_date" in civil and "hire_date" not in civil
+
+
+def test_every_act_field_has_a_question_and_one_meaning():
+    seen = {}
+    for t in ct.act_templates().values():
+        for f in t.fields:
+            assert f.ask_fr and f.label_ar, (t.template_id, f.key)
+            assert seen.setdefault(f.key, (f.label_fr, f.type, f.mark)) == (f.label_fr, f.type, f.mark), f.key
+
+
+def test_acts_stay_out_of_drafting_and_detection():
+    assert set(ct.act_templates()).isdisjoint(ct.contract_templates())
+    assert ct.template_for("mise en demeure de payer — tribunal", None) is None
+
+
+def test_to_ask_lists_missing_facts_with_their_question_required_first():
+    case = _case(client_name="Karim", case_type="labor", fields={"opponent_name": "Batimed"})
+    asks = svc.to_ask(case)
+    assert [a["key"] for a in asks[:2]] == ["facts_summary", "client_request"]
+    assert all(a["required"] for a in asks[:2]) and not asks[2]["required"]
+    keys = {a["key"] for a in asks}
+    assert "opponent_name" not in keys and "client_name" not in keys and "monthly_salary" in keys
+    assert any("Requête devant la section sociale" in a["documents"] for a in asks)
 
 
 def test_deadlines_add_calendar_months():

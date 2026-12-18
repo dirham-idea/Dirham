@@ -3,8 +3,8 @@
 The model only reads the intake note: it proposes a case type and the facts
 it finds, each with the exact words it read them from. Code finds those words
 in the note (a quote that is not there is dropped and counted), so every
-highlight points at real text. Documents are the catalog's fixed templates
-filled with the confirmed facts, in code; a missing fact stays a visible
+highlight points at real text. Documents are the case's YAML templates
+(law_corpus/templates, kind: act) filled with the confirmed facts, in code; a missing fact stays a visible
 "[à compléter : …]" marker, never an invented value.
 """
 import calendar
@@ -21,7 +21,9 @@ from app.logger import logger
 from app.models.documentUploaded import ContractDocument, ContractStatus, StageState, StageStatus
 from app.models.legal_case import CaseStatus, Highlight, LegalCase
 from app.models.project import ContractRole, Project
+from app.services import contract_templates as ct
 from app.services import legal_case_catalog as cat
+from app.services.contract_templates import TemplateField
 from app.services.llm import agent_model_kwargs, classify_llm_error, structured_content
 
 HIGHLIGHT_KINDS = ("party", "date", "amount", "place", "claim", "fact", "reference")
@@ -74,38 +76,48 @@ def merge_fields(current: dict[str, str], highlights: list[Highlight]) -> dict[s
 
 # ---------------------------------------------------------------- documents
 
-_PLACEHOLDER = re.compile(r"\{\{(\w+)\}\}")
-
-
-def _labels(case_type: Optional[cat.CaseType]) -> dict[str, str]:
-    return {f.key: f.label for f in cat.fields_for(case_type)}
-
-
-def system_values(case_type: Optional[cat.CaseType], lawyer_name: str, city: Optional[str], today: date) -> dict[str, str]:
+def system_values(case_type: Optional[cat.CaseType], lawyer_name: str, today: date) -> dict[str, str]:
     return {
         "lawyer_name": lawyer_name,
-        "city": city or "",
         "today": today.strftime("%d/%m/%Y"),
         "case_type_label": case_type.label if case_type else "",
     }
 
 
-def render_document(template: cat.DocumentTemplate, values: dict[str, str], labels: dict[str, str]) -> dict:
-    """The template filled with `values`; each missing value is a marker the
-    lawyer sees and fills, and is listed in `missing`."""
+def _shown(f: TemplateField, raw: str) -> str:
+    """A value as the document prints it: dates as dd/mm/yyyy, amounts with
+    spaced thousands. A value that is not what the field expects (a date the
+    client gave as "mi-juin") is printed as the lawyer wrote it."""
+    try:
+        return ct._display(f, raw)
+    except (TypeError, ValueError):
+        return raw
+
+
+def render_document(template: ct.ContractTemplate, values: dict[str, str]) -> dict:
+    """The template filled with `values`, in code. A missing value is a
+    visible "[à compléter : label]" marker and is listed in `missing`; an
+    optional passage ([[…]]) whose values are missing is left out."""
+    fields = {f.key: f for f in template.fields}
+    shown = {k: v.strip() for k, v in values.items() if isinstance(v, str) and v.strip()}
+    shown = {k: _shown(fields[k], v) if k in fields else v for k, v in shown.items()}
     missing: list[str] = []
-
-    def fill(m: re.Match) -> str:
-        key = m.group(1)
-        value = (values.get(key) or "").strip()
-        if value:
-            return value
-        if key not in missing:
-            missing.append(key)
-        return f"[à compléter : {labels.get(key, key)}]"
-
-    sections = [{"heading": s.heading, "text": _PLACEHOLDER.sub(fill, s.text)} for s in template.sections]
-    return {"template_id": template.template_id, "title": template.title, "title_ar": template.title_ar,
+    sections = []
+    for c in template.clauses:
+        parts = []
+        for seg in ct._segments(c.text, shown):
+            if "text" in seg:
+                parts.append(seg["text"])
+            elif seg["value"]:
+                parts.append(seg["value"])
+            else:
+                key = seg["field"]
+                if key not in missing:
+                    missing.append(key)
+                label = fields[key].label_fr if key in fields else key
+                parts.append(f"[à compléter : {label}]")
+        sections.append({"heading": c.heading, "text": "".join(parts).strip()})
+    return {"template_id": template.template_id, "title": template.title_fr, "title_ar": template.title_ar,
             "sections": sections, "missing": missing}
 
 
@@ -134,7 +146,7 @@ def compute_deadlines(case_type: Optional[cat.CaseType], values: dict[str, str],
             due = add_months(start, d.months)
             due = date.fromordinal(due.toordinal() + d.days)
         out.append({
-            "deadline_id": d.deadline_id, "label": d.label, "from_field": d.from_field,
+            "deadline_id": d.id, "label": d.label, "from_field": d.from_field,
             "basis": d.basis, "verified": d.verified,
             "due_date": due.isoformat() if due else None,
             "days_left": (due - today).days if due else None,
@@ -149,18 +161,31 @@ def missing_required(case: LegalCase) -> list[str]:
     return out + [f.key for f in cat.fields_for(case_type) if f.required and not (values.get(f.key) or "").strip()]
 
 
-def preview(case: LegalCase, lawyer_name: str, city: Optional[str] = None, today: Optional[date] = None) -> dict:
+def to_ask(case: LegalCase) -> list[dict]:
+    """The facts still missing, each with the question to ask the client and
+    the documents waiting on it: required ones first."""
+    case_type = cat.get_case_type(case.case_type)
+    values = {**case.fields, "client_name": case.client_name}
+    titles = {t.template_id: t.title_fr for t in cat.templates_for(case_type)}
+    out = [
+        {"key": f.key, "label": f.label, "label_ar": f.label_ar, "question": f.question,
+         "required": f.required, "documents": [titles[d] for d in f.documents]}
+        for f in cat.fields_for(case_type) if not (values.get(f.key) or "").strip()
+    ]
+    return sorted(out, key=lambda x: not x["required"])
+
+
+def preview(case: LegalCase, lawyer_name: str, today: Optional[date] = None) -> dict:
     """Everything opening the case would produce, without saving anything."""
     today = today or datetime.now(timezone.utc).date()
     case_type = cat.get_case_type(case.case_type)
-    values = {**case.fields, "client_name": case.client_name,
-              **system_values(case_type, lawyer_name, city or case.fields.get("city"), today)}
-    labels = {**_labels(case_type), "lawyer_name": "Nom de l'avocat", "city": "Ville"}
+    values = {**case.fields, "client_name": case.client_name, **system_values(case_type, lawyer_name, today)}
     return {
         "case_type": case.case_type,
         "prerequisite": case_type.prerequisite if case_type else None,
         "missing_required": missing_required(case),
-        "documents": [render_document(cat.TEMPLATES[t], values, labels) for t in cat.documents_for(case_type)],
+        "to_ask": to_ask(case),
+        "documents": [render_document(t, values) for t in cat.templates_for(case_type)],
         "deadlines": compute_deadlines(case_type, values, today),
     }
 
@@ -235,17 +260,22 @@ class IntakeReading(BaseModel):
 
 
 def _instructions() -> list[str]:
-    types = "; ".join(f"{c.slug} ({c.label}: {c.description})" for c in cat.CASE_TYPES.values())
-    keys = sorted({f.key for c in [None, *cat.CASE_TYPES.values()] for f in cat.fields_for(c)})
+    types = "; ".join(f"{c.slug} ({c.label}: {c.description})" for c in cat.case_types().values())
+    # The facts to look for are the fields of the case documents' templates.
+    fields: dict[str, cat.CaseField] = {}
+    for c in [None, *cat.case_types().values()]:
+        for f in cat.fields_for(c):
+            fields.setdefault(f.key, f)
+    lines = "\n".join(f"- {f.key}: {f.label} ({f.type}). {f.question}" for f in fields.values())
     return [
-        "You read a lawyer's notes from a first meeting with a client, in Arabic, French, Darija or English.",
-        "You never give legal advice and never judge the case. You only point at what the client said.",
+        "You read the transcript of a lawyer's first meeting with a client, in Arabic, French, Darija or English.",
+        "You never give legal advice and never judge the case. You only point at what was said.",
         f"case_type: the one that fits best, among: {types}. Null if none fits.",
         "items: every important point: the parties, dates, amounts, places, what the client asks for, key facts, references (case numbers, decisions).",
-        "For each item, quote: the exact words of the notes, copied character for character, as short as possible (a few words).",
-        f"field: one of these keys when the item gives its value, else null: {', '.join(keys)}.",
-        "value: dates as YYYY-MM-DD when the day is known, amounts as plain digits. Keep names and places as written.",
-        "Never invent a fact that is not in the notes.",
+        "For each item, quote: the exact words of the transcript, copied character for character, as short as possible (a few words).",
+        f"field: the key of the document field this item fills, else null. The fields:\n{lines}",
+        "value: the field's value, in French, ready to print in a legal document: dates as YYYY-MM-DD when the day is known, numbers as plain digits, names and places as said. For facts_summary and client_request, write one or two plain sentences from what was said; quote the passage they come from.",
+        "Never invent a fact that was not said. Leave a field out rather than guess.",
     ]
 
 

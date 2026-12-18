@@ -49,7 +49,8 @@ async def test_case_flow_from_notes_to_chantier(api, make_client, monkeypatch):
     await api.patch(f"/legal-cases/{case_id}", json={"fields": {**body["fields"], "facts_summary": "Licenciement verbal."}})
     preview = (await api.get(f"/legal-cases/{case_id}/preview")).json()
     assert [d["template_id"] for d in preview["documents"]] == [
-        "fiche_entretien", "convention_honoraires", "mandat", "saisine_inspection", "requete_sociale"]
+        "fiche-entretien", "convention-honoraires", "mandat", "saisine-inspection", "requete-sociale"]
+    assert preview["to_ask"][0]["question"] and all(not a["required"] for a in preview["to_ask"])
 
     res = await api.post(f"/legal-cases/{case_id}/open")
     assert res.status_code == 201, res.text
@@ -97,3 +98,4 @@ async def test_editing_the_notes_clears_stale_highlights(api, monkeypatch):
     res = await api.patch(f"/legal-cases/{case_id}", json={"intake_text": NOTE + " Suite."})
     assert res.json()["highlights"] == [] and res.json()["analysis"]["status"] == "none"
     assert (await api.get("/legal-cases/catalog")).json()["case_types"][0]["slug"] == "civil"
+
