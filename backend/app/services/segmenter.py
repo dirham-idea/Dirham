@@ -151,7 +151,7 @@ def _anchor_spans(contract_text: str) -> tuple:
     return with_preamble(contract_text, spans), category
 
 
-def extract_clauses(contract_text: str) -> ClauseExtractionResult:
+def extract_clauses(contract_text: str, classify: bool = True) -> ClauseExtractionResult:
     """Clauses whose text is copied from the source by code, never re-typed
     by the model (#45).
 
@@ -159,6 +159,7 @@ def extract_clauses(contract_text: str) -> ClauseExtractionResult:
     classification call for the category. Others get LLM-proposed clause
     starts (anchors) that code must find in the text. Either way, a result
     covering less than EXTRACTION_MIN_COVERAGE of the document fails.
+    `classify=False` skips the category call (the user already chose one).
     """
     spans = segment_by_numbering(contract_text)
     method = ExtractionMethod.NUMBERING
@@ -170,7 +171,7 @@ def extract_clauses(contract_text: str) -> ClauseExtractionResult:
         spans = []
     if spans:
         try:
-            category = classify_category(contract_text)
+            category = classify_category(contract_text) if classify else None
         except (LLMUnavailable, LLMTimeout, LLMInvalidOutput) as e:
             # The clauses don't depend on it: leave the category to the user.
             logger.warning("[extraction] category not classified: %s", e.message)

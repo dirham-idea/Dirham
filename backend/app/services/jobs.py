@@ -235,7 +235,9 @@ async def run_extract_clauses_job(job_id: str, contract_id: str) -> None:
         # own keepalive traffic while the job runs (a call this long would
         # otherwise starve the loop and risk the server treating the
         # connection as stale).
-        result = await asyncio.to_thread(extract_clauses, content or "")
+        # A category the user chose is never overridden, so don't spend a
+        # model call guessing one.
+        result = await asyncio.to_thread(extract_clauses, content or "", not contract.category)
         clauses_data = [clause.model_dump() for clause in result.clauses]
 
         # FR-PIPE-11: zero clauses is a failure, not a treated contract
