@@ -57,7 +57,7 @@ tunnel_pids() { lsof -nP -iTCP:"$LOCAL_PORT" -sTCP:LISTEN -t 2>/dev/null | sort 
 tunnel_up() { [ -n "$(tunnel_pids)" ]; }
 # bge-m3 dense / sparse / reranker pooling servers (FR-LAW-01): one ssh
 # carries all three (`brev port-forward` takes a single -p per process).
-EMBED_FORWARDS="8002:8010 8003:8011 8004:8012"
+EMBED_FORWARDS="8002:8010 8003:8011 8004:8012 8005:8013"
 embed_tunnel_pids() { lsof -nP -iTCP:8002 -sTCP:LISTEN -t 2>/dev/null | sort -u; }
 embed_tunnel_up() { [ -n "$(embed_tunnel_pids)" ]; }
 
@@ -136,6 +136,8 @@ PY
   upsert BREV_EMBED_HF_REVISION 5617a9f61b028005a4858fdac845db406aefb181
   upsert BREV_RERANK_HF_MODEL "BAAI/bge-reranker-v2-m3"
   upsert BREV_RERANK_HF_REVISION 953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e
+  upsert BREV_ASR_HF_MODEL "openai/whisper-large-v3-turbo"
+  upsert BREV_ASR_HF_REVISION 41f01f3fe87f28c78e2fbf8b568835947dd65ed9
   upsert BREV_IDLE_MINUTES 30
   upsert BREV_MAX_HOURS 12
   upsert BREV_BUDGET_USD 100
@@ -222,6 +224,8 @@ cmd_up() {
     -e "s|__BREV_EMBED_HF_REVISION__|$(env_get BREV_EMBED_HF_REVISION)|" \
     -e "s|__BREV_RERANK_HF_MODEL__|$(env_get BREV_RERANK_HF_MODEL)|" \
     -e "s|__BREV_RERANK_HF_REVISION__|$(env_get BREV_RERANK_HF_REVISION)|" \
+    -e "s|__BREV_ASR_HF_MODEL__|$(env_get BREV_ASR_HF_MODEL)|" \
+    -e "s|__BREV_ASR_HF_REVISION__|$(env_get BREV_ASR_HF_REVISION)|" \
     -e "s|__BREV_API_KEY__|$(env_get BREV_API_KEY)|" \
     "$ROOT/scripts/brev/startup.sh" >"$tmp"
 
@@ -303,7 +307,7 @@ cmd_tunnel() {
 cmd_embed_tunnel() {
   local name; name=$(instance_name)
   if embed_tunnel_up; then
-    ok "embedding tunnel already open on :8002-8004"
+    ok "embedding tunnel already open on :8002-8005"
     return 0
   fi
   # Containers reach the host through host-gateway, which on Linux needs a
@@ -316,7 +320,7 @@ cmd_embed_tunnel() {
     >"$STATE_DIR/.brev-embed-tunnel.log" 2>&1 &
   sleep 3
   if embed_tunnel_up; then
-    ok "embedding tunnel opened on host :8002/:8003/:8004 -> $name:8010/8011/8012"
+    ok "embedding tunnel opened on host :8002-:8005 -> $name:8010-8013"
   else
     warn "embedding tunnel exited — see .brev-embed-tunnel.log; re-run 'make brev-tunnel'"
   fi
@@ -394,9 +398,9 @@ cmd_status() {
   else
     bad "/v1/models not reachable through the tunnel"
   fi
-  embed_tunnel_up && ok "embedding tunnel up on :8002-8004" || warn "embedding tunnel down — 'make brev-tunnel'"
+  embed_tunnel_up && ok "embedding tunnel up on :8002-8005" || warn "embedding tunnel down — 'make brev-tunnel'"
   local port label
-  for f in "8002 bge-m3 dense" "8003 bge-m3 sparse" "8004 reranker"; do
+  for f in "8002 bge-m3 dense" "8003 bge-m3 sparse" "8004 reranker" "8005 whisper"; do
     port=${f%% *}; label=${f#* }
     if printf 'header = "Authorization: Bearer %s"\n' "$(env_get BREV_LLM_API_KEY)" \
         | curl -fsS -m 5 -K - "http://localhost:$port/v1/models" >/dev/null 2>&1; then
