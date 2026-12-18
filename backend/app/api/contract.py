@@ -16,6 +16,8 @@ from app.repositories.contract import ContractRepository
 from app.models.job import JobType, ProcessingJob
 from app.services.jetstream import publish_job
 from app.services.jobs import get_active_job_for_contract, job_payload
+from app.services.law_graph import LawGraph
+from app.services.law_retrieval import contract_law_slice
 from app.deps.deps import get_current_user
 from app.deps.roles import require_contract_role
 from app.models.organization import Membership, Role, role_at_least
@@ -430,6 +432,18 @@ async def get_contract(
     payload["active_job"] = job_payload(active_job) if active_job else None
     return payload
 
+
+
+@router.get("/{contract_id}/law")
+async def get_contract_law(
+    contract_id: PydanticObjectId,
+    contract: ContractDocument = Depends(require_contract_role(Role.VIEWER)),
+):
+    """The law the last compliance check used (FR-LAW-08): its articles with
+    the clauses they were retrieved for, the REFERS_TO/AMENDED_BY edges
+    between them and the findings citing them. 502 when the law graph is
+    down, rather than an empty slice."""
+    return await contract_law_slice(contract.law_check, contract.risks, LawGraph.driver)
 
 
 @router.get("/", response_model=list[ContractDocument])
