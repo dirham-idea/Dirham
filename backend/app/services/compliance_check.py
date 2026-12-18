@@ -795,11 +795,18 @@ def check_compliance(
         # Not a failure (no law imported, or turned off), but the reader must
         # not take a policy-only check for a legal one.
         summary += f" Law was not checked: {law_skipped}."
+    elif getattr(law, "coverage", None) == "partial":
+        summary += f" Law coverage is partial: {law.coverage_reason}."
+    elif getattr(law, "coverage", None) == "assumed" and getattr(law, "coverage_reason", None) and law is not None and not law_skipped:
+        summary += f" {law.coverage_reason[0].upper()}{law.coverage_reason[1:]}."
 
     # A partial result, a breached legal limit or a legal-review finding is
     # never eligible for APPROVE, whatever the score says.
     recommendation = recommend(overall_score, counts, failed_checks=len(failed_checks),
                                rule_findings=len(rule_objects) + len(legal_kept))
+    if getattr(law, "coverage", None) in ("partial", "not_covered"):
+        # FR-LAW-09/16: the governing law itself was not checked.
+        recommendation = "REVIEW_REQUIRED"
     if not policy_ids and law_skipped:
         # Neither a selected policy nor the law was checked: nothing the
         # findings could be grounded in, so never recommend approval.
@@ -820,6 +827,10 @@ def check_compliance(
         required_actions=required_actions[:10],  # Top 10 required actions
         law_check={
             "jurisdiction": getattr(law, "jurisdiction", None),
+            # FR-LAW-09/16: covered | partial | not_covered | assumed.
+            "coverage": getattr(law, "coverage", None),
+            "not_covered_law": getattr(law, "not_covered_law", None),
+            "coverage_reason": getattr(law, "coverage_reason", None),
             "articles": len(getattr(law, "articles", []) or []),
             # The graph slice the check used, for the contract's Law tab (FR-LAW-08).
             "used": [

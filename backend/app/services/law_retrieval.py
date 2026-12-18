@@ -61,6 +61,7 @@ _Q_LIMITS = """
 MATCH (l:Law {jurisdiction: $jurisdiction})-[:HAS_ARTICLE]->(a:Article)
 WHERE a.numeric_limits_json IS NOT NULL
   AND ($domains IS NULL OR any(d IN coalesce(a.domains, []) WHERE d IN $domains))
+  AND (NOT $overriding_only OR coalesce(a.overriding, false))
   AND NOT exists { (a)-[:REPEALED_BY]->() } AND NOT exists { (l)-[:REPEALED_BY]->() }
   AND NOT exists { (a)-[:AMENDED_BY]->(:Article) }
 RETURN a.article_id AS article_id, a.number AS number, a.numeric_limits_json AS limits,
@@ -74,6 +75,7 @@ _Q_CHECKLIST = """
 MATCH (l:Law {jurisdiction: $jurisdiction})-[:HAS_ARTICLE]->(a:Article)
 WHERE a.mandatory_elements_json IS NOT NULL
   AND any(d IN coalesce(a.domains, []) WHERE d IN $domains)
+  AND (NOT $overriding_only OR coalesce(a.overriding, false))
   AND NOT exists { (a)-[:REPEALED_BY]->() } AND NOT exists { (l)-[:REPEALED_BY]->() }
   AND NOT exists { (a)-[:AMENDED_BY]->(:Article) }
 RETURN a { .* } AS article, l { .law_id, .title_fr, .title_ar, .jo_ref, .consolidated } AS law
@@ -119,6 +121,7 @@ class LawArticleContext:
     nature: Optional[str] = None  # imperative | suppletive | None = unknown (FR-LAW-14)
     label: Optional[str] = None  # "41 bis"; the number as the JO prints it
     wording_of: Optional[str] = None  # the amending law this text's wording comes from
+    overriding: bool = False  # applies whatever the governing law (FR-LAW-16)
 
     @property
     def display_number(self) -> str:
@@ -146,6 +149,11 @@ class LawContext:
     limits: List[LawLimit] = field(default_factory=list)  # for the rule engine (FR-LAW-07)
     checklist: List[ChecklistElement] = field(default_factory=list)  # FR-LAW-15
     skipped: Optional[str] = None  # why the law check did not run
+    # FR-LAW-09/16: covered | partial | not_covered | assumed (governing law
+    # not known: checked against the default jurisdiction, never "covered").
+    coverage: str = "assumed"
+    not_covered_law: Optional[str] = None
+    coverage_reason: Optional[str] = None
     # True when it should have run and could not (graph down/query failed):
     # a failed check (NFR-01). False for "disabled" or "no law imported".
     failed: bool = False
@@ -155,7 +163,51 @@ class LawContext:
         return [a.article_id for a in self.articles]
 
 
-def _law_filter(jurisdiction: str, domains: Optional[List[str]] = None) -> Filter:
+@dataclass
+class Coverage:
+    kind: str  # covered | partial | not_covered | assumed
+    not_covered_law: Optional[str] = None
+    reason: Optional[str] = None
+
+
+def decide_coverage(jurisdictions: Optional[Dict[str, Any]], covered: str) -> Coverage:
+    """FR-LAW-09/16 from the contract's jurisdictions (FR-COMP-09).
+
+    - governing law = the covered jurisdiction → covered;
+    - governing law foreign, a party or the place of performance in the
+      covered jurisdiction → partial (overriding articles only);
+    - governing law foreign, no connection → not_covered;
+    - governing law not known (none read, absent, unclear, failed or stale)
+      → assumed: checked against the covered jurisdiction as before, and
+      said so, never reported as covered."""
+    record = jurisdictions or {}
+    values = record.get("values") or {}
+    gov = values.get("governing_law") or {}
+    if record.get("status") != "done" or gov.get("status") != "found" or not gov.get("value"):
+        why = "the contract's governing law is not known"
+        if record.get("status") == "failed":
+            why = "the contract's jurisdictions could not be read"
+        elif gov.get("status") == "unclear":
+            why = "the contract's governing law is unclear"
+        return Coverage("assumed", reason=f"{why}; checked against {covered} law by default")
+    if record.get("stale"):
+        return Coverage("assumed", reason=f"the contract changed since its jurisdictions were read; checked against {covered} law by default")
+    law = str(gov["value"]).upper()
+    if law == covered:
+        return Coverage("covered")
+    connected = (values.get("place_of_performance") or {}).get("status") == "found" and \
+        str((values.get("place_of_performance") or {}).get("value") or "").upper() == covered
+    parties = values.get("parties") or {}
+    if parties.get("status") == "found":
+        connected = connected or any(str((p or {}).get("country") or "").upper() == covered for p in parties.get("value") or [])
+    if connected:
+        return Coverage("partial", not_covered_law=law,
+                        reason=f"checked against {covered} overriding rules only; {law} law (governing law) is not covered")
+    return Coverage("not_covered", not_covered_law=law,
+                    reason=f"{law} law governs the contract and is not covered by the law library")
+
+
+def _law_filter(jurisdiction: str, domains: Optional[List[str]] = None, overriding_only: bool = False) -> Filter:
     """Articles in force of the jurisdiction; with `domains`, only those of
     the contract's law domains (FR-LAW-02/05): a data-hosting contract is not
     read against public procurement or labour law."""
@@ -165,6 +217,8 @@ def _law_filter(jurisdiction: str, domains: Optional[List[str]] = None) -> Filte
     ]
     if domains:
         must.append(FieldCondition(key="domains", match=MatchAny(any=list(domains))))
+    if overriding_only:
+        must.append(FieldCondition(key="overriding", match=MatchValue(value=True)))
     return Filter(must=must)
 
 
@@ -185,6 +239,7 @@ def _context_from_props(props: Dict[str, Any], law: Optional[Dict[str, Any]], sc
         nature=props.get("nature"),
         label=props.get("label"),
         wording_of=props.get("wording_of"),
+        overriding=bool(props.get("overriding")),
     )
 
 
@@ -267,12 +322,14 @@ def _text_of(point: Any) -> str:
     return point.payload.get("text") or ""
 
 
-async def _collection_has_law(qdrant: AsyncQdrantClient, jurisdiction: str) -> bool:
+async def _collection_has_law(qdrant: AsyncQdrantClient, jurisdiction: str, overriding_only: bool = False) -> bool:
     try:
         collections = await qdrant.get_collections()
         if settings.LAW_COLLECTION not in [c.name for c in collections.collections]:
             return False
-        count = await qdrant.count(settings.LAW_COLLECTION, count_filter=_law_filter(jurisdiction), exact=False)
+        count = await qdrant.count(
+            settings.LAW_COLLECTION, count_filter=_law_filter(jurisdiction, overriding_only=overriding_only), exact=False
+        )
         return count.count > 0
     except Exception as e:
         from app.services.llm import classify_llm_error
@@ -286,6 +343,7 @@ async def resolve_law_context(
     jurisdiction: Optional[str] = None,
     domains: Optional[List[str]] = None,
     category: Optional[str] = None,
+    coverage: Optional[Coverage] = None,
 ) -> LawContext:
     """Law articles for these clauses (objects with .clause_id and .text),
     plus the mandatory-elements checklist of the contract's law `domains`
@@ -295,12 +353,24 @@ async def resolve_law_context(
     (`LawGraph.driver`); it raises LLMUnavailable when the graph is down.
     """
     jurisdiction = jurisdiction or settings.LAW_JURISDICTION
-    ctx = LawContext(jurisdiction=jurisdiction)
+    coverage = coverage or Coverage("assumed")
+    ctx = LawContext(jurisdiction=jurisdiction, coverage=coverage.kind,
+                     not_covered_law=coverage.not_covered_law, coverage_reason=coverage.reason)
+    overriding_only = coverage.kind == "partial"
+    if coverage.kind == "not_covered":
+        # FR-LAW-09: said, never a compliant result.
+        ctx.skipped = f"not covered by the law library: {coverage.reason}"
+        return ctx
     if not settings.LAW_RETRIEVAL_ENABLED:
         ctx.skipped = "law retrieval is disabled (LAW_RETRIEVAL_ENABLED=false)"
         return ctx
     if not await _collection_has_law(qdrant, jurisdiction):
         ctx.skipped = f"no {jurisdiction} law is imported yet (make law-import)"
+        return ctx
+    if overriding_only and not await _collection_has_law(qdrant, jurisdiction, overriding_only=True):
+        # Partial coverage with nothing marked overriding yet: said, never
+        # a law check that "found nothing" (NFR-01).
+        ctx.skipped = f"{coverage.reason}, and no {jurisdiction} article is marked overriding yet"
         return ctx
     try:
         driver = await graph_driver_factory()
@@ -311,7 +381,7 @@ async def resolve_law_context(
 
     # Per clause, concurrently but capped: law relevance is clause-specific.
     limit = asyncio.Semaphore(4)
-    flt = _law_filter(jurisdiction, domains)
+    flt = _law_filter(jurisdiction, domains, overriding_only)
 
     async def search(clause):
         async with limit:
@@ -331,14 +401,16 @@ async def resolve_law_context(
             seed_clauses.setdefault(aid, []).append(str(clause.clause_id))
     try:
         res = await driver.execute_query(
-            _Q_LIMITS, {"jurisdiction": jurisdiction, "domains": list(domains) if domains else None},
+            _Q_LIMITS, {"jurisdiction": jurisdiction, "domains": list(domains) if domains else None,
+                        "overriding_only": overriding_only},
             database_=settings.NEO4J_DATABASE,
         )
         ctx.limits = limits_from_rows(r.data() for r in res.records)
         checklist_articles: List[LawArticleContext] = []
         if domains:
             res = await driver.execute_query(
-                _Q_CHECKLIST, {"jurisdiction": jurisdiction, "domains": list(domains)}, database_=settings.NEO4J_DATABASE
+                _Q_CHECKLIST, {"jurisdiction": jurisdiction, "domains": list(domains), "overriding_only": overriding_only},
+                database_=settings.NEO4J_DATABASE
             )
             ctx.checklist, checklist_articles = checklist_from_rows((r.data() for r in res.records), category)
         articles, dropped = [], []
@@ -350,6 +422,10 @@ async def resolve_law_context(
         # on the Law tab); one already retrieved keeps its retrieved role.
         have = {a.article_id for a in articles}
         articles += [a for a in checklist_articles if a.article_id not in have]
+        if overriding_only:
+            # FR-LAW-16: the graph expansion (current versions, REFERS_TO)
+            # may bring in ordinary articles; only overriding ones apply.
+            articles = [a for a in articles if a.overriding]
         law_ids = sorted({a.law_id for a in articles if a.law_id})
         amending: Dict[str, List[str]] = {}
         if law_ids:

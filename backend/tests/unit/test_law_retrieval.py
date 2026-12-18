@@ -185,7 +185,7 @@ async def test_resolves_filters_by_jurisdiction_and_in_force_and_expands(stub_re
     ((collection, text, flt, top_k),) = stub_retrieve
     assert (collection, text, top_k) == (settings.LAW_COLLECTION, "transfert à l'étranger", settings.LAW_TOP_K_PER_CLAUSE)
     assert {(c.key, c.match.value) for c in flt.must} == {("jurisdiction", "DZ"), ("in_force", True)}
-    assert driver.calls[0][1] == {"jurisdiction": "DZ", "domains": None}
+    assert driver.calls[0][1] == {"jurisdiction": "DZ", "domains": None, "overriding_only": False}
     assert driver.calls[1][1] == {"ids": ["DZ-LOI-18-07-art-44"]}
     # the jurisdiction's numeric limits come along for the rule engine (FR-LAW-07)
     (limit,) = ctx.limits
@@ -202,7 +202,7 @@ async def test_the_checklist_of_the_contracts_domains_joins_the_context(stub_ret
     art = ctx.articles[1]
     assert (art.role, art.nature, art.clause_ids, art.law_title) == ("checklist", "imperative", [], "Loi 18-07")
     (query, params), = [c for c in driver.calls if "mandatory_elements_json" in c[0]]
-    assert params == {"jurisdiction": "DZ", "domains": ["civil", "data"]}
+    assert params == {"jurisdiction": "DZ", "domains": ["civil", "data"], "overriding_only": False}
     ctx = await lr.resolve_law_context(CLAUSES, FakeQdrant(), _factory(driver), domains=["civil", "labor"], category="Employment")
     assert [e.key for e in ctx.checklist] == ["processor_acts_on_instructions", "only_for_employment"]
 
@@ -290,3 +290,81 @@ def test_an_article_context_shows_its_bis_number_and_the_wording_it_carries():
     assert ctx.display_number == "41 bis"
     block = lr.format_law_context(lr.LawContext(jurisdiction="DZ", articles=[ctx]))
     assert "article 41 bis" in block and "as amended by DZ-LOI-25-11" in block
+
+
+# ---- FR-LAW-09/16 coverage (#19) ---------------------------------------------
+
+def _jur(gov=None, parties=(), place=None, status="done", stale=False, gov_status="found"):
+    def fact(v, s="found"):
+        return {"value": v, "status": s} if v is not None else {"value": None, "status": "absent"}
+    return {
+        "status": status, "stale": stale,
+        "values": {
+            "governing_law": fact(gov, gov_status),
+            "parties": {"value": [{"name": n, "country": c} for n, c in parties], "status": "found"} if parties else {"status": "absent"},
+            "place_of_performance": fact(place),
+        },
+    }
+
+
+def test_coverage_algerian_governing_law_is_covered():
+    assert lr.decide_coverage(_jur("DZ"), "DZ").kind == "covered"
+
+
+def test_coverage_foreign_law_with_an_algerian_party_is_partial():
+    c = lr.decide_coverage(_jur("FR", parties=[("Batimed", "DZ"), ("Vinci", "FR")]), "DZ")
+    assert (c.kind, c.not_covered_law) == ("partial", "FR")
+    assert "overriding" in c.reason and "FR law" in c.reason
+
+
+def test_coverage_foreign_law_performed_in_algeria_is_partial():
+    assert lr.decide_coverage(_jur("DE", place="DZ"), "DZ").kind == "partial"
+
+
+def test_coverage_foreign_law_without_connection_is_not_covered():
+    c = lr.decide_coverage(_jur("FR", parties=[("A", "FR"), ("B", "DE")], place="FR"), "DZ")
+    assert (c.kind, c.not_covered_law) == ("not_covered", "FR")
+
+
+@pytest.mark.parametrize("record", [
+    None,
+    {"status": "failed", "error": "down"},
+    _jur(None),
+    _jur("FR", gov_status="unclear"),
+    _jur("DZ", stale=True),
+])
+def test_coverage_missing_unclear_or_stale_is_never_covered(record):
+    c = lr.decide_coverage(record, "DZ")
+    assert c.kind == "assumed" and c.reason
+
+
+async def test_not_covered_skips_the_law_with_the_reason(stub_retrieve):
+    driver = FakeDriver([_row("DZ-LOI-18-07-art-44")])
+    cov = lr.Coverage("not_covered", "FR", "FR law governs the contract and is not covered by the law library")
+    ctx = await lr.resolve_law_context(CLAUSES, FakeQdrant(), _factory(driver), coverage=cov)
+    assert ctx.skipped.startswith("not covered by the law library") and not ctx.failed
+    assert ctx.coverage == "not_covered" and stub_retrieve == [] and driver.calls == []
+
+
+async def test_partial_retrieves_and_keeps_only_overriding_articles(stub_retrieve):
+    overriding = _art(44, overriding=True)
+    ordinary_ref = _art(45)
+    driver = FakeDriver([_row("DZ-LOI-18-07-art-44", current=overriding, refs=[ordinary_ref])])
+    cov = lr.Coverage("partial", "FR", "checked against DZ overriding rules only; FR law (governing law) is not covered")
+    ctx = await lr.resolve_law_context(CLAUSES, FakeQdrant(), _factory(driver), coverage=cov)
+    assert ctx.coverage == "partial" and ctx.not_covered_law == "FR" and ctx.skipped is None
+    ((_, _, flt, _),) = stub_retrieve
+    assert ("overriding", True) in {(c.key, c.match.value) for c in flt.must}
+    assert ctx.article_ids == ["DZ-LOI-18-07-art-44"]  # the ordinary referenced article is left out
+    assert driver.calls[0][1]["overriding_only"] is True
+
+
+async def test_partial_without_any_overriding_article_is_skipped(stub_retrieve):
+    class NoOverriding(FakeQdrant):
+        async def count(self, collection, count_filter=None, exact=True):
+            keys = {c.key for c in count_filter.must}
+            return SimpleNamespace(count=0 if "overriding" in keys else 5)
+
+    cov = lr.Coverage("partial", "FR", "checked against DZ overriding rules only; FR law (governing law) is not covered")
+    ctx = await lr.resolve_law_context(CLAUSES, NoOverriding(), _factory(FakeDriver([])), coverage=cov)
+    assert "no DZ article is marked overriding yet" in ctx.skipped and not ctx.failed
