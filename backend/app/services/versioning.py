@@ -7,6 +7,7 @@ from app.models.contract_analysis import ContractAnalysis
 from app.models.contract_version import ClauseSnapshot, ContractVersion
 from app.models.review_round import ReviewRound
 from app.config import settings
+from app.services import owner_feedback
 from app.services import round_reconciliation as rr
 from app.services.rule_engine import normalize
 
@@ -208,6 +209,10 @@ async def record_review_round(
         ReviewRound.contract_id == analysis.contract_id, ReviewRound.status == "done"
     ).to_list()
     earlier_resolved = {f["fingerprint"] for r in earlier for f in r.findings if f.get("status") == rr.RESOLVED}
+    # Owner decisions (FR-REV-05) feed the follow-up only: never the agent.
+    previous_decisions = await owner_feedback.decisions_for(analysis.contract_id, previous.version)
+    dismissed = await owner_feedback.dismissed_fingerprints(analysis.contract_id, analysis.version)
+    required = await owner_feedback.requirement_clause_ids(analysis.contract_id, previous.version)
 
     previous_findings = [
         {**f, "addressed_in_version": (addressed or {}).get(f.get("fingerprint") or "")}
@@ -217,10 +222,16 @@ async def record_review_round(
     result = rr.reconcile(
         previous_findings, previous.clauses_snapshot, analysis.findings, analysis.clauses_snapshot,
         threshold=settings.ROUND_CLAUSE_MATCH_THRESHOLD, earlier_resolved=earlier_resolved,
+        dismissed=dismissed, requirement_clause_ids=required,
+    )
+    round_findings = _as_dicts(result.findings)
+    owner_feedback.annotate_round(round_findings, previous_decisions)
+    await owner_feedback.carry_decisions(
+        analysis.contract_id, analysis.version, owner_feedback.carry_plan(round_findings, previous_decisions)
     )
     round_ = ReviewRound(
         **base,
-        findings=_as_dicts(result.findings),
+        findings=round_findings,
         clause_changes=_as_dicts(result.clause_changes),
         unrequested_changes=_as_dicts(result.unrequested_changes),
         counts=result.counts(),

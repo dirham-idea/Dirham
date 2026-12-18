@@ -23,6 +23,7 @@ from app.config import settings
 from app.minio import init_minio_client
 from app.models.contract_analysis import ContractAnalysis
 from app.models.review_round import ReviewRound
+from app.models.owner_feedback import FindingDecision, OwnerRequirement
 from app.models.contract_version import ContractVersion
 from app.models.activity import ActivityLog
 from app.models.documentUploaded import ContractDocument
@@ -97,6 +98,9 @@ WORKER_DOCUMENT_MODELS = [
     ContractVersion,
     ContractAnalysis,
     ReviewRound,
+    # The round carries owner decisions and reads requirements (FR-REV-05/06).
+    FindingDecision,
+    OwnerRequirement,
 ]
 
 
