@@ -110,19 +110,13 @@ POLICY_SEED_CORPUS = [
 ]
 
 
-async def seed():
-    mongo_client = AsyncMongoClient(settings.MONGO_URI)
-    mongo_db = mongo_client[settings.MONGO_DB]
-    await init_beanie(database=mongo_db, document_models=[Notification, Template, ContractDocument, User])
-
-    qdrant_client = AsyncQdrantClient(url=settings.QDRANT_URL, port=6333)
-    await TextDocumentProcessor.init(qdrant_client)
-
+async def seed_corpus(corpus=POLICY_SEED_CORPUS) -> tuple[int, int]:
+    """Create each starter policy once: (created, skipped already there)."""
     created, skipped = 0, 0
-    for entry in POLICY_SEED_CORPUS:
-        existing = await Template.find_one(
-            (Template.name == entry["name"]) & (Template.country == entry["country"])
-        )
+    for entry in corpus:
+        # Beanie ANDs the conditions it is given; `&` on two of them is not
+        # supported and crashed the script.
+        existing = await Template.find_one(Template.name == entry["name"], Template.country == entry["country"])
         if existing:
             skipped += 1
             continue
@@ -140,6 +134,18 @@ async def seed():
         created += 1
         print(f"Seeded: {entry['name']} ({entry['country']} / {entry['policy_type']})")
 
+    return created, skipped
+
+
+async def seed():
+    mongo_client = AsyncMongoClient(settings.MONGO_URI)
+    mongo_db = mongo_client[settings.MONGO_DB]
+    await init_beanie(database=mongo_db, document_models=[Notification, Template, ContractDocument, User])
+
+    qdrant_client = AsyncQdrantClient(url=settings.QDRANT_URL, port=6333)
+    await TextDocumentProcessor.init(qdrant_client)
+
+    created, skipped = await seed_corpus()
     print(f"\nDone. Created {created} template(s), skipped {skipped} already-seeded template(s).")
 
 
