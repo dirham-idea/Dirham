@@ -133,14 +133,21 @@ def verify(raw: Dict[str, Dict[str, Any]], clauses: List[Dict[str, Any]]) -> Tup
     return out, counts
 
 
-def extract_facts(clauses: List[Dict[str, Any]], names: List[str]) -> Dict[str, Any]:
+def extract_facts(
+    clauses: List[Dict[str, Any]],
+    names: List[str],
+    role: str = "primary",
+    reasoning: Optional[str] = None,
+    extra_instructions: Tuple[str, ...] = (),
+) -> Dict[str, Any]:
     """Blocking agent call; run it with asyncio.to_thread. Returns the
-    verified facts record (without `status`, set by the caller)."""
+    verified facts record (without `status`, set by the caller). The
+    jurisdiction read (FR-COMP-09) reuses it on the fast model."""
     model = output_model(names)
     agent = Agent(
         name="FactExtractor",
-        **agent_model_kwargs("primary", settings.LLM_REASONING_FACTS),
-        instructions=FACT_INSTRUCTIONS + [fact_checklist(names)],
+        **agent_model_kwargs(role, reasoning if reasoning is not None else settings.LLM_REASONING_FACTS),
+        instructions=FACT_INSTRUCTIONS + list(extra_instructions) + [fact_checklist(names)],
         stream=False,
         output_schema=model,
     )

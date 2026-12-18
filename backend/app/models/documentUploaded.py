@@ -102,6 +102,11 @@ class ContractDocument(Document):
     # stale, extracted_at} or {status: failed, error}. `stale` turns true
     # when the content or a clause changes after it (FR-COMP-06).
     facts: Optional[dict] = None
+    # FR-COMP-09 (#18): {status: done|failed, values: {governing_law,
+    # parties, place_of_performance, forum} as verified facts, user_set:
+    # [fields an editor set, never overwritten by extraction], stale,
+    # extracted_at, error}. Read in the extraction job.
+    jurisdictions: Optional[dict] = None
     # FR-PIPE-06: per-stage pipeline state, distinct from business `status`.
     extraction: StageState = Field(default_factory=StageState)
     compliance: StageState = Field(default_factory=StageState)

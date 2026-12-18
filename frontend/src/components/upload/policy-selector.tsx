@@ -8,16 +8,19 @@ import { useOrgSettings } from "@/actions/hooks/use-settings";
 import { currentUserQueryOptions } from "@/routes/(app)/route";
 import { PolicyStatus, type Policy } from "@/actions/policies";
 import { extractErrorMessage } from "@/actions/api";
+import { countryName, coveredBy } from "@/lib/countries";
 
 interface PolicySelectorProps {
   onContinue: (policyIds: string[]) => void;
+  // FR-COMP-09: ISO codes of the contract's jurisdictions, when known.
+  jurisdictions?: string[];
 }
 
 // A policy whose clauses never reached the index would match nothing, and
 // the backend refuses it (#46).
 const usable = (policy: Policy) => policy.index_status !== "failed";
 
-export default function PolicySelector({ onContinue }: PolicySelectorProps) {
+export default function PolicySelector({ onContinue, jurisdictions = [] }: PolicySelectorProps) {
   const { data: currentUser } = useQuery(currentUserQueryOptions);
   const {
     data: policies,
@@ -46,17 +49,36 @@ export default function PolicySelector({ onContinue }: PolicySelectorProps) {
       setSelected({ [defaultId]: true });
       return;
     }
+    // FR-COMP-09: with known jurisdictions, pre-select the policies for them.
+    const matching = policies.filter(
+      (p) => usable(p) && jurisdictions.some((code) => coveredBy(p.country).has(code))
+    );
+    if (matching.length) {
+      setSelected(Object.fromEntries(matching.map((p) => [p.id, true] as const)));
+      return;
+    }
     setSelected(
       Object.fromEntries(
         policies.filter(usable).map((p) => [p.id, true] as const)
       )
     );
-  }, [policies, orgSettings]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [policies, orgSettings, jurisdictions.join(",")]);
 
   const usableIds = new Set((policies || []).filter(usable).map((p) => p.id));
   const selectedIds = Object.keys(selected).filter(
     (id) => selected[id] && usableIds.has(id)
   );
+
+  // Jurisdictions no policy in the library covers at all, and those the
+  // current selection leaves out (the check will report them as gaps).
+  const libraryCovered = new Set((policies || []).filter(usable).flatMap((p) => [...coveredBy(p.country)]));
+  const selectionCovered = new Set(
+    (policies || []).filter((p) => selectedIds.includes(p.id)).flatMap((p) => [...coveredBy(p.country)])
+  );
+  const noPolicyFor = jurisdictions.filter((c) => !libraryCovered.has(c));
+  const leftOut = jurisdictions.filter((c) => libraryCovered.has(c) && !selectionCovered.has(c));
+  const nameList = (codes: string[]) => codes.map((c) => `${countryName(c)} (${c})`).join(", ");
 
   const toggle = (id: string) =>
     setSelected((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -190,6 +212,20 @@ export default function PolicySelector({ onContinue }: PolicySelectorProps) {
         <p className="text-xs text-muted-foreground">
           No policy selected: the contract will not be checked against your
           policies.
+        </p>
+      )}
+
+      {noPolicyFor.length > 0 && (
+        <p className="text-xs text-amber-700 flex items-start gap-1.5">
+          <WarningIcon className="size-4 shrink-0" />
+          No policy in your library covers {nameList(noPolicyFor)}. The check will say it wasn't checked against{" "}
+          {noPolicyFor.length > 1 ? "them" : "it"}.
+        </p>
+      )}
+      {leftOut.length > 0 && selectedIds.length > 0 && (
+        <p className="text-xs text-amber-700 flex items-start gap-1.5">
+          <WarningIcon className="size-4 shrink-0" />
+          Your selection leaves out {nameList(leftOut)}, a jurisdiction of this contract.
         </p>
       )}
 

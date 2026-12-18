@@ -127,6 +127,12 @@ function Verdict({ contract }: { contract: ContractDocument }) {
             The contract changed after this check. Run it again to update the findings.
           </p>
         )}
+        {checked && !!contract.policy_check?.coverage_gaps?.length && (
+          <p className="mt-2 text-xs text-amber-700">
+            Not checked against: {contract.policy_check.coverage_gaps.join(", ")}. No selected policy covers{" "}
+            {contract.policy_check.coverage_gaps.length > 1 ? "these jurisdictions" : "this jurisdiction"}.
+          </p>
+        )}
       </div>
     </div>
   );

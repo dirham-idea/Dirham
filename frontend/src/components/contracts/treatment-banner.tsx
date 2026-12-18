@@ -127,6 +127,21 @@ function downloadBlob(blob: Blob, filename: string) {
   URL.revokeObjectURL(url);
 }
 
+// FR-COMP-09: governing law, parties' countries and place of performance,
+// as the backend counts them for coverage.
+function contractJurisdictionCodes(contract: ContractDocument): string[] {
+  const v = contract.jurisdictions?.values;
+  if (!v) return [];
+  const out: string[] = [];
+  const add = (c: string | null | undefined) => {
+    if (c && !out.includes(c)) out.push(c);
+  };
+  if (v.governing_law?.status === "found") add(v.governing_law.value);
+  if (v.parties?.status === "found") (v.parties.value ?? []).forEach((p) => add(p.country));
+  if (v.place_of_performance?.status === "found") add(v.place_of_performance.value);
+  return out;
+}
+
 export function TreatmentBanner({ contractId, contract, trailing }: TreatmentBannerProps) {
   const queryClient = useQueryClient();
   const [runningStage, setRunningStage] = useState<"extract" | "select-policies" | "compliance" | null>(
@@ -288,6 +303,7 @@ export function TreatmentBanner({ contractId, contract, trailing }: TreatmentBan
       {runningStage === "select-policies" && (
         <div className="p-4 rounded-xl border bg-card shadow-island">
           <PolicySelector
+            jurisdictions={contractJurisdictionCodes(contract)}
             onContinue={(policyIds) => {
               runCompliance(policyIds);
             }}

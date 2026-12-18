@@ -215,3 +215,6 @@ def _mark_facts_stale(contract) -> None:
     """Facts were read from text that just changed (FR-COMP-06)."""
     if contract.facts:
         contract.facts = {**contract.facts, "stale": True}
+    # Jurisdictions were read from the same text (FR-COMP-09).
+    if contract.jurisdictions:
+        contract.jurisdictions = {**contract.jurisdictions, "stale": True}
