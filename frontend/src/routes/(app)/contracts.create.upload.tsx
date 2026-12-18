@@ -1,6 +1,6 @@
 import { useHeader } from "@/stores/header";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence } from "motion/react";
 import { BrainIcon, CheckCircleIcon, FileMagnifyingGlassIcon, ListChecksIcon, ShieldCheckIcon, UploadSimpleIcon } from "@phosphor-icons/react";
 import UploadDropzone from "@/components/upload/upload-dropzone";
@@ -11,6 +11,8 @@ import ContractProcessingComplete from "@/components/upload/contract-processing-
 import ClauseDisplay from "@/components/upload/clauses-display";
 import PolicySelector from "@/components/upload/policy-selector";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm";
+import UploadProgress from "@/components/upload/upload-progress";
 import { contractActions } from "@/actions/contracts";
 import { extractErrorMessage } from "@/actions/api";
 import { toast } from "sonner";
@@ -30,6 +32,7 @@ export const Route = createFileRoute("/(app)/contracts/create/upload")({
 
 type UploadStep =
   | "upload"
+  | "uploading"
   | "segmentation"
   | "no-clauses"
   | "select-policies"
@@ -81,6 +84,32 @@ function RouteComponent() {
   const [contractData, setContractData] = useState<any>(null);
   const [clausesData, setClausesData] = useState<any>(null);
   const [complianceData, setComplianceData] = useState<any>(null);
+  // real bytes sent while the file is on its way (XMLHttpRequest progress)
+  const [sending, setSending] = useState<{ file: File; loaded: number; total: number } | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  const { confirm, confirmDialog } = useConfirm({
+    title: "Cancel the upload?",
+    description: "The file stops uploading and nothing is saved. It stays selected, so you can upload it again.",
+    confirmLabel: "Cancel upload",
+    cancelLabel: "Keep uploading",
+    destructive: true,
+  });
+
+  const cancelUpload = async () => {
+    if (await confirm()) abortRef.current?.abort();
+  };
+
+  // leaving the page mid-upload loses the file: let the browser ask first
+  useEffect(() => {
+    if (currentStep !== "uploading") return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [currentStep]);
+
+  // abandon an upload still in flight if the page unmounts
+  useEffect(() => () => abortRef.current?.abort(), []);
 
   // Update header based on current step
   const currentStepLabel = steps.find((s) => s.id === currentStep)?.title;
@@ -113,15 +142,28 @@ function RouteComponent() {
     setError(null);
 
     try {
-      // Step 1: Upload the file
-      setCurrentStep("segmentation");
-      setProgress(20);
+      // Step 1: Upload the file, showing the bytes the browser has sent
+      const file = files[0];
+      const controller = new AbortController();
+      abortRef.current = controller;
+      setSending({ file, loaded: 0, total: file.size });
+      setCurrentStep("uploading");
+      setProgress(0);
 
       const formData = new FormData();
-      formData.append("file", files[0]);
+      formData.append("file", file);
 
-      const uploadedContract = await contractActions.uploadContract(formData);
-      console.log("Upload response:", uploadedContract);
+      const uploadedContract = await contractActions.uploadContract(formData, undefined, undefined, {
+        signal: controller.signal,
+        onProgress: ({ loaded, total }) => {
+          setSending({ file, loaded, total });
+          setProgress((loaded / total) * 100);
+        },
+      });
+      abortRef.current = null;
+      setSending(null);
+      setCurrentStep("segmentation");
+      setProgress(0);
 
       const contractId = uploadedContract._id || null;
 
@@ -163,6 +205,14 @@ function RouteComponent() {
       setCurrentStep("select-policies");
       setProgress(0);
     } catch (err) {
+      abortRef.current = null;
+      setSending(null);
+      if (err instanceof DOMException && err.name === "AbortError") {
+        toast("Upload cancelled");
+        setCurrentStep("upload");
+        setProgress(0);
+        return;
+      }
       console.error("Upload error:", err);
       const errorMessage = extractErrorMessage(err);
       toast.error(errorMessage);
@@ -205,12 +255,13 @@ function RouteComponent() {
 
   return (
     <div className="space-y-6">
+      {confirmDialog}
       {/* Progress Steps */}
       <AnimatePresence mode="wait">
         {currentStep !== "upload" && (
           <ContractProcessingStepper
             steps={steps}
-            currentStep={currentStep}
+            currentStep={currentStep === "uploading" ? "upload" : currentStep}
             progress={progress}
           />
         )}
@@ -262,6 +313,16 @@ function RouteComponent() {
               </div>
             )}
           </div>
+        )}
+
+        {currentStep === "uploading" && sending && (
+          <UploadProgress
+            key="uploading"
+            file={sending.file}
+            loaded={sending.loaded}
+            total={sending.total}
+            onCancel={cancelUpload}
+          />
         )}
 
         {currentStep === "segmentation" && (
