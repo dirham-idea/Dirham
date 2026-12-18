@@ -351,6 +351,10 @@ export interface LawSliceArticle {
   article_id: string;
   law_id: string;
   number: number | null;
+  // "41 bis" for an article an amending law inserted; else the number.
+  label?: string | null;
+  // The amending law whose wording the text is (e.g. "DZ-LOI-25-11").
+  wording_of?: string | null;
   text_fr: string | null;
   text_ar: string | null;
   source_url_fr: string | null;

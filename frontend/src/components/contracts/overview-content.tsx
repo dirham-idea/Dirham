@@ -30,7 +30,7 @@ import { getStatusColor, getStatusLabel } from "@/lib/contract-status";
 import { useContractLaw } from "@/actions/hooks/use-contracts";
 import { useAiActionsDisabled } from "@/actions/hooks/use-health";
 import { Button } from "@/components/ui/button";
-import { LawCitation } from "@/components/contracts/law-citation";
+import { CitationLine, LawCitation } from "@/components/contracts/law-citation";
 import { formatDate } from "date-fns";
 import { useState, useEffect } from "react";
 import { motion } from "motion/react";
@@ -467,6 +467,12 @@ export function OverviewContent({
                             <p className="text-xs text-muted-foreground line-clamp-1 w-full text-start">
                               {risk.description}
                             </p>
+                            {/* The legal basis on the row itself: article, law and its words. */}
+                            {(risk.law_references ?? []).slice(0, 2).map((ref) => (
+                              <span key={ref.article_id} className="mt-1.5 flex w-full">
+                                <CitationLine reference={ref} article={lawArticles.get(ref.article_id)} />
+                              </span>
+                            ))}
                           </div>
                           <div className="flex items-center gap-2 shrink-0">
                             <span className="text-xs text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
