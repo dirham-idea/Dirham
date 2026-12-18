@@ -9,7 +9,8 @@ type, paraphrase or generate it, and never fill it from memory or an AI.**
 ## Workflow
 
 1. Draft from the JORADP corpus export (files in `backend/data/jo/`):
-   `uv run python scripts/law_build.py --text-id <SGG id> --expected-last <N> --out app/law_corpus/dz/<kind>-<number>.yaml`
+   `uv run python scripts/law_build.py --text-id <SGG id> --domain <slug> --expected-last <N> --out app/law_corpus/dz/<kind>-<number>.yaml`
+   `--domain` is the law's domain in `domains.yaml` (see below).
    The report lists missing or duplicate articles, and Arabic articles with
    extraction defects (`needs_review_ar`: reversed amounts like `000.100`, a
    word split across a line, a cut-off letter).
@@ -20,6 +21,17 @@ type, paraphrase or generate it, and never fill it from memory or an AI.**
    review. `machine_verified` means complete and verbatim against the extraction,
    not checked by a person. `draft` means problems remain.
 4. `make law-check` validates, `make law-import` loads.
+
+## Law domains (FR-FIELD-01, #48)
+
+`domains.yaml` registers the law domains: `civil` (the base domain, general
+contract law, applies to every clause), `labor`, `commercial`, `data`. Every
+law file names one in `domain:`. An article that also belongs elsewhere lists
+it in `also_domains:` (for example a labor-code article on employee data:
+`also_domains: [data]`). `make law-check` rejects an unknown domain. A new
+domain is data, not code: add it to `domains.yaml` with its keywords, law
+reference patterns and default contract categories, then point its laws at it.
+`GET /law/articles?domain=<slug>` lists a domain's articles.
 
 ## Numeric limits
 

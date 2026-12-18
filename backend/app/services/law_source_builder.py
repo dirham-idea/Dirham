@@ -68,6 +68,7 @@ def build_law_source(
     ar_chunks: List[dict],
     related_index: Dict[str, dict],
     expected_last: Optional[int] = None,
+    domain: str = "civil",
 ) -> Tuple[Dict[str, Any], BuildReport]:
     """(source file dict, report). `related_index` maps text_id -> index entry
     for the texts this one's relations point at."""
@@ -132,6 +133,7 @@ def build_law_source(
     source = {
         "law_id": law_id,
         "jurisdiction": "DZ",
+        "domain": domain,
         "kind": kind,
         "number": index_entry.get("number"),
         "title_fr": index_entry.get("title"),

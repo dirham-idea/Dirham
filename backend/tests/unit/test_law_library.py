@@ -17,7 +17,7 @@ URL_AR = "https://www.joradp.dz/FTP/jo-arabe/2018/A2018034.pdf"
 
 def _law(**overrides):
     data = {
-        "law_id": "DZ-18-07", "kind": "loi", "number": "18-07",
+        "law_id": "DZ-18-07", "domain": "data", "kind": "loi", "number": "18-07",
         "title_fr": "Loi relative à la protection des personnes physiques",
         "title_ar": "قانون يتعلق بحماية الأشخاص الطبيعيين",
         "signature_date": "2018-06-10", "jo_ref": "JO n°34 du 10 juin 2018",
@@ -87,7 +87,7 @@ def test_the_seeded_loi_18_07_carries_its_rectification_limit():
 def test_load_law_file_reads_yaml(tmp_path):
     path = tmp_path / "18-07.yaml"
     path.write_text(
-        "law_id: DZ-18-07\nkind: loi\nnumber: '18-07'\njo_ref: JO n°34\nsource_url_ar: " + URL_AR + "\n"
+        "law_id: DZ-18-07\ndomain: data\nkind: loi\nnumber: '18-07'\njo_ref: JO n°34\nsource_url_ar: " + URL_AR + "\n"
         "articles:\n  - number: 1\n    text_ar: |\n      يهدف هذا القانون إلى تحديد قواعد\n      حماية الأشخاص.\n",
         encoding="utf-8",
     )
@@ -281,4 +281,4 @@ async def test_collection_is_created_once_with_dense_sparse_and_indexes(embedder
     assert len(creates) == 1
     assert creates[0]["vectors_config"]["dense"].size == settings.EMBED_DIM and "sparse" in creates[0]["sparse_vectors_config"]
     indexed = {kw["field_name"] for n, kw in qdrant.calls if n == "create_payload_index"}
-    assert indexed == {"law_id", "jurisdiction", "lang", "in_force", "topics"}
+    assert indexed == {"law_id", "jurisdiction", "lang", "in_force", "topics", "domains"}
