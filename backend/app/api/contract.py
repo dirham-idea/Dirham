@@ -720,6 +720,9 @@ async def list_contract_versions(
     """FR-AUD-02: real per-version records — content hash, author, diff
     summary — backed by ContractVersion, never generated client-side."""
     versions = await get_contract_versions(str(contract_id), skip=skip, limit=limit)
+    uploads = await ContractVersion.find(
+        ContractVersion.contract_id == str(contract_id), ContractVersion.source == "upload"
+    ).to_list()
     return [
         {
             "id": str(v.id),
@@ -731,7 +734,10 @@ async def list_contract_versions(
             "created_at": v.created_at.isoformat(),
             "source": v.source,
             "file_name": v.file_name,
-            "has_file": bool(v.file_id) if v.source == "upload" else None,
+            "previous_file_name": v.previous_file_name,
+            # Whether GET /versions/{n}/file has a file for this version
+            # (FR-REV-01), so the UI only offers downloads that exist.
+            "has_file": file_for_version(v.version, _contract.version, _contract.file_id, uploads) is not None,
         }
         for v in versions
     ]

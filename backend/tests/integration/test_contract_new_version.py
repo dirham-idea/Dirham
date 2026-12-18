@@ -94,6 +94,9 @@ async def test_file_version_keeps_old_file_bumps_version_and_queues_extraction(a
     log = await ActivityLog.find_one(ActivityLog.action_type == "contract.version_uploaded")
     assert log.metadata == {"version": updated.version, "file_name": "v2.pdf"}
 
+    listed = (await api.get(f"/contract/{contract.id}/versions")).json()
+    assert listed[0]["has_file"] is True and listed[0]["previous_file_name"] == "v1.pdf"
+
     old = await api.get(f"/contract/{contract.id}/versions/1/file")
     assert old.status_code == 200 and old.content == b"v1 file"
     new = await api.get(f"/contract/{contract.id}/versions/{updated.version}/file")
