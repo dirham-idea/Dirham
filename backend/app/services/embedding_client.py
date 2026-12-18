@@ -22,6 +22,8 @@ from app.services.llm import classify_llm_error
 # XLM-RoBERTa specials in bge-m3's vocabulary: <s>, <pad>, </s>, <unk>.
 # FlagEmbedding drops them from the lexical weights, and so do we.
 SPECIAL_TOKEN_IDS = frozenset({0, 1, 2, 3})
+# bge-m3 (XLM-R tokenizer) wraps every input in <s> … </s>.
+BOS_TOKEN_ID, EOS_TOKEN_ID = 0, 2
 
 # Concurrent /tokenize calls per sparse batch (see embed_sparse).
 TOKENIZE_CONCURRENCY = 16
@@ -90,14 +92,18 @@ def lexical_weights(token_ids: Sequence[int], scores: Sequence[Any]) -> SparseVe
     FlagEmbedding does).
 
     vLLM returns one score per token, either for every token /tokenize
-    returned or only for the non-special ones (its docs say the latter), so
-    both alignments are accepted; anything else is a shape we don't trust.
+    returned or for all but the <s> … </s> pair around the input (what
+    Brev's vLLM does), so both alignments are accepted; anything else is a
+    shape we don't trust. Only that pair is dropped to align: an <unk> from
+    an emoji or rare symbol is scored like any other token, and dropping it
+    too shifted every weight after it onto the wrong token.
     """
     flat = [float(s[0]) if isinstance(s, (list, tuple)) else float(s) for s in scores]
     ids = list(token_ids)
     if len(flat) != len(ids):
-        ids = [i for i in ids if i not in SPECIAL_TOKEN_IDS]
-        if len(flat) != len(ids):
+        if len(flat) == len(ids) - 2 and ids and ids[0] == BOS_TOKEN_ID and ids[-1] == EOS_TOKEN_ID:
+            ids = ids[1:-1]
+        else:
             raise LLMInvalidOutput(
                 f"Sparse scores ({len(flat)}) do not line up with the {len(token_ids)} tokens of the input"
             )

@@ -59,6 +59,20 @@ def test_lexical_weights_accepts_scores_for_non_special_tokens_only():
     assert v.values == [0.3, 0.1]
 
 
+def test_lexical_weights_keeps_alignment_when_the_input_has_an_unknown_token():
+    # <s> 10 <unk> 20 </s>, scored without the <s> … </s> pair (Brev's vLLM):
+    # the <unk> (an emoji) has its own score, so 20 must get 0.6, not 0.1.
+    v = ec.lexical_weights([0, 10, 3, 20, 2], [0.4, 0.1, 0.6])
+    assert v.indices == [10, 20]
+    assert v.values == [0.4, 0.6]
+
+
+def test_lexical_weights_with_unknown_tokens_and_scores_for_every_token():
+    v = ec.lexical_weights([0, 10, 3, 3, 20, 2], [0.9, 0.4, 0.2, 0.3, 0.5, 0.9])
+    assert v.indices == [10, 20]
+    assert v.values == [0.4, 0.5]
+
+
 def test_lexical_weights_drops_non_positive_weights():
     v = ec.lexical_weights([10, 20, 30], [0.0, -0.2, 0.7])
     assert v.indices == [30] and v.values == [0.7]
@@ -67,6 +81,9 @@ def test_lexical_weights_drops_non_positive_weights():
 def test_lexical_weights_rejects_misaligned_scores():
     with pytest.raises(LLMInvalidOutput):
         ec.lexical_weights([0, 10, 20, 30, 2], [0.1, 0.2])
+    # Two short, but not the <s> … </s> pair: nothing to align on.
+    with pytest.raises(LLMInvalidOutput):
+        ec.lexical_weights([10, 20, 30, 40], [0.1, 0.2])
 
 
 # --- dense -----------------------------------------------------------------------
