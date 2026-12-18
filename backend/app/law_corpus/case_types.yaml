@@ -1,0 +1,86 @@
+# Dirham Avocat: the kinds of case a lawyer opens from a first meeting.
+#
+# A case type lists its documents (template ids in templates/, acts or
+# contracts). The facts a case needs are the fields of those templates:
+# nothing here repeats them. `fields` holds only the facts no document
+# prints but a deadline counts from. A deadline cites its article;
+# `verified: false` until a lawyer has checked it against the Journal
+# Officiel (the app shows "à vérifier").
+
+# Every case gets these, whatever its type.
+common_documents: [fiche-entretien, convention-honoraires, mandat]
+
+case_types:
+  - slug: civil
+    label: Civil et commercial
+    label_ar: مدني وتجاري
+    law_domain: civil
+    description: Créances, contrats, responsabilité, baux, litiges commerciaux.
+    prerequisite: Mise en demeure de la partie adverse avant d'agir, le plus souvent.
+    documents: [mise-en-demeure, requete-introductive]
+    fields:
+      - key: judgment_notified_date
+        label_fr: Signification du jugement
+        label_ar: تاريخ تبليغ الحكم
+        type: date
+        required: false
+        mark: date
+        ask_fr: Un jugement a-t-il déjà été signifié ? À quelle date ?
+    deadlines:
+      - id: appeal
+        label: Appel
+        from_field: judgment_notified_date
+        months: 1
+        basis: "Loi 08-09 (CPCA), art. 336 : un mois à compter de la signification à personne"
+        verified: false
+      - id: cassation
+        label: Pourvoi en cassation
+        from_field: judgment_notified_date
+        months: 2
+        basis: "Loi 08-09 (CPCA), art. 354 : deux mois à compter de la signification"
+        verified: true
+
+  - slug: labor
+    label: Travail
+    label_ar: عمل
+    law_domain: labor
+    description: Licenciement, salaires impayés, conflits individuels de travail.
+    prerequisite: Tentative de conciliation obligatoire devant le bureau de conciliation (inspection du travail), loi 90-04.
+    documents: [saisine-inspection, requete-sociale]
+    deadlines:
+      - id: social_claim
+        label: Saisine de la section sociale
+        from_field: pv_non_conciliation_date
+        months: 6
+        basis: "Loi 08-09 (CPCA), art. 504 : six mois à compter du PV de non-conciliation"
+        verified: true
+
+  - slug: family
+    label: Famille
+    label_ar: أحوال شخصية
+    law_domain: civil
+    description: Divorce, khol', garde, pension alimentaire.
+    prerequisite: Tentatives de conciliation par le juge (code de la famille, art. 49).
+    documents: [requete-divorce]
+
+  - slug: criminal
+    label: Pénal
+    label_ar: جزائي
+    law_domain: civil
+    description: Plainte de la victime ou défense du mis en cause.
+    documents: [plainte]
+
+  - slug: administrative
+    label: Administratif
+    label_ar: إداري
+    law_domain: civil
+    description: Recours contre une décision de l'administration.
+    prerequisite: Recours gracieux facultatif auprès de l'auteur de la décision (CPCA, art. 830).
+    documents: [requete-administrative]
+    deadlines:
+      - id: annulment
+        label: Recours en annulation
+        from_field: decision_notified_date
+        months: 4
+        basis: "Loi 08-09 (CPCA), art. 829 : quatre mois à compter de la notification"
+        verified: false

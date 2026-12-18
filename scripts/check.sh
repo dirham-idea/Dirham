@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The critical "did we break the project?" checks. CI runs exactly this.
-# Usage: scripts/check.sh [backend|frontend|compose|all]
+# Usage: scripts/check.sh [backend|frontend|lawyer|compose|all]
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
@@ -38,6 +38,14 @@ frontend() {
   pnpm exec vite build --logLevel warn
 }
 
+lawyer() {
+  echo "▶ lawyer: frozen install, typecheck, build"
+  cd "$ROOT/lawyer"
+  pnpm install --frozen-lockfile --silent
+  pnpm exec tsc --noEmit -p .
+  pnpm exec vite build --logLevel warn
+}
+
 compose() {
   echo "▶ compose: dev + prod + deploy config valid"
   cd "$ROOT"
@@ -52,7 +60,8 @@ compose() {
 case "${1:-all}" in
   backend) backend ;;
   frontend) frontend ;;
+  lawyer) lawyer ;;
   compose) compose ;;
-  all) backend; frontend; compose; brev_scripts; hermes_scripts ;;
-  *) echo "usage: $0 [backend|frontend|compose|all]" >&2; exit 2 ;;
+  all) backend; frontend; lawyer; compose; brev_scripts; hermes_scripts ;;
+  *) echo "usage: $0 [backend|frontend|lawyer|compose|all]" >&2; exit 2 ;;
 esac

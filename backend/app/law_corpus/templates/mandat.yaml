@@ -1,0 +1,62 @@
+# A lawyer's act, filled from a case in Dirham Avocat. Its fields are what
+# the meeting transcript must give; `ask_fr` is the question when one is missing.
+template_id: mandat
+kind: act
+version: 1
+title_fr: Mandat de représentation
+title_ar: وكالة
+description_fr: Le pouvoir de représenter le client.
+category: Acte
+law_domain: civil
+fields:
+- key: client_name
+  label_fr: Client
+  label_ar: الموكل
+  type: text
+  required: true
+  mark: party
+  ask_fr: Quel est le nom complet du client ?
+- key: client_address
+  label_fr: Adresse du client
+  label_ar: عنوان الموكل
+  type: text
+  required: false
+  mark: place
+  ask_fr: Quelle est l'adresse du client ?
+- key: opponent_name
+  label_fr: Partie adverse
+  label_ar: الطرف الخصم
+  type: text
+  required: true
+  mark: party
+  ask_fr: Qui est la partie adverse (nom ou raison sociale) ?
+- key: court
+  label_fr: Ville du tribunal compétent
+  label_ar: مقر المحكمة المختصة
+  type: text
+  required: false
+  mark: place
+  ask_fr: Dans quelle ville se trouve le tribunal compétent ?
+- key: city
+  label_fr: Ville de signature
+  label_ar: مكان التحرير
+  type: text
+  required: false
+  mark: place
+  ask_fr: Dans quelle ville l'acte est-il signé ?
+clauses:
+- id: s1
+  heading: Mandant
+  text: Je soussigné(e) {client_name}, demeurant {client_address},
+- id: s2
+  heading: Objet du mandat
+  text: donne mandat à Maître {lawyer_name}, avocat(e), pour me représenter, m'assister et accomplir en mon nom tous actes de procédure dans l'affaire m'opposant à {opponent_name}, devant le tribunal de {court} et, le cas échéant, devant les juridictions d'appel et de cassation.
+- id: s3
+  heading: Actes réservés
+  text: Le désistement, l'acquiescement, la transaction et l'aveu ne peuvent être faits qu'avec mon accord écrit.
+- id: s4
+  heading: Signature
+  text: 'Fait à {city}, le {today}.
+
+
+    Le mandant : {client_name}'

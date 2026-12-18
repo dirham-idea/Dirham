@@ -30,7 +30,7 @@ def _refs(t: ct.ContractTemplate):
         yield from c.articles
 
 
-@pytest.mark.parametrize("template_id", sorted(ct.load_templates()))
+@pytest.mark.parametrize("template_id", sorted(ct.contract_templates()))
 def test_every_cited_article_exists_and_every_quote_is_verbatim(template_id):
     t = ct.get_template(template_id)
     for ref in _refs(t):
@@ -54,7 +54,7 @@ def _values(t, **extra):
     return vals
 
 
-@pytest.mark.parametrize("template_id", sorted(ct.load_templates()))
+@pytest.mark.parametrize("template_id", sorted(ct.contract_templates()))
 def test_a_drafted_contract_passes_its_own_checklist(template_id):
     t = ct.get_template(template_id)
     vals = _values(t)
@@ -155,7 +155,7 @@ def test_each_field_shows_the_articles_that_require_it():
     assert arts["salarie"] == []
 
 
-@pytest.mark.parametrize("template_id", sorted(ct.load_templates()))
+@pytest.mark.parametrize("template_id", sorted(ct.contract_templates()))
 def test_hover_text_is_the_stored_article_text(template_id):
     t = ct.get_template(template_id)
     texts = ct.article_texts(t)

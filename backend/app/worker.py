@@ -12,9 +12,11 @@ Run with: uv run python -m app.worker
 import asyncio
 import json
 import signal
+from datetime import datetime, timezone
 
 import nats
-from beanie import init_beanie
+from beanie import PydanticObjectId, init_beanie
+from beanie.operators import In
 from nats.js.api import ConsumerConfig
 from pymongo import AsyncMongoClient
 from qdrant_client import AsyncQdrantClient
@@ -29,6 +31,7 @@ from app.models.activity import ActivityLog
 from app.models.documentUploaded import ContractDocument
 from app.models.integrations import Integration, IntegrationSyncLog
 from app.models.job import JobStatus, ProcessingJob
+from app.models.legal_case import LegalCase
 from app.models.notification import Notification, NotificationPreferences
 from app.models.organization import Invite, Membership, Organization
 from app.models.policy import Template
@@ -40,6 +43,7 @@ from app.services.jetstream import STREAM_NAME, SUBJECT_PREFIX, ensure_stream
 from app.services.jobs import (
     run_compliance_check_job,
     run_discover_policies_job,
+    run_analyze_intake_job,
     run_requirement_check_job,
     run_law_domain_job,
     run_extract_clauses_job,
@@ -63,7 +67,10 @@ HEAVY_SUBJECTS = [
     f"{SUBJECT_PREFIX}.requirement_check",
     f"{SUBJECT_PREFIX}.law_domain",
 ]
-EXTRACTION_SUBJECT = f"{SUBJECT_PREFIX}.extract_clauses"
+# Reading a short intake note is one call: light lane, so a lawyer in a
+# meeting never waits behind a compliance check.
+EXTRACTION_SUBJECTS = [f"{SUBJECT_PREFIX}.extract_clauses", f"{SUBJECT_PREFIX}.analyze_intake"]
+EXTRACTION_SUBJECT = EXTRACTION_SUBJECTS[0]
 
 # JetStream's default ack-wait (30s) is far shorter than these jobs take —
 # it was redelivering (and re-running from scratch) still-in-progress
@@ -74,6 +81,8 @@ EXTRACTION_SUBJECT = f"{SUBJECT_PREFIX}.extract_clauses"
 # needs to cover the gap between heartbeats, not the whole job.
 ACK_WAIT_SECONDS = 60
 HEARTBEAT_INTERVAL_SECONDS = 20
+# Refresh the job's updated_at every third beat (once a minute).
+JOB_TOUCH_EVERY_BEATS = 3
 MAX_DELIVER = 3
 
 JOB_HANDLERS = {
@@ -81,6 +90,7 @@ JOB_HANDLERS = {
     "compliance_check": run_compliance_check_job,
     "discover_policies": run_discover_policies_job,
     "requirement_check": run_requirement_check_job,
+    "analyze_intake": run_analyze_intake_job,
     "law_domain": run_law_domain_job,
 }
 
@@ -112,6 +122,8 @@ WORKER_DOCUMENT_MODELS = [
     # The round carries owner decisions and reads requirements (FR-REV-05/06).
     FindingDecision,
     OwnerRequirement,
+    # Dirham Lawyer: the intake job reads and writes the case.
+    LegalCase,
 ]
 
 
@@ -121,20 +133,44 @@ async def init_db() -> None:
     await init_beanie(database=mongo_db, document_models=WORKER_DOCUMENT_MODELS)
 
 
-async def _heartbeat_in_progress(msg) -> None:
+async def _touch_job(job_id: str) -> None:
+    """Moves a running job's updated_at forward. The page treats a job with
+    no update for STALE_JOB_THRESHOLD_SECONDS as orphaned and fails it, and a
+    single agent stage (the compliance agents on a long contract) can run
+    longer than that without reporting progress: without this the check was
+    marked failed while the worker was still running it."""
+    await ProcessingJob.find(
+        ProcessingJob.id == PydanticObjectId(job_id),
+        In(ProcessingJob.status, [JobStatus.PENDING, JobStatus.RUNNING]),
+    ).update({"$set": {"updated_at": datetime.now(timezone.utc)}})
+
+
+async def _heartbeat_in_progress(msg, job_id: str | None = None) -> None:
     """Keeps telling JetStream "still working on it" for as long as the job
     runs, so a long LLM call never crosses the (deliberately short)
-    ack_wait and gets redelivered/duplicated mid-flight."""
+    ack_wait and gets redelivered/duplicated mid-flight. Every few beats it
+    also refreshes the job's own updated_at (see _touch_job)."""
+    beats = 0
     while True:
         await asyncio.sleep(HEARTBEAT_INTERVAL_SECONDS)
         try:
             await msg.in_progress()
         except Exception:
             return
+        beats += 1
+        if job_id and beats % JOB_TOUCH_EVERY_BEATS == 0:
+            try:
+                await _touch_job(job_id)
+            except Exception as e:
+                print(f"Couldn't refresh job {job_id}: {e}")
 
 
 async def handle_message(msg) -> None:
-    heartbeat = asyncio.create_task(_heartbeat_in_progress(msg))
+    try:
+        job_id = json.loads(msg.data.decode()).get("job_id")
+    except Exception:
+        job_id = None
+    heartbeat = asyncio.create_task(_heartbeat_in_progress(msg, job_id))
     try:
         data = json.loads(msg.data.decode())
         job_type = msg.subject.split(".", 1)[1]
@@ -243,7 +279,7 @@ async def main() -> None:
     print("Worker started, waiting for jobs...")
     await asyncio.gather(
         _run_lane(js, CONSUMER_NAME, HEAVY_SUBJECTS, compliance_job_concurrency(), stop),
-        _run_lane(js, EXTRACTION_CONSUMER_NAME, [EXTRACTION_SUBJECT], settings.EXTRACTION_CONCURRENCY, stop),
+        _run_lane(js, EXTRACTION_CONSUMER_NAME, EXTRACTION_SUBJECTS, settings.EXTRACTION_CONCURRENCY, stop),
     )
 
     await nc.close()

@@ -60,6 +60,12 @@ class TemplateField(BaseModel):
     options: List[str] = []
     limit: Optional[FieldLimit] = None
     hint_fr: Optional[str] = None
+    # For a lawyer's act (kind: act): the Arabic label, the question the
+    # lawyer asks the client when the value is missing, and how the meeting
+    # transcript highlights it.
+    label_ar: Optional[str] = None
+    ask_fr: Optional[str] = None
+    mark: Literal["party", "date", "amount", "place", "claim", "fact", "reference"] = "fact"
     # Articles that require this value, beyond its limit and its elements.
     articles: List[ArticleRef] = []
 
@@ -99,26 +105,36 @@ class ClauseSkeleton(BaseModel):
     articles: List[ArticleRef] = []
 
 
+# Placeholders an act may use that the server fills, never the client's facts.
+ACT_SYSTEM_PLACEHOLDERS = {"lawyer_name", "today", "case_type_label"}
+
+
 class ContractTemplate(BaseModel):
     template_id: str
+    # contract: drafted and checked by Dirham (detected in uploads, checked
+    # against its elements). act: a lawyer's procedural document (mise en
+    # demeure, requête…), filled from a case (Dirham Avocat), never detected.
+    kind: Literal["contract", "act"] = "contract"
     version: int = 1
     title_fr: str
     title_ar: Optional[str] = None
     description_fr: Optional[str] = None
     category: str
     law_domain: str
-    detect_any: List[str] = Field(min_length=1)
+    detect_any: List[str] = []
     # When set, the text must also contain one of these: "le sous-traitant"
     # is a data processor in a DPA, and only a works context makes it BTP.
     detect_context: List[str] = []
     fields: List[TemplateField]
-    elements: List[Element]
+    elements: List[Element] = []
     clauses: List[ClauseSkeleton]
     examples: Dict[str, Example] = {}
 
     @model_validator(mode="after")
     def _consistent(self):
-        keys = {f.key for f in self.fields}
+        if self.kind == "contract" and not self.detect_any:
+            raise ValueError(f"{self.template_id}: a contract template needs detect_any")
+        keys = {f.key for f in self.fields} | (ACT_SYSTEM_PLACEHOLDERS if self.kind == "act" else set())
         ids = {e.id for e in self.elements}
         for c in self.clauses:
             unknown = set(_PLACEHOLDER.findall(c.text)) - keys
@@ -151,6 +167,14 @@ def load_templates() -> Dict[str, ContractTemplate]:
     return out
 
 
+def contract_templates() -> Dict[str, ContractTemplate]:
+    return {k: t for k, t in load_templates().items() if t.kind == "contract"}
+
+
+def act_templates() -> Dict[str, ContractTemplate]:
+    return {k: t for k, t in load_templates().items() if t.kind == "act"}
+
+
 def get_template(template_id: str) -> Optional[ContractTemplate]:
     return load_templates().get(template_id)
 
@@ -163,7 +187,7 @@ def template_for(text: str, category: Optional[str]) -> Optional[ContractTemplat
     as Commercial, so a text match alone is the fallback."""
     norm = normalize(text)
     matches = [t for t in load_templates().values()
-               if any(normalize(k) in norm for k in t.detect_any)
+               if t.kind == "contract" and any(normalize(k) in norm for k in t.detect_any)
                and (not t.detect_context or any(normalize(k) in norm for k in t.detect_context))]
     if not matches:
         return None

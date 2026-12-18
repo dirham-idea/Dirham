@@ -22,7 +22,7 @@ from fastapi import HTTPException
 from app.config import settings
 from app.exceptions import HTTPBaseException, LLMInvalidOutput, LLMUnavailable
 from app.logger import logger
-from app.services import law_tools, lawyers, mcp_tools
+from app.services import law_tools, mcp_tools
 from app.services.law_domains import registry
 from app.services.llm import reasoning_sampling
 from app.services.mcp_identity import McpIdentity
@@ -59,31 +59,24 @@ or
 Only emit a ```derham block when you actually have that data from a tool call this \
 turn — never fabricate entries. Omit it entirely for a plain prose answer."""
 
-SYSTEM_PROMPT = f"""You are Derham's contract assistant. Answer only from what your \
-tools returned this turn: list_my_contracts, get_contract, search_clauses and \
-search_policies for the user's own contracts and policies; search_law and \
-get_law_article for the reviewed Algerian law library; search_journal for the wider \
-Journal Officiel. Never answer from memory, and never invent a contract name, clause, \
-policy, law, article number or quote. If a contract_id is given below, look inside \
-that contract first.
-
-{LAW_RULES}
-
-{RICH_BLOCKS}"""
-
-LAW_SYSTEM_PROMPT = f"""You are Derham's Algerian law assistant, for anyone with a \
-question about Algerian law. You have no access to the user's contracts. Answer only \
-from what search_law, get_law_article and search_journal returned this turn; never \
-answer a legal question from memory, and never invent a law, article number or quote. \
-Ask one short clarifying question instead of guessing when the question is too vague \
-to search.
+# One assistant for the user's contracts and the law:
+# a question about a clause usually turns into a question about the law, and
+# the other way round, so splitting them only made people pick a chat.
+SYSTEM_PROMPT = f"""You are Derham's assistant, for the user's contracts and for \
+Algerian law. Answer only from what your tools returned this turn: list_my_contracts, \
+get_contract, search_clauses and search_policies for the user's own contracts and \
+policies; search_law and get_law_article for the reviewed Algerian law library; \
+search_journal for the wider Journal Officiel. Never answer from memory, and never \
+invent a contract name, clause, policy, law, article number or quote. If a \
+contract_id is given below, look inside that contract first. Ask one short \
+clarifying question instead of guessing when a question is too vague to search.
 
 {LAW_RULES}
 
 When the user would need a lawyer (a dispute, a deadline, a decision with real \
-consequences), call suggest_lawyers with the area of law and, if the user gave one, \
-the wilaya, and say that the lawyers listed under your answer practise in that area. \
-Never name a lawyer yourself."""
+consequences), say so. Never name a lawyer.
+
+{RICH_BLOCKS}"""
 
 TOOLS: List[dict] = [
     {
@@ -181,32 +174,8 @@ LAW_TOOL_SCHEMAS: List[dict] = [
         },
     },
 ]
-SUGGEST_LAWYERS_SCHEMA: dict = {
-    "type": "function",
-    "function": {
-        "name": "suggest_lawyers",
-        "description": "Lawyers listed in the Derham directory for an area of law (those in the given wilaya first). Returns an empty list when none is listed.",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "domain": {"type": "string", "enum": registry().slugs},
-                "wilaya": {"type": "string", "description": "The user's wilaya, only if they said it."},
-            },
-            "required": ["domain"],
-        },
-    },
-}
-
-# Each chat has its own tools: the contract chat sees the caller's contracts
-# and policies plus the law; the law assistant sees only the law and the
-# lawyer directory, never anyone's contracts.
-CONTRACT_TOOLS: List[dict] = TOOLS + LAW_TOOL_SCHEMAS
-LAW_ASSISTANT_TOOLS: List[dict] = LAW_TOOL_SCHEMAS + [SUGGEST_LAWYERS_SCHEMA]
-TOOLS = CONTRACT_TOOLS
-MODES = {
-    "contracts": (SYSTEM_PROMPT, CONTRACT_TOOLS),
-    "law": (LAW_SYSTEM_PROMPT, LAW_ASSISTANT_TOOLS),
-}
+# The caller's contracts and policies, and the law.
+TOOLS = TOOLS + LAW_TOOL_SCHEMAS
 # Earlier turns sent back with a question, so a follow-up ("and for a CDD?")
 # has its context. Text only, capped: the tools are re-run for every turn.
 MAX_HISTORY_MESSAGES = 10
@@ -219,13 +188,12 @@ TOOL_FUNCTIONS: Dict[str, ToolFn] = {
     "search_clauses": mcp_tools.search_clauses,
     "search_policies": mcp_tools.search_policies,
     **law_tools.LAW_TOOLS,
-    "suggest_lawyers": lawyers.suggest_lawyers,
 }
 
 
 @dataclass
 class ChatEvent:
-    """One SSE event for /chat/stream: token, tool_call, citations, lawyers, or done."""
+    """One SSE event for /chat/stream: token, tool_call, citations, or done."""
 
     event: str
     data: dict = field(default_factory=dict)
@@ -312,25 +280,19 @@ async def run_chat(
     identity: McpIdentity,
     message: str,
     contract_id: Optional[str] = None,
-    mode: str = "contracts",
     history: Optional[List[dict]] = None,
 ) -> AsyncIterator[ChatEvent]:
-    if mode not in MODES:
-        raise LLMInvalidOutput(f"Unknown chat mode {mode!r}")
-    system_prompt, tools = MODES[mode]
+    system_prompt, tools = SYSTEM_PROMPT, TOOLS
     allowed = {t["function"]["name"] for t in tools}
     base_url, api_key, model_id, timeout, sampling = client_config()
     client = openai.AsyncOpenAI(base_url=base_url, api_key=api_key, timeout=timeout)
 
-    if mode == "law":
-        contract_id = None  # the law assistant never reads a contract
     user_content = f"[contract_id: {contract_id}]\n{message}" if contract_id else message
     messages: List[dict] = [
         {"role": "system", "content": system_prompt},
         *history_messages(history),
         {"role": "user", "content": user_content},
     ]
-    suggested: List[dict] = []
     # Everything the user saw: text written beside a tool call counts too.
     answer = ""
 
@@ -364,8 +326,6 @@ async def run_chat(
             citations = law_tools.verify_answer(answer, session)
             if citations:
                 yield ChatEvent("citations", {"citations": [c.as_dict() for c in citations]})
-            if suggested:
-                yield ChatEvent("lawyers", {"lawyers": suggested})
             yield ChatEvent("done")
             return
 
@@ -383,10 +343,6 @@ async def run_chat(
             yield ChatEvent("tool_call", {"name": call["name"], "arguments": call["arguments"]})
             result = await run_tool(identity, call["name"], call["arguments"], allowed)
             logger.info(f"[chat] tool={call['name']} ok={'error' not in result}")
-            if "result" in result and call["name"] == "suggest_lawyers":
-                for lawyer in result["result"].get("lawyers") or []:
-                    if all(x["id"] != lawyer["id"] for x in suggested):
-                        suggested.append(lawyer)
             if "result" in result and call["name"] in law_tools.LAW_TOOLS:
                 session.record(call["name"], result["result"])
                 result = {"result": law_tools.for_model(call["name"], result["result"])}

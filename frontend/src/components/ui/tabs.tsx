@@ -100,8 +100,10 @@ export function TabContent({ value, activeTab, children }: TabContentProps) {
     }
   }, [activeTab]);
 
+  // clip, not hidden: hidden makes this a scroll box, which breaks
+  // position: sticky inside a tab (the review workspace's findings panel).
   return (
-    <div className="overflow-x-hidden overflow-y-visible">
+    <div className="overflow-x-clip">
       <AnimatePresence mode="popLayout">
         {value === activeTab && (
           <motion.div

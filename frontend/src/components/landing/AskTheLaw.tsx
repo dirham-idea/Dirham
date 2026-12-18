@@ -240,8 +240,8 @@ function AskTheLaw() {
               Ask a question about Algerian law. Get the article, word for word.
             </h2>
             <p className="text-base text-pretty text-[#5b5f6b] md:text-[17px]">
-              A law assistant of its own, apart from your contracts. Ask in Arabic, French or English; it answers with
-              the articles that apply and quotes them from the Journal Officiel.
+              The same assistant that knows your contracts answers any question about Algerian law. Ask in Arabic,
+              French or English; it answers with the articles that apply and quotes them from the Journal Officiel.
             </p>
           </div>
           <ul className="space-y-4">

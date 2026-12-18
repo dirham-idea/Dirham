@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { chatActions, type ChatMode, type ChatTurn } from "@/actions/chat";
+import { chatActions, type ChatTurn } from "@/actions/chat";
 import { parseRichBlock } from "./parse-rich-block";
 import type { Message, ToolCallTrace } from "./types";
 
@@ -7,9 +7,8 @@ import type { Message, ToolCallTrace } from "./types";
 // backend caps them too.
 const HISTORY_TURNS = 10;
 
-/** One chat conversation, streamed from /chat/stream. Shared by the
- * contract chat and the law assistant, which differ only in `mode`. */
-export function useChatSession(mode: ChatMode, welcome: Message, contractId?: string) {
+/** One chat conversation with the assistant, streamed from /chat/stream. */
+export function useChatSession(welcome: Message, contractId?: string) {
   const [messages, setMessages] = useState<Message[]>([welcome]);
   const [isSending, setIsSending] = useState(false);
 
@@ -36,14 +35,12 @@ export function useChatSession(mode: ChatMode, welcome: Message, contractId?: st
       setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, ...patch } : m)));
 
     try {
-      for await (const event of chatActions.streamChat(text, { contractId, mode, history })) {
+      for await (const event of chatActions.streamChat(text, { contractId, history })) {
         if (event.type === "tool_call" && event.name) {
           toolCalls.push({ name: event.name, arguments: event.arguments });
           updateAssistant({ toolCalls: [...toolCalls] });
         } else if (event.type === "citations") {
           updateAssistant({ citations: event.citations ?? [] });
-        } else if (event.type === "lawyers") {
-          updateAssistant({ lawyers: event.lawyers ?? [] });
         } else if (event.type === "token" && event.text) {
           rawContent += event.text;
           const { text: displayText, richBlock } = parseRichBlock(rawContent);

@@ -18,7 +18,6 @@ const HIGHLIGHT = { left: "51%", top: "17.9%", width: "41.6%", height: "4.2%" };
 const SERVICES = [
   { n: "I.", title: "Contract review", text: "clause by clause", href: "#how-it-works" },
   { n: "II.", title: "Ask the law", text: "in Arabic, French or English", href: "#ask-the-law" },
-  { n: "III.", title: "Lawyers", text: "by area of law and wilaya", href: "#lawyers" },
 ];
 
 function Hero() {
@@ -73,7 +72,7 @@ function Hero() {
               <ArrowRightIcon size={16} weight="bold" className="transition-transform group-hover:translate-x-1" />
             </Link>
             <Link
-              to="/law-assistant"
+              to="/ai-chat"
               className="inline-flex h-12 items-center px-2 text-[15px] font-semibold underline decoration-white/40 underline-offset-[6px] transition-colors hover:text-[#ffb54b] hover:decoration-[#ffb54b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
               Ask a question

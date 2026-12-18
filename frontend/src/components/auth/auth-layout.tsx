@@ -69,7 +69,7 @@ export function AuthLayout({ title, subtitle, children, footer }: AuthLayoutProp
             <img src="/logo-square.svg" alt="" className="size-7" />
           </div>
           <span className="font-title font-bold text-lg">
-            Contract Intelligence
+            Dirham
           </span>
         </Link>
 
@@ -84,7 +84,7 @@ export function AuthLayout({ title, subtitle, children, footer }: AuthLayoutProp
         </div>
 
         <p className="relative z-10 text-sm text-primary-foreground/60">
-          © {new Date().getFullYear()} Contract Intelligence Platform
+          © {new Date().getFullYear()} Dirham
         </p>
       </div>
 
@@ -100,7 +100,7 @@ export function AuthLayout({ title, subtitle, children, footer }: AuthLayoutProp
 
         <div className="relative mx-auto w-full max-w-sm">
           <Link to="/" className="flex md:hidden items-center gap-2 mb-8">
-            <img src="/logo.svg" alt="Contract Intelligence Platform" className="h-8" />
+            <img src="/logo.svg" alt="Dirham" className="h-8" />
           </Link>
 
           <div className="space-y-1 mb-6">
