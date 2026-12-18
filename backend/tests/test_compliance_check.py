@@ -112,3 +112,44 @@ def test_law_check_that_could_not_run_is_a_failed_check_and_blocks_approve(monke
     r = cc.check_compliance(clauses=[_clause()], contract_id="c1", law_skipped="the law graph is unavailable", law_failed=True)
     assert r.failed_checks == ["law check: the law graph is unavailable"]
     assert r.recommendation == "REVIEW_REQUIRED"
+
+
+def test_rule_findings_are_added_and_block_approve(monkeypatch):
+    from types import SimpleNamespace
+
+    from app.services.rule_engine import LawLimit, evaluate_law_limits
+
+    _clean_agents(monkeypatch)
+    limit = LawLimit(article_id="DZ-LOI-18-07-art-35", law_title="Loi 18-07", number=35, topic="data.rectification_delay",
+                     max=10, unit="day", quote="dix (10) jours")
+    rules = evaluate_law_limits([SimpleNamespace(clause_id="1", heading=None, text="rectification sous 30 jours")], [limit])
+    r = cc.check_compliance(clauses=[_clause()], contract_id="c1", rule_findings=rules)
+    assert [f.source for f in r.findings] == [cc.AnalysisSource.RULE_ENGINE]
+    assert r.metrics.high_count == 1 and r.required_actions == ["Rectification delay exceeds the legal maximum"]
+    assert r.recommendation == "REVIEW_REQUIRED"  # the agents scored 1.0
+    assert "1 clause(s) exceed a limit set by law." in r.executive_summary
+    assert "highly compliant" not in r.executive_summary
+    assert r.law_check["rule_findings"] == 1
+
+
+def test_unverifiable_agent_citations_are_removed_and_reported(monkeypatch):
+    from app.services.law_retrieval import LawArticleContext, LawContext
+
+    finding = {
+        "finding_id": "COMP-001", "finding_type": "legal_risk", "domain": "legal", "severity": "medium",
+        "impact": "moderate", "confidence_score": 0.7, "title": "t", "description": "d",
+        "affected_clauses": [{"clause_id": "1"}], "source": "compliance_agent",
+        "law_references": [{"article_id": "DZ-LOI-18-07-art-44", "quote": "words the article never says"}],
+    }
+    monkeypatch.setattr(cc, "check_compliance_risks", lambda *a, **k: {"findings": [finding], "compliance_score": 0.8})
+    monkeypatch.setattr(cc, "check_tariff_risks", lambda *a, **k: {"findings": [], "compliance_score": 0.8})
+    law = LawContext(jurisdiction="DZ", articles=[LawArticleContext(
+        article_id="DZ-LOI-18-07-art-44", law_id="DZ-LOI-18-07", number=44, text_fr="Le responsable ne peut transférer",
+        text_ar=None, law_title=None, jo_ref=None, source_url=None, review_status="draft", score=1, role="retrieved",
+        clause_ids=["1"])])
+    r = cc.check_compliance(clauses=[_clause()], contract_id="c1", law_context="block", law=law)
+    (f,) = r.findings
+    assert f.law_references == [] and f.uncited
+    assert r.law_check["citations"]["dropped"] == 1 and r.law_check["citations"]["uncited"] == ["COMP-001"]
+    assert r.law_check["articles"] == 1 and r.law_check["jurisdiction"] == "DZ"
+    assert "1 law citation(s) could not be verified and were removed" in r.executive_summary

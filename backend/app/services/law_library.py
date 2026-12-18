@@ -14,6 +14,7 @@ topics, related laws); then replace the law's Qdrant points. Ids are
 stable, so re-running a file updates it (and drops articles the file no
 longer has) instead of duplicating it.
 """
+import json
 import re
 import uuid
 from dataclasses import dataclass, field
@@ -74,6 +75,30 @@ class RelatedLaw(BaseModel):
     date: Optional[Date] = None
 
 
+class NumericLimit(BaseModel):
+    """A limit the article states, for the rule engine (FR-LAW-07, #26).
+
+    `quote` is the words of the article that state it, copied verbatim, so a
+    reviewer can check the reading and the finding can cite it. Topics are
+    the rule engine's (services/rule_engine.py LAW_TOPICS)."""
+    topic: str
+    max: Optional[float] = None
+    min: Optional[float] = None
+    unit: Literal["day", "week", "month", "year"]
+    quote: str
+    exceptions: List[str] = []
+
+    @model_validator(mode="after")
+    def _has_bound(self):
+        if self.max is None and self.min is None:
+            raise ValueError(f"numeric limit {self.topic} needs max or min")
+        return self
+
+
+def _squash(text: str) -> str:
+    return re.sub(r"\s+", " ", text or "").strip()
+
+
 class LawArticle(BaseModel):
     number: int = Field(ge=1)
     text_fr: Optional[str] = None
@@ -82,13 +107,16 @@ class LawArticle(BaseModel):
     page_ar: Optional[int] = None
     refers_to: List[int] = []  # other articles of the same law it cites
     topics: List[str] = []
-    numeric_limits: List[Dict[str, Any]] = []  # e.g. {topic, max, unit}; used by #26
+    numeric_limits: List[NumericLimit] = []
     needs_review_ar: List[str] = []  # extraction defects the reviewer must fix
 
     @model_validator(mode="after")
     def _has_text(self):
         if not (self.text_fr or self.text_ar):
             raise ValueError(f"article {self.number} has no text")
+        for limit in self.numeric_limits:
+            if not any(_squash(limit.quote) in _squash(t) for t in (self.text_fr, self.text_ar) if t):
+                raise ValueError(f"article {self.number}: numeric limit quote is not in the article text: {limit.quote!r}")
         return self
 
 
@@ -322,6 +350,9 @@ def graph_statements(law: LawSource) -> List[Tuple[str, Dict[str, Any]]]:
                 "source_url_fr": source_link(law.source_url_fr, a.page_fr),
                 "source_url_ar": source_link(law.source_url_ar, a.page_ar),
                 "review_status": law.review.status, "needs_review_ar": a.needs_review_ar,
+                # Neo4j properties can't hold maps: the rule engine reads it back as JSON.
+                "numeric_limits_json": json.dumps([lim.model_dump() for lim in a.numeric_limits], ensure_ascii=False)
+                if a.numeric_limits else None,
             },
         }
         for a in law.articles
