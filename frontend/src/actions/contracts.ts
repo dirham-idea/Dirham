@@ -155,6 +155,18 @@ export enum AnalysisSource {
   LEGAL_REASONING_AGENT = "legal_reasoning_agent",
   // Elements the law requires the contract to contain (FR-LAW-15).
   LAW_CHECKLIST = "law_checklist",
+  // A deterministic rule over facts from several law domains (FR-FIELD-07).
+  CROSS_DOMAIN_RULE = "cross_domain_rule",
+}
+
+// FR-FIELD-07: why a cross-domain rule fired, from the facts it weighed.
+export interface CrossDomainMatch {
+  rule_id: string;
+  score: number;
+  threshold: number;
+  indicators: { fact: string; clause_id: string | null; source_quote: string | null; weight: number }[];
+  article_domains: Record<string, string>;
+  review_status: "draft" | "machine_verified" | "reviewed";
 }
 
 export type LegalVerdict = "void" | "reducible_by_judge" | "missing_mandatory";
@@ -224,6 +236,8 @@ export interface ComplianceFinding {
   // FR-REV-03: the finding's identity across versions (its finding_id is
   // per run). Owner decisions are keyed by it.
   fingerprint?: string;
+  // FR-FIELD-07: set only on findings from a cross-domain rule.
+  cross_domain?: CrossDomainMatch | null;
 }
 
 // FR-AI-07: a proposed clause rewrite, returned by /clauses/{id}/regenerate
@@ -910,4 +924,6 @@ export interface LawReport {
   summary_error: string | null;
   stale?: boolean;
   aggregated_at: string;
+  // FR-FIELD-07: risks found by rules across domains, kept out of arbitration.
+  cross_domain_risks?: ComplianceFinding[];
 }
