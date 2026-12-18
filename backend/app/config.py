@@ -140,6 +140,9 @@ class Settings(BaseSettings):
     # (extraction/compliance, which run once per submission, not per keystroke
     # pause). Measured comparable output quality at ~2x the throughput.
     SUGGESTIONS_OLLAMA_MODEL: str = "qwen2.5:7b"
+    # Ollama's context window. Its small default silently drops the start of
+    # a longer prompt instead of failing (#45).
+    OLLAMA_NUM_CTX: int = 16384
     # Same model as EMBED_MODEL on Brev, so Ollama's dense vectors live in the
     # same space and can stand in for Brev's when it is down (FR-LAW-01).
     OLLAMA_EMBED_MODEL: str = "bge-m3"
@@ -206,6 +209,11 @@ class Settings(BaseSettings):
     # (off | low | medium | xhigh). Ignored by Ollama (which always runs
     # with think: False) — only meaningful for LLM_PROVIDER=brev.
     LLM_REASONING_EXTRACTION: str = "off"
+    # Clause extraction (#45): below this share of the document inside
+    # clauses, extraction fails. Unnumbered documents go to the LLM in
+    # windows of at most EXTRACTION_WINDOW_CHARS.
+    EXTRACTION_MIN_COVERAGE: float = 0.8
+    EXTRACTION_WINDOW_CHARS: int = 12000
     LLM_REASONING_CLASSIFIER: str = "off"
     LLM_REASONING_SUGGESTIONS: str = "off"
     LLM_REASONING_COMPLIANCE: str = "medium"

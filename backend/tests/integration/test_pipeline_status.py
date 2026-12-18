@@ -186,6 +186,11 @@ async def test_extraction_marks_stage_done(db, monkeypatch):
         class category:
             value = "nda"
 
+        class method:
+            value = "numbering"
+
+        coverage = 1.0
+
     monkeypatch.setattr(jobs_service, "extract_clauses", lambda content: _FakeResult())
 
     contract = ContractDocument(file_name="nda.txt", file_id="f3", content="v1")
@@ -198,6 +203,8 @@ async def test_extraction_marks_stage_done(db, monkeypatch):
     updated = await ContractDocument.get(contract.id)
     assert updated.extraction.status == StageStatus.DONE
     assert updated.status == ContractStatus.UNDER_REVIEW
+    # #45: how the clauses were found, and how much of the document they hold.
+    assert (updated.extraction_method, updated.extraction_coverage) == ("numbering", 1.0)
 
 
 async def test_extraction_with_zero_clauses_fails_instead_of_treating(db, monkeypatch):
@@ -209,6 +216,11 @@ async def test_extraction_with_zero_clauses_fails_instead_of_treating(db, monkey
 
         class category:
             value = "nda"
+
+        class method:
+            value = "numbering"
+
+        coverage = 1.0
 
     monkeypatch.setattr(jobs_service, "extract_clauses", lambda content: _EmptyResult())
 
@@ -243,6 +255,11 @@ async def test_extraction_job_runs_raw_text_extraction_when_content_missing(db, 
         class category:
             value = "nda"
 
+        class method:
+            value = "numbering"
+
+        coverage = 1.0
+
     async def _fake_extract_raw_text(contract):
         assert contract.file_id == "f7"
         return "the real contract text"
@@ -276,6 +293,11 @@ async def test_extraction_job_never_overwrites_content_set_during_ocr(db, monkey
 
         class category:
             value = "nda"
+
+        class method:
+            value = "numbering"
+
+        coverage = 1.0
 
     async def _fake_extract_raw_text(contract):
         # Simulates a concurrent PUT /contract/{id} landing while the OCR
