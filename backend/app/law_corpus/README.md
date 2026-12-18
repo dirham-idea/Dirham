@@ -87,7 +87,10 @@ the text yet: the text is the original version, and retrieval must say so.
 | File | Law | Status |
 |---|---|---|
 | `dz/loi-18-07.yaml` | Loi 18-07, personal data protection (JO n°34, 2018) | draft: French complete; 35 Arabic articles need fixing against the PDF; not consolidated with Loi 25-11 (2025) |
+| `dz/loi-90-11.yaml` | Loi 90-11, relations de travail (JO n°17, 1990) | draft: French read by OCR (Tesseract best `fra`) from the JO scan (#42); original 1990 text, not consolidated (Loi 91-29, Ord. 96-21…); arts 48, 54, 82, 96, 153, 155 missing; no Arabic yet |
+| `dz/loi-23-12.yaml` | Loi 23-12, règles générales des marchés publics (JO n°51, 2023) | draft: French and Arabic complete; 26 Arabic articles need fixing against the PDF |
+| `dz/dp-15-247.yaml` | Décret présidentiel 15-247, marchés publics (JO n°50, 2015) | draft: French only (Arabic 2015 text layer is broken); art 28 missing; check list items against the PDF |
 
-Code civil (Ord. 75-58), Loi 90-11 and the Code de commerce (Ord. 75-59) have no
+Code civil (Ord. 75-58) and the Code de commerce (Ord. 75-59) have no
 full text in the corpus (pre-2002 issues): see #42 (targeted OCR) and #9 (the
 reviewed pack).

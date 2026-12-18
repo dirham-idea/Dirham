@@ -47,7 +47,7 @@ domains:
     name_ar: القانون التجاري
     is_base: false
     facts_schema: CommercialFacts
-    default_for_categories: [Commercial, Procurement]
+    default_for_categories: [Commercial]
     keywords:
       fr: [délai de paiement, facture, pénalités de retard, exclusivité, pratiques commerciales, fournisseur, prix]
       ar: [أجل الدفع, فاتورة, غرامات التأخير, حصرية, الممارسات التجارية, المورد, السعر]
@@ -56,6 +56,26 @@ domains:
       - 'code\s+de\s+commerce'
       - 'loi\s+(n°\s*)?04-02'
       - 'القانون\s+التجاري'
+
+  - slug: procurement
+    name: Public procurement
+    name_fr: Marchés publics
+    name_ar: الصفقات العمومية
+    is_base: false
+    facts_schema: CommercialFacts
+    # Public contracts and the subcontracts and orders a public contract
+    # creates (BTP): penalties, price revision, payment delays, subcontracting.
+    default_for_categories: [Procurement]
+    keywords:
+      fr: [marché public, service contractant, partenaire cocontractant, sous-traitance, sous-traitant, avenant, révision des prix, pénalités de retard, cahier des charges, situation de travaux]
+      ar: [صفقة عمومية, المصلحة المتعاقدة, المتعامل المتعاقد, المناولة, المناول, ملحق, مراجعة الأسعار, عقوبات التأخير, دفتر الشروط]
+      en: [public procurement, public contract, contracting authority, subcontract, subcontractor, amendment, price revision, late penalties, tender]
+    law_reference_patterns:
+      - 'loi\s+(n°\s*)?23-12'
+      - 'd[ée]cret\s+pr[ée]sidentiel\s+(n°\s*)?15-247'
+      - 'march[ée]s?\s+publics?'
+      - '23-12'
+      - '15-247'
 
   - slug: data
     name: Personal data protection

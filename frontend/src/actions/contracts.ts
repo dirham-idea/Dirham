@@ -49,6 +49,9 @@ export interface Clause {
   level?: number;
   type?: string;
   confidence?: number;
+  // Drafted from a template (#30): the mandatory elements and articles the clause rests on.
+  elements?: string[] | null;
+  articles?: { article_id: string; law_id: string; number: number }[] | null;
 }
 
 // Compliance Schema Types
@@ -146,6 +149,9 @@ export interface ComplianceFinding {
   law_references?: LawReference[];
   // It cited law and none of its citations could be verified.
   uncited?: boolean;
+  // The contract version whose clause edit fixed this finding (FR-WF-05); it
+  // stays on record but no longer needs action.
+  addressed_in_version?: number | null;
   // From the legal review (FR-LAW-14/15), with the clause rewritten to
   // comply. Applied only through regenerate → diff → confirm (FR-AI-07).
   legal_verdict?: LegalVerdict | null;
@@ -225,6 +231,9 @@ export interface ContractDocument {
   executive_summary?: string;
   recommendation?: string;
   law_check?: LawCheck | null;
+  // "drafted": written from a law template (#30), which then also repairs it.
+  source?: string | null;
+  template?: { template_id: string; version: number } | null;
   extraction: StageState;
   compliance: StageState;
   // Present only while clause extraction or the compliance check is still
@@ -258,6 +267,28 @@ export interface LawCheck {
   used?: { article_id: string; role: string; clause_ids: string[]; replaced: string | null }[];
   reasoning?: LegalReasoningReport;
   checklist?: LawChecklistReport;
+  // FR-LAW-07 (#10): the mandatory elements of this kind of contract, checked in code.
+  template_checklist?: MandatoryChecklist;
+}
+
+export interface MandatoryChecklistItem {
+  element_id: string;
+  label: string;
+  status: "present" | "missing" | "vague";
+  severity: string;
+  clause_id: string | null;
+  excerpt: string | null;
+  article_id: string;
+  quote: string | null;
+}
+
+export interface MandatoryChecklist {
+  template_id: string;
+  title: string;
+  law_domain: string;
+  items: MandatoryChecklistItem[];
+  present: number;
+  total: number;
 }
 
 // FR-LAW-14: the per-clause legal review of the last check.

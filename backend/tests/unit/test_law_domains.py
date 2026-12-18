@@ -13,7 +13,7 @@ def _domains(*extra, base=True):
 
 def test_the_shipped_registry_is_valid():
     reg = load_registry()
-    assert reg.slugs == ["civil", "labor", "commercial", "data"]
+    assert reg.slugs == ["civil", "labor", "commercial", "procurement", "data"]
     assert reg.base.slug == "civil"
     assert reg.get("labor").facts_schema == "EmploymentFacts"
 
@@ -35,7 +35,7 @@ def test_invalid_registries_are_rejected(data, message):
 def test_category_maps_to_base_plus_default_domains():
     reg = registry()
     assert reg.domains_for_category("Employment") == ["civil", "labor"]
-    assert reg.domains_for_category("Procurement") == ["civil", "commercial"]
+    assert reg.domains_for_category("Procurement") == ["civil", "procurement"]
     assert reg.domains_for_category("Real Estate") == ["civil"]
     assert reg.domains_for_category(None) == ["civil"]
 
