@@ -37,3 +37,6 @@ frontend/package-lock.json
 # Hermes Agent's own data dir (scripts/hermes.sh) — rendered config.yaml
 # (carries the Hermes API-server bearer token) plus its local memory/state.
 hermes-data/
+
+# Journal Officiel corpus export (make jo-ingest, #41) — ~750 MB, shared out of band
+backend/data/jo/

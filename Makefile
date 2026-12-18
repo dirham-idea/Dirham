@@ -9,7 +9,7 @@ s ?=
 
 .PHONY: help setup setup-lite install doctor llm-setup llm-check \
         dev up up-ollama stop down restart build logs ps shell seed \
-        backfill-stage-state policies-reindex \
+        backfill-stage-state policies-reindex jo-ingest jo-check \
         prod prod-down prod-logs \
         check check-backend check-frontend lint format test \
         clean nuke setup-llm check-llm \
@@ -88,6 +88,12 @@ seed: ## Seed starter policies (stack must be up)
 
 policies-reindex: ## Re-embed every policy with bge-m3 (stack + embedder up). DROP=1 also deletes the old template_clauses_1
 	$(DC) exec backend uv run python scripts/reindex_policies.py $(if $(DROP),--drop-legacy,)
+
+jo-ingest: ## Load the Journal Officiel corpus (JSONL in backend/data/jo/) into Qdrant; resumable. ARGS="--only fulltext_fr --limit 500"
+	$(DC) exec backend uv run python scripts/jo_ingest.py $(ARGS)
+
+jo-check: ## Run the Journal Officiel test queries against the loaded corpus
+	$(DC) exec backend uv run python scripts/jo_ingest.py --check
 
 backfill-stage-state: ## One-time: backfill extraction/compliance state on pre-#50 contracts (stack must be up)
 	$(DC) exec backend uv run python scripts/backfill_stage_state.py
