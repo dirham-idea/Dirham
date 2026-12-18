@@ -9,6 +9,7 @@ description_fr: Sous-traitance d'une partie d'un marché public de travaux à un
 category: Procurement
 law_domain: procurement
 detect_any: ["contrat de sous-traitance", "le sous-traitant", "au sous-traitant"]
+detect_context: ["marche", "travaux", "chantier", "lot "]
 
 fields:
   - {key: titulaire, label_fr: Entreprise titulaire du marché, type: text, required: true, default: "Batimed SPA"}

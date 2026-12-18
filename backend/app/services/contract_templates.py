@@ -83,6 +83,9 @@ class ContractTemplate(BaseModel):
     category: str
     law_domain: str
     detect_any: List[str] = Field(min_length=1)
+    # When set, the text must also contain one of these: "le sous-traitant"
+    # is a data processor in a DPA, and only a works context makes it BTP.
+    detect_context: List[str] = []
     fields: List[TemplateField]
     elements: List[Element]
     clauses: List[ClauseSkeleton]
@@ -127,7 +130,9 @@ def template_for(text: str, category: Optional[str]) -> Optional[ContractTemplat
     contract's own category wins; the classifier can mislabel a subcontract
     as Commercial, so a text match alone is the fallback."""
     norm = normalize(text)
-    matches = [t for t in load_templates().values() if any(normalize(k) in norm for k in t.detect_any)]
+    matches = [t for t in load_templates().values()
+               if any(normalize(k) in norm for k in t.detect_any)
+               and (not t.detect_context or any(normalize(k) in norm for k in t.detect_context))]
     if not matches:
         return None
     return next((t for t in matches if t.category == category), matches[0])

@@ -26,6 +26,10 @@ class clause(BaseModel):
     level: int
     type: Optional[str] = None
     confidence: Optional[float] = None
+    # Drafted from a template (#30): the mandatory elements this clause
+    # provides and the articles it is built on ({article_id, law_id, number}).
+    elements: Optional[list[str]] = None
+    articles: Optional[list[dict]] = None
 
 
 class Risk(BaseModel):
@@ -116,6 +120,10 @@ class ContractDocument(Document):
     counterparty: Optional[str] = None
     # Written only by scripts/seed_demo.py, which deletes by it (--remove).
     demo_seed: bool = False
+    # FR-DRAFT-02 (#30): "drafted" when built from a law template, with the
+    # template id/version and the form values it was filled from. None: uploaded.
+    source: Optional[str] = None
+    template: Optional[dict] = None
 
     class Settings:
         name = "contracts"

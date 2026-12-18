@@ -131,3 +131,8 @@ def test_findings_are_valid_compliance_findings():
 
 def test_a_contract_no_template_covers_has_no_checklist():
     assert ct.check_contract([C("1", "Article 1", "Bail commercial d'un local à Alger.")], "Real Estate") == (None, [])
+
+
+def test_a_data_processor_is_not_a_works_subcontractor():
+    clauses = [C("7", "Article 7", "Le sous-traitant effectue toute rectification sous trente (30) jours.")]
+    assert ct.check_contract(clauses, None) == (None, [])
