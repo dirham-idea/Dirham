@@ -51,6 +51,7 @@ async def db():
     from app.models.organization import Invite, Membership, Organization
     from app.models.policy import Template
     from app.models.presence import ContractPresence
+    from app.models.project import Project
     from app.models.user import User
 
     client = AsyncMongoClient(TEST_MONGO_URI, serverSelectionTimeoutMS=2000)
@@ -68,7 +69,7 @@ async def db():
         document_models=[
             Notification, NotificationPreferences, Template, ContractDocument, User,
             ProcessingJob, Organization, Membership, Invite, ActivityLog, ContractVersion,
-            Comment, Approval, ContractPresence, Integration, IntegrationSyncLog,
+            Comment, Approval, ContractPresence, Integration, IntegrationSyncLog, Project,
         ],
     )
     yield client[name]

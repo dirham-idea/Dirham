@@ -104,6 +104,13 @@ class ContractDocument(Document):
     created_by: Optional[str] = None
     # FR-SIGN-01: only set once, when the contract moves to `signed`.
     signature: Optional[Signature] = None
+    # L2 portfolio: the project this contract belongs to, its place in the
+    # project's tree (models/project.py ContractRole) and the other party.
+    project_id: Optional[str] = None
+    project_role: Optional[str] = None
+    counterparty: Optional[str] = None
+    # Written only by scripts/seed_demo.py, which deletes by it (--remove).
+    demo_seed: bool = False
 
     class Settings:
         name = "contracts"
