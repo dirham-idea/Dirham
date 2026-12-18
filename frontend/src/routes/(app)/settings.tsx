@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useHeader } from "@/stores/header";
 import { Tabs, TabContent, useTabs } from "@/components/ui/tabs";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
@@ -78,11 +79,13 @@ function RouteComponent() {
   const [defaultPolicyId, setDefaultPolicyId] = useState("none");
   const [approvalWorkflow, setApprovalWorkflow] = useState("standard");
   const [retentionDays, setRetentionDays] = useState("365");
+  const [requireDecisions, setRequireDecisions] = useState(false);
   useEffect(() => {
     if (orgSettings) {
       setDefaultPolicyId(orgSettings.default_policy_id || "none");
       setApprovalWorkflow(orgSettings.approval_workflow);
       setRetentionDays(String(orgSettings.retention_days));
+      setRequireDecisions(!!orgSettings.require_decisions_on_critical);
     }
   }, [orgSettings]);
   const defaultsDirty =
@@ -90,7 +93,8 @@ function RouteComponent() {
     ((defaultPolicyId === "none" ? null : defaultPolicyId) !==
       orgSettings.default_policy_id ||
       approvalWorkflow !== orgSettings.approval_workflow ||
-      String(orgSettings.retention_days) !== retentionDays);
+      String(orgSettings.retention_days) !== retentionDays ||
+      !!orgSettings.require_decisions_on_critical !== requireDecisions);
 
   return (
     <>
@@ -232,6 +236,20 @@ function RouteComponent() {
                       onChange={(e) => setRetentionDays(e.target.value)}
                     />
                   </div>
+                  <div className="flex items-start gap-3">
+                    <Checkbox
+                      id="require-decisions"
+                      checked={requireDecisions}
+                      disabled={!isAdmin}
+                      onCheckedChange={(v) => setRequireDecisions(v === true)}
+                    />
+                    <div>
+                      <Label htmlFor="require-decisions">Require a decision on critical findings</Label>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        A reviewer can't approve a version while one of its critical findings has no owner decision.
+                      </p>
+                    </div>
+                  </div>
                   {isAdmin && (
                     <div className="flex justify-end pt-4">
                       <Button
@@ -242,6 +260,7 @@ function RouteComponent() {
                               defaultPolicyId === "none" ? null : defaultPolicyId,
                             approval_workflow: approvalWorkflow,
                             retention_days: Number(retentionDays),
+                            require_decisions_on_critical: requireDecisions,
                           })
                         }
                       >

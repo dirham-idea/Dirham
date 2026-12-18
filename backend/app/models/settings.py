@@ -20,6 +20,9 @@ class OrgSettings(Document):
     default_policy_id: str | None = None
     approval_workflow: str = "standard"
     retention_days: int = 365
+    # FR-REV-07: refuse approval while a critical finding of the current
+    # version has no owner decision.
+    require_decisions_on_critical: bool = False
 
     class Settings:
         name = "org_settings"

@@ -9,6 +9,7 @@ export interface OrgSettings {
   default_policy_id: string | null;
   approval_workflow: string;
   retention_days: number;
+  require_decisions_on_critical: boolean;
 }
 
 export const settingsActions = {
