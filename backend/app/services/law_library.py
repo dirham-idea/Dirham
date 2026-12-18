@@ -277,8 +277,13 @@ def pending_amendments(law: "LawSource") -> List[str]:
 
 
 def article_source(law: "LawSource", article: "LawArticle", lang: str) -> Optional[str]:
-    """The JO PDF the article's wording was published in."""
-    return getattr(article, f"source_url_{lang}") or getattr(law, f"source_url_{lang}")
+    """The JO PDF the article's wording was published in. An article an
+    amending law rewrote has no link in a language whose new wording isn't
+    imported: the law's own issue holds the old text."""
+    own = getattr(article, f"source_url_{lang}")
+    if own or article.amended_by:
+        return own
+    return getattr(law, f"source_url_{lang}")
 
 
 def article_in_force(law: "LawSource", article: "LawArticle") -> bool:

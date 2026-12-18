@@ -362,6 +362,9 @@ def test_an_inserted_bis_article_gets_its_own_id_label_and_jo_issue():
     # The wording was published in the 2025 JO, not in the 2018 issue of the law.
     assert p.payload["source_url"] == f"{URL_25_11}#page=15"
     assert p.point_id != next(x for x in lib.passages(law) if x.article_id == "DZ-18-07-art-41").point_id
+    # its Arabic wording isn't imported: no link to the law's 2018 Arabic issue
+    assert lib.article_source(law, bis, "ar") is None
+    assert lib.article_source(law, law.articles[0], "ar") == URL_AR
 
 
 def test_a_repealed_article_is_kept_out_of_force_while_the_law_stays_in_force():

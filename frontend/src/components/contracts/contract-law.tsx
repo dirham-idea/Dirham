@@ -517,6 +517,11 @@ function ArticlePanel({
           {signed && <span>Signed {signed}</span>}
           <SourceLinks article={article} />
         </div>
+        {article.wording_of && (
+          <Notice tone="gray" icon={<InfoIcon className="size-4 shrink-0" />}>
+            Text in force, as amended by {lawIdLabel(article.wording_of)}. The JO link opens the issue that published this wording.
+          </Notice>
+        )}
         {article.amended_by.length > 0 && article.consolidated === false && (
           <Notice tone="gray" icon={<InfoIcon className="size-4 shrink-0" />}>
             Original text. Later amended by {article.amended_by.map(lawIdLabel).join(", ")}, not yet folded into this text.
