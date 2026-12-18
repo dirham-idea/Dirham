@@ -1,3 +1,4 @@
+import { countryName } from "@/lib/countries";
 import {
   ArrowsClockwiseIcon,
   CircleNotchIcon,
@@ -212,6 +213,18 @@ function LawSlice({
           <Stat label="Legal limits breached" value={lawCheck.rule_findings} />
         </dl>
         <div className="flex flex-col gap-2 mt-4 empty:hidden">
+          {lawCheck.coverage === "partial" && (
+            <Notice tone="amber" icon={<WarningIcon className="size-4 shrink-0" />}>
+              Checked against {countryName(lawCheck.jurisdiction) || lawCheck.jurisdiction} overriding rules only.{" "}
+              {countryName(lawCheck.not_covered_law) || lawCheck.not_covered_law} law, which governs the contract, is not
+              covered. This is not a compliance result for the contract as a whole.
+            </Notice>
+          )}
+          {lawCheck.coverage === "assumed" && lawCheck.coverage_reason && !lawCheck.skipped && (
+            <Notice tone="gray" icon={<InfoIcon className="size-4 shrink-0" />}>
+              {lawCheck.coverage_reason.charAt(0).toUpperCase() + lawCheck.coverage_reason.slice(1)}.
+            </Notice>
+          )}
           {lawCheck.failed && lawCheck.skipped && (
             <Notice tone="red" icon={<XCircleIcon className="size-4 shrink-0" />}>
               The law check could not run: {lawCheck.skipped}. This result does not cover the law.

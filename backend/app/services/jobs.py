@@ -30,7 +30,7 @@ from app.services.llm import llm_call_timeout
 from app.services.law_graph import LawGraph
 from app.services.contract_templates import check_contract
 from app.services.rule_engine import evaluate_law_limits
-from app.services.law_retrieval import format_law_context, record_findings, resolve_law_context
+from app.services.law_retrieval import decide_coverage, format_law_context, record_findings, resolve_law_context
 from app.services.segmenter import extract_clauses
 from app.services.policy_discovery import (
     draft_policies,
@@ -400,9 +400,11 @@ async def run_compliance_check_job(job_id: str, contract_id: str) -> None:
         # Law for the jurisdiction (FR-LAW-05), resolved here for the same reason.
         # Its law domains pick the mandatory-elements checklist (FR-LAW-15).
         domains = law_domain_registry().domains_for_contract(contract.category, [c.text for c in clauses])
+        # FR-LAW-09/16: the contract's governing law decides what is checked.
+        coverage = decide_coverage(getattr(contract, "jurisdictions", None), settings.LAW_JURISDICTION)
         law = await resolve_law_context(
             clauses, TextDocumentProcessor._require_client(), LawGraph.driver,
-            domains=domains, category=contract.category,
+            domains=domains, category=contract.category, coverage=coverage,
         )
         # FR-LAW-07 (#10): when the contract's category has a law template,
         # its mandatory elements are also checked in code, against the same

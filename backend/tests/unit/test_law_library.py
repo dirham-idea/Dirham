@@ -332,7 +332,7 @@ async def test_collection_is_created_once_with_dense_sparse_and_indexes(embedder
     assert len(creates) == 1
     assert creates[0]["vectors_config"]["dense"].size == settings.EMBED_DIM and "sparse" in creates[0]["sparse_vectors_config"]
     indexed = {kw["field_name"] for n, kw in qdrant.calls if n == "create_payload_index"}
-    assert indexed == {"law_id", "article_id", "jurisdiction", "lang", "in_force", "topics", "domains"}
+    assert indexed == {"law_id", "article_id", "jurisdiction", "lang", "in_force", "topics", "domains", "overriding"}
 
 
 # --- amendments folded in, repealed and inserted articles (FR-LAW-05) ----------------
@@ -413,3 +413,23 @@ def test_the_repo_law_files_say_which_amendments_they_lack():
     assert {a.label for a in data.articles if a.repealed_by} == {"10", "11"}
     assert {"41 bis", "41 bis 1", "41 bis 2", "41 bis 3"} <= {a.label for a in data.articles}
     assert "DZ-LOI-22-16" in lib.pending_amendments(files["loi-90-11.yaml"])
+
+
+def test_overriding_needs_the_reviewers_justification():
+    # FR-LAW-16 (#19): the flag is the reviewer's call, with the reason.
+    with pytest.raises(ValidationError) as e:
+        _law(articles=[{"number": 1, "text_fr": "Disposition d'ordre public.", "overriding": True}])
+    assert "overriding: true needs the reviewer's overriding_justification" in str(e.value)
+    with pytest.raises(ValidationError):
+        _law(articles=[{"number": 1, "text_fr": "a", "overriding": True, "overriding_justification": "  "}])
+
+
+def test_overriding_travels_to_the_graph_and_the_payload(embedder):
+    law = _law(articles=[
+        {"number": 1, "text_fr": "Disposition d'ordre public international.", "overriding": True,
+         "overriding_justification": "Loi de police: s'applique à tout employeur établi en Algérie."},
+        {"number": 2, "text_fr": "Sauf convention contraire, le prix est payable comptant."},
+    ])
+    one, two = dict(lib.graph_statements(law)[2:3])[lib._Q_ARTICLES]["articles"]
+    assert (one["props"]["overriding"], two["props"]["overriding"]) == (True, False)
+    assert [p.payload["overriding"] for p in lib.passages(law)] == [True, False]
