@@ -5,17 +5,20 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from beanie import PydanticObjectId
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, File, Form, UploadFile
 from pydantic import BaseModel, Field
 
 from app import exceptions
 from app.deps.deps import get_current_user
 from app.models.job import JobType, ProcessingJob
-from app.models.legal_case import AnalysisStatus, CaseStatus, Highlight, IntakeAnalysis, LegalCase
+from app.config import settings
+from app.minio import DocumentBucket
+from app.models.legal_case import AnalysisStatus, CaseStatus, Highlight, IntakeAnalysis, LegalCase, Recording
 from app.models.organization import Role, role_at_least
 from app.models.user import User
 from app.services import legal_case_catalog as cat
 from app.services import legal_cases as svc
+from app.services import transcription
 from app.services.activity import log_activity
 from app.services.jetstream import publish_job
 from app.services.organizations import get_or_create_personal_org, get_user_role_in_org
@@ -23,6 +26,7 @@ from app.services.organizations import get_or_create_personal_org, get_user_role
 router = APIRouter(prefix="/legal-cases", tags=["Legal cases"])
 
 MAX_INTAKE_CHARS = 30_000
+MEETINGS = DocumentBucket(file_prefix="meetings")
 
 
 class CaseIn(BaseModel):
@@ -154,17 +158,12 @@ async def delete_case(case_id: str, user: User = Depends(get_current_user)):
     return {"deleted": True}
 
 
-@router.post("/{case_id}/analyze", status_code=202)
-async def analyze_case(case_id: str, user: User = Depends(get_current_user)):
-    """Queues the reading of the notes; poll the case's `analysis`."""
-    case = await _case(case_id, user, write=True)
-    if not case.intake_text.strip():
-        raise exceptions.ValidationError("The notes are empty.")
-    if case.analysis.status == AnalysisStatus.RUNNING:
-        return {"job_id": case.analysis.job_id}
-    job = ProcessingJob(job_type=JobType.ANALYZE_INTAKE, created_by=user.email, params={"case_id": str(case.id)})
+async def _queue_analysis(case: LegalCase, user: User, recording: Optional[str] = None) -> dict:
+    job = ProcessingJob(job_type=JobType.ANALYZE_INTAKE, created_by=user.email,
+                        params={"case_id": str(case.id), "recording": recording})
     await job.insert()
     case.analysis = IntakeAnalysis(status=AnalysisStatus.RUNNING, job_id=str(job.id),
+                                   stage="transcribing" if recording else "reading",
                                    updated_at=datetime.now(timezone.utc))
     await case.save()
     try:
@@ -175,6 +174,47 @@ async def analyze_case(case_id: str, user: User = Depends(get_current_user)):
         await case.save()
         raise exceptions.HTTPBaseException("The job queue is unreachable.") from e
     return {"job_id": str(job.id)}
+
+
+@router.post("/{case_id}/analyze", status_code=202)
+async def analyze_case(case_id: str, user: User = Depends(get_current_user)):
+    """Queues the reading of the notes; poll the case's `analysis`."""
+    case = await _case(case_id, user, write=True)
+    if not case.intake_text.strip():
+        raise exceptions.ValidationError("The notes are empty.")
+    if case.analysis.status == AnalysisStatus.RUNNING:
+        return {"job_id": case.analysis.job_id}
+    return await _queue_analysis(case, user)
+
+
+@router.post("/{case_id}/recording", status_code=202)
+async def upload_recording(
+    case_id: str,
+    file: UploadFile = File(...),
+    language: Optional[str] = Form(None),
+    user: User = Depends(get_current_user),
+):
+    """The meeting's audio: stored, then transcribed on the server (Whisper)
+    and read like typed notes, in one job; poll the case's `analysis`."""
+    case = await _case(case_id, user, write=True)
+    if case.status == CaseStatus.OPENED:
+        raise exceptions.CaseConflict("This case is already opened.")
+    if case.analysis.status == AnalysisStatus.RUNNING:
+        raise exceptions.CaseConflict("A recording or the notes are already being read.")
+    content_type = (file.content_type or "").split(";")[0]
+    if not content_type.startswith("audio/") and content_type != "video/webm":
+        raise exceptions.ValidationError("The file is not an audio recording.")
+    data = await file.read()
+    if not data:
+        raise exceptions.ValidationError("The recording is empty.")
+    if len(data) > settings.ASR_MAX_MB * 1024 * 1024:
+        raise exceptions.ValidationError(f"The recording is over {settings.ASR_MAX_MB} MB.")
+    name = await MEETINGS.put_bytes(data, content_type, filename=file.filename or "meeting")
+    case.recordings.append(Recording(
+        object_name=name, filename=file.filename or "meeting", content_type=content_type, size=len(data),
+        language=language if language in transcription.LANGUAGES else None,
+    ))
+    return await _queue_analysis(case, user, recording=name)
 
 
 @router.get("/{case_id}/preview")

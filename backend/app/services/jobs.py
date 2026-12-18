@@ -623,6 +623,29 @@ async def run_discover_policies_job(job_id: str, contract_id: Optional[str] = No
         await _mark(job, status=JobStatus.FAILED, error=f"Policy discovery failed: {message}")
 
 
+async def _transcribe_recording(case, object_name: str) -> None:
+    """A recording to text, appended to the case's notes. The audio is read
+    from MinIO on this loop and sent to Whisper over async HTTP: nothing here
+    needs a thread. Raises on any failure (no empty transcript)."""
+    from app.models.legal_case import LegalCase
+    from app.services.transcription import transcribe
+
+    rec = next((r for r in case.recordings if r.object_name == object_name), None)
+    if not rec:
+        raise exceptions.NotFound("Recording not found on the case")
+    data, filename, content_type = await DocumentBucket(file_prefix="meetings").get(object_name)
+    transcript = await transcribe(data, rec.filename or filename, rec.content_type or content_type, rec.language)
+    fresh = await LegalCase.get(case.id)
+    fresh.intake_text = f"{fresh.intake_text.rstrip()}\n\n{transcript}".strip()
+    # The text changed: earlier highlights are read again from the whole text.
+    fresh.highlights = []
+    for r in fresh.recordings:
+        if r.object_name == object_name:
+            r.transcribed = True
+    fresh.updated_at = datetime.now(timezone.utc)
+    await fresh.save()
+
+
 async def run_analyze_intake_job(job_id: str, contract_id: Optional[str] = None) -> None:
     """Dirham Lawyer: reads a case's intake note into highlights and facts.
     The note is read on this loop first; only plain text goes to the thread.
@@ -639,9 +662,16 @@ async def run_analyze_intake_job(job_id: str, contract_id: Optional[str] = None)
     if not case:
         await _mark(job, status=JobStatus.FAILED, error="Case not found")
         return
-    text = case.intake_text
+    recording = (job.params or {}).get("recording")
     try:
-        await _mark(job, status=JobStatus.RUNNING, progress=20, stage_message="Reading the meeting notes")
+        if recording:
+            await _mark(job, status=JobStatus.RUNNING, progress=10, stage_message="Transcribing the recording")
+            await _transcribe_recording(case, recording)
+            case = await LegalCase.get(case.id)
+            case.analysis.stage = "reading"
+            await case.save()
+        text = case.intake_text
+        await _mark(job, status=JobStatus.RUNNING, progress=50, stage_message="Reading the meeting notes")
         reading = await asyncio.wait_for(asyncio.to_thread(read_intake, text), timeout=llm_call_timeout() + 30)
         case = await LegalCase.get(case.id)
         if case.intake_text != text:
@@ -649,6 +679,7 @@ async def run_analyze_intake_job(job_id: str, contract_id: Optional[str] = None)
             raise exceptions.CaseConflict("The notes changed during the analysis; run it again.")
         apply_reading(case, reading)
         case.analysis.status = AnalysisStatus.DONE
+        case.analysis.stage = None
         case.analysis.error = None
         case.analysis.updated_at = case.updated_at = datetime.now(timezone.utc)
         await case.save()
@@ -660,6 +691,7 @@ async def run_analyze_intake_job(job_id: str, contract_id: Optional[str] = None)
         if fresh and fresh.analysis.job_id == job_id:
             fresh.analysis.status = AnalysisStatus.FAILED
             fresh.analysis.error = message
+            fresh.analysis.stage = None
             fresh.analysis.updated_at = datetime.now(timezone.utc)
             await fresh.save()
         await _mark(job, status=JobStatus.FAILED, error=f"Intake analysis failed: {message}")

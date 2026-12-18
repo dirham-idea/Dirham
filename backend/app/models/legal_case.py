@@ -35,8 +35,22 @@ class Highlight(BaseModel):
     label: Optional[str] = None
 
 
+class Recording(BaseModel):
+    """A meeting recording the app sent, kept in MinIO (documents bucket,
+    `meetings/` prefix). Its transcript is appended to `intake_text`."""
+    object_name: str
+    filename: str
+    content_type: str
+    size: int
+    language: Optional[str] = None   # fr | ar | None (detected)
+    transcribed: bool = False
+    created_at: datetime = Field(default_factory=_now)
+
+
 class IntakeAnalysis(BaseModel):
     status: AnalysisStatus = AnalysisStatus.NONE
+    # While running: "transcribing" (a recording to text) then "reading".
+    stage: Optional[str] = None
     job_id: Optional[str] = None
     error: Optional[str] = None
     suggested_case_type: Optional[str] = None
@@ -58,6 +72,7 @@ class LegalCase(Document):
     # Catalog field key -> value, confirmed or typed by the lawyer.
     fields: dict[str, str] = Field(default_factory=dict)
     analysis: IntakeAnalysis = Field(default_factory=IntakeAnalysis)
+    recordings: list[Recording] = Field(default_factory=list)
     status: CaseStatus = CaseStatus.INTAKE
     project_id: Optional[str] = None
     document_ids: list[str] = Field(default_factory=list)
