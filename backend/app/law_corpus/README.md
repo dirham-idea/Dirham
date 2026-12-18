@@ -1,0 +1,35 @@
+# Law library source files (FR-LAW-04, #24)
+
+One YAML file per law, imported into Neo4j (the law graph) and Qdrant
+`law_articles_bge_m3` with `make law-import` (idempotent: re-run after any edit).
+
+**Article text comes only from the official Journal Officiel (joradp.dz). Never
+type, paraphrase or generate it, and never fill it from memory or an AI.**
+
+## Workflow
+
+1. Draft from the JORADP corpus export (files in `backend/data/jo/`):
+   `uv run python scripts/law_build.py --text-id <SGG id> --expected-last <N> --out app/law_corpus/dz/<kind>-<number>.yaml`
+   The report lists missing or duplicate articles, and Arabic articles with
+   extraction defects (`needs_review_ar`: reversed amounts like `000.100`, a
+   word split across a line, a cut-off letter).
+2. Review every article against the JO PDF (`source_url_fr/ar` + `page_fr/ar`).
+   Fix the text by copying from the PDF, clear `needs_review_ar` once fixed, and
+   check `refers_to` (filled from "article N de la présente loi").
+3. Set `review.status: reviewed` and `review.reviewed_by: <name>` only after that
+   review. `machine_verified` means complete and verbatim against the extraction,
+   not checked by a person. `draft` means problems remain.
+4. `make law-check` validates, `make law-import` loads.
+
+`consolidated: false` means amending laws (in `relations`) are not folded into
+the text yet: the text is the original version, and retrieval must say so.
+
+## Status
+
+| File | Law | Status |
+|---|---|---|
+| `dz/loi-18-07.yaml` | Loi 18-07, personal data protection (JO n°34, 2018) | draft: French complete; 35 Arabic articles need fixing against the PDF; not consolidated with Loi 25-11 (2025) |
+
+Code civil (Ord. 75-58), Loi 90-11 and the Code de commerce (Ord. 75-59) have no
+full text in the corpus (pre-2002 issues): see #42 (targeted OCR) and #9 (the
+reviewed pack).
