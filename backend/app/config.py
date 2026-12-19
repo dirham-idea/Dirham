@@ -342,8 +342,9 @@ class Settings(BaseSettings):
     # the fleet. Cheaper/faster calls (suggestions, classification) just get
     # a generous ceiling instead of no timeout at all.
     LLM_TIMEOUT: int = 150
-    # Seconds to open a connection to Ollama before giving up on it. Kept
-    # short so an absent fallback fails fast instead of eating LLM_TIMEOUT.
+    # Seconds to open a connection to Ollama (agents and embeddings) before
+    # giving up on it. Kept short so an absent fallback fails fast instead of
+    # eating LLM_TIMEOUT / EMBED_TIMEOUT.
     LLM_CONNECT_TIMEOUT: float = 5.0
     EMBEDDING_DIMENSION: int = 384
     MONGO_URI: str = Field(default=...)
