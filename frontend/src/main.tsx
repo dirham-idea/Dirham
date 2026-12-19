@@ -24,6 +24,21 @@ const router = createRouter({
   defaultPreloadStaleTime: 0,
 });
 
+// A deploy replaces every hashed bundle, so a tab opened before it fails to
+// load the next page it visits. Reload once to pick up the new build; the
+// session flag stops a loop if the bundle is really missing.
+window.addEventListener("vite:preloadError", (event) => {
+  const KEY = "derham:reloaded-for-new-build";
+  if (sessionStorage.getItem(KEY)) return;
+  sessionStorage.setItem(KEY, "1");
+  event.preventDefault();
+  window.location.reload();
+});
+window.addEventListener("load", () => {
+  // Loaded cleanly: a later deploy may reload again.
+  setTimeout(() => sessionStorage.removeItem("derham:reloaded-for-new-build"), 10_000);
+});
+
 // Register the router instance for type safety
 declare module "@tanstack/react-router" {
   interface Register {
