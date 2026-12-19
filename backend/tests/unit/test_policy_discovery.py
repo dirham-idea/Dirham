@@ -69,7 +69,7 @@ def test_rank_caps_the_number_of_sources():
 
 def test_queries_use_site_and_the_countrys_languages():
     qs = pd._queries("Employment & Labor", "Algeria", pd.allowed_patterns("Algeria"))
-    assert "Employment & Labor loi site:joradp.dz" in qs and "Employment & Labor قانون site:joradp.dz" in qs
+    assert "relations de travail loi site:joradp.dz" in qs and "علاقات العمل قانون site:joradp.dz" in qs
     assert len(qs) <= pd.MAX_QUERIES
     assert any("Gesetz site:gesetze-im-internet.de" in q for q in pd._queries("Tax", "Germany", pd.allowed_patterns("Germany")))
 
@@ -313,3 +313,10 @@ def test_a_library_source_is_read_from_the_library_not_fetched(monkeypatch):
     [hit] = pd.library_hits("Employment & Labor", "Algeria")
     [source] = pd.fetch_sources([hit], "Employment & Labor")
     assert source.url == hit.url and "Art. 12." in source.full_text
+
+
+def test_fields_are_searched_in_the_sources_languages():
+    qs = pd._queries("Anti-Money Laundering", "Algeria", pd.allowed_patterns("Algeria"))
+    assert "blanchiment d'argent loi site:joradp.dz" in qs and "تبييض الأموال قانون site:joradp.dz" in qs
+    # A field with no known terms is searched as given.
+    assert pd.field_term("Space Mining", "loi") == "Space Mining"

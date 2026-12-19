@@ -154,12 +154,48 @@ _LAW_WORDS: Dict[str, Tuple[str, ...]] = {
 }
 
 
+# The catalog's fields are English, but the official sources of a French or
+# Arabic-speaking country are not: "Anti-Money Laundering loi site:joradp.dz"
+# matched nothing, so nearly every search ended with "no official source".
+# Each field is searched with its own terms in each language.
+_FIELD_TERMS: Dict[str, Dict[str, str]] = {
+    "Finance": {"fr": "finances", "ar": "المالية"},
+    "Anti-Money Laundering": {"fr": "blanchiment d'argent", "ar": "تبييض الأموال"},
+    "Anti-Bribery & Corruption": {"fr": "corruption", "ar": "الفساد"},
+    "Employment & Labor": {"fr": "relations de travail", "ar": "علاقات العمل"},
+    "Labor": {"fr": "relations de travail", "ar": "علاقات العمل"},
+    "Health & Safety": {"fr": "hygiène et sécurité", "ar": "الوقاية الصحية والأمن"},
+    "Data Protection": {"fr": "données à caractère personnel", "ar": "المعطيات ذات الطابع الشخصي"},
+    "Privacy": {"fr": "données à caractère personnel", "ar": "المعطيات ذات الطابع الشخصي"},
+    "Procurement": {"fr": "marchés publics", "ar": "الصفقات العمومية"},
+    "Environmental": {"fr": "protection de l'environnement", "ar": "حماية البيئة"},
+    "Tax": {"fr": "impôts", "ar": "الضرائب"},
+    "Consumer Protection": {"fr": "protection du consommateur", "ar": "حماية المستهلك"},
+    "Competition": {"fr": "concurrence", "ar": "المنافسة"},
+    "Intellectual Property": {"fr": "propriété intellectuelle", "ar": "الملكية الفكرية"},
+    "Commercial": {"fr": "code de commerce", "ar": "القانون التجاري"},
+    "Real Estate": {"fr": "bail", "ar": "الإيجار"},
+    "Construction": {"fr": "construction", "ar": "البناء"},
+    "Insurance": {"fr": "assurances", "ar": "التأمينات"},
+    "Banking": {"fr": "monnaie et crédit", "ar": "النقد والقرض"},
+    "Acceptable Use": {"fr": "cybercriminalité", "ar": "الجرائم المتصلة بتكنولوجيات الإعلام"},
+    "Information Security": {"fr": "cybercriminalité", "ar": "الجرائم المتصلة بتكنولوجيات الإعلام"},
+}
+# The language of each law word of _LAW_WORDS.
+_WORD_LANG: Dict[str, str] = {"loi": "fr", "قانون": "ar"}
+
+
+def field_term(field: str, word: str) -> str:
+    """The field in the language of `word`, or as given when unknown."""
+    return _FIELD_TERMS.get(field, {}).get(_WORD_LANG.get(word, ""), field)
+
+
 def _queries(field: str, country: str, patterns: List[str]) -> List[str]:
     """`site:` queries on the allowlisted hosts, in the country's languages."""
     code = to_code(country) or ""
     words = _LAW_WORDS.get(code, ()) or ("law",)
     hosts = [p.lstrip("*").lstrip(".") for p in patterns]
-    queries = [f"{field} {word} site:{host}" for host in hosts for word in words]
+    queries = [f"{field_term(field, word)} {word} site:{host}" for host in hosts for word in words]
     queries.append(f"{country} {field} law official")
     return queries[:MAX_QUERIES]
 
