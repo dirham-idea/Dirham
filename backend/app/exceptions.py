@@ -106,6 +106,10 @@ class ContractVersionConflict(HTTPBaseException):
     code = status.HTTP_409_CONFLICT
     message = "This contract was changed by someone else since you loaded it"
 
+class HandoffConflict(HTTPBaseException):
+    code = status.HTTP_409_CONFLICT
+    message = "This hand-off cannot change now"
+
 class CaseConflict(HTTPBaseException):
     code = status.HTTP_409_CONFLICT
     message = "This case cannot change that way in its current state"
