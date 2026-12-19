@@ -134,12 +134,15 @@ async def run_domain(
         skipped = {"status": "skipped", "reason": law.skipped or "no law article was retrieved"}
         run.reasoning, run.checklist = dict(skipped), dict(skipped)
         if not law.skipped:
-            found, run.reasoning, failed = await asyncio.to_thread(run_legal_reasoning, clauses, law)
-            run.legal_findings += found
-            run.failed_checks += failed
-            found, run.checklist, failed = await asyncio.to_thread(run_checklist, all_clauses, law)
-            run.legal_findings += found
-            run.failed_checks += failed
+            # The two reviews read the same law and never each other's
+            # output, so they run side by side: one after the other, the
+            # domain took the sum of both.
+            (r_found, run.reasoning, r_failed), (c_found, run.checklist, c_failed) = await asyncio.gather(
+                asyncio.to_thread(run_legal_reasoning, clauses, law),
+                asyncio.to_thread(run_checklist, all_clauses, law),
+            )
+            run.legal_findings += r_found + c_found
+            run.failed_checks += r_failed + c_failed
         broken = [r for r in (run.reasoning, run.checklist) if r.get("status") == "failed"]
         if broken:
             run.status = "failed"
