@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
 import { toast } from "sonner";
@@ -78,7 +78,7 @@ function dueIn(due: string | null) {
   const ms = new Date(due).getTime() - Date.now();
   if (ms <= 0) return "délai dépassé";
   const h = Math.round(ms / 3_600_000);
-  return h >= 24 ? `réponse sous ${Math.round(h / 24)} j` : `réponse sous ${Math.max(h, 1)} h`;
+  return h >= 48 ? `réponse sous ${Math.round(h / 24)} j` : `réponse sous ${Math.max(h, 1)} h`;
 }
 
 function Avatar({ name, size = "md" }: { name: string; size?: "md" | "lg" }) {
@@ -116,10 +116,11 @@ export function LawyerHandoffAction({ contract, canEdit }: { contract: ContractD
   const handoffs = useContractHandoffs(contract._id);
   const current = handoffs.data?.find((h) => OPEN_HANDOFF.includes(h.status));
 
+  let pill: ReactNode = null;
   if (current) {
     const s = STATUS_PILL[current.status];
     const Icon = s.icon;
-    return (
+    pill = (
       <a
         href="#lawyer-handoff"
         onClick={(e) => {
@@ -147,7 +148,7 @@ export function LawyerHandoffAction({ contract, canEdit }: { contract: ContractD
 
   return (
     <>
-      {canEdit ? (
+      {pill ?? (canEdit ? (
         button
       ) : (
         <Tooltip>
@@ -156,7 +157,7 @@ export function LawyerHandoffAction({ contract, canEdit }: { contract: ContractD
           </TooltipTrigger>
           <TooltipContent>Réservé aux éditeurs de ce contrat.</TooltipContent>
         </Tooltip>
-      )}
+      ))}
       <HandoffDialog contract={contract} open={open} onOpenChange={setOpen} />
     </>
   );
@@ -260,7 +261,7 @@ function HandoffDialog({
                 {/* Partners */}
                 <section className="p-6 flex flex-col gap-3 border-b md:border-b-0 md:border-r" aria-label="Avocat">
                   <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Avocat</h3>
-                  {partners.isLoading ? (
+                  {partners.isPending ? (
                     [0, 1, 2].map((i) => <div key={i} className="h-24 rounded-xl bg-muted animate-pulse" />)
                   ) : partners.isError ? (
                     <div className="flex items-center gap-3">
@@ -271,7 +272,7 @@ function HandoffDialog({
                     </div>
                   ) : (
                     <div role="radiogroup" className="flex flex-col gap-2">
-                      {partners.data!.map((p, i) => (
+                      {(partners.data ?? []).map((p, i) => (
                         <PartnerCard
                           key={p.id}
                           partner={p}
@@ -489,8 +490,9 @@ function SentState({ handoff, onClose }: { handoff: LawyerHandoff; onClose: () =
       <div className="flex flex-wrap justify-center gap-2 text-xs">
         <span className="rounded-full bg-muted px-3 py-1 font-medium tabular-nums">Réf. {handoff.reference}</span>
         <span className="rounded-full bg-muted px-3 py-1 font-medium">
-          {handoff.findings.length} constat{handoff.findings.length > 1 ? "s" : ""} joint
-          {handoff.findings.length > 1 ? "s" : ""}
+          {handoff.findings.length === 0
+            ? "Relecture complète"
+            : `${handoff.findings.length} constat${handoff.findings.length > 1 ? "s" : ""} joint${handoff.findings.length > 1 ? "s" : ""}`}
         </span>
         <span className="rounded-full bg-blue-500/10 text-blue-700 px-3 py-1 font-medium">{dueIn(handoff.due_at)}</span>
       </div>
@@ -595,8 +597,9 @@ export function LawyerHandoffPanel({ contractId, canEdit }: { contractId: string
       {/* Stepper */}
       <ol className="grid grid-cols-3 gap-2" aria-label="Avancement">
         {STEPS.map((s, i) => {
-          const done = i < at || (i === at && !open);
-          const current = i === at && open;
+          // Done up to the last event; the next step is the one waiting.
+          const done = i <= at;
+          const current = open && i === at + 1;
           const event =
             i === 0 ? h.events[0] : i === 1 ? h.events.find((e) => e.status === "in_review") : opinionEvent;
           return (
@@ -608,8 +611,8 @@ export function LawyerHandoffPanel({ contractId, canEdit }: { contractId: string
                     h.status === "changes_requested" && i === 2 ? "bg-orange-500" : "bg-gradient-to-r from-primary to-secondary",
                   )}
                   initial={{ width: 0 }}
-                  animate={{ width: done ? "100%" : current ? "45%" : "0%" }}
-                  transition={{ duration: 0.6, delay: i * 0.12, ease: [0.22, 1, 0.36, 1] }}
+                  animate={{ width: done ? "100%" : current ? ["8%", "40%", "8%"] : "0%" }}
+                  transition={current ? { duration: 2.4, repeat: Infinity, ease: "easeInOut" } : { duration: 0.6, delay: i * 0.12, ease: [0.22, 1, 0.36, 1] }}
                 />
               </div>
               <span className={cn("text-xs font-medium", done || current ? "text-foreground" : "text-muted-foreground")}>
@@ -617,7 +620,7 @@ export function LawyerHandoffPanel({ contractId, canEdit }: { contractId: string
               </span>
               {event && (
                 <span className="text-[11px] text-muted-foreground tabular-nums">
-                  {new Date(event.at).toLocaleString("fr-DZ", { dateStyle: "short", timeStyle: "short" })}
+                  {new Date(event.at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}
                 </span>
               )}
             </li>
