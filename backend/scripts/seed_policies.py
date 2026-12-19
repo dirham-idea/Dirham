@@ -21,8 +21,9 @@ from app.models.documentUploaded import ContractDocument
 from app.models.user import User
 from app.services.embedding import TextDocumentProcessor
 from app.repositories.policy import TemplateRepository
+from app.services.policy_access import SEED_CREATED_BY
 
-SEED_CREATED_BY = "seed-script"
+from scripts.policy_seed_dz import ALGERIA_STARTER_POLICIES
 
 POLICY_SEED_CORPUS = [
     {
@@ -108,6 +109,8 @@ POLICY_SEED_CORPUS = [
         ],
     },
 ]
+
+POLICY_SEED_CORPUS = POLICY_SEED_CORPUS + ALGERIA_STARTER_POLICIES
 
 
 async def seed_corpus(corpus=POLICY_SEED_CORPUS) -> tuple[int, int]:
