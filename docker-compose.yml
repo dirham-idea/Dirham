@@ -58,6 +58,11 @@ services:
       - .env
     environment:
       PYTHONUNBUFFERED: "1"
+      # Same default as the neo4j service below: a .env without
+      # NEO4J_PASSWORD (made before the law graph) otherwise starts Neo4j with
+      # the default password but leaves the API without one, so the graph is
+      # disabled and the Law tab fails.
+      NEO4J_PASSWORD: ${NEO4J_PASSWORD:-change-me-local-neo4j}
     # Lets containers reach an Ollama running on the host on Linux as well
     # (Docker Desktop resolves host.docker.internal on its own).
     extra_hosts:
@@ -103,6 +108,11 @@ services:
       - .env
     environment:
       PYTHONUNBUFFERED: "1"
+      # Same default as the neo4j service below: a .env without
+      # NEO4J_PASSWORD (made before the law graph) otherwise starts Neo4j with
+      # the default password but leaves the API without one, so the graph is
+      # disabled and the Law tab fails.
+      NEO4J_PASSWORD: ${NEO4J_PASSWORD:-change-me-local-neo4j}
     # Lets containers reach an Ollama running on the host on Linux as well
     # (Docker Desktop resolves host.docker.internal on its own).
     extra_hosts:
