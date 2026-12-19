@@ -57,6 +57,24 @@ def test_reasoning_medium_enables_thinking_with_effort(monkeypatch):
     assert model.extra_body["top_k"] == 20
 
 
+def test_thinking_calls_carry_the_budget_for_their_level(monkeypatch):
+    monkeypatch.setattr(settings, "BREV_THINKING_BUDGET_LOW", 1000)
+    monkeypatch.setattr(settings, "BREV_THINKING_BUDGET_XHIGH", 9000)
+
+    assert llm_service.reasoning_sampling("low")["extra_body"]["thinking_token_budget"] == 1000
+    assert llm_service.reasoning_sampling("xhigh")["extra_body"]["thinking_token_budget"] == 9000
+
+
+def test_zero_budget_leaves_thinking_uncapped(monkeypatch):
+    monkeypatch.setattr(settings, "BREV_THINKING_BUDGET_MEDIUM", 0)
+
+    assert "thinking_token_budget" not in llm_service.reasoning_sampling("medium")["extra_body"]
+
+
+def test_reasoning_off_sends_no_budget():
+    assert "thinking_token_budget" not in llm_service.reasoning_sampling("off")["extra_body"]
+
+
 def test_openai_compatible_uses_openai_like(monkeypatch):
     monkeypatch.setattr(settings, "LLM_PROVIDER", "openai-compatible")
     monkeypatch.setattr(settings, "GROQ_API_KEY", "k")

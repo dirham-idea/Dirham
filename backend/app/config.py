@@ -231,6 +231,12 @@ class Settings(BaseSettings):
     # Thinking calls on the cheapest (a6000) tier are slower than the
     # general LLM_TIMEOUT, so Brev gets its own ceiling.
     BREV_LLM_TIMEOUT: int = 300
+    # Most thinking tokens a call may spend per LLM_REASONING_* level before
+    # it must answer (vLLM thinking_token_budget). Normal law and compliance
+    # calls think 1-4k tokens; a looping one ran past 20k. 0 = no cap.
+    BREV_THINKING_BUDGET_LOW: int = 4096
+    BREV_THINKING_BUDGET_MEDIUM: int = 8192
+    BREV_THINKING_BUDGET_XHIGH: int = 16384
     # A cached GET /v1/models probe (services/llm.py) uses this TTL so a
     # known-down Brev doesn't pay a connect timeout on every single call.
     BREV_HEALTH_PROBE_TTL: int = 30
