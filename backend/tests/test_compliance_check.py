@@ -93,6 +93,25 @@ def test_check_compliance_raises_when_selected_policy_context_is_empty(monkeypat
         cc.check_compliance(clauses=clauses, contract_id="c1", policy_ids=["policy-1"], policy_context="")
 
 
+def test_selected_policies_that_match_nothing_run_the_check_and_say_so(monkeypatch):
+    # The search ran over indexed policies and none applies (a labor policy
+    # on a lease): the law check still runs, and the summary says so.
+    monkeypatch.setattr(cc, "check_compliance_risks", lambda *a, **k: {"findings": [_cited_finding()]})
+    monkeypatch.setattr(cc, "check_tariff_risks", lambda *a, **k: {"findings": []})
+    ctx = cc.PolicyContext("", [], no_match=True)
+    r = cc.check_compliance(clauses=[_clause()], contract_id="c1", policy_ids=["p1", "p2"], policy_context=ctx)
+    assert r.policy_check["no_relevant_clauses"] is True
+    assert r.findings[0].policy_violations == []  # a policy the model named is not one it was given
+    assert "None of the 2 selected policies has a clause that applies to this contract" in r.executive_summary
+    assert "No company policy was selected" not in r.executive_summary
+
+
+def test_selected_policies_never_indexed_still_fail_the_check():
+    with pytest.raises(LLMUnavailable):
+        cc.check_compliance(clauses=[_clause()], contract_id="c1", policy_ids=["p1"],
+                            policy_context=cc.PolicyContext("", [], no_match=False))
+
+
 def _clause():
     return cc.ClauseWithCompliance(clause_id="1", text="Some clause text", level=0)
 
