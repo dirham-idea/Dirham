@@ -61,7 +61,10 @@ async def _post(url: str, payload: dict, headers: Optional[Dict[str, str]] = Non
     servers get the Brev key: Ollama may be a remote box or Ollama Cloud,
     and must never receive it."""
     try:
-        async with httpx.AsyncClient(timeout=settings.EMBED_TIMEOUT) as client:
+        # Connect fails fast, read keeps EMBED_TIMEOUT: an absent fallback
+        # (no Ollama on the VPS) held a policy save for a full minute.
+        timeout = httpx.Timeout(settings.EMBED_TIMEOUT, connect=settings.LLM_CONNECT_TIMEOUT)
+        async with httpx.AsyncClient(timeout=timeout) as client:
             resp = await client.post(url, json=payload, headers=headers or {})
     except Exception as e:
         raise classify_llm_error(e)

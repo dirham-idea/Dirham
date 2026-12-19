@@ -86,6 +86,18 @@ def contract_file_error(filename: Optional[str], size: Optional[int]) -> Optiona
     return None
 
 
+def stored_file_id(file_id: Optional[str]) -> Optional[str]:
+    """`file_id` when it names an object in storage, else None.
+
+    A contract drafted from a template records `template:<id>` and the demo
+    seed `demo-seed`: markers, not files. Treated as files, the UI offered a
+    download that could only 404.
+    """
+    if not file_id or file_id == "demo-seed" or file_id.startswith("template:"):
+        return None
+    return file_id
+
+
 def file_for_version(
     version: int,
     current_version: int,
@@ -103,10 +115,10 @@ def file_for_version(
     ordered = sorted((u for u in uploads if u.source == "upload"), key=lambda u: u.version)
     at_or_before = [u for u in ordered if u.version <= version]
     if at_or_before:
-        return at_or_before[-1].file_id
+        return stored_file_id(at_or_before[-1].file_id)
     if ordered:
-        return ordered[0].previous_file_id
-    return current_file_id
+        return stored_file_id(ordered[0].previous_file_id)
+    return stored_file_id(current_file_id)
 
 
 def clause_text_hash(text: Optional[str]) -> str:

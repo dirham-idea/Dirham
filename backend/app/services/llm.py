@@ -40,7 +40,11 @@ def _ollama_model(role: Role) -> Ollama:
     return Ollama(
         id=model_id,
         host=settings.OLLAMA_BASE_URL,
-        timeout=settings.LLM_TIMEOUT,
+        # A short connect limit apart from the long read one: where no
+        # Ollama runs (the VPS, as Brev's fallback) a dropped SYN otherwise
+        # held every call for the whole LLM_TIMEOUT, and an upload waited
+        # minutes for nothing. A reachable Ollama still gets the full time.
+        timeout=httpx.Timeout(settings.LLM_TIMEOUT, connect=settings.LLM_CONNECT_TIMEOUT),
         # Qwen3 defaults to an extended "thinking" pass before answering,
         # which repeatedly pushed agents past their timeout. Applied
         # uniformly here instead of per call site (segmenter used to

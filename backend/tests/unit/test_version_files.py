@@ -50,3 +50,13 @@ def test_contract_file_types_and_size():
     assert contract_file_error("v2.exe", 10) is not None
     assert contract_file_error("noext", 10) is not None
     assert contract_file_error("v2.docx", MAX_CONTRACT_FILE_BYTES + 1) is not None
+
+
+def test_placeholder_file_ids_are_not_files():
+    # A contract drafted from a template, then given a real PDF at v6: the
+    # versions before it had no file, only the template marker.
+    uploads = [_upload(6, "f1", "template:cdd-chantier")]
+    assert file_for_version(2, 6, "f1", uploads) is None
+    assert file_for_version(6, 6, "f1", uploads) == "f1"
+    assert file_for_version(1, 1, "template:nda", []) is None
+    assert file_for_version(1, 1, "demo-seed", []) is None

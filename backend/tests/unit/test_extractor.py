@@ -47,9 +47,53 @@ def test_nim_request_failure_raises(extractor, monkeypatch):
         raise requests.RequestException("connection reset")
 
     monkeypatch.setattr(extractor_module.requests, "post", _boom)
+    monkeypatch.setattr(extractor_module, "NIM_OCR_RETRY_DELAY", 0)
 
     with pytest.raises(ExtractionFailed):
         extractor._nim_ocr_single(Image.new("RGB", (10, 10)))
+
+
+class _Resp:
+    def __init__(self, status, data=None):
+        self.status_code, self._data = status, data or {}
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise requests.HTTPError(f"{self.status_code}", response=self)
+
+    def json(self):
+        return self._data
+
+
+def test_nim_timeout_is_retried_then_succeeds(extractor, monkeypatch):
+    monkeypatch.setattr(extractor_module.settings, "NVIDIA_NIM_API_KEY", "test-key")
+    monkeypatch.setattr(extractor_module, "NIM_OCR_RETRY_DELAY", 0)
+    calls = []
+
+    def _flaky(*args, **kwargs):
+        calls.append(1)
+        if len(calls) == 1:
+            raise requests.ReadTimeout("read timed out")
+        return _Resp(200, {"data": []})
+
+    monkeypatch.setattr(extractor_module.requests, "post", _flaky)
+    extractor._nim_ocr_single(Image.new("RGB", (10, 10)))
+    assert len(calls) == 2
+
+
+def test_nim_client_error_is_not_retried(extractor, monkeypatch):
+    monkeypatch.setattr(extractor_module.settings, "NVIDIA_NIM_API_KEY", "test-key")
+    monkeypatch.setattr(extractor_module, "NIM_OCR_RETRY_DELAY", 0)
+    calls = []
+
+    def _refused(*args, **kwargs):
+        calls.append(1)
+        return _Resp(401)
+
+    monkeypatch.setattr(extractor_module.requests, "post", _refused)
+    with pytest.raises(ExtractionFailed):
+        extractor._nim_ocr_single(Image.new("RGB", (10, 10)))
+    assert len(calls) == 1
 
 
 def test_image_ocr_wraps_unexpected_failure(extractor, monkeypatch, tmp_path):

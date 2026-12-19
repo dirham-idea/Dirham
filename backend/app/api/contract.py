@@ -30,10 +30,12 @@ from app.services.notifications import create_notification
 from app.models.notification import NotificationType
 from app.services.clause_regeneration import regenerate_clause, regeneration_policy_context
 from app.services.pdf_export import generate_contract_pdf
+from app.services.http_headers import content_disposition, export_filename
 from app.models.contract_analysis import ContractAnalysis
 from app.models.contract_version import ContractVersion
 from app.models.review_round import ReviewRound
 from app.services.versioning import (
+    stored_file_id,
     clauses_snapshot,
     contract_file_error,
     file_for_version,
@@ -382,7 +384,9 @@ async def retry_law_summary(
     return {"job_id": str(job.id)}
 
 
-@router.get("/{contract_id}/file")
+# HEAD too: the overview probes for the file before showing it, and a
+# GET-only route answered 405, so the original document never appeared.
+@router.api_route("/{contract_id}/file", methods=["GET", "HEAD"])
 async def get_contract_file(
     contract_id: PydanticObjectId,
     contract: ContractDocument = Depends(require_contract_role(Role.VIEWER)),
@@ -395,19 +399,20 @@ async def get_contract_file(
     404s for those — the frontend should treat that as "no source file",
     not an error.
     """
-    if not contract.file_id:
+    file_id = stored_file_id(contract.file_id)
+    if not file_id:
         raise HTTPException(status_code=404, detail="No file attached to this contract")
 
     doc_bucket = DocumentBucket(file_prefix="contracts")
     try:
-        data, filename, content_type = await doc_bucket.get(contract.file_id)
+        data, filename, content_type = await doc_bucket.get(file_id)
     except exceptions.NotFound:
         raise HTTPException(status_code=404, detail="File not found in storage")
 
     return Response(
         content=data,
         media_type=content_type,
-        headers={"Content-Disposition": f'inline; filename="{filename}"'},
+        headers={"Content-Disposition": content_disposition("inline", filename)},
     )
 
 
@@ -423,7 +428,7 @@ async def export_contract_pdf(
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="{contract.file_name}.pdf"'},
+        headers={"Content-Disposition": content_disposition("attachment", export_filename(contract.file_name))},
     )
 
 
@@ -955,7 +960,7 @@ async def get_contract_version_file(
     return Response(
         content=data,
         media_type=content_type,
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        headers={"Content-Disposition": content_disposition("attachment", filename)},
     )
 
 

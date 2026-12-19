@@ -134,7 +134,7 @@ export function useUploadNewVersion(id: string) {
     mutationFn: (input: { file?: File; content?: string; expectedVersion: number }) =>
       contractActions.uploadNewVersion(id, input),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: contractKeys.detail(id) });
+      invalidateContract(queryClient, id);
       queryClient.invalidateQueries({ queryKey: ["contract", id] });
       queryClient.invalidateQueries({ queryKey: contractKeys.lists() });
     },
@@ -159,9 +159,7 @@ export function useUpdateContractStatus() {
     }) => contractActions.updateContractStatus(id, status, expected_version, signature_image),
     onSuccess: (data) => {
       // Invalidate the specific contract and related queries
-      queryClient.invalidateQueries({
-        queryKey: contractKeys.detail(data._id),
-      });
+      invalidateContract(queryClient, data._id);
       queryClient.invalidateQueries({ queryKey: contractKeys.lists() });
       queryClient.invalidateQueries({ queryKey: contractKeys.stats() });
     },
@@ -211,7 +209,7 @@ export function useExtractClauses() {
     mutationFn: (id: string) => contractActions.extractClauses(id),
     onSuccess: (_, id) => {
       // Invalidate the specific contract to refetch with clauses
-      queryClient.invalidateQueries({ queryKey: contractKeys.detail(id) });
+      invalidateContract(queryClient, id);
     },
     onError: (error) => {
       toast.error(extractErrorMessage(error) || "Failed to extract clauses");
@@ -227,7 +225,7 @@ export function useComplianceCheck() {
     mutationFn: (id: string) => contractActions.complianceCheck(id),
     onSuccess: (_, id) => {
       // Invalidate the specific contract to refetch with compliance data
-      queryClient.invalidateQueries({ queryKey: contractKeys.detail(id) });
+      invalidateContract(queryClient, id);
     },
     onError: (error) => {
       toast.error(
@@ -256,9 +254,7 @@ export function useUpdateContract() {
     }) => contractActions.updateContract(id, data),
     onSuccess: (_, { id }) => {
       // Invalidate the specific contract (which includes clauses data)
-      queryClient.invalidateQueries({
-        queryKey: contractKeys.detail(id),
-      });
+      invalidateContract(queryClient, id);
       // Invalidate contract lists
       queryClient.invalidateQueries({
         queryKey: contractKeys.lists(),
