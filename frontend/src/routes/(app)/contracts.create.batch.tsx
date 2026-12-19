@@ -13,11 +13,13 @@ import {
   HandshakeIcon,
   HardHatIcon,
   LinkSimpleIcon,
+  PlugsConnectedIcon,
   ProhibitIcon,
   ScalesIcon,
   ShieldWarningIcon,
   SparkleIcon,
   UploadSimpleIcon,
+  UserPlusIcon,
   UsersThreeIcon,
 } from "@phosphor-icons/react";
 import { useHeader } from "@/stores/header";
@@ -32,10 +34,11 @@ import {
   type ContractTemplateSummary,
   type CrmList,
   type DraftValues,
+  type SourceKind,
 } from "@/actions/drafting";
 import { projectActions } from "@/actions/projects";
 import { extractErrorMessage } from "@/actions/api";
-import { autoMap, mapRows, parseCsv, type ParsedCsv } from "@/components/drafting/batch-csv";
+import { autoMap, downloadText, mapRows, parseCsv, templateCsv, type ParsedCsv } from "@/components/drafting/batch-csv";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/(app)/contracts/create/batch")({
@@ -139,9 +142,6 @@ function SourcePicker({
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [loadingSample, setLoadingSample] = useState(false);
-  const crm = useQuery({ queryKey: ["drafting", "crm-sources"], queryFn: batchActions.crmSources });
-  const [loadingList, setLoadingList] = useState<string | null>(null);
-
   const loadText = (fileName: string, text: string) => {
     const csv = parseCsv(text);
     if (!csv.headers.length || !csv.rows.length) {
@@ -168,17 +168,6 @@ function SourcePicker({
       setLoadingSample(false);
     }
   };
-  const openList = async (provider: string, listId: string, tid: string) => {
-    setLoadingList(listId);
-    try {
-      onSource({ kind: "crm", list: await batchActions.crmList(provider, listId) }, tid);
-    } catch (e) {
-      toast.error(extractErrorMessage(e));
-    } finally {
-      setLoadingList(null);
-    }
-  };
-
   return (
     <div className="flex flex-col gap-8">
       <header className="flex flex-col gap-2 max-w-3xl">
@@ -218,7 +207,7 @@ function SourcePicker({
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[1.3fr_1fr]">
+      <div className="grid gap-4 lg:grid-cols-2">
         {/* CSV */}
         <section className="bg-card border rounded-xl shadow-island p-6 flex flex-col gap-5">
           <div className="flex items-start gap-3">
@@ -267,71 +256,217 @@ function SourcePicker({
               e.target.value = "";
             }}
           />
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/50 px-4 py-3">
-            <span className="text-sm">
-              <span className="text-muted-foreground">Exemple : </span>
-              {meta.sampleLabel}
-            </span>
-            <div className="flex items-center gap-2">
-              <a href={meta.sample} download>
-                <Button variant="ghost" size="sm">
-                  <DownloadSimpleIcon className="size-4" /> Télécharger
-                </Button>
-              </a>
-              <Button variant="outline" size="sm" onClick={useSample} disabled={loadingSample}>
-                {loadingSample ? <CircleNotchIcon className="size-4 animate-spin" /> : <SparkleIcon className="size-4" />}
-                Utiliser l'exemple
+          <div className="flex flex-col rounded-xl bg-muted/50 divide-y divide-border/60">
+            <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+              <span className="flex flex-col">
+                <span className="text-sm font-medium">Modèle à remplir</span>
+                <span className="text-xs text-muted-foreground">
+                  {template.fields.length} colonnes et une ligne d'exemple · Excel, Google Sheets, LibreOffice
+                </span>
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => downloadText(`modele-${template.template_id}.csv`, templateCsv(template))}
+              >
+                <DownloadSimpleIcon className="size-4" /> Télécharger le modèle
               </Button>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+              <span className="flex flex-col">
+                <span className="text-sm font-medium">Fichier d'exemple</span>
+                <span className="text-xs text-muted-foreground">{meta.sampleLabel}</span>
+              </span>
+              <div className="flex items-center gap-2">
+                <Button variant="ghost" size="sm" asChild>
+                  <a href={meta.sample} download>
+                    <DownloadSimpleIcon className="size-4" /> Télécharger
+                  </a>
+                </Button>
+                <Button variant="outline" size="sm" onClick={useSample} disabled={loadingSample}>
+                  {loadingSample ? <CircleNotchIcon className="size-4 animate-spin" /> : <SparkleIcon className="size-4" />}
+                  Utiliser l'exemple
+                </Button>
+              </div>
             </div>
           </div>
         </section>
 
-        {/* CRM */}
-        <section className="bg-card border rounded-xl shadow-island p-6 flex flex-col gap-5">
-          <div className="flex items-start gap-3">
-            <span className="size-11 shrink-0 rounded-2xl bg-primary/10 grid place-items-center">
-              <UsersThreeIcon className="size-6" />
-            </span>
-            <div className="flex flex-col gap-0.5">
-              <h2 className="font-title text-lg font-bold">Depuis votre CRM</h2>
-              <p className="text-sm text-muted-foreground">Une liste de contacts ou d'affaires devient un lot de contrats.</p>
-            </div>
+        <ConnectorPanel templates={templates} templateId={templateId} onSource={onSource} />
+      </div>
+    </div>
+  );
+}
+
+// ============= CRM and recruitment tools =============
+
+const KIND_TABS = [
+  { kind: "ats", label: "Recrutement", icon: UserPlusIcon, hint: "Les candidats embauchés deviennent des CDD." },
+  { kind: "crm", label: "CRM", icon: UsersThreeIcon, hint: "Les affaires signées deviennent des contrats de sous-traitance." },
+] as const;
+
+// Initials as the tool's mark: no logo is drawn rather than a fake one.
+const monogram = (label: string) =>
+  label
+    .split(/\s+/)
+    .map((w) => w[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+
+function ConnectorPanel({
+  templates,
+  templateId,
+  onSource,
+}: {
+  templates: ContractTemplateSummary[];
+  templateId: string;
+  onSource: (s: Source, templateId?: string) => void;
+}) {
+  const crm = useQuery({ queryKey: ["drafting", "crm-sources"], queryFn: batchActions.crmSources });
+  // Hiring tools feed CDDs, CRMs feed subcontracts: open on the one that fits the chosen model.
+  const [kind, setKind] = useState<SourceKind>(templateId === "cdd-chantier" ? "ats" : "crm");
+  useEffect(() => setKind(templateId === "cdd-chantier" ? "ats" : "crm"), [templateId]);
+  const [picked, setPicked] = useState<Record<SourceKind, string | null>>({ ats: null, crm: null });
+  const [loadingList, setLoadingList] = useState<string | null>(null);
+
+  const all = crm.data ?? [];
+  const tools = all.filter((s) => s.kind === kind);
+  const tool = tools.find((s) => s.provider === picked[kind]) ?? tools[0];
+  const tab = KIND_TABS.find((t) => t.kind === kind)!;
+
+  const openList = async (provider: string, listId: string, tid: string) => {
+    setLoadingList(listId);
+    try {
+      onSource({ kind: "crm", list: await batchActions.crmList(provider, listId) }, tid);
+    } catch (e) {
+      toast.error(extractErrorMessage(e));
+    } finally {
+      setLoadingList(null);
+    }
+  };
+
+  return (
+    <section className="bg-card border rounded-xl shadow-island p-6 flex flex-col gap-5">
+      <div className="flex items-start gap-3">
+        <span className="size-11 shrink-0 rounded-2xl bg-primary/10 grid place-items-center">
+          <PlugsConnectedIcon className="size-6" />
+        </span>
+        <div className="flex flex-col gap-0.5">
+          <h2 className="font-title text-lg font-bold">Depuis vos logiciels</h2>
+          <p className="text-sm text-muted-foreground">{tab.hint}</p>
+        </div>
+      </div>
+
+      <div role="tablist" className="grid grid-cols-2 gap-1 rounded-full bg-muted p-1">
+        {KIND_TABS.map((t) => {
+          const on = t.kind === kind;
+          const count = all.filter((s) => s.kind === t.kind).length;
+          return (
+            <button
+              key={t.kind}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              onClick={() => setKind(t.kind)}
+              className={cn(
+                "relative inline-flex items-center justify-center gap-1.5 h-9 rounded-full text-sm font-medium transition-colors",
+                on ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {on && (
+                <motion.span
+                  layoutId="kind-tab"
+                  className="absolute inset-0 rounded-full bg-card shadow-island"
+                  transition={{ type: "spring", duration: 0.35, bounce: 0.15 }}
+                />
+              )}
+              <span className="relative inline-flex items-center gap-1.5">
+                <t.icon className="size-4" /> {t.label}
+                {count > 0 && <span className="text-xs text-muted-foreground tabular-nums">{count}</span>}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {crm.isLoading ? (
+        <div className="h-56 rounded-xl bg-muted animate-pulse" />
+      ) : crm.isError ? (
+        <div className="flex items-center gap-3">
+          <p className="text-sm text-destructive">Impossible de joindre les logiciels connectés.</p>
+          <Button size="sm" variant="outline" onClick={() => crm.refetch()}>
+            Réessayer
+          </Button>
+        </div>
+      ) : (
+        <>
+          <div role="radiogroup" aria-label={tab.label} className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+            {tools.map((t) => {
+              const on = t.provider === tool?.provider;
+              return (
+                <button
+                  key={t.provider}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => setPicked((p) => ({ ...p, [kind]: t.provider }))}
+                  className={cn(
+                    "flex flex-col items-center gap-1.5 rounded-xl border px-2 py-3 text-center transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                    on ? "bg-card border-primary/50 shadow-island" : "bg-background hover:bg-accent",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "size-9 rounded-lg grid place-items-center font-title text-sm font-bold transition-colors",
+                      on ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
+                    )}
+                    aria-hidden
+                  >
+                    {monogram(t.label)}
+                  </span>
+                  <span className="text-xs font-medium leading-tight">{t.label}</span>
+                </button>
+              );
+            })}
           </div>
-          {crm.isLoading ? (
-            <div className="h-40 rounded-xl bg-muted animate-pulse" />
-          ) : crm.isError ? (
-            <div className="flex items-center gap-3">
-              <p className="text-sm text-destructive">Impossible de joindre les sources CRM.</p>
-              <Button size="sm" variant="outline" onClick={() => crm.refetch()}>
-                Réessayer
-              </Button>
-            </div>
-          ) : (
-            crm.data!.map((src) => (
-              <div key={src.provider} className="flex flex-col gap-3">
+
+          <AnimatePresence mode="wait" initial={false}>
+            {tool && (
+              <motion.div
+                key={tool.provider}
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                className="flex flex-col gap-3"
+              >
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex flex-col">
-                    <span className="text-sm font-semibold">{src.label}</span>
-                    <span className="text-xs text-muted-foreground">{src.portal}</span>
+                  <div className="flex flex-col min-w-0">
+                    <span className="text-sm font-semibold truncate">{tool.reads}</span>
+                    <span className="text-xs text-muted-foreground truncate">
+                      {tool.label} · {tool.portal}
+                    </span>
                   </div>
                   <span
                     className={cn(
-                      "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium",
-                      src.connected ? "bg-green-500/10 text-green-700" : "bg-gray-500/10 text-gray-700",
+                      "shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium",
+                      tool.connected ? "bg-green-500/10 text-green-700" : "bg-gray-500/10 text-gray-700",
                     )}
                   >
                     <LinkSimpleIcon weight="bold" className="size-3" />
-                    {src.connected ? "Connecté" : "Portail de démonstration"}
+                    {tool.connected ? "Connecté" : "Espace de démonstration"}
                   </span>
                 </div>
                 <ul className="flex flex-col gap-2">
-                  {src.lists.map((li) => {
+                  {tool.lists.map((li) => {
                     const Icon = BATCHABLE[li.template_id]?.icon ?? ScalesIcon;
+                    const noun = li.object === "candidates" ? "candidats" : li.object === "contacts" ? "contacts" : "affaires";
                     return (
                       <li key={li.id}>
                         <button
                           type="button"
-                          onClick={() => openList(src.provider, li.id, li.template_id)}
+                          onClick={() => openList(tool.provider, li.id, li.template_id)}
                           disabled={loadingList !== null}
                           className="group w-full flex items-center gap-3 rounded-xl border bg-background px-4 py-3 text-left transition-colors hover:border-primary/40 hover:bg-card disabled:opacity-60"
                         >
@@ -339,7 +474,7 @@ function SourcePicker({
                           <span className="flex flex-col min-w-0 flex-1">
                             <span className="text-sm font-medium truncate">{li.label}</span>
                             <span className="text-xs text-muted-foreground">
-                              {li.count} {li.object === "contacts" ? "contacts" : "affaires"} →{" "}
+                              {li.count} {noun} →{" "}
                               {templates.find((t) => t.template_id === li.template_id)?.title ?? li.template_id}
                             </span>
                           </span>
@@ -353,13 +488,13 @@ function SourcePicker({
                     );
                   })}
                 </ul>
-                <p className="text-[11px] text-muted-foreground text-pretty">{src.note}</p>
-              </div>
-            ))
-          )}
-        </section>
-      </div>
-    </div>
+                <p className="text-[11px] text-muted-foreground text-pretty">{tool.note}</p>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </>
+      )}
+    </section>
   );
 }
 
@@ -380,7 +515,7 @@ function BatchReview({
     () => (source.kind === "csv" ? mapRows(source.csv.rows, source.mapping) : source.list.records.map((r) => r.values)),
     [source],
   );
-  const sourceLabel = source.kind === "csv" ? source.fileName : `HubSpot · ${source.list.label}`;
+  const sourceLabel = source.kind === "csv" ? source.fileName : `${source.list.provider_label} · ${source.list.label}`;
   const [filter, setFilter] = useState<"all" | "ok" | "flagged" | "invalid">("all");
   const [projectId, setProjectId] = useState<string>("none");
   const projects = useQuery({ queryKey: ["projects", "list"], queryFn: projectActions.listProjects });
@@ -422,7 +557,13 @@ function BatchReview({
           </button>
           <h1 className="font-title text-2xl font-bold tracking-tight">{template.title} · {rows.length} lignes</h1>
           <p className="text-sm text-muted-foreground inline-flex items-center gap-1.5">
-            {source.kind === "csv" ? <FileCsvIcon className="size-4" /> : <UsersThreeIcon className="size-4" />}
+            {source.kind === "csv" ? (
+              <FileCsvIcon className="size-4" />
+            ) : source.list.kind === "ats" ? (
+              <UserPlusIcon className="size-4" />
+            ) : (
+              <UsersThreeIcon className="size-4" />
+            )}
             {sourceLabel}
           </p>
         </div>
@@ -451,7 +592,7 @@ function BatchReview({
       <section className="bg-card border rounded-xl shadow-island p-5 flex flex-col gap-3">
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="text-sm font-semibold">
-            {source.kind === "csv" ? "Colonnes reconnues" : "Correspondance des propriétés HubSpot"}
+            {source.kind === "csv" ? "Colonnes reconnues" : `Correspondance des champs ${source.list.provider_label}`}
           </h2>
           {source.kind === "csv" && (
             <span className="text-xs text-muted-foreground">

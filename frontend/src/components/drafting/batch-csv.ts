@@ -104,3 +104,30 @@ export function mapRows(rows: string[][], mapping: Record<string, number | null>
     return v;
   });
 }
+
+const csvCell = (v: unknown) => {
+  const s = v == null ? "" : String(v);
+  return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+const frDate = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v.split("-").reverse().join("/") : v);
+
+/** A blank sheet for a template: one column per form field, headed by its
+ * label (so the import maps it back on its own), and one filled example row
+ * from the template's compliant example. ";" and a BOM so French Excel opens
+ * it in columns with its accents; Google Sheets and LibreOffice read it too. */
+export function templateCsv(template: ContractTemplateSummary): string {
+  const example = template.examples.find((e) => e.id === "conforme") ?? template.examples[0];
+  const header = template.fields.map((f) => f.label_fr + (f.required && f.default == null ? " *" : ""));
+  const row = template.fields.map((f) => {
+    const v = example?.values[f.key] ?? f.default;
+    return f.type === "date" ? frDate(v) : v;
+  });
+  return "\uFEFF" + [header, row].map((r) => r.map(csvCell).join(";")).join("\r\n") + "\r\n";
+}
+
+export function downloadText(fileName: string, text: string, type = "text/csv;charset=utf-8") {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = Object.assign(document.createElement("a"), { href: url, download: fileName });
+  a.click();
+  URL.revokeObjectURL(url);
+}

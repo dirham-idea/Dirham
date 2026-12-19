@@ -200,9 +200,15 @@ export interface CrmListSummary {
   count: number;
 }
 
+// A CRM (contacts, deals) or a recruitment tool (hired candidates).
+export type SourceKind = "crm" | "ats";
+
 export interface CrmSource {
   provider: string;
   label: string;
+  kind: SourceKind;
+  // What the import reads in that tool, in its own words.
+  reads: string;
   portal: string;
   note: string;
   connected: boolean;
@@ -217,6 +223,9 @@ export interface CrmList {
   template_id: string;
   portal: string;
   sample: boolean;
+  provider: string;
+  provider_label: string;
+  kind: SourceKind;
   mapping: Record<string, string>;
   records: { id: string; properties: Record<string, unknown>; values: DraftValues }[];
 }
