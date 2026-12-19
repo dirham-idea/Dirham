@@ -131,6 +131,12 @@ export const policyActions = {
     return api.get<PolicyFacets>("/templates/facets");
   },
 
+  // Every country and field a policy can target (the full catalog merged with
+  // the values already in use), for pickers that must offer more than what exists.
+  async getCatalog(): Promise<PolicyFacets> {
+    return api.get<PolicyFacets>("/templates/catalog");
+  },
+
   // Clone an existing policy under a custom name into the current user's library
   async importPolicy(data: PolicyImport): Promise<Policy> {
     return api.post<Policy>("/templates/import", data);

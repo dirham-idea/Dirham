@@ -21,7 +21,7 @@ import {
   MagnifyingGlassIcon,
   SealCheckIcon,
 } from "@phosphor-icons/react";
-import { usePolicyFacets, usePolicies } from "@/actions/hooks/use-policies";
+import { usePolicyCatalog, usePolicies } from "@/actions/hooks/use-policies";
 import {
   PolicyStatus,
   type DiscoverPoliciesResult,
@@ -64,7 +64,14 @@ export function PolicySearchDialog({
   const [country, setCountry] = useState<string>("");
   const [policyType, setPolicyType] = useState<string>("");
 
-  const { data: facets } = usePolicyFacets();
+  // The full catalog, not the facets: a new organization has no policy yet, so
+  // the values in use would offer no country at all, not even Algeria.
+  const { data: catalog } = usePolicyCatalog();
+  const facets = catalog && {
+    ...catalog,
+    // Algeria first: it is the jurisdiction every check runs against.
+    countries: [...catalog.countries].sort((a, b) => Number(b === "Algeria") - Number(a === "Algeria")),
+  };
 
   const { data: libraryMatches = [] } = usePolicies({
     country: country || undefined,

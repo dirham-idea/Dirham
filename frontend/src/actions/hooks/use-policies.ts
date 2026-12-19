@@ -19,6 +19,7 @@ export const policyKeys = {
   details: () => [...policyKeys.all, "detail"] as const,
   detail: (id: string) => [...policyKeys.details(), id] as const,
   facets: () => [...policyKeys.all, "facets"] as const,
+  catalog: () => [...policyKeys.all, "catalog"] as const,
 };
 
 // Hook to get list of policies. Pass `enabled: false` while a required
@@ -100,6 +101,15 @@ export function usePolicyFacets() {
   return useQuery({
     queryKey: policyKeys.facets(),
     queryFn: () => policyActions.getFacets(),
+  });
+}
+
+// Hook to get every country and field a policy can target, not only those in use
+export function usePolicyCatalog() {
+  return useQuery({
+    queryKey: policyKeys.catalog(),
+    queryFn: () => policyActions.getCatalog(),
+    staleTime: 60 * 60_000,
   });
 }
 
