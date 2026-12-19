@@ -1,8 +1,10 @@
 """DEMO DATA (see the "Demo data" exception in AGENTS.md): the dashboard's
-buttons for `make seed-demo` / `make unseed-demo`, so the scripted Batimed
-chantiers can be loaded or removed without a terminal. Same code as the
-script: every document carries `demo_seed: True`, and removal deletes
-exactly those. Off in production unless DEMO_SEED_ENABLED says otherwise."""
+Settings page's buttons for `make seed-demo` / `make unseed-demo`, so the
+scripted Batimed chantiers can be loaded or removed without a terminal, on
+the deployed server too. Same code as the script, scoped to the caller:
+loading gives them their own demo org, and removing deletes only the
+`demo_seed: True` documents they seeded and that org. On everywhere unless
+DEMO_SEED_ENABLED=false."""
 from fastapi import APIRouter, Depends
 
 from app.config import settings
@@ -16,9 +18,7 @@ router = APIRouter(prefix="/demo", tags=["Demo data"])
 
 
 def demo_seed_enabled() -> bool:
-    if settings.DEMO_SEED_ENABLED is not None:
-        return settings.DEMO_SEED_ENABLED
-    return settings.ENV != "production"
+    return settings.DEMO_SEED_ENABLED
 
 
 def _require_enabled() -> None:
@@ -54,9 +54,9 @@ async def load_demo_data(user: User = Depends(get_current_user)):
 
 @router.delete("/seed")
 async def remove_demo_data(user: User = Depends(get_current_user)):
-    """Deletes every demo_seed document and the demo org, as `make unseed-demo`."""
+    """Deletes the caller's demo: what they seeded and their demo org."""
     _require_enabled()
     from scripts.seed_demo import remove
 
-    await remove(quiet=True)
+    await remove(quiet=True, user_id=str(user.id))
     return await _status(user)
