@@ -59,6 +59,22 @@ class IntakeAnalysis(BaseModel):
     updated_at: Optional[datetime] = None
 
 
+class TranscriptLine(BaseModel):
+    """One finished sentence of a live interview. `speaker` is known only in
+    the demo (the agent lawyer vs the client); live listening has one stream."""
+    speaker: Optional[str] = None   # lawyer | client | None
+    text: str
+    at: datetime = Field(default_factory=_now)
+
+
+class LiveQuestion(BaseModel):
+    """A follow-up question the live reader proposed (template questions for
+    missing facts are derived from the catalog, not stored)."""
+    id: str
+    question: str
+    status: str = "open"   # open | asked | answered
+
+
 class LegalCase(Document):
     """A lawyer's case, from the first meeting with the client (Dirham Lawyer).
     Opening it creates a Project (the chantier) whose client is `client_name`,
@@ -72,6 +88,16 @@ class LegalCase(Document):
     # Catalog field key -> value, confirmed or typed by the lawyer.
     fields: dict[str, str] = Field(default_factory=dict)
     analysis: IntakeAnalysis = Field(default_factory=IntakeAnalysis)
+    # Live interview: the transcript, who filled each field ("ai" | "lawyer")
+    # and the words an AI fill came from, the AI's follow-up questions, and
+    # the template fields the lawyer has asked about but not had answered.
+    transcript: list[TranscriptLine] = Field(default_factory=list)
+    field_sources: dict[str, str] = Field(default_factory=dict)
+    field_quotes: dict[str, str] = Field(default_factory=dict)
+    live_questions: list[LiveQuestion] = Field(default_factory=list)
+    asked_fields: list[str] = Field(default_factory=list)
+    alerts: list[str] = Field(default_factory=list)
+    live_read_count: int = 0
     recordings: list[Recording] = Field(default_factory=list)
     status: CaseStatus = CaseStatus.INTAKE
     project_id: Optional[str] = None

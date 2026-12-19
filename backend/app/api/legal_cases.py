@@ -13,11 +13,14 @@ from app.deps.deps import get_current_user
 from app.models.job import JobType, ProcessingJob
 from app.config import settings
 from app.minio import DocumentBucket
-from app.models.legal_case import AnalysisStatus, CaseStatus, Highlight, IntakeAnalysis, LegalCase, Recording
+import asyncio
+
+from app.models.legal_case import AnalysisStatus, CaseStatus, Highlight, IntakeAnalysis, LegalCase, Recording, TranscriptLine
 from app.models.organization import Role, role_at_least
 from app.models.user import User
 from app.services import legal_case_catalog as cat
 from app.services import legal_cases as svc
+from app.services import live_interview as live
 from app.services import transcription
 from app.services.activity import log_activity
 from app.services.jetstream import publish_job
@@ -42,6 +45,9 @@ class CasePatch(BaseModel):
     case_type: Optional[str] = None
     fields: Optional[dict[str, str]] = None
     highlights: Optional[list[Highlight]] = None
+    # "ai": the app applied fills it heard (the demo's offline fills), not the
+    # lawyer's typing, so the live reader may still update them.
+    fill_source: Optional[str] = Field(default=None, pattern="^ai$")
 
 
 def _check_type(slug: Optional[str]) -> None:
@@ -62,6 +68,13 @@ def _view(case: LegalCase) -> dict:
         "project_id": case.project_id,
         "document_ids": case.document_ids,
         "missing_required": svc.missing_required(case),
+        "transcript": [l.model_dump(mode="json") for l in case.transcript],
+        "field_sources": case.field_sources,
+        "field_quotes": case.field_quotes,
+        "live_questions": [q.model_dump() for q in case.live_questions],
+        "asked_fields": case.asked_fields,
+        "alerts": case.alerts,
+        "to_ask": svc.to_ask(case),
         "opened_at": case.opened_at,
         "created_at": case.created_at,
         "updated_at": case.updated_at,
@@ -87,6 +100,18 @@ async def _case(case_id: str, user: User, write: bool = False) -> LegalCase:
 async def catalog():
     """Case types: their facts, required prior step, documents and deadlines."""
     return {"case_types": cat.catalog_payload(), "highlight_kinds": list(svc.HIGHLIGHT_KINDS)}
+
+
+@router.get("/live/scribe-token")
+async def live_scribe_token(user: User = Depends(get_current_user)):
+    """A single-use token for ElevenLabs Scribe Realtime, for the browser."""
+    return {"token": await live.scribe_token()}
+
+
+@router.get("/live/demo-agent")
+async def live_demo_agent(user: User = Depends(get_current_user)):
+    """A signed URL for the demo's lawyer voice agent (ElevenLabs Agents)."""
+    return {"signed_url": await live.demo_agent_url()}
 
 
 @router.get("")
@@ -132,7 +157,12 @@ async def update_case(case_id: str, body: CasePatch, user: User = Depends(get_cu
     if body.case_type is not None:
         case.case_type = body.case_type
     if body.fields is not None:
-        case.fields = {k: v for k, v in body.fields.items() if isinstance(v, str)}
+        fields = {k: v for k, v in body.fields.items() if isinstance(v, str)}
+        # A value the lawyer changed is theirs: the live reader leaves it alone.
+        for k in set(fields) | set(case.fields):
+            if fields.get(k, "") != case.fields.get(k, ""):
+                case.field_sources[k] = body.fill_source or "lawyer"
+        case.fields = fields
     if body.intake_text is not None and body.intake_text != case.intake_text:
         # Highlights are offsets into the old text: they no longer point at
         # the right words, so they go and the analysis is stale.
@@ -236,3 +266,45 @@ async def open_case(case_id: str, user: User = Depends(get_current_user)):
                        target_type="legal_case", target_id=str(case.id),
                        metadata={"project_id": str(project.id), "documents": len(docs)})
     return {"case": _view(case), "project_id": str(project.id), "document_ids": [str(d.id) for d in docs]}
+
+
+class LineIn(BaseModel):
+    speaker: Optional[str] = Field(default=None, pattern="^(lawyer|client)$")
+    text: str = Field(min_length=1, max_length=4000)
+
+
+class LinesIn(BaseModel):
+    lines: list[LineIn] = Field(min_length=1, max_length=50)
+
+
+@router.post("/{case_id}/transcript")
+async def append_transcript(case_id: str, body: LinesIn, user: User = Depends(get_current_user)):
+    """Live interview: appends finished sentences to the case's transcript."""
+    case = await _case(case_id, user, write=True)
+    if case.status == CaseStatus.OPENED:
+        raise exceptions.CaseConflict("This case is already opened.")
+    case.transcript += [TranscriptLine(speaker=l.speaker, text=l.text.strip()) for l in body.lines if l.text.strip()]
+    case.updated_at = datetime.now(timezone.utc)
+    await case.save()
+    return _view(case)
+
+
+@router.post("/{case_id}/live-read")
+async def live_read(case_id: str, user: User = Depends(get_current_user)):
+    """Live interview: reads the transcript so far and fills the form.
+
+    Inline rather than a job on purpose: it runs every few seconds while the
+    client talks, and a queue round trip would make the form lag the
+    conversation. The reading is applied to a fresh copy of the case, so a
+    field the lawyer typed meanwhile still wins."""
+    case = await _case(case_id, user, write=True)
+    if case.status == CaseStatus.OPENED:
+        raise exceptions.CaseConflict("This case is already opened.")
+    if not case.transcript:
+        return _view(case)
+    reading = await asyncio.to_thread(live.read_live, case)
+    case = await _case(case_id, user, write=True)
+    live.apply_live(case, reading)
+    case.updated_at = datetime.now(timezone.utc)
+    await case.save()
+    return _view(case)
