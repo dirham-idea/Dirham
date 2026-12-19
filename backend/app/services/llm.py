@@ -27,7 +27,7 @@ _now = time.monotonic
 # latency-sensitive model (suggestions, classification). Only Ollama
 # distinguishes the two today (OLLAMA_MODEL vs SUGGESTIONS_OLLAMA_MODEL);
 # hosted providers use one configured model for both roles for now.
-Role = Literal["primary", "fast"]
+Role = Literal["primary", "fast", "live"]
 # Per-call reasoning effort forwarded to Qwen3.8's chat template
 # (services/llm.py's get_model callers each pick one for their call site —
 # see settings.LLM_REASONING_* — FR-AI-11). Ignored by every non-Brev
@@ -110,8 +110,12 @@ def hosted_sampling(reasoning: Reasoning) -> dict:
 
 
 def hosted_model_id(role: Role) -> str:
-    """openai-compatible model for a role: GROQ_FAST_MODEL for "fast" when set."""
-    if role == "fast" and settings.GROQ_FAST_MODEL:
+    """openai-compatible model for a role: GROQ_FAST_MODEL for "fast" when set;
+    LIVE_LLM_MODEL for the lawyer app's live interview reader, which runs every
+    few seconds mid-conversation (else it falls back like "fast")."""
+    if role == "live" and settings.LIVE_LLM_MODEL:
+        return settings.LIVE_LLM_MODEL
+    if role in ("fast", "live") and settings.GROQ_FAST_MODEL:
         return settings.GROQ_FAST_MODEL
     return settings.GROQ_MODEL
 

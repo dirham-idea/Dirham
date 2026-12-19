@@ -366,6 +366,29 @@ def _sanitize_finding_data(finding_data: Dict) -> Dict:
     return sanitized
 
 
+def _parse_agent_json(raw_output: str) -> Dict:
+    """Parse a specialist agent's JSON answer out of its raw text.
+
+    After a knowledge-search tool call, agno joins the text of every
+    assistant turn into `response.content`, so hosted models that narrate
+    before calling the tool ("Je vérifie cette clause…") hand back prose
+    followed by the JSON object. Decode from the first '{' instead of
+    requiring the whole string to be JSON; anything unparseable still raises.
+    """
+    text = raw_output.strip()
+    if text.startswith("```"):
+        text = text.split("\n", 1)[1] if "\n" in text else ""
+        text = text.rsplit("```", 1)[0].strip()
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        start = text.find("{")
+        if start == -1:
+            raise
+        data, _ = json.JSONDecoder().raw_decode(text[start:])
+        return data
+
+
 def _run_specialist_agent(
     agent: Agent,
     clauses: List[ClauseWithCompliance],
@@ -413,12 +436,7 @@ Return JSON strictly in the format defined by your instructions.
             logger.warning(f"[{agent.name}] model={agent.model.id} returned no usable output for contract {contract_id}")
             return {"findings": [], "error": "Agent returned no usable output"}
 
-        if raw_output.startswith("```"):
-            raw_output = raw_output.split("\n", 1)[1]
-            raw_output = raw_output.rsplit("```", 1)[0]
-            raw_output = raw_output.strip()
-
-        data = json.loads(raw_output)
+        data = _parse_agent_json(raw_output)
         if not isinstance(data, dict) or not isinstance(data.get("findings"), list):
             # "Ran and found nothing" is an empty list; anything else means
             # we can't tell what the agent checked (NFR-01).

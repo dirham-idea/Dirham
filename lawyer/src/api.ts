@@ -71,6 +71,28 @@ export interface LegalCase {
   document_ids: string[];
   missing_required: string[];
   updated_at: string;
+  // Live interview
+  transcript: TranscriptLine[];
+  field_sources: Record<string, "ai" | "lawyer">;
+  field_quotes: Record<string, string>;
+  live_questions: LiveQuestion[];
+  asked_fields: string[];
+  alerts: string[];
+  to_ask: ToAsk[];
+}
+
+export type Speaker = "lawyer" | "client";
+
+export interface TranscriptLine {
+  speaker: Speaker | null;
+  text: string;
+  at: string;
+}
+
+export interface LiveQuestion {
+  id: string;
+  question: string;
+  status: "open" | "asked" | "answered";
 }
 
 export interface Deadline {
@@ -142,7 +164,7 @@ export const api = {
   cases: () => request<LegalCase[]>("/legal-cases"),
   case: (id: string) => request<LegalCase>(`/legal-cases/${id}`),
   create: (client_name: string, intake_text: string) => request<LegalCase>("/legal-cases", body({ client_name, intake_text })),
-  update: (id: string, patch: Partial<Pick<LegalCase, "client_name" | "intake_text" | "case_type" | "fields" | "highlights">>) =>
+  update: (id: string, patch: Partial<Pick<LegalCase, "client_name" | "intake_text" | "case_type" | "fields" | "highlights">> & { fill_source?: "ai" }) =>
     request<LegalCase>(`/legal-cases/${id}`, body(patch, "PATCH")),
   record: (id: string, audio: Blob, language: string | null) => {
     const form = new FormData();
@@ -153,6 +175,12 @@ export const api = {
   },
   analyze: (id: string) => request<{ job_id: string }>(`/legal-cases/${id}/analyze`, { method: "POST" }),
   preview: (id: string) => request<Preview>(`/legal-cases/${id}/preview`),
+  // Live interview
+  scribeToken: () => request<{ token: string }>("/legal-cases/live/scribe-token"),
+  demoAgent: () => request<{ signed_url: string }>("/legal-cases/live/demo-agent"),
+  transcribe: (id: string, lines: { speaker: Speaker | null; text: string }[]) =>
+    request<LegalCase>(`/legal-cases/${id}/transcript`, body({ lines })),
+  liveRead: (id: string) => request<LegalCase>(`/legal-cases/${id}/live-read`, { method: "POST" }),
   open: (id: string) => request<{ case: LegalCase; project_id: string }>(`/legal-cases/${id}/open`, { method: "POST" }),
 };
 

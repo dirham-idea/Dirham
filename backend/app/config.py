@@ -272,10 +272,21 @@ class Settings(BaseSettings):
     # Dirham Lawyer intake (first meeting notes -> highlights + facts): a
     # reading task with quotes checked in code, like facts.
     LLM_REASONING_INTAKE: str = "off"
+    # The lawyer app's live interview reader (runs every few seconds: keep it fast).
+    LLM_REASONING_LIVE: str = "off"
+    # openai-compatible only: a faster gateway model for the live reader (unset: GROQ_MODEL).
+    LIVE_LLM_MODEL: Optional[str] = None
     # Speech to text for the lawyer's meeting recordings (Dirham Avocat):
     # Whisper served by vLLM on the Brev instance (OpenAI-compatible
     # /v1/audio/transcriptions), tunnelled to :8005 by `make brev-tunnel`.
     # Same key as the Brev LLM. No fallback: a dead transcriber fails the job.
+    # elevenlabs (Scribe, hosted) | whisper (the OpenAI-compatible server at ASR_URL).
+    # Unset picks elevenlabs when ELEVEN_LABS_API_KEY is set, else whisper.
+    ASR_PROVIDER: Optional[str] = None
+    ELEVEN_LABS_API_KEY: Optional[str] = None
+    ELEVENLABS_ASR_MODEL: str = "scribe_v2"
+    # The lawyer voice agent of the lawyer app's demo (ElevenLabs Agents).
+    ELEVENLABS_DEMO_AGENT_ID: Optional[str] = None
     ASR_URL: str = "http://host.docker.internal:8005/v1"
     ASR_MODEL: str = "whisper-large-v3-turbo"
     ASR_TIMEOUT: int = 300

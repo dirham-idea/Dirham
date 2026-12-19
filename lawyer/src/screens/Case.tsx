@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CaretDownIcon, CheckCircleIcon, SparkleIcon, WarningIcon, XIcon } from "@phosphor-icons/react";
+import { CaretDownIcon, CheckCircleIcon, MicrophoneIcon, SparkleIcon, WarningIcon, XIcon } from "@phosphor-icons/react";
 import { api, errorText, type CaseType, type Highlight, type LegalCase } from "../api";
 import { navigate, type Step } from "../router";
 import { BottomBar, Button, Card, Failure, Header, KINDS, Pill, Skeleton, cx } from "../ui";
@@ -53,6 +53,13 @@ export function CaseScreen({ id, step }: { id: string; step: Step }) {
       <Header
         title={c.client_name}
         back="/"
+        right={
+          c.status !== "opened" && (
+            <Button variant="outline" onClick={() => navigate(`/cases/${id}/live${c.client_name.endsWith("· démo") ? "?demo=1" : ""}`)}>
+              <MicrophoneIcon size={18} weight="fill" className="text-gold" /> Entretien
+            </Button>
+          )
+        }
         sub={
           <span className="flex items-center gap-2">
             <CaseState c={c} />
@@ -132,7 +139,7 @@ function NotesStep({ c, types, next }: { c: LegalCase; types: CaseType[]; next: 
               {a.dropped > 0 && <span className="text-ink-soft"> · {a.dropped} écarté(s), introuvables dans les notes</span>}
             </span>
           </p>
-        ) : (
+        ) : c.transcript.length && !c.intake_text.trim() ? null : (
           <Button variant="gold" big disabled={!c.intake_text.trim() || analyze.isPending} onClick={() => analyze.mutate()}>
             <SparkleIcon size={20} weight="fill" /> Relever les points clés
           </Button>
@@ -154,6 +161,15 @@ function NotesStep({ c, types, next }: { c: LegalCase; types: CaseType[]; next: 
       <Card className={cx("p-5", running && "opacity-60")}>
         {c.intake_text.trim() ? (
           <Notes text={c.intake_text} highlights={c.highlights} sel={sel} onSel={setSel} />
+        ) : c.transcript.length ? (
+          <ol className="flex flex-col gap-2">
+            {c.transcript.map((l, i) => (
+              <li key={i} dir="auto" className="font-serif text-[18px] leading-8">
+                {l.speaker && <span className="me-2 font-sans text-[12px] font-semibold uppercase tracking-wider text-ink-soft">{l.speaker === "lawyer" ? "Avocat" : "Client"}</span>}
+                {l.text}
+              </li>
+            ))}
+          </ol>
         ) : (
           <p className="text-ink-soft">Aucune note.</p>
         )}
