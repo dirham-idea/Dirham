@@ -28,3 +28,14 @@ async def test_same_name_in_another_country_is_its_own_policy(db, monkeypatch):
     entry = seed_policies.POLICY_SEED_CORPUS[0]
     other = {**entry, "country": "ZZ"}
     assert await seed_policies.seed_corpus([entry, other]) == (2, 0)
+
+
+def test_algeria_starters_use_catalog_fields_and_unique_names():
+    from app.services.policy_catalog import POLICY_FIELDS
+    from scripts.policy_seed_dz import ALGERIA_STARTER_POLICIES
+
+    names = [p["name"] for p in ALGERIA_STARTER_POLICIES]
+    assert len(names) == len(set(names)) and len(names) >= 15
+    assert all(p["policy_type"] in POLICY_FIELDS and p["country"] == "Algeria" for p in ALGERIA_STARTER_POLICIES)
+    assert all(p["clauses"] and all(c["title"] and c["text"] for c in p["clauses"]) for p in ALGERIA_STARTER_POLICIES)
+    assert set(names) <= {p["name"] for p in seed_policies.POLICY_SEED_CORPUS}

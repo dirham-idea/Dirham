@@ -19,9 +19,13 @@ interface PolicyItemProps {
   onChangeStatus: (policyId: string, currentStatus: PolicyStatus) => void;
   onActivate: (policyId: string) => void;
   activating: boolean;
+  // Only the owner edits; a teammate's or starter policy is read-only here.
+  owned: boolean;
 }
 
-export function PolicyItem({ policy, findingsRaised, onEdit, onChangeStatus, onActivate, activating }: PolicyItemProps) {
+const STARTER_OWNER = "seed-script";
+
+export function PolicyItem({ policy, findingsRaised, onEdit, onChangeStatus, onActivate, activating, owned }: PolicyItemProps) {
   const required = policy.clauses.filter((c) => c.mandatory).length;
   const isDraft = policy.status === PolicyStatus.DRAFT;
 
@@ -94,17 +98,24 @@ export function PolicyItem({ policy, findingsRaised, onEdit, onChangeStatus, onA
       )}
 
       <div className="flex flex-wrap items-center gap-2">
-        {isDraft && (
+        {!owned && (
+          <span className="text-xs text-zinc-600">
+            {policy.created_by === STARTER_OWNER ? "Starter policy" : `Shared by ${policy.created_by}`}, read-only
+          </span>
+        )}
+        {owned && isDraft && (
           <Button size="sm" className="text-zinc-950" disabled={activating} onClick={() => onActivate(policy.id)}>
             <PowerIcon className="size-4" />
             {activating ? "Activating…" : "Activate"}
           </Button>
         )}
-        <Button size="sm" variant="outline" onClick={() => onEdit(policy.id)}>
-          <PencilSimpleIcon className="size-4" />
-          Edit
-        </Button>
-        {!isDraft && (
+        {owned && (
+          <Button size="sm" variant="outline" onClick={() => onEdit(policy.id)}>
+            <PencilSimpleIcon className="size-4" />
+            Edit
+          </Button>
+        )}
+        {owned && !isDraft && (
           <Button size="sm" variant="outline" onClick={() => onChangeStatus(policy.id, policy.status)}>
             Change status
           </Button>

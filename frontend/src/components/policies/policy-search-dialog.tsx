@@ -21,7 +21,7 @@ import {
   MagnifyingGlassIcon,
   SealCheckIcon,
 } from "@phosphor-icons/react";
-import { usePolicyCatalog, usePolicies } from "@/actions/hooks/use-policies";
+import { usePolicyCatalog, usePolicies, useRecentDiscoveries } from "@/actions/hooks/use-policies";
 import {
   PolicyStatus,
   type DiscoverPoliciesResult,
@@ -43,6 +43,8 @@ function hostOf(url: string): string {
   }
 }
 type DiscoverResult = DiscoverPoliciesResult;
+const candidateKey = (c: DiscoveredPolicy) => `${c.source_url}|${c.name.trim().toLowerCase()}`;
+
 type DiscoverState =
   | { status: "idle" }
   | { status: "running"; message: string }
@@ -110,10 +112,19 @@ export function PolicySearchDialog({
   };
 
   const toggleWeb = (candidate: DiscoveredPolicy) => {
-    setSelectedWeb((prev) => ({ ...prev, [candidate.source_url]: !prev[candidate.source_url] }));
+    const key = candidateKey(candidate);
+    setSelectedWeb((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
-  const webCandidates = discovery.status === "done" ? discovery.candidates : [];
+  // Earlier searches' finds for the field and country picked (all of them
+  // when none is), after this search's own, each policy once.
+  const { data: recent } = useRecentDiscoveries({ enabled: open });
+  const earlier = (recent?.candidates || []).filter(
+    (c) => (!country || c.country === country) && (!policyType || c.policy_type === policyType)
+  );
+  const webCandidates = [...(discovery.status === "done" ? discovery.candidates : []), ...earlier].filter(
+    (c, i, all) => all.findIndex((o) => candidateKey(o) === candidateKey(c)) === i
+  );
   const selectedCount =
     Object.values(selectedLibrary).filter(Boolean).length +
     Object.values(selectedWeb).filter(Boolean).length;
@@ -135,7 +146,7 @@ export function PolicySearchDialog({
         }
       }
 
-      const webSelected = webCandidates.filter((c) => selectedWeb[c.source_url]);
+      const webSelected = webCandidates.filter((c) => selectedWeb[candidateKey(c)]);
       let skipped: string[] = [];
       if (webSelected.length > 0) {
         const result = await bulkCreate.mutateAsync(webSelected);
@@ -305,15 +316,14 @@ export function PolicySearchDialog({
                 The official pages found hold no obligation that could be quoted word for word. Try a broader field.
               </p>
             )}
-            {discovery.status === "done" &&
-              webCandidates.map((candidate) => (
+            {webCandidates.map((candidate) => (
                 <label
-                  key={candidate.source_url}
+                  key={candidateKey(candidate)}
                   className="flex items-start gap-3 p-3 border rounded-lg cursor-pointer hover:bg-primary/5"
                 >
                   <input
                     type="checkbox"
-                    checked={!!selectedWeb[candidate.source_url]}
+                    checked={!!selectedWeb[candidateKey(candidate)]}
                     onChange={() => toggleWeb(candidate)}
                     className="mt-1 accent-color-primary flex-shrink-0"
                   />
@@ -323,6 +333,11 @@ export function PolicySearchDialog({
                       <span className="text-xs px-2 py-0.5 rounded bg-muted text-muted-foreground">
                         {candidate.clauses.length} clause(s)
                       </span>
+                      {candidate.searched_at && (
+                        <span className="text-xs text-muted-foreground">
+                          Found by an earlier search, {format(new Date(candidate.searched_at), "d MMM yyyy")}
+                        </span>
+                      )}
                     </div>
                     {candidate.description && (
                       <p className="text-sm text-muted-foreground mt-1 line-clamp-2">{candidate.description}</p>

@@ -101,3 +101,15 @@ async def test_save_records_whether_the_policy_was_indexed(db, monkeypatch):
     await TemplateRepository.update(str(template.id), TemplateUpdateSchema(description="v2"))
     stored = await Template.get(template.id)
     assert stored.index_status == IndexStatus.INDEXED and stored.index_error is None
+
+
+async def test_starter_policy_starts_a_check_and_a_strangers_does_not(api, published):
+    user = await register(api)
+    contract = await _contract(user)
+    starter = await _policy({"email": "seed-script"}, name="Starter")
+    res = await _check(api, contract, starter)
+    assert res.status_code == 202, res.text
+
+    stranger = await _policy({"email": "stranger@example.com"}, name="Stranger's")
+    res = await _check(api, contract, stranger)
+    assert res.status_code == 400 and "do not exist in your library" in res.text

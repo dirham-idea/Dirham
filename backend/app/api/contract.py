@@ -9,6 +9,7 @@ from beanie import PydanticObjectId
 from fastapi import APIRouter, Body, Depends, File, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import HTMLResponse, StreamingResponse
 from app import exceptions
+from app.services.policy_access import visible_policy_owners
 from app.minio import DocumentBucket
 from app.models.documentUploaded import ContractDocument, ContractStatus, Signature, StageStatus
 from app.models.policy import IndexStatus, PoStatus, Template
@@ -287,13 +288,14 @@ async def compliance_check_endpoint(
     if policy_ids:
         # Reject malformed ids here rather than letting a bad one reach
         # PydanticObjectId(...) deep in the worker (crashes the job), and
-        # require ownership so a caller can't point the check at another
-        # user's library entry to inject arbitrary clause content.
+        # require the policy to be in the caller's shared library (theirs,
+        # a teammate's or a starter one) so a caller can't point the check
+        # at a stranger's entry to inject arbitrary clause content.
         if not all(PydanticObjectId.is_valid(pid) for pid in policy_ids):
             raise HTTPException(status_code=400, detail="One or more policy_ids are malformed.")
         owned = await Template.find({
             "_id": {"$in": [PydanticObjectId(pid) for pid in policy_ids]},
-            "created_by": user.email,
+            "created_by": {"$in": await visible_policy_owners(user)},
             "status": {"$ne": PoStatus.DELETED},
         }).to_list()
         if len(owned) != len(set(policy_ids)):

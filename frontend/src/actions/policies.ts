@@ -62,6 +62,8 @@ export interface PoliciesListParams {
   status?: PolicyStatus;
   // Scopes to "my library" — omit entirely for the global discovery browse.
   created_by?: string;
+  // The shared library: mine, my teammates' and the starter policies.
+  library?: boolean;
 }
 
 export interface PolicyFacets {
@@ -85,6 +87,8 @@ export interface DiscoveredPolicy {
   source_url: string;
   source_title: string;
   clauses: DiscoveredClause[];
+  // Set on a policy an earlier search found (GET /templates/discover/recent).
+  searched_at?: string;
 }
 
 export interface DiscoveredClause {
@@ -119,6 +123,7 @@ export const policyActions = {
     if (params?.q) queryParams.append("q", params.q);
     if (params?.status) queryParams.append("status", params.status);
     if (params?.created_by) queryParams.append("created_by", params.created_by);
+    if (params?.library) queryParams.append("library", "true");
 
     const queryString = queryParams.toString();
     return api.get<Policy[]>(
@@ -158,6 +163,11 @@ export const policyActions = {
       method: "PATCH",
       body: JSON.stringify(data),
     });
+  },
+
+  // Policies earlier searches by me or my teammates found, newest first.
+  async recentDiscoveries(): Promise<{ candidates: DiscoveredPolicy[] }> {
+    return api.get<{ candidates: DiscoveredPolicy[] }>("/templates/discover/recent");
   },
 
   // Delete a policy
