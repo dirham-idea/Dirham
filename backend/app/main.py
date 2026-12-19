@@ -59,6 +59,7 @@ from app.api.chat import router as chat_router
 from app.api.legal_cases import router as legal_cases_router
 from app.models.legal_case import LegalCase
 from app.api.projects import router as projects_router
+from app.api.demo import router as demo_router
 from app.models.project import Project
 from app.services.mcp_bridge import mcp as mcp_bridge
 
@@ -210,6 +211,7 @@ app.include_router(drafting_router, dependencies=[Depends(get_current_user)])
 app.include_router(chat_router, dependencies=[Depends(get_current_user)])
 app.include_router(legal_cases_router, dependencies=[Depends(get_current_user)])
 app.include_router(projects_router, dependencies=[Depends(get_current_user)])
+app.include_router(demo_router, dependencies=[Depends(get_current_user)])
 # app.include_router(coupons_router)
 # app.include_router(brands_router)
 # app.include_router(categorie_router)

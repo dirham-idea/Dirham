@@ -14,6 +14,7 @@ import { approvalsActions } from "@/actions/approvals";
 import { ChecksInProgress, isRunning } from "@/components/dashboard/checks-in-progress";
 import { CheckBasis } from "@/components/dashboard/check-basis";
 import { RecentActivity } from "@/components/dashboard/recent-activity";
+import { DemoData } from "@/components/dashboard/demo-data";
 
 export const Route = createFileRoute("/(app)/dashboard")({
   component: RouteComponent,
@@ -89,6 +90,7 @@ function RouteComponent() {
                 <Skeleton className="h-64" />
               )}
               <CheckBasis />
+              <DemoData />
             </div>
           </div>
         </>
