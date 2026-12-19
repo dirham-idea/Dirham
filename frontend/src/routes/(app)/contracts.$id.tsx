@@ -35,6 +35,7 @@ import { ContractVersions } from "@/components/contracts/contract-versions";
 import { PresenceBanner } from "@/components/contracts/presence-banner";
 import { TreatmentBanner } from "@/components/contracts/treatment-banner";
 import { ContractLaw } from "@/components/contracts/contract-law";
+import { LawyerHandoffAction, LawyerHandoffPanel } from "@/components/contracts/lawyer-handoff";
 import { OwnerRequirements } from "@/components/review/owner-requirements";
 import { ContractJurisdictions } from "@/components/contracts/contract-jurisdictions";
 import { ContractRounds } from "@/components/review/contract-rounds";
@@ -505,13 +506,25 @@ function RouteComponent() {
         // The Review tab has its own re-check, next to the fixes it confirms.
         hideStaleRecheck={activeTab === "review"}
         trailing={
-          <Link to="/ai-chat" search={{ contract: id }}>
-            <Button variant="outline" size="sm">
-              <ChatCircleTextIcon className="size-4 mr-1.5" />
-              Ask AI about this contract
-            </Button>
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <LawyerHandoffAction
+              contract={contract}
+              canEdit={myOrg?.role === "admin" || myOrg?.role === "editor"}
+            />
+            <Link to="/ai-chat" search={{ contract: id }}>
+              <Button variant="outline" size="sm">
+                <ChatCircleTextIcon className="size-4 mr-1.5" />
+                Ask AI about this contract
+              </Button>
+            </Link>
+          </div>
         }
+      />
+
+      {/* The partner lawyer's file, on every tab while it exists */}
+      <LawyerHandoffPanel
+        contractId={id}
+        canEdit={myOrg?.role === "admin" || myOrg?.role === "editor"}
       />
 
       {/* Tabs */}
