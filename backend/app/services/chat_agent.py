@@ -24,7 +24,7 @@ from app.exceptions import HTTPBaseException, LLMInvalidOutput, LLMUnavailable
 from app.logger import logger
 from app.services import law_tools, mcp_tools
 from app.services.law_domains import registry
-from app.services.llm import reasoning_sampling
+from app.services.llm import hosted_sampling, reasoning_sampling
 from app.services.mcp_identity import McpIdentity
 
 # A question needing more than this many tool rounds is looping, not
@@ -199,6 +199,17 @@ class ChatEvent:
     data: dict = field(default_factory=dict)
 
 
+def client_configs() -> List[tuple[str, str, str, int, dict]]:
+    """The primary provider's config, then Ollama's when it is the fallback
+    (FR-AI-11). The agents get this from agno's FallbackConfig; the chat
+    streams through the raw client, so it walks the list itself."""
+    configs = [client_config()]
+    provider = settings.LLM_PROVIDER.lower()
+    if settings.LLM_FALLBACK_PROVIDER.lower() == "ollama" and provider != "ollama":
+        configs.append(_ollama_config())
+    return configs
+
+
 def client_config() -> tuple[str, str, str, int, dict]:
     """(base_url, api_key, model_id, timeout, sampling) of the active provider's
     OpenAI-compatible endpoint."""
@@ -217,7 +228,11 @@ def client_config() -> tuple[str, str, str, int, dict]:
         if not settings.GROQ_API_KEY:
             raise LLMUnavailable("LLM_PROVIDER=openai-compatible but GROQ_API_KEY is not configured")
         return (settings.GROQ_BASE_URL, settings.GROQ_API_KEY, settings.GROQ_MODEL,
-                settings.LLM_TIMEOUT, {"temperature": settings.LLM_TEMPERATURE})
+                settings.LLM_TIMEOUT, hosted_sampling(settings.LLM_REASONING_CHAT))
+    return _ollama_config(provider)
+
+
+def _ollama_config(provider: str = "ollama") -> tuple[str, str, str, int, dict]:
     if provider == "ollama":
         return (f"{settings.OLLAMA_BASE_URL.rstrip('/')}/v1", "ollama", settings.OLLAMA_MODEL,
                 settings.LLM_TIMEOUT, {"temperature": settings.LLM_TEMPERATURE})
@@ -276,6 +291,29 @@ def history_messages(history: Optional[List[dict]]) -> List[dict]:
     return out
 
 
+async def _open_stream(configs: List[tuple], messages: List[dict], tools: List[dict]):
+    """Opens the completion stream on the first provider that answers. A
+    provider that cannot be reached is dropped from `configs` for the rest
+    of this chat turn, so later tool rounds go straight to the one that
+    worked. Only an unreachable provider falls through: a provider that
+    answered with an error is a real failure and is raised."""
+    while True:
+        base_url, api_key, model_id, timeout, sampling = configs[0]
+        client = openai.AsyncOpenAI(base_url=base_url, api_key=api_key, timeout=timeout)
+        try:
+            return await client.chat.completions.create(
+                model=model_id, messages=messages, tools=tools, stream=True, **sampling
+            )
+        except openai.APIConnectionError as e:
+            if len(configs) > 1:
+                logger.warning(f"[chat] {model_id} unreachable ({e}); falling back to {configs[1][2]}")
+                configs.pop(0)
+                continue
+            # Not a ConnectionError subclass, so classify_llm_error would
+            # report it as bad output instead of an unreachable model.
+            raise LLMUnavailable(f"The LLM provider is unreachable: {e}") from e
+
+
 async def run_chat(
     identity: McpIdentity,
     message: str,
@@ -284,8 +322,7 @@ async def run_chat(
 ) -> AsyncIterator[ChatEvent]:
     system_prompt, tools = SYSTEM_PROMPT, TOOLS
     allowed = {t["function"]["name"] for t in tools}
-    base_url, api_key, model_id, timeout, sampling = client_config()
-    client = openai.AsyncOpenAI(base_url=base_url, api_key=api_key, timeout=timeout)
+    configs = client_configs()
 
     user_content = f"[contract_id: {contract_id}]\n{message}" if contract_id else message
     messages: List[dict] = [
@@ -298,14 +335,7 @@ async def run_chat(
 
     session = law_tools.CitationSession()
     for round_no in range(MAX_TOOL_ROUNDS):
-        try:
-            stream = await client.chat.completions.create(
-                model=model_id, messages=messages, tools=tools, stream=True, **sampling
-            )
-        except openai.APIConnectionError as e:
-            # Not a ConnectionError subclass, so classify_llm_error would
-            # report it as bad output instead of an unreachable model.
-            raise LLMUnavailable(f"The LLM provider is unreachable: {e}") from e
+        stream = await _open_stream(configs, messages, tools)
         content = ""
         calls: Dict[int, dict] = {}
         async for chunk in stream:

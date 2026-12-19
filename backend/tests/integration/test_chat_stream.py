@@ -49,11 +49,18 @@ class _FakeClient:
     rounds: list = []
     calls: list = []
     error: Exception | None = None
+    # base_urls that cannot be reached; `hosts` records each call's base_url.
+    down: set = set()
+    hosts: list = []
 
     def __init__(self, **kwargs):
+        self.base_url = kwargs.get("base_url")
         self.chat = _Obj(completions=_Obj(create=self._create))
 
     async def _create(self, **kwargs):
+        _FakeClient.hosts.append(self.base_url)
+        if self.base_url in _FakeClient.down:
+            raise openai.APIConnectionError(request=None)
         _FakeClient.calls.append(json.loads(json.dumps(kwargs["messages"], default=str)))
         if _FakeClient.error:
             raise _FakeClient.error
@@ -63,6 +70,7 @@ class _FakeClient:
 @pytest.fixture
 def fake_llm(monkeypatch):
     _FakeClient.rounds, _FakeClient.calls, _FakeClient.error = [], [], None
+    _FakeClient.down, _FakeClient.hosts = set(), []
     monkeypatch.setattr(chat_agent.openai, "AsyncOpenAI", _FakeClient)
     monkeypatch.setattr(settings, "LLM_PROVIDER", "brev")
     monkeypatch.setattr(settings, "BREV_LLM_BASE_URL", "http://brev/v1")
@@ -167,6 +175,36 @@ async def test_unreachable_model_yields_unavailable_error(api, fake_llm):
     assert len(events) == 1
     assert events[0]["event"] == "error"
     assert "unreachable" in events[0]["data"]["message"]
+
+
+async def test_unreachable_primary_falls_back_to_ollama(api, fake_llm, monkeypatch):
+    monkeypatch.setattr(settings, "LLM_FALLBACK_PROVIDER", "ollama")
+    monkeypatch.setattr(settings, "OLLAMA_BASE_URL", "http://ollama:11434")
+    fake_llm.down = {"http://brev/v1"}
+    fake_llm.rounds = [
+        [_tool_call(0, name="list_my_contracts", arguments="{}", call_id="c1")],
+        [_content("Aucun contrat.")],
+    ]
+
+    await register(api)
+    events = _parse_sse((await api.post("/chat/stream", json={"message": "Mes contrats ?"})).text)
+
+    assert [e["data"]["text"] for e in events if e["event"] == "token"] == ["Aucun contrat."]
+    assert events[-1]["event"] == "done"
+    # The dead primary is tried once; the second round goes straight to Ollama.
+    assert fake_llm.hosts == ["http://brev/v1", "http://ollama:11434/v1", "http://ollama:11434/v1"]
+
+
+async def test_no_fallback_configured_keeps_the_unreachable_error(api, fake_llm, monkeypatch):
+    monkeypatch.setattr(settings, "LLM_FALLBACK_PROVIDER", "none")
+    fake_llm.down = {"http://brev/v1"}
+
+    await register(api)
+    events = _parse_sse((await api.post("/chat/stream", json={"message": "hi"})).text)
+
+    assert [e["event"] for e in events] == ["error"]
+    assert "unreachable" in events[0]["data"]["message"]
+    assert fake_llm.hosts == ["http://brev/v1"]
 
 
 async def test_missing_provider_config_yields_error(api, monkeypatch):

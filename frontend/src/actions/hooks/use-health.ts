@@ -34,7 +34,11 @@ export function useAiActionsDisabled(): { disabled: boolean; reason?: string } {
 
   // `?.` keeps the documented fail-open promise even when an older backend
   // or a proxy returns a payload without these blocks.
-  if (data?.llm && data.llm.reachable === false) {
+  // A down primary with a reachable fallback still serves every AI call
+  // (the backend falls back on its own), so only "no provider at all"
+  // disables them. Without this, a gateway blip greyed out the chat even
+  // though Ollama would have answered.
+  if (data?.llm && data.llm.reachable === false && !data.active) {
     return {
       disabled: true,
       reason:

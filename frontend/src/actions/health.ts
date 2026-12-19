@@ -27,6 +27,9 @@ export interface LlmHealthResponse {
   // AI Chat's engine (FR-AI-10) — separate from the LLM_PROVIDER pipeline
   // agents use, so the chat UI can disable itself independently.
   hermes: HermesHealth;
+  // The provider calls go to right now: the primary, else the fallback
+  // (FR-AI-11); null when neither answers. Absent on older backends.
+  active?: string | null;
 }
 
 export const healthActions = {
