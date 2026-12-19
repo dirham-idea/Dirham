@@ -209,6 +209,16 @@ class TextDocumentProcessor:
         return ResponseSchema(success=True, message="Policies retrieved successfully", data=data)
 
     @staticmethod
+    async def count_clauses_by_template_ids(template_ids: List[str]) -> int:
+        """How many clauses of the given templates are indexed."""
+        if not template_ids:
+            return 0
+        client = TextDocumentProcessor._require_client()
+        query_filter = Filter(must=[FieldCondition(key="template_id", match=MatchAny(any=template_ids))])
+        found = await client.count(TextDocumentProcessor.collection_name, count_filter=query_filter, exact=True)
+        return found.count
+
+    @staticmethod
     async def retrieve_clauses_by_template_ids(
         template_ids: List[str], document_text: str, top_k: Optional[int] = None
     ) -> ResponseSchema:

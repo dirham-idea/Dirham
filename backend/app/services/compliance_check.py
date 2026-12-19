@@ -505,10 +505,14 @@ class PolicyContext(str):
     caller that only needs the text keeps working."""
 
     entries: List[PolicyEntry]
+    # Empty, yet the selected policies are indexed: the search ran and none
+    # of their clauses is about this contract (a labor policy on a lease).
+    no_match: bool
 
-    def __new__(cls, text: str, entries: List[PolicyEntry]):
+    def __new__(cls, text: str, entries: List[PolicyEntry], no_match: bool = False):
         obj = super().__new__(cls, text)
         obj.entries = entries
+        obj.no_match = no_match
         return obj
 
 
@@ -556,7 +560,12 @@ async def resolve_policy_context(
     per_clause = await asyncio.gather(*(search(c) for c in clauses if (c.text or "").strip()))
     merged = merge_policy_hits(per_clause, settings.POLICY_CONTEXT_MAX_CLAUSES)
     if not merged:
-        return PolicyContext("", [])
+        # The search raises when the embedder or Qdrant is down, so empty
+        # means nothing scored above RETRIEVAL_MIN_SCORE. With clauses indexed
+        # that is an answer (no selected policy applies); with none, the
+        # policies were never indexed and the check cannot run.
+        indexed = await TextDocumentProcessor.count_clauses_by_template_ids(policy_ids)
+        return PolicyContext("", [], no_match=indexed > 0)
 
     # Resolve template_id -> the user-facing policy name (their saved/custom name),
     # so findings can cite the actual library entry instead of a generic label.
@@ -596,7 +605,8 @@ def check_compliance(
 
     # policy_context is resolved by the caller on its own event loop (see
     # resolve_policy_context) — never fetched from this worker thread.
-    if policy_ids and not policy_context:
+    no_policy_match = bool(policy_ids) and not policy_context and getattr(policy_context, "no_match", False)
+    if policy_ids and not policy_context and not no_policy_match:
         # The user explicitly scoped this check to specific policies, but
         # retrieval came back with nothing (either those policies have no
         # indexed clauses, or Qdrant/the embedding lookup failed). Silently
@@ -826,6 +836,9 @@ def check_compliance(
 
     if not policy_ids:
         summary += " No company policy was selected, so the contract was not checked against your policies."
+    elif no_policy_match:
+        summary += (f" None of the {len(policy_ids)} selected polic{'y has a clause' if len(policy_ids) == 1 else 'ies has a clause'}"
+                    " that applies to this contract, so no policy finding was raised.")
     if policy_citations_removed:
         summary += f" {policy_citations_removed} policy citation(s) were removed because no policy was given to the check."
     if citation_checks.unsourced_findings:
@@ -890,6 +903,7 @@ def check_compliance(
         policy_check={
             "selected": len(policy_ids or []),
             "citations_removed": policy_citations_removed,
+            "no_relevant_clauses": no_policy_match,
             "citation_checks": citation_checks.as_dict(),
         },
     )

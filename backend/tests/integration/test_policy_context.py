@@ -61,5 +61,19 @@ async def test_nothing_found_is_an_empty_context(db, monkeypatch):
     async def search(template_ids, text, top_k=None):
         return ResponseSchema(success=True, message="ok", data=[])
 
+    async def count(template_ids):
+        return indexed
+
     monkeypatch.setattr(TextDocumentProcessor, "retrieve_clauses_by_template_ids", search)
-    assert await cc.resolve_policy_context(["x"], [cc.ClauseWithCompliance(clause_id="1", text="a", level=0)]) == ""
+    monkeypatch.setattr(TextDocumentProcessor, "count_clauses_by_template_ids", count)
+    clauses = [cc.ClauseWithCompliance(clause_id="1", text="a", level=0)]
+
+    # Indexed, but no clause is about this contract: an answer, not a failure.
+    indexed = 3
+    context = await cc.resolve_policy_context(["x"], clauses)
+    assert context == "" and context.no_match is True
+
+    # Nothing indexed for the selected policies: the check cannot run.
+    indexed = 0
+    context = await cc.resolve_policy_context(["x"], clauses)
+    assert context == "" and context.no_match is False
