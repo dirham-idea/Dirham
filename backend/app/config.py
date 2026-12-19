@@ -374,10 +374,11 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     JWT_SECRET: str = Field(default=...)
     ENV: str = Field(default="development")
-    # DEMO DATA: lets the dashboard seed/remove the scripted Batimed demo
+    # DEMO DATA: lets the Settings page seed/remove the scripted Batimed demo
     # (POST/DELETE /demo/seed, same code as `make seed-demo`/`unseed-demo`).
-    # Unset = on everywhere but ENV=production.
-    DEMO_SEED_ENABLED: Optional[bool] = None
+    # On by default, production included (each user loads and removes only
+    # their own demo); false hides the Settings card and refuses the endpoints.
+    DEMO_SEED_ENABLED: bool = True
     # Legacy/unused integrations — optional so a fresh clone boots from .env.example.
     MAILJET_API_KEY: Optional[str] = None
     MAILJET_SECRET_KEY: Optional[str] = None

@@ -233,10 +233,18 @@ def build_demo(now: datetime) -> dict:
     return {"project": project, "contracts": contracts, "lot_end": lot_end}
 
 
-async def remove(quiet: bool = False) -> None:
-    contracts = await ContractDocument.find(ContractDocument.demo_seed == True).delete()  # noqa: E712
-    projects = await Project.find(Project.demo_seed == True).delete()  # noqa: E712
+async def remove(quiet: bool = False, user_id: str | None = None) -> None:
+    """Deletes demo data. With `user_id`, only that account's demo (what it
+    seeded and the demo org it administers), so one person removing the
+    demo on a shared server leaves everyone else's alone; without it, every
+    demo_seed document (`make unseed-demo`)."""
+    owner = {"created_by": user_id} if user_id else {}
+    contracts = await ContractDocument.find(ContractDocument.demo_seed == True, owner).delete()  # noqa: E712
+    projects = await Project.find(Project.demo_seed == True, owner).delete()  # noqa: E712
     orgs = await Organization.find(Organization.name == ORG_NAME, Organization.created_by == SEED_BY).to_list()
+    if user_id:
+        mine = {m.org_id for m in await Membership.find(Membership.user_id == user_id).to_list()}
+        orgs = [o for o in orgs if str(o.id) in mine]
     for org in orgs:
         await Membership.find(Membership.org_id == str(org.id)).delete()
         await org.delete()
@@ -250,7 +258,7 @@ async def seed(email: str) -> None:
     if not user:
         raise SystemExit(f"No account with email {email}: register in the app first.")
 
-    await remove(quiet=True)  # reseeding replaces, so the dates stay current
+    await remove(quiet=True, user_id=str(user.id))  # reseeding replaces, so the dates stay current
     now = datetime.utcnow()
     data = build_demo(now)
 
