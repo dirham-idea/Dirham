@@ -43,6 +43,8 @@ make seed       # optional: load starter policies
 | MinIO console | http://localhost:9003 |
 | Qdrant dashboard | http://localhost:6333/dashboard |
 
+> **Running it locally from a production `.env`?** See [`docs/LOCAL_DEV.md`](docs/LOCAL_DEV.md) for the values to change, which LLM works on a laptop, and the embeddings gap.
+
 Before you upload scanned documents, fill in `NVIDIA_NIM_API_KEY` (OCR) and a real `JWT_SECRET` in `.env`.
 
 ## Commands
