@@ -1,0 +1,85 @@
+# A Bitrix24 portal's deals, for the demo.
+# Field names are Bitrix24's own; `mapping` turns a record into form values.
+provider: bitrix24
+label: Bitrix24
+kind: crm
+reads: Transactions (crm.deal)
+portal: batimed.bitrix24.fr
+note: Données d'exemple de l'espace de démonstration Batimed. Un compte Bitrix24 connecté remplace ces listes.
+lists:
+- id: transactions-st
+  label: Transactions sous-traitance — préparation
+  object: deals
+  template_id: sous-traitance-btp
+  records:
+  - id: '2210'
+    properties:
+      TITLE: Étanchéité des toitures-terrasses
+      COMPANY_TITLE: SARL Étanchéité Mitidja
+      ADDRESS: Zone industrielle, Oued Smar
+      ADDRESS_CITY: Alger
+      UF_CRM_SIGNATAIRE: M. Kamel Ait Ahmed, gérant
+      UF_CRM_NATIONALITE: algérienne
+      OPPORTUNITY: 14600000
+      CURRENCY_ID: DZD
+      UF_CRM_DELAI: 3
+      UF_CRM_PENALITE: 1
+      UF_CRM_PLAFOND: 10
+      UF_CRM_RETENUE: 5
+      STAGE_ID: PREPARATION
+  - id: '2212'
+    properties:
+      TITLE: Courants forts et faibles
+      COMPANY_TITLE: SARL Électricité Hodna
+      ADDRESS: Cité 1000 logements
+      ADDRESS_CITY: M'Sila
+      UF_CRM_SIGNATAIRE: M. Lakhdar Bensaci, gérant
+      UF_CRM_NATIONALITE: algérienne
+      OPPORTUNITY: 27900000
+      CURRENCY_ID: DZD
+      UF_CRM_DELAI: 5
+      UF_CRM_PENALITE: null
+      UF_CRM_PLAFOND: null
+      UF_CRM_RETENUE: 5
+      STAGE_ID: PREPARATION
+  - id: '2214'
+    properties:
+      TITLE: Peinture intérieure et ravalement
+      COMPANY_TITLE: SPA Peinture Atlas
+      ADDRESS: Rouiba
+      ADDRESS_CITY: Alger
+      UF_CRM_SIGNATAIRE: M. Yazid Kherbouche, directeur général
+      UF_CRM_NATIONALITE: algérienne
+      OPPORTUNITY: 9800000
+      CURRENCY_ID: DZD
+      UF_CRM_DELAI: 3
+      UF_CRM_PENALITE: 1
+      UF_CRM_PLAFOND: 10
+      UF_CRM_RETENUE: 5
+      STAGE_ID: PREPARATION
+  - id: '2216'
+    properties:
+      TITLE: Charpente métallique du préau
+      COMPANY_TITLE: Ege Yapı İnşaat Ltd
+      ADDRESS: Çankaya
+      ADDRESS_CITY: Ankara
+      UF_CRM_SIGNATAIRE: M. Murat Demir, directeur
+      UF_CRM_NATIONALITE: turque
+      OPPORTUNITY: 31500000
+      CURRENCY_ID: DZD
+      UF_CRM_DELAI: 5
+      UF_CRM_PENALITE: 1
+      UF_CRM_PLAFOND: 10
+      UF_CRM_RETENUE: 5
+      STAGE_ID: PREPARATION
+  mapping:
+    sous_traitant: COMPANY_TITLE
+    sous_traitant_siege: '{ADDRESS}, {ADDRESS_CITY}'
+    signataire: UF_CRM_SIGNATAIRE
+    signataire_nationalite: UF_CRM_NATIONALITE
+    prestations: TITLE
+    montant: OPPORTUNITY
+    delai_mois: UF_CRM_DELAI
+    penalite_taux: UF_CRM_PENALITE
+    penalite_plafond: UF_CRM_PLAFOND
+    retenue_garantie: UF_CRM_RETENUE

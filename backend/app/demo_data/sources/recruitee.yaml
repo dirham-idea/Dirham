@@ -1,0 +1,103 @@
+# A Recruitee (Tellent) company's hired candidates, for the demo.
+# Field names are Recruitee's own; `mapping` turns a record into form values.
+provider: recruitee
+label: Recruitee
+kind: ats
+reads: Candidats à l'étape Embauché
+portal: batimed.recruitee.com
+note: Données d'exemple de l'espace de démonstration Batimed. Un compte Recruitee connecté remplace ces listes.
+lists:
+- id: embauches
+  label: Candidats embauchés — Médéa et Koléa
+  object: candidates
+  template_id: cdd-chantier
+  records:
+  - id: '9081341'
+    properties:
+      name: Redouane Toumi
+      date_of_birth: '1999-07-16'
+      address: Rue Larbi Ben M'hidi, Blida
+      offer_title: Maçon
+      stage: Embauché
+      motif_cdd: Exécution des travaux du lot 3 (blocs C et D), marché OPGI-2026-14 — contrat de travaux non renouvelable
+      start_date: '2027-01-11'
+      end_date: '2027-07-31'
+      salary: 51000
+      offer_department: OPGI-2026-14
+      lot: '3'
+  - id: '9081358'
+    properties:
+      name: Riad Brahimi
+      date_of_birth: '1983-05-23'
+      address: Cité 1er Novembre, Fouka
+      offer_title: Carreleur
+      stage: Embauché
+      motif_cdd: Exécution des travaux de second œuvre du lycée de Koléa, marché DEP-TIP-2025-07 — contrat de travaux non renouvelable
+      start_date: '2027-01-18'
+      end_date: '2027-06-30'
+      salary: 51000
+      offer_department: DEP-TIP-2025-07
+      lot: second œuvre
+  - id: '9081375'
+    properties:
+      name: Bilal Bouzid
+      date_of_birth: '1984-10-24'
+      address: Cité 1er Novembre, Ouzera
+      offer_title: Grutier
+      stage: Embauché
+      motif_cdd: Pose du réseau d'eau potable tranche 2, marché DRE-MED-2026-03 — contrat de travaux non renouvelable
+      start_date: '2027-02-01'
+      end_date: '2027-09-30'
+      salary: 59000
+      offer_department: DRE-MED-2026-03
+      lot: tranche 2
+  - id: '9081392'
+    properties:
+      name: Hakim Ziani
+      date_of_birth: '1990-12-22'
+      address: Hai Benboulaid, Blida
+      offer_title: Carreleur
+      stage: Embauché
+      motif_cdd: Exécution des travaux du lot 3 (blocs C et D), marché OPGI-2026-14 — contrat de travaux non renouvelable
+      start_date: '2027-01-11'
+      end_date: '2027-07-31'
+      salary: 50000
+      offer_department: OPGI-2026-14
+      lot: '3'
+  - id: '9081409'
+    properties:
+      name: Amine Messaoudi
+      date_of_birth: '2001-09-08'
+      address: Hai El Nasr, Douaouda
+      offer_title: Coffreur
+      stage: Embauché
+      motif_cdd: Selon les besoins de l'entreprise
+      start_date: '2027-01-18'
+      end_date: '2027-06-30'
+      salary: 49000
+      offer_department: DEP-TIP-2025-07
+      lot: second œuvre
+  - id: '9081426'
+    properties:
+      name: Riad Hamdi
+      date_of_birth: '1994-03-06'
+      address: Lotissement El Wiam, Ouzera
+      offer_title: Manœuvre
+      stage: Embauché
+      motif_cdd: Pose du réseau d'eau potable tranche 2, marché DRE-MED-2026-03 — contrat de travaux non renouvelable
+      start_date: '2027-02-01'
+      end_date: '2027-09-30'
+      salary: 41000
+      offer_department: DRE-MED-2026-03
+      lot: tranche 2
+  mapping:
+    salarie: name
+    salarie_naissance: date_of_birth
+    salarie_adresse: address
+    poste: offer_title
+    motif: motif_cdd
+    date_debut: start_date
+    date_fin: end_date
+    salaire: salary
+    marche: offer_department
+    lot: lot

@@ -1,0 +1,165 @@
+# A Workable account's hired candidates, for the demo.
+# Field names are Workable's own; `mapping` turns a record into form values.
+provider: workable
+label: Workable
+kind: ats
+reads: Candidats à l'étape Hired
+portal: batimed.workable.com
+note: Données d'exemple de l'espace de démonstration Batimed. Un compte Workable connecté remplace ces listes.
+lists:
+- id: hired-chantiers
+  label: Candidats embauchés — tous chantiers
+  object: candidates
+  template_id: cdd-chantier
+  records:
+  - id: 3fa028
+    properties:
+      name: Rachid Belkacem
+      birthdate: '2000-11-26'
+      address: Rue des Frères Bouadou, Ouled Yaïch
+      job_title: Électricien
+      stage: hired
+      motif_du_cdd: Exécution des travaux du lot 3 (blocs C et D), marché OPGI-2026-14 — contrat de travaux non renouvelable
+      start_date: '2027-01-11'
+      end_date: '2027-07-31'
+      salary_offered: 52000
+      hired_at: '2026-12-16'
+      department: OPGI-2026-14
+      lot: '3'
+  - id: 3fa029
+    properties:
+      name: Anis Mansouri
+      birthdate: '2002-03-12'
+      address: Cité 1er Novembre, Bou Ismaïl
+      job_title: Coffreur
+      stage: hired
+      motif_du_cdd: Exécution des travaux de second œuvre du lycée de Koléa, marché DEP-TIP-2025-07 — contrat de travaux non renouvelable
+      start_date: '2027-01-18'
+      end_date: '2027-06-30'
+      salary_offered: 48000
+      hired_at: '2026-12-16'
+      department: DEP-TIP-2025-07
+      lot: second œuvre
+  - id: 3fa02a
+    properties:
+      name: Amine Brahimi
+      birthdate: '1992-10-03'
+      address: Rue des Frères Bouadou, Médéa
+      job_title: Maçon
+      stage: hired
+      motif_du_cdd: Pose du réseau d'eau potable tranche 2, marché DRE-MED-2026-03 — contrat de travaux non renouvelable
+      start_date: '2027-02-01'
+      end_date: '2027-09-30'
+      salary_offered: 51000
+      hired_at: '2026-12-16'
+      department: DRE-MED-2026-03
+      lot: tranche 2
+  - id: 3fa02b
+    properties:
+      name: Lyes Belkacem
+      birthdate: '1988-08-14'
+      address: Rue des Frères Bouadou, Blida
+      job_title: Électricien
+      stage: hired
+      motif_du_cdd: Selon les besoins de l'entreprise
+      start_date: '2027-01-11'
+      end_date: '2027-07-31'
+      salary_offered: 52000
+      hired_at: '2026-12-16'
+      department: OPGI-2026-14
+      lot: '3'
+  - id: 3fa02c
+    properties:
+      name: Sofiane Cherif
+      birthdate: '2003-05-18'
+      address: Hai El Nasr, Douaouda
+      job_title: Manœuvre
+      stage: hired
+      motif_du_cdd: Exécution des travaux de second œuvre du lycée de Koléa, marché DEP-TIP-2025-07 — contrat de travaux non renouvelable
+      start_date: '2027-01-18'
+      end_date: '2027-06-30'
+      salary_offered: 40000
+      hired_at: '2026-12-16'
+      department: DEP-TIP-2025-07
+      lot: second œuvre
+  - id: 3fa02d
+    properties:
+      name: Mustapha Belkacem
+      birthdate: '1980-08-13'
+      address: Cité AADL, Berrouaghia
+      job_title: Électricien
+      stage: hired
+      motif_du_cdd: Pose du réseau d'eau potable tranche 2, marché DRE-MED-2026-03 — contrat de travaux non renouvelable
+      start_date: '2027-02-01'
+      end_date: '2027-09-30'
+      salary_offered: 54000
+      hired_at: '2026-12-16'
+      department: DRE-MED-2026-03
+      lot: tranche 2
+  - id: 3fa02e
+    properties:
+      name: Khaled Ferhat
+      birthdate: '1984-04-19'
+      address: Rue Larbi Ben M'hidi, Beni Mered
+      job_title: Plombier
+      stage: hired
+      motif_du_cdd: Exécution des travaux du lot 3 (blocs C et D), marché OPGI-2026-14 — contrat de travaux non renouvelable
+      start_date: '2027-01-11'
+      end_date: '2027-07-31'
+      salary_offered: 51000
+      hired_at: '2026-12-16'
+      department: OPGI-2026-14
+      lot: '3'
+  - id: 3fa02f
+    properties:
+      name: Mourad Larbi
+      birthdate: '1985-07-03'
+      address: Hai Benboulaid, Koléa
+      job_title: Maçon
+      stage: hired
+      motif_du_cdd: Renfort, besoins du service
+      start_date: '2027-01-18'
+      end_date: '2027-06-30'
+      salary_offered: 51000
+      hired_at: '2026-12-16'
+      department: DEP-TIP-2025-07
+      lot: second œuvre
+  - id: 3fa030
+    properties:
+      name: Redouane Benyahia
+      birthdate: '1994-07-01'
+      address: Hai Benboulaid, Berrouaghia
+      job_title: Grutier
+      stage: hired
+      motif_du_cdd: Pose du réseau d'eau potable tranche 2, marché DRE-MED-2026-03 — contrat de travaux non renouvelable
+      start_date: '2027-02-01'
+      end_date: ''
+      salary_offered: 60000
+      hired_at: '2026-12-16'
+      department: DRE-MED-2026-03
+      lot: tranche 2
+  - id: 3fa031
+    properties:
+      name: Farid Larbi
+      birthdate: '1980-10-10'
+      address: Hai Benboulaid, Beni Mered
+      job_title: Plombier
+      stage: hired
+      motif_du_cdd: Exécution des travaux du lot 3 (blocs C et D), marché OPGI-2026-14 — contrat de travaux non renouvelable
+      start_date: '2027-01-11'
+      end_date: '2027-07-31'
+      salary_offered: 51000
+      hired_at: '2026-12-16'
+      department: OPGI-2026-14
+      lot: '3'
+  mapping:
+    salarie: name
+    salarie_naissance: birthdate
+    salarie_adresse: address
+    poste: job_title
+    motif: motif_du_cdd
+    date_debut: start_date
+    date_fin: end_date
+    salaire: salary_offered
+    marche: department
+    lot: lot

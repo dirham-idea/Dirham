@@ -80,6 +80,7 @@ async def db():
     from pymongo.errors import PyMongoError
 
     from app.models.activity import ActivityLog
+    from app.models.lawyer_handoff import LawyerHandoff
     from app.models.approval import Approval
     from app.models.comment import Comment
     from app.models.contract_analysis import ContractAnalysis
@@ -113,7 +114,7 @@ async def db():
         document_models=[
             Notification, NotificationPreferences, Template, ContractDocument, User,
             ProcessingJob, Organization, Membership, Invite, ActivityLog, ContractVersion, ContractAnalysis, ReviewRound, FindingDecision, OwnerRequirement, OrgSettings, UserSettings,
-            Comment, Approval, ContractPresence, Integration, IntegrationSyncLog, Project, LegalCase,
+            Comment, Approval, ContractPresence, Integration, IntegrationSyncLog, Project, LegalCase, LawyerHandoff,
         ],
     )
     yield client[name]

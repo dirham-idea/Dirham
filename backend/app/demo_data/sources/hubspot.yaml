@@ -1,0 +1,290 @@
+# A HubSpot portal's records as the CRM import reads them, for the demo:
+# Batimed's HR pipeline (recruits for lot 3) and its subcontractor deals.
+# Property names are HubSpot's (standard ones, plus `dirham_*` custom
+# properties). `mapping` turns a record into a template's form values:
+# a property name, or a pattern with {property} placeholders.
+provider: hubspot
+label: HubSpot
+kind: crm
+reads: Contacts et affaires
+portal: Batimed SPA · portail 145227903
+note: Données d'exemple du portail de démonstration Batimed. Un portail HubSpot connecté remplace cette liste.
+lists:
+- id: rh-lot3
+  label: Recrues lot 3 — pipeline RH
+  object: contacts
+  template_id: cdd-chantier
+  records:
+  - id: '10521'
+    properties:
+      firstname: Abdelkader
+      lastname: Saadi
+      date_of_birth: '1986-11-03'
+      address: Cité 1000 logements
+      city: Boufarik
+      jobtitle: Chef d'équipe maçon
+      dirham_poste: Maçon
+      hs_lead_status: IN_PROGRESS
+      dirham_motif_recrutement: Exécution des travaux de gros œuvre du lot 3 (blocs C et D), marché OPGI-2026-14 — contrat de travaux non renouvelable
+      dirham_date_embauche: '2027-01-11'
+      dirham_fin_prevue: '2027-07-31'
+      dirham_salaire_base: 52000
+      lifecyclestage: opportunity
+      hubspot_owner: Lamia Benaissa (RH)
+  - id: '10528'
+    properties:
+      firstname: Hamza
+      lastname: Belaid
+      date_of_birth: '1999-02-17'
+      address: Hai El Badr
+      city: Blida
+      jobtitle: Ferrailleur
+      dirham_poste: Ferrailleur
+      hs_lead_status: OPEN_DEAL
+      dirham_motif_recrutement: Exécution des travaux de gros œuvre du lot 3 (blocs C et D), marché OPGI-2026-14 — contrat de travaux non renouvelable
+      dirham_date_embauche: '2027-01-11'
+      dirham_fin_prevue: '2027-07-31'
+      dirham_salaire_base: 47000
+      lifecyclestage: opportunity
+      hubspot_owner: Lamia Benaissa (RH)
+  - id: '10535'
+    properties:
+      firstname: Toufik
+      lastname: Mekki
+      date_of_birth: '1979-07-29'
+      address: Cité AADL
+      city: Bouinan
+      jobtitle: Grutier
+      dirham_poste: Grutier
+      hs_lead_status: OPEN_DEAL
+      dirham_motif_recrutement: Exécution des travaux de gros œuvre du lot 3 (blocs C et D), marché OPGI-2026-14 — contrat de travaux non renouvelable
+      dirham_date_embauche: '2027-01-11'
+      dirham_fin_prevue: '2027-07-31'
+      dirham_salaire_base: 64000
+      lifecyclestage: opportunity
+      hubspot_owner: Lamia Benaissa (RH)
+  - id: '10542'
+    properties:
+      firstname: Islam
+      lastname: Larbi
+      date_of_birth: '2001-05-08'
+      address: Centre-ville
+      city: Chebli
+      jobtitle: Manœuvre
+      dirham_poste: Manœuvre
+      hs_lead_status: IN_PROGRESS
+      dirham_motif_recrutement: Exécution des travaux de gros œuvre du lot 3 (blocs C et D), marché OPGI-2026-14 — contrat de travaux non renouvelable
+      dirham_date_embauche: '2027-01-11'
+      dirham_fin_prevue: '2027-07-31'
+      dirham_salaire_base: 38000
+      lifecyclestage: opportunity
+      hubspot_owner: Lamia Benaissa (RH)
+  - id: '10549'
+    properties:
+      firstname: Mourad
+      lastname: Hadjadj
+      date_of_birth: '1984-09-21'
+      address: Cité 500 logements
+      city: Larbaâ
+      jobtitle: Coffreur boiseur
+      dirham_poste: Coffreur
+      hs_lead_status: OPEN_DEAL
+      dirham_motif_recrutement: Renfort équipe, besoins du service
+      dirham_date_embauche: '2027-01-11'
+      dirham_fin_prevue: ''
+      dirham_salaire_base: 49000
+      lifecyclestage: opportunity
+      hubspot_owner: Lamia Benaissa (RH)
+  - id: '10556'
+    properties:
+      firstname: Zakaria
+      lastname: Taleb
+      date_of_birth: '1997-12-02'
+      address: Hai Ezzaouia
+      city: Mouzaïa
+      jobtitle: Maçon finisseur
+      dirham_poste: Maçon
+      hs_lead_status: OPEN_DEAL
+      dirham_motif_recrutement: Exécution des travaux de gros œuvre du lot 3 (blocs C et D), marché OPGI-2026-14 — contrat de travaux non renouvelable
+      dirham_date_embauche: '2027-01-11'
+      dirham_fin_prevue: '2027-07-31'
+      dirham_salaire_base: 46000
+      lifecyclestage: opportunity
+      hubspot_owner: Lamia Benaissa (RH)
+  - id: '10563'
+    properties:
+      firstname: Brahim
+      lastname: Ouadah
+      date_of_birth: '1982-04-14'
+      address: Cité Ennasr
+      city: Soumaâ
+      jobtitle: Carreleur
+      dirham_poste: Carreleur
+      hs_lead_status: IN_PROGRESS
+      dirham_motif_recrutement: Exécution des travaux de second œuvre du lot 3 (blocs C et D), marché OPGI-2026-14 — contrat de travaux non renouvelable
+      dirham_date_embauche: '2027-01-11'
+      dirham_fin_prevue: '2027-12-31'
+      dirham_salaire_base: 47000
+      lifecyclestage: opportunity
+      hubspot_owner: Lamia Benaissa (RH)
+  - id: '10570'
+    properties:
+      firstname: Salim
+      lastname: Chaouch
+      date_of_birth: '1993-08-30'
+      address: Cité 200 logements
+      city: Beni Mered
+      jobtitle: Électricien bâtiment
+      dirham_poste: Électricien
+      hs_lead_status: OPEN_DEAL
+      dirham_motif_recrutement: Exécution des travaux de second œuvre du lot 3 (blocs C et D), marché OPGI-2026-14 — contrat de travaux non renouvelable
+      dirham_date_embauche: '2027-01-11'
+      dirham_fin_prevue: '2027-12-31'
+      dirham_salaire_base: 53000
+      lifecyclestage: opportunity
+      hubspot_owner: Lamia Benaissa (RH)
+  - id: '10577'
+    properties:
+      firstname: Adel
+      lastname: Seddiki
+      date_of_birth: '1990-01-11'
+      address: Rue Larbi Tebessi
+      city: Blida
+      jobtitle: Plombier
+      dirham_poste: Plombier
+      hs_lead_status: OPEN_DEAL
+      dirham_motif_recrutement: Exécution des travaux de second œuvre du lot 3 (blocs C et D), marché OPGI-2026-14 — contrat de travaux non renouvelable
+      dirham_date_embauche: '2027-01-11'
+      dirham_fin_prevue: '2027-12-31'
+      dirham_salaire_base: 50000
+      lifecyclestage: opportunity
+      hubspot_owner: Lamia Benaissa (RH)
+  - id: '10584'
+    properties:
+      firstname: Aymen
+      lastname: Ferhat
+      date_of_birth: '2002-06-25'
+      address: Village agricole
+      city: Oued El Alleug
+      jobtitle: Manœuvre
+      dirham_poste: Manœuvre
+      hs_lead_status: IN_PROGRESS
+      dirham_motif_recrutement: besoins du service
+      dirham_date_embauche: '2027-01-11'
+      dirham_fin_prevue: '2027-07-31'
+      dirham_salaire_base: 38000
+      lifecyclestage: opportunity
+      hubspot_owner: Lamia Benaissa (RH)
+  - id: '10591'
+    properties:
+      firstname: Nabil
+      lastname: Rezig
+      date_of_birth: '1988-03-19'
+      address: Lotissement Ben Achour
+      city: Blida
+      jobtitle: Coffreur
+      dirham_poste: Coffreur
+      hs_lead_status: OPEN_DEAL
+      dirham_motif_recrutement: Exécution des travaux de gros œuvre du lot 3 (blocs C et D), marché OPGI-2026-14 — contrat de travaux non renouvelable
+      dirham_date_embauche: '2027-01-11'
+      dirham_fin_prevue: '2027-07-31'
+      dirham_salaire_base: 48000
+      lifecyclestage: opportunity
+      hubspot_owner: Lamia Benaissa (RH)
+  - id: '10598'
+    properties:
+      firstname: Ali
+      lastname: Bouras
+      date_of_birth: '1995-10-07'
+      address: Hai Djamaa
+      city: El Affroun
+      jobtitle: Maçon
+      dirham_poste: Maçon
+      hs_lead_status: OPEN_DEAL
+      dirham_motif_recrutement: Exécution des travaux de gros œuvre du lot 3 (blocs C et D), marché OPGI-2026-14 — contrat de travaux non renouvelable
+      dirham_date_embauche: '2027-01-11'
+      dirham_fin_prevue: '2027-07-31'
+      dirham_salaire_base: 45000
+      lifecyclestage: opportunity
+      hubspot_owner: Lamia Benaissa (RH)
+  mapping:
+    salarie: '{firstname} {lastname}'
+    salarie_naissance: date_of_birth
+    salarie_adresse: '{address}, {city}'
+    poste: dirham_poste
+    motif: dirham_motif_recrutement
+    date_debut: dirham_date_embauche
+    date_fin: dirham_fin_prevue
+    salaire: dirham_salaire_base
+- id: st-opgi
+  label: Sous-traitants — OPGI-2026-14
+  object: deals
+  template_id: sous-traitance-btp
+  records:
+  - id: '8841201'
+    properties:
+      name: SARL Plâtrerie Tell
+      address: Zone d'activités, Beni Tamou
+      city: Blida
+      dirham_signataire: M. Hocine Amrani, gérant
+      dirham_nationalite: algérienne
+      dealname: Plâtrerie et faux plafonds — lot 3
+      amount: 19800000
+      dirham_delai_mois: 4
+      dirham_penalite: 1
+      dirham_plafond: 10
+      dirham_retenue: 5
+      dealstage: contractsent
+  - id: '8841237'
+    properties:
+      name: EURL Ascenseurs Numidia
+      address: Bab Ezzouar
+      city: Alger
+      dirham_signataire: Mme Yasmine Lamri, gérante
+      dirham_nationalite: algérienne
+      dealname: Ascenseurs blocs C et D
+      amount: 54600000
+      dirham_delai_mois: 6
+      dirham_penalite: 1
+      dirham_plafond: 10
+      dirham_retenue: 5
+      dealstage: decisionmakerboughtin
+  - id: '8841290'
+    properties:
+      name: SARL VRD Sahel
+      address: Route nationale 1, Boufarik
+      city: Blida
+      dirham_signataire: M. Djamel Guerroudj, gérant
+      dirham_nationalite: algérienne
+      dealname: Voirie et réseaux divers (VRD) — lot 3
+      amount: 67300000
+      dirham_delai_mois: 6
+      dirham_penalite: null
+      dirham_plafond: null
+      dirham_retenue: null
+      dealstage: contractsent
+  - id: '8841322'
+    properties:
+      name: Shandong Steel Formwork Co.
+      address: Jinan, Shandong
+      city: Chine
+      dirham_signataire: M. Wang Lei, directeur des ventes
+      dirham_nationalite: chinoise
+      dealname: Location coffrage métallique — blocs C et D
+      amount: 31200000
+      dirham_delai_mois: 5
+      dirham_penalite: 1
+      dirham_plafond: null
+      dirham_retenue: 5
+      dealstage: qualifiedtobuy
+  mapping:
+    sous_traitant: name
+    sous_traitant_siege: '{address}, {city}'
+    signataire: dirham_signataire
+    signataire_nationalite: dirham_nationalite
+    prestations: dealname
+    montant: amount
+    delai_mois: dirham_delai_mois
+    penalite_taux: dirham_penalite
+    penalite_plafond: dirham_plafond
+    retenue_garantie: dirham_retenue

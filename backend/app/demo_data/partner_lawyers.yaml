@@ -1,0 +1,46 @@
+# Partner lawyers a contract can be sent to for validation (the
+# "faire valider par un avocat partenaire" button). These are the demo
+# directory's fictional partners: replace them with signed partners before
+# any real use. `domains` match app/law_corpus/domains.yaml slugs, so the
+# lawyer suggested first is the one whose practice covers the contract.
+partners:
+  - id: hadj-ali
+    name: Me Amel Hadj-Ali
+    firm: Cabinet Hadj-Ali & Associés
+    bar: Barreau de Blida
+    city: Blida
+    domains: [labor, civil]
+    specialties: [Droit du travail, Contrats de chantier, Contentieux social]
+    languages: [fr, ar]
+    response_hours: 24
+    fee_da: 15000
+  - id: ouali
+    name: Me Karim Ouali
+    firm: Ouali Avocats
+    bar: Barreau d'Alger
+    city: Alger
+    domains: [procurement, commercial, civil]
+    specialties: [Marchés publics, Sous-traitance BTP, Garanties et pénalités]
+    languages: [fr, ar, en]
+    response_hours: 48
+    fee_da: 25000
+  - id: boumediene
+    name: Me Nadia Boumediene
+    firm: Boumediene Law Firm
+    bar: Barreau d'Oran
+    city: Oran
+    domains: [commercial, data]
+    specialties: [Contrats commerciaux, Fournisseurs étrangers, Données personnelles]
+    languages: [fr, ar, en]
+    response_hours: 48
+    fee_da: 22000
+  - id: lounis
+    name: Me Sofiane Lounis
+    firm: Cabinet Lounis
+    bar: Barreau de Tizi Ouzou
+    city: Tizi Ouzou
+    domains: [labor]
+    specialties: [Droit social, Relations collectives, Inspection du travail]
+    languages: [fr, ar]
+    response_hours: 24
+    fee_da: 12000

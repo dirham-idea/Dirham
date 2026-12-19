@@ -1,0 +1,85 @@
+# A Zoho CRM org's deals, for the demo.
+# Field names are Zoho CRM's own; `mapping` turns a record into form values.
+provider: zoho-crm
+label: Zoho CRM
+kind: crm
+reads: Affaires (Deals)
+portal: Batimed SPA · org 60031275
+note: Données d'exemple de l'espace de démonstration Batimed. Un compte Zoho CRM connecté remplace ces listes.
+lists:
+- id: deals-soustraitance
+  label: Affaires sous-traitance — en négociation
+  object: deals
+  template_id: sous-traitance-btp
+  records:
+  - id: '5348120000001'
+    properties:
+      Deal_Name: Étanchéité des toitures-terrasses
+      Account_Name: SARL Étanchéité Mitidja
+      Billing_Street: Zone industrielle, Oued Smar
+      Billing_City: Alger
+      Signataire: M. Kamel Ait Ahmed, gérant
+      Nationalite_Signataire: algérienne
+      Amount: 14600000
+      Delai_mois: 3
+      Penalite_jour: 1
+      Plafond_penalites: 10
+      Retenue_garantie: 5
+      Stage: Negotiation/Review
+      Owner: Karim Zerrouki (achats)
+  - id: '5348120000014'
+    properties:
+      Deal_Name: Courants forts et faibles
+      Account_Name: SARL Électricité Hodna
+      Billing_Street: Cité 1000 logements
+      Billing_City: M'Sila
+      Signataire: M. Lakhdar Bensaci, gérant
+      Nationalite_Signataire: algérienne
+      Amount: 27900000
+      Delai_mois: 5
+      Penalite_jour: null
+      Plafond_penalites: null
+      Retenue_garantie: 5
+      Stage: Negotiation/Review
+      Owner: Karim Zerrouki (achats)
+  - id: '5348120000027'
+    properties:
+      Deal_Name: Peinture intérieure et ravalement
+      Account_Name: SPA Peinture Atlas
+      Billing_Street: Rouiba
+      Billing_City: Alger
+      Signataire: M. Yazid Kherbouche, directeur général
+      Nationalite_Signataire: algérienne
+      Amount: 9800000
+      Delai_mois: 3
+      Penalite_jour: 1
+      Plafond_penalites: 10
+      Retenue_garantie: 5
+      Stage: Negotiation/Review
+      Owner: Karim Zerrouki (achats)
+  - id: '5348120000040'
+    properties:
+      Deal_Name: Charpente métallique du préau
+      Account_Name: Ege Yapı İnşaat Ltd
+      Billing_Street: Çankaya
+      Billing_City: Ankara
+      Signataire: M. Murat Demir, directeur
+      Nationalite_Signataire: turque
+      Amount: 31500000
+      Delai_mois: 5
+      Penalite_jour: 1
+      Plafond_penalites: 10
+      Retenue_garantie: 5
+      Stage: Negotiation/Review
+      Owner: Karim Zerrouki (achats)
+  mapping:
+    sous_traitant: Account_Name
+    sous_traitant_siege: '{Billing_Street}, {Billing_City}'
+    signataire: Signataire
+    signataire_nationalite: Nationalite_Signataire
+    prestations: Deal_Name
+    montant: Amount
+    delai_mois: Delai_mois
+    penalite_taux: Penalite_jour
+    penalite_plafond: Plafond_penalites
+    retenue_garantie: Retenue_garantie

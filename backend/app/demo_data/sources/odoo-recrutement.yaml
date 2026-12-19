@@ -1,0 +1,103 @@
+# An Odoo database's applicants, for the demo.
+# Field names are Odoo Recrutement's own; `mapping` turns a record into form values.
+provider: odoo-recrutement
+label: Odoo Recrutement
+kind: ats
+reads: Candidats (hr.applicant)
+portal: batimed.odoo.com · base batimed-prod
+note: Données d'exemple de l'espace de démonstration Batimed. Un compte Odoo Recrutement connecté remplace ces listes.
+lists:
+- id: contrat-signe
+  label: Candidats embauchés — étape Contrat signé
+  object: candidates
+  template_id: cdd-chantier
+  records:
+  - id: '118'
+    properties:
+      partner_name: Adel Messaoudi
+      x_studio_naissance: '1993-02-17'
+      x_studio_adresse: Rue Larbi Ben M'hidi, Ouled Yaïch
+      job_id: Ferrailleur
+      stage_id: Contrat signé
+      x_studio_motif: Selon les besoins de l'entreprise
+      availability: '2027-01-11'
+      x_studio_fin: '2027-07-31'
+      salary_proposed: 47000
+      department_id: OPGI-2026-14
+      x_studio_lot: '3'
+  - id: '119'
+    properties:
+      partner_name: Anis Benyahia
+      x_studio_naissance: '2003-12-04'
+      x_studio_adresse: Lotissement El Wiam, Douaouda
+      job_id: Manœuvre
+      stage_id: Contrat signé
+      x_studio_motif: Exécution des travaux de second œuvre du lycée de Koléa, marché DEP-TIP-2025-07 — contrat de travaux non renouvelable
+      availability: '2027-01-18'
+      x_studio_fin: '2027-06-30'
+      salary_proposed: 39000
+      department_id: DEP-TIP-2025-07
+      x_studio_lot: second œuvre
+  - id: '120'
+    properties:
+      partner_name: Lyes Benyahia
+      x_studio_naissance: '1981-05-24'
+      x_studio_adresse: Lotissement El Wiam, Berrouaghia
+      job_id: Coffreur
+      stage_id: Contrat signé
+      x_studio_motif: Pose du réseau d'eau potable tranche 2, marché DRE-MED-2026-03 — contrat de travaux non renouvelable
+      availability: '2027-02-01'
+      x_studio_fin: '2027-09-30'
+      salary_proposed: 48000
+      department_id: DRE-MED-2026-03
+      x_studio_lot: tranche 2
+  - id: '121'
+    properties:
+      partner_name: Farid Brahimi
+      x_studio_naissance: '1988-08-09'
+      x_studio_adresse: Cité 1er Novembre, Beni Mered
+      job_id: Maçon
+      stage_id: Contrat signé
+      x_studio_motif: Exécution des travaux du lot 3 (blocs C et D), marché OPGI-2026-14 — contrat de travaux non renouvelable
+      availability: '2027-01-11'
+      x_studio_fin: '2027-07-31'
+      salary_proposed: 48000
+      department_id: OPGI-2026-14
+      x_studio_lot: '3'
+  - id: '122'
+    properties:
+      partner_name: Rachid Mansouri
+      x_studio_naissance: '1985-10-01'
+      x_studio_adresse: Lotissement El Wiam, Bou Ismaïl
+      job_id: Plombier
+      stage_id: Contrat signé
+      x_studio_motif: Exécution des travaux de second œuvre du lycée de Koléa, marché DEP-TIP-2025-07 — contrat de travaux non renouvelable
+      availability: '2027-01-18'
+      x_studio_fin: '2027-06-30'
+      salary_proposed: 52000
+      department_id: DEP-TIP-2025-07
+      x_studio_lot: second œuvre
+  - id: '123'
+    properties:
+      partner_name: Yacine Bouzid
+      x_studio_naissance: '1985-03-12'
+      x_studio_adresse: Rue Larbi Ben M'hidi, Ouzera
+      job_id: Carreleur
+      stage_id: Contrat signé
+      x_studio_motif: Pose du réseau d'eau potable tranche 2, marché DRE-MED-2026-03 — contrat de travaux non renouvelable
+      availability: '2027-02-01'
+      x_studio_fin: '2027-09-30'
+      salary_proposed: 50000
+      department_id: DRE-MED-2026-03
+      x_studio_lot: tranche 2
+  mapping:
+    salarie: partner_name
+    salarie_naissance: x_studio_naissance
+    salarie_adresse: x_studio_adresse
+    poste: job_id
+    motif: x_studio_motif
+    date_debut: availability
+    date_fin: x_studio_fin
+    salaire: salary_proposed
+    marche: department_id
+    lot: x_studio_lot

@@ -1,0 +1,85 @@
+# A Pipedrive company's deals, for the demo (custom fields shown by name, not by their API hash).
+# Field names are Pipedrive's own; `mapping` turns a record into form values.
+provider: pipedrive
+label: Pipedrive
+kind: crm
+reads: Affaires (deals)
+portal: batimed.pipedrive.com
+note: Données d'exemple de l'espace de démonstration Batimed. Un compte Pipedrive connecté remplace ces listes.
+lists:
+- id: pipeline-st
+  label: Pipeline sous-traitance — Contrat envoyé
+  object: deals
+  template_id: sous-traitance-btp
+  records:
+  - id: '1873'
+    properties:
+      title: Courants forts et faibles
+      org_name: SARL Électricité Hodna
+      org_address: Cité 1000 logements, M'Sila
+      signataire: M. Lakhdar Bensaci, gérant
+      nationalite: algérienne
+      value: 27900000
+      currency: DZD
+      delai_mois: 5
+      penalite: null
+      plafond: null
+      retenue: 5
+      stage: Contrat envoyé
+      owner_name: Karim Zerrouki
+  - id: '1878'
+    properties:
+      title: Peinture intérieure et ravalement
+      org_name: SPA Peinture Atlas
+      org_address: Rouiba, Alger
+      signataire: M. Yazid Kherbouche, directeur général
+      nationalite: algérienne
+      value: 9800000
+      currency: DZD
+      delai_mois: 3
+      penalite: 1
+      plafond: 10
+      retenue: 5
+      stage: Contrat envoyé
+      owner_name: Karim Zerrouki
+  - id: '1883'
+    properties:
+      title: Charpente métallique du préau
+      org_name: Ege Yapı İnşaat Ltd
+      org_address: Çankaya, Ankara
+      signataire: M. Murat Demir, directeur
+      nationalite: turque
+      value: 31500000
+      currency: DZD
+      delai_mois: 5
+      penalite: 1
+      plafond: 10
+      retenue: 5
+      stage: Contrat envoyé
+      owner_name: Karim Zerrouki
+  - id: '1888'
+    properties:
+      title: Forage et raccordement
+      org_name: EURL Forage Titteri
+      org_address: Route nationale 1, Médéa
+      signataire: M. Omar Benamara, gérant
+      nationalite: algérienne
+      value: 18200000
+      currency: DZD
+      delai_mois: 4
+      penalite: 1
+      plafond: 10
+      retenue: null
+      stage: Contrat envoyé
+      owner_name: Karim Zerrouki
+  mapping:
+    sous_traitant: org_name
+    sous_traitant_siege: org_address
+    signataire: signataire
+    signataire_nationalite: nationalite
+    prestations: title
+    montant: value
+    delai_mois: delai_mois
+    penalite_taux: penalite
+    penalite_plafond: plafond
+    retenue_garantie: retenue
