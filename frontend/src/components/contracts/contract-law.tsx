@@ -213,6 +213,9 @@ function LawSlice({
     return s;
   }, [selected, links]);
 
+  // A template-only check (drafted/demo contract) has no citations block:
+  // reading it unguarded crashed the whole Law tab.
+  const citations = lawCheck.citations;
   const amendedNotFolded = articles.some((a) => a.amended_by.length > 0 && a.consolidated === false);
   const unreviewed = articles.some((a) => a.review_status !== "reviewed");
 
@@ -225,12 +228,12 @@ function LawSlice({
         </div>
         <dl className="grid grid-cols-2 md:grid-cols-5 gap-3">
           <Stat label="Jurisdiction" value={lawCheck.jurisdiction ?? "—"} />
-          <Stat label="Articles compared" value={lawCheck.articles} />
+          <Stat label="Articles compared" value={lawCheck.articles ?? articles.length} />
           <Stat
             label="Citations verified"
-            value={`${lawCheck.citations.kept} of ${lawCheck.citations.checked}`}
+            value={citations ? `${citations.kept} of ${citations.checked}` : "—"}
           />
-          <Stat label="Citations removed" value={lawCheck.citations.dropped} />
+          <Stat label="Citations removed" value={citations?.dropped ?? "—"} />
           <Stat label="Legal limits breached" value={lawCheck.rule_findings} />
         </dl>
         <div className="flex flex-col gap-2 mt-4 empty:hidden">
@@ -256,12 +259,12 @@ function LawSlice({
               Law was not checked: {lawCheck.skipped}.
             </Notice>
           )}
-          {lawCheck.citations.dropped > 0 && (
+          {citations && citations.dropped > 0 && (
             <Notice tone="amber" icon={<WarningIcon className="size-4 shrink-0" />}>
-              {lawCheck.citations.dropped} citation(s) from the AI did not match the official text given to the check
+              {citations.dropped} citation(s) from the AI did not match the official text given to the check
               and were removed
-              {lawCheck.citations.uncited.length > 0 &&
-                `; ${lawCheck.citations.uncited.length} finding(s) are left without a verified legal basis`}
+              {citations.uncited.length > 0 &&
+                `; ${citations.uncited.length} finding(s) are left without a verified legal basis`}
               .
             </Notice>
           )}

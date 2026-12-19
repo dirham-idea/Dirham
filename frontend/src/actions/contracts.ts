@@ -374,11 +374,13 @@ export interface LawCheck {
   coverage?: "covered" | "partial" | "not_covered" | "assumed" | null;
   not_covered_law?: string | null;
   coverage_reason?: string | null;
-  articles: number;
+  articles?: number;
   skipped: string | null;
   failed: boolean;
   rule_findings: number;
-  citations: {
+  // Absent on a template-only check (a drafted or demo contract, #10): no
+  // AI ran, so there were no citations or retrieved articles to count.
+  citations?: {
     checked: number;
     kept: number;
     dropped: number;

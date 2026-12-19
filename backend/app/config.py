@@ -132,6 +132,15 @@ class Settings(BaseSettings):
     GOOGLE_MODEL: str = "gemini-pro"
     GROQ_MODEL: str = "openai/gpt-oss-120b"
     GROQ_BASE_URL: str = "https://api.groq.com/openai/v1"
+    # The fast role (classifier, jurisdictions, law-domain routing, summaries,
+    # suggestions) on openai-compatible. Unset = GROQ_MODEL. A reasoning
+    # model there made a 1-page upload spend minutes on small JSON reads.
+    GROQ_FAST_MODEL: Optional[str] = None
+    # Send each call site's LLM_REASONING_* as the OpenAI `reasoning_effort`
+    # (off -> "none"). Without it a reasoning model behind the gateway thinks
+    # at its own default on every call, even where the setting says "off".
+    # Turn off for a provider that rejects the parameter.
+    GROQ_REASONING_EFFORT: bool = True
     OLLAMA_BASE_URL: str = "http://host.docker.internal:11434"
     NATS_URL: str = "nats://nats:4222"
     OLLAMA_MODEL: str = "qwen3:14b"
@@ -354,6 +363,10 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     JWT_SECRET: str = Field(default=...)
     ENV: str = Field(default="development")
+    # DEMO DATA: lets the dashboard seed/remove the scripted Batimed demo
+    # (POST/DELETE /demo/seed, same code as `make seed-demo`/`unseed-demo`).
+    # Unset = on everywhere but ENV=production.
+    DEMO_SEED_ENABLED: Optional[bool] = None
     # Legacy/unused integrations — optional so a fresh clone boots from .env.example.
     MAILJET_API_KEY: Optional[str] = None
     MAILJET_SECRET_KEY: Optional[str] = None

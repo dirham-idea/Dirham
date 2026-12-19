@@ -223,3 +223,35 @@ def test_structured_content_surfaces_the_provider_error_on_errored_runs():
     errored = SimpleNamespace(content="model 'qwen3:14b' not found (status code: 404)", status=RunStatus.error)
     with pytest.raises(LLMUnavailable, match="qwen3:14b"):
         structured_content(errored, Result, "ClauseExtractor")
+
+
+def test_openai_compatible_sends_the_call_sites_reasoning_effort(monkeypatch):
+    from app.services import llm
+    monkeypatch.setattr(llm.settings, "LLM_PROVIDER", "openai-compatible")
+    monkeypatch.setattr(llm.settings, "GROQ_API_KEY", "k")
+    monkeypatch.setattr(llm.settings, "GROQ_REASONING_EFFORT", True)
+    # "off" must be sent as "none": unset, a reasoning model thinks anyway.
+    assert llm.get_model("primary", "off").reasoning_effort == "none"
+    assert llm.get_model("primary", "low").reasoning_effort == "low"
+    assert llm.hosted_sampling("xhigh")["reasoning_effort"] == "high"
+
+
+def test_openai_compatible_reasoning_effort_can_be_turned_off(monkeypatch):
+    from app.services import llm
+    monkeypatch.setattr(llm.settings, "LLM_PROVIDER", "openai-compatible")
+    monkeypatch.setattr(llm.settings, "GROQ_API_KEY", "k")
+    monkeypatch.setattr(llm.settings, "GROQ_REASONING_EFFORT", False)
+    assert llm.get_model("primary", "off").reasoning_effort is None
+    assert "reasoning_effort" not in llm.hosted_sampling("off")
+
+
+def test_fast_role_uses_groq_fast_model_when_set(monkeypatch):
+    from app.services import llm
+    monkeypatch.setattr(llm.settings, "LLM_PROVIDER", "openai-compatible")
+    monkeypatch.setattr(llm.settings, "GROQ_API_KEY", "k")
+    monkeypatch.setattr(llm.settings, "GROQ_MODEL", "big")
+    monkeypatch.setattr(llm.settings, "GROQ_FAST_MODEL", None)
+    assert llm.get_model("fast").id == "big"
+    monkeypatch.setattr(llm.settings, "GROQ_FAST_MODEL", "small")
+    assert llm.get_model("fast").id == "small"
+    assert llm.get_model("primary").id == "big"

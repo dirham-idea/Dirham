@@ -10,7 +10,9 @@ from pydantic import BaseModel, Field, ValidationError
 from app.config import settings
 from app.exceptions import LLMUnavailable
 from app.logger import logger
-from app.services.llm import agent_model_kwargs, classify_llm_error, reasoning_sampling, structured_content
+from app.services.llm import (
+    agent_model_kwargs, classify_llm_error, hosted_model_id, hosted_sampling, reasoning_sampling, structured_content,
+)
 
 
 class SuggestionTag(BaseModel):
@@ -292,9 +294,9 @@ def _openai_compatible_client_config(provider: str) -> tuple[str, str, str, int,
     return (
         settings.GROQ_BASE_URL,
         settings.GROQ_API_KEY,
-        settings.GROQ_MODEL,
+        hosted_model_id("fast"),
         settings.LLM_TIMEOUT,
-        {"temperature": settings.LLM_TEMPERATURE},
+        hosted_sampling(settings.LLM_REASONING_SUGGESTIONS),
     )
 
 

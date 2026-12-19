@@ -4,7 +4,7 @@ so LLM_PROVIDER is actually honored (PRD FR-AI-02, #27)."""
 
 import asyncio
 import time
-from typing import Any, Literal
+from typing import Any, Literal, Optional
 
 import httpx
 from agno.models.anthropic import Claude
@@ -89,6 +89,33 @@ def _brev_model(reasoning: Reasoning) -> OpenAILike:
     )
 
 
+# LLM_REASONING_* -> the OpenAI-style `reasoning_effort` an openai-compatible
+# gateway understands. "off" must really be off: left unset, a reasoning
+# model (e.g. Muse Spark on the Vercel AI Gateway) thinks at medium effort on
+# every call, which made the small "off" calls of an upload take ~50 s each.
+_REASONING_EFFORT = {"off": "none", "low": "low", "medium": "medium", "xhigh": "high"}
+
+
+def hosted_reasoning_effort(reasoning: Reasoning) -> Optional[str]:
+    if not settings.GROQ_REASONING_EFFORT:
+        return None
+    return _REASONING_EFFORT.get(reasoning, "none")
+
+
+def hosted_sampling(reasoning: Reasoning) -> dict:
+    """Request kwargs for a raw openai.AsyncOpenAI call on openai-compatible
+    (the streaming call sites that don't go through agno)."""
+    effort = hosted_reasoning_effort(reasoning)
+    return {"temperature": settings.LLM_TEMPERATURE, **({"reasoning_effort": effort} if effort else {})}
+
+
+def hosted_model_id(role: Role) -> str:
+    """openai-compatible model for a role: GROQ_FAST_MODEL for "fast" when set."""
+    if role == "fast" and settings.GROQ_FAST_MODEL:
+        return settings.GROQ_FAST_MODEL
+    return settings.GROQ_MODEL
+
+
 def get_model(role: Role = "primary", reasoning: Reasoning = "off") -> Model:
     provider = settings.LLM_PROVIDER.lower()
 
@@ -107,10 +134,11 @@ def get_model(role: Role = "primary", reasoning: Reasoning = "off") -> Model:
         if not settings.GROQ_API_KEY:
             raise LLMUnavailable("LLM_PROVIDER=openai-compatible but GROQ_API_KEY is not configured")
         return OpenAILike(
-            id=settings.GROQ_MODEL,
+            id=hosted_model_id(role),
             api_key=settings.GROQ_API_KEY,
             base_url=settings.GROQ_BASE_URL,
             timeout=settings.LLM_TIMEOUT,
+            reasoning_effort=hosted_reasoning_effort(reasoning),
         )
 
     if provider == "openai":
