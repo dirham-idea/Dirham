@@ -31,9 +31,9 @@ export default function PolicySelector({ onContinue, jurisdictions = [] }: Polic
   } = usePolicies(
     {
       status: PolicyStatus.ACTIVE,
-      // Only the current user's own library — never someone else's
-      // policies or unimported discovery candidates.
-      created_by: currentUser?.email,
+      // The shared library (mine, my teammates', the starter policies) —
+      // never a stranger's policies or unimported discovery candidates.
+      library: true,
     },
     { enabled: !!currentUser?.email }
   );

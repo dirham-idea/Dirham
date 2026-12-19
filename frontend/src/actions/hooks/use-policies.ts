@@ -20,7 +20,17 @@ export const policyKeys = {
   detail: (id: string) => [...policyKeys.details(), id] as const,
   facets: () => [...policyKeys.all, "facets"] as const,
   catalog: () => [...policyKeys.all, "catalog"] as const,
+  recent: () => [...policyKeys.all, "recent-discoveries"] as const,
 };
+
+// Policies earlier searches found, kept until someone adds them.
+export function useRecentDiscoveries(options?: { enabled?: boolean }) {
+  return useQuery({
+    queryKey: policyKeys.recent(),
+    queryFn: () => policyActions.recentDiscoveries(),
+    enabled: options?.enabled,
+  });
+}
 
 // Hook to get list of policies. Pass `enabled: false` while a required
 // scoping value (e.g. the current user's email for a "my library" view)

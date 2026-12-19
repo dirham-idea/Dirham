@@ -26,7 +26,7 @@ export function CheckBasis() {
   const uid = useId();
   const { data: user } = useQuery(currentUserQueryOptions);
   const { data: policies, isLoading: policiesLoading } = usePolicies(
-    { created_by: user?.email, status: PolicyStatus.ACTIVE },
+    { library: true, status: PolicyStatus.ACTIVE },
     { enabled: !!user?.email },
   );
   const domains = useQuery({

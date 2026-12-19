@@ -36,9 +36,9 @@ export function PoliciesList({ onEdit }: { onEdit: (policyId: string) => void })
     {
       country: country || undefined,
       policy_type: policyType || undefined,
-      // "My library" — only the current user's own created/imported
-      // policies, never the global discovery pool.
-      created_by: currentUser?.email,
+      // The shared library: mine, my teammates' and the starter policies,
+      // never the global discovery pool. Only owners get edit actions.
+      library: true,
     },
     { enabled: !!currentUser?.email }
   );
@@ -178,6 +178,7 @@ export function PoliciesList({ onEdit }: { onEdit: (policyId: string) => void })
                 onChangeStatus={openStatusDialog}
                 onActivate={activate}
                 activating={activatingId === policy.id}
+                owned={policy.created_by === currentUser?.email}
               />
             ))}
           </div>
