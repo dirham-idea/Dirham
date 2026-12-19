@@ -102,7 +102,7 @@ def test_search_survives_one_failing_query_and_keeps_only_official_hits(monkeypa
         return [{"href": f"https://s{calls['n']}.gov.dz/x", "title": "T", "body": "b"},
                 {"href": "https://blog.example.com/x", "title": "B", "body": "b"}]
     monkeypatch.setattr(pd, "_ddg_text", flaky)
-    hits = pd.search_sources("Labor", "Algeria")
+    hits = pd.search_sources("Tax", "Algeria")
     assert hits and all(h.url.endswith(".gov.dz/x") for h in hits)
 
 
@@ -284,3 +284,32 @@ def test_discovery_agent_uses_brev_with_ollama_fallback(monkeypatch):
 
     assert agent.model.id == settings.BREV_LLM_MODEL
     assert agent.fallback_config is not None and agent.fallback_config.on_error
+
+
+def test_library_laws_are_sources_even_when_the_web_search_finds_nothing(monkeypatch):
+    monkeypatch.setattr(pd, "_ddg_text", lambda q: [])
+    hits = pd.search_sources("Employment & Labor", "Algeria")
+    assert [h.url for h in hits] == ["https://www.joradp.dz/FTP/jo-francais/1990/F1990017.pdf"]
+    assert "90-11" in hits[0].title
+
+
+def test_library_sources_survive_a_failing_web_search(monkeypatch):
+    def boom(query):
+        raise RuntimeError("202 Ratelimit")
+    monkeypatch.setattr(pd, "_ddg_text", boom)
+    assert {h.url for h in pd.search_sources("Procurement", "Algeria")} == {
+        "https://www.joradp.dz/FTP/jo-francais/2015/F2015050.pdf",
+        "https://www.joradp.dz/FTP/jo-francais/2023/F2023051.pdf",
+    }
+
+
+def test_library_sources_need_a_mapped_field(monkeypatch):
+    assert pd.library_hits("Tax", "Algeria") == []
+    assert pd.library_hits("Employment & Labor", "Qatar") == []
+
+
+def test_a_library_source_is_read_from_the_library_not_fetched(monkeypatch):
+    monkeypatch.setattr(pd.httpx, "Client", lambda *a, **k: (_ for _ in ()).throw(AssertionError("fetched")))
+    [hit] = pd.library_hits("Employment & Labor", "Algeria")
+    [source] = pd.fetch_sources([hit], "Employment & Labor")
+    assert source.url == hit.url and "Art. 12." in source.full_text

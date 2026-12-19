@@ -8,6 +8,7 @@ official hosts configured for the policy's country are read
 (POLICY_SOURCE_ALLOWLIST): a blog is dropped, never ranked lower.
 """
 import io
+from pathlib import Path
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -26,6 +27,7 @@ from app.exceptions import WebSearchUnavailable
 from app.logger import logger
 from app.config import settings
 from app.services.jurisdictions import EU_MEMBERS, to_code
+from app.services.law_library import load_law_file
 from app.services.llm import agent_model_kwargs, classify_llm_error, structured_content
 from app.services.rule_engine import normalize
 
@@ -50,6 +52,9 @@ class SearchHit:
     url: str
     title: str
     snippet: str = ""
+    # The official text already in the law library, read instead of the
+    # page: old Journal officiel issues are scans with no text layer.
+    text: Optional[str] = None
 
 
 @dataclass
@@ -159,6 +164,40 @@ def _queries(field: str, country: str, patterns: List[str]) -> List[str]:
     return queries[:MAX_QUERIES]
 
 
+LAW_DIR = Path(__file__).resolve().parent.parent / "law_corpus"
+
+# A policy field and the law domain (app/law_corpus/domains.yaml) whose
+# library texts are its official sources.
+_FIELD_DOMAINS: Dict[str, str] = {
+    "Employment & Labor": "labor",
+    "Labor": "labor",
+    "Health & Safety": "labor",
+    "Data Protection": "data",
+    "Procurement": "procurement",
+}
+
+
+def library_hits(field: str, country: str) -> List[SearchHit]:
+    """The Journal officiel issues of the laws already in the library for the
+    field's domain. The web search is unreliable (it can answer a `site:`
+    query with unrelated pages), and these are official by construction, so
+    they are read first; the allowlist still applies to them."""
+    code, domain = to_code(country), _FIELD_DOMAINS.get(field)
+    if not code or not domain:
+        return []
+    hits: List[SearchHit] = []
+    for path in sorted((LAW_DIR / code.lower()).glob("*.yaml")):
+        law = load_law_file(path)
+        if law.domain == domain and law.source_url_fr:
+            title = f"{law.jo_ref}: {law.kind.replace('_', ' ')} n° {law.number}"
+            text = "\n\n".join(
+                f"Art. {a.number}{' ' + a.suffix if a.suffix else ''}. {a.text_fr}"
+                for a in law.articles if a.text_fr and not a.repealed_by
+            )
+            hits.append(SearchHit(url=law.source_url_fr, title=title, snippet=law.title_fr or "", text=text or None))
+    return hits
+
+
 def _ddg_text(query: str) -> List[dict]:
     return DDGS().text(query, max_results=RESULTS_PER_QUERY) or []
 
@@ -171,6 +210,7 @@ def search_sources(field: str, country: str) -> List[SearchHit]:
     patterns = allowed_patterns(country)
     if not patterns:
         return []
+    library = library_hits(field, country)
     hits: List[SearchHit] = []
     errors: List[str] = []
     for query in _queries(field, country, patterns):
@@ -183,8 +223,9 @@ def search_sources(field: str, country: str) -> List[SearchHit]:
         for r in results:
             url = r.get("href") or r.get("url") or ""
             hits.append(SearchHit(url=url, title=r.get("title") or url, snippet=r.get("body") or ""))
-    if not hits and errors:
+    if not hits and errors and not library:
         raise WebSearchUnavailable(f"Web search failed: {errors[-1]}")
+    hits = library + hits
     kept = rank_hits(hits, patterns)
     if len(kept) < len(hits):
         logger.info(f"[PolicyDiscovery] dropped {len(hits) - len(kept)} non-allowlisted or repeated hit(s)")
@@ -274,6 +315,11 @@ def select_passages(text: str, field: str, budget: int = MAX_SOURCE_CHARS) -> st
 
 
 def _fetch_one(hit: SearchHit, field: str = "") -> Optional[Source]:
+    if hit.text:
+        return Source(
+            url=hit.url, title=hit.title, text=select_passages(hit.text, field), full_text=hit.text,
+            retrieved_at=datetime.now(timezone.utc).isoformat(),
+        )
     try:
         with httpx.Client(
             follow_redirects=True, timeout=FETCH_TIMEOUT_SECONDS, headers={"User-Agent": USER_AGENT}
