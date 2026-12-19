@@ -1,0 +1,145 @@
+# A Zoho Recruit account's hired candidates, for the demo.
+# Field names are Zoho Recruit's own; `mapping` turns a record into form values.
+provider: zoho-recruit
+label: Zoho Recruit
+kind: ats
+reads: Candidats au statut Hired
+portal: Batimed SPA · recrutement
+note: Données d'exemple de l'espace de démonstration Batimed. Un compte Zoho Recruit connecté remplace ces listes.
+lists:
+- id: hired-q1
+  label: Candidats embauchés — janvier 2027
+  object: candidates
+  template_id: cdd-chantier
+  records:
+  - id: '79211000004'
+    properties:
+      First_Name: Lyes
+      Last_Name: Saidi
+      Date_of_Birth: '1987-01-08'
+      Street: Cité AADL
+      City: Ouled Yaïch
+      Posting_Title: Coffreur
+      Motif_CDD: Exécution des travaux du lot 3 (blocs C et D), marché OPGI-2026-14 — contrat de travaux non renouvelable
+      Date_embauche: '2027-01-11'
+      Fin_de_contrat: '2027-07-31'
+      Expected_Salary: 49000
+      Candidate_Status: Hired
+      Job_Opening_Code: OPGI-2026-14
+      Lot: '3'
+  - id: '79211000015'
+    properties:
+      First_Name: Riad
+      Last_Name: Cherif
+      Date_of_Birth: '1995-11-10'
+      Street: Lotissement El Wiam
+      City: Bou Ismaïl
+      Posting_Title: Électricien
+      Motif_CDD: Exécution des travaux de second œuvre du lycée de Koléa, marché DEP-TIP-2025-07 — contrat de travaux non renouvelable
+      Date_embauche: '2027-01-18'
+      Fin_de_contrat: '2027-06-30'
+      Expected_Salary: 52000
+      Candidate_Status: Hired
+      Job_Opening_Code: DEP-TIP-2025-07
+      Lot: second œuvre
+  - id: '79211000026'
+    properties:
+      First_Name: Lyes
+      Last_Name: Benyahia
+      Date_of_Birth: '1988-08-26'
+      Street: Cité AADL
+      City: Berrouaghia
+      Posting_Title: Plombier
+      Motif_CDD: Selon les besoins de l'entreprise
+      Date_embauche: '2027-02-01'
+      Fin_de_contrat: '2027-09-30'
+      Expected_Salary: 50000
+      Candidate_Status: Hired
+      Job_Opening_Code: DRE-MED-2026-03
+      Lot: tranche 2
+  - id: '79211000037'
+    properties:
+      First_Name: Mehdi
+      Last_Name: Bouzid
+      Date_of_Birth: '1982-10-11'
+      Street: Lotissement El Wiam
+      City: Blida
+      Posting_Title: Coffreur
+      Motif_CDD: Exécution des travaux du lot 3 (blocs C et D), marché OPGI-2026-14 — contrat de travaux non renouvelable
+      Date_embauche: '2027-01-11'
+      Fin_de_contrat: '2027-07-31'
+      Expected_Salary: 47000
+      Candidate_Status: Hired
+      Job_Opening_Code: OPGI-2026-14
+      Lot: '3'
+  - id: '79211000048'
+    properties:
+      First_Name: Mourad
+      Last_Name: Belkacem
+      Date_of_Birth: '1984-01-25'
+      Street: Cité 1er Novembre
+      City: Bou Ismaïl
+      Posting_Title: Ferrailleur
+      Motif_CDD: Exécution des travaux de second œuvre du lycée de Koléa, marché DEP-TIP-2025-07 — contrat de travaux non renouvelable
+      Date_embauche: '2027-01-18'
+      Fin_de_contrat: '2027-06-30'
+      Expected_Salary: 46000
+      Candidate_Status: Hired
+      Job_Opening_Code: DEP-TIP-2025-07
+      Lot: second œuvre
+  - id: '79211000059'
+    properties:
+      First_Name: Amine
+      Last_Name: Messaoudi
+      Date_of_Birth: '1990-10-28'
+      Street: Rue Larbi Ben M'hidi
+      City: Ouzera
+      Posting_Title: Grutier
+      Motif_CDD: Pose du réseau d'eau potable tranche 2, marché DRE-MED-2026-03 — contrat de travaux non renouvelable
+      Date_embauche: '2027-02-01'
+      Fin_de_contrat: '2027-09-30'
+      Expected_Salary: 61000
+      Candidate_Status: Hired
+      Job_Opening_Code: DRE-MED-2026-03
+      Lot: tranche 2
+  - id: '79211000070'
+    properties:
+      First_Name: Riad
+      Last_Name: Aissaoui
+      Date_of_Birth: '1982-06-14'
+      Street: Cité 500 logements
+      City: Blida
+      Posting_Title: Maçon
+      Motif_CDD: Exécution des travaux du lot 3 (blocs C et D), marché OPGI-2026-14 — contrat de travaux non renouvelable
+      Date_embauche: '2027-01-11'
+      Fin_de_contrat: ''
+      Expected_Salary: 51000
+      Candidate_Status: Hired
+      Job_Opening_Code: OPGI-2026-14
+      Lot: '3'
+  - id: '79211000081'
+    properties:
+      First_Name: Amine
+      Last_Name: Cherif
+      Date_of_Birth: '2001-04-07'
+      Street: Cité AADL
+      City: Douaouda
+      Posting_Title: Grutier
+      Motif_CDD: Exécution des travaux de second œuvre du lycée de Koléa, marché DEP-TIP-2025-07 — contrat de travaux non renouvelable
+      Date_embauche: '2027-01-18'
+      Fin_de_contrat: '2027-06-30'
+      Expected_Salary: 60000
+      Candidate_Status: Hired
+      Job_Opening_Code: DEP-TIP-2025-07
+      Lot: second œuvre
+  mapping:
+    salarie: '{First_Name} {Last_Name}'
+    salarie_naissance: Date_of_Birth
+    salarie_adresse: '{Street}, {City}'
+    poste: Posting_Title
+    motif: Motif_CDD
+    date_debut: Date_embauche
+    date_fin: Fin_de_contrat
+    salaire: Expected_Salary
+    marche: Job_Opening_Code
+    lot: Lot

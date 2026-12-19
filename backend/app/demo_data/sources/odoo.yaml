@@ -1,0 +1,100 @@
+# An Odoo database's CRM opportunities, for the demo.
+# Field names are Odoo CRM's own; `mapping` turns a record into form values.
+provider: odoo
+label: Odoo CRM
+kind: crm
+reads: Opportunités (crm.lead)
+portal: batimed.odoo.com · base batimed-prod
+note: Données d'exemple de l'espace de démonstration Batimed. Un compte Odoo CRM connecté remplace ces listes.
+lists:
+- id: opportunites-st
+  label: Opportunités sous-traitance — étape Proposition
+  object: deals
+  template_id: sous-traitance-btp
+  records:
+  - id: '412'
+    properties:
+      name: Courants forts et faibles
+      partner_name: SARL Électricité Hodna
+      street: Cité 1000 logements
+      city: M'Sila
+      x_studio_signataire: M. Lakhdar Bensaci, gérant
+      x_studio_nationalite: algérienne
+      expected_revenue: 27900000
+      x_studio_delai_mois: 5
+      x_studio_penalite: null
+      x_studio_plafond: null
+      x_studio_retenue: 5
+      stage_id: Proposition
+      user_id: Lamia Benaissa
+  - id: '415'
+    properties:
+      name: Étanchéité des toitures-terrasses
+      partner_name: SARL Étanchéité Mitidja
+      street: Zone industrielle, Oued Smar
+      city: Alger
+      x_studio_signataire: M. Kamel Ait Ahmed, gérant
+      x_studio_nationalite: algérienne
+      expected_revenue: 14600000
+      x_studio_delai_mois: 3
+      x_studio_penalite: 1
+      x_studio_plafond: 10
+      x_studio_retenue: 5
+      stage_id: Proposition
+      user_id: Lamia Benaissa
+  - id: '418'
+    properties:
+      name: Menuiserie aluminium et vitrage
+      partner_name: EURL Menuiserie Alu Chréa
+      street: Route de Chréa
+      city: Blida
+      x_studio_signataire: Mme Samia Ghezali, gérante
+      x_studio_nationalite: algérienne
+      expected_revenue: 22400000
+      x_studio_delai_mois: 4
+      x_studio_penalite: 1
+      x_studio_plafond: 10
+      x_studio_retenue: 5
+      stage_id: Proposition
+      user_id: Lamia Benaissa
+  - id: '421'
+    properties:
+      name: Peinture intérieure et ravalement
+      partner_name: SPA Peinture Atlas
+      street: Rouiba
+      city: Alger
+      x_studio_signataire: M. Yazid Kherbouche, directeur général
+      x_studio_nationalite: algérienne
+      expected_revenue: 9800000
+      x_studio_delai_mois: 3
+      x_studio_penalite: 1
+      x_studio_plafond: 10
+      x_studio_retenue: 5
+      stage_id: Proposition
+      user_id: Lamia Benaissa
+  - id: '424'
+    properties:
+      name: Forage et raccordement
+      partner_name: EURL Forage Titteri
+      street: Route nationale 1
+      city: Médéa
+      x_studio_signataire: M. Omar Benamara, gérant
+      x_studio_nationalite: algérienne
+      expected_revenue: 18200000
+      x_studio_delai_mois: 4
+      x_studio_penalite: 1
+      x_studio_plafond: 10
+      x_studio_retenue: null
+      stage_id: Proposition
+      user_id: Lamia Benaissa
+  mapping:
+    sous_traitant: partner_name
+    sous_traitant_siege: '{street}, {city}'
+    signataire: x_studio_signataire
+    signataire_nationalite: x_studio_nationalite
+    prestations: name
+    montant: expected_revenue
+    delai_mois: x_studio_delai_mois
+    penalite_taux: x_studio_penalite
+    penalite_plafond: x_studio_plafond
+    retenue_garantie: x_studio_retenue

@@ -5,6 +5,8 @@
 # a property name, or a pattern with {property} placeholders.
 provider: hubspot
 label: HubSpot
+kind: crm
+reads: Contacts et affaires
 portal: Batimed SPA · portail 145227903
 note: Données d'exemple du portail de démonstration Batimed. Un portail HubSpot connecté remplace cette liste.
 lists:

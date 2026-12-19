@@ -260,15 +260,20 @@ async def batch_create(template_id: str, body: BatchIn, user: User = Depends(get
     return {"dry_run": False, "batch_id": batch["batch_id"], "summary": summary, "results": results}
 
 
-# ============= CRM sources =============
+# ============= CRM and recruitment sources =============
 
-CRM_SAMPLES = {"hubspot": Path(__file__).resolve().parent.parent / "demo_data" / "crm_hubspot.yaml"}
-_PLACEHOLDER = re.compile(r"\{(\w+)\}")
+# One sample file per tool (demo_data/sources/<provider>.yaml), read with the
+# tool's own field names. CRMs come first, then recruitment tools (ATS), in
+# the order a Batimed buyer would look for them.
+SOURCES_DIR = Path(__file__).resolve().parent.parent / "demo_data" / "sources"
+SOURCE_ORDER = ("hubspot", "zoho-crm", "odoo", "pipedrive", "bitrix24",
+                "zoho-recruit", "workable", "recruitee", "teamtailor", "odoo-recrutement")
+_PLACEHOLDER = re.compile(r"\{([\w-]+)\}")
 
 
 @lru_cache(maxsize=None)
 def _crm_sample(provider: str) -> Dict[str, Any]:
-    return yaml.safe_load(CRM_SAMPLES[provider].read_text(encoding="utf-8"))
+    return yaml.safe_load((SOURCES_DIR / f"{provider}.yaml").read_text(encoding="utf-8"))
 
 
 def map_record(properties: Dict[str, Any], mapping: Dict[str, str]) -> Dict[str, Any]:
@@ -299,13 +304,15 @@ async def _hubspot_connected(user: User) -> bool:
 @router.get("/crm/sources")
 async def crm_sources(user: User = Depends(get_current_user)):
     out = []
-    for provider in CRM_SAMPLES:
+    hubspot = await _hubspot_connected(user)
+    for provider in SOURCE_ORDER:
         data = _crm_sample(provider)
         out.append({
-            "provider": provider, "label": data["label"], "portal": data["portal"], "note": data["note"],
+            "provider": provider, "label": data["label"], "kind": data["kind"], "reads": data["reads"],
+            "portal": data["portal"], "note": data["note"],
             # Only the demo portal's lists are read today; a connected portal
             # is reported so the screen can say which one it is reading.
-            "connected": await _hubspot_connected(user) if provider == "hubspot" else False,
+            "connected": hubspot if provider == "hubspot" else False,
             "sample": True,
             "lists": [{"id": li["id"], "label": li["label"], "object": li["object"],
                        "template_id": li["template_id"], "count": len(li["records"])} for li in data["lists"]],
@@ -315,7 +322,7 @@ async def crm_sources(user: User = Depends(get_current_user)):
 
 @router.get("/crm/{provider}/lists/{list_id}")
 async def crm_list(provider: str, list_id: str):
-    if provider not in CRM_SAMPLES:
+    if provider not in SOURCE_ORDER:
         raise exceptions.NotFound(f"No CRM source {provider!r}.")
     data = _crm_sample(provider)
     li = next((x for x in data["lists"] if x["id"] == list_id), None)
@@ -324,6 +331,7 @@ async def crm_list(provider: str, list_id: str):
     return {
         "id": li["id"], "label": li["label"], "object": li["object"], "template_id": li["template_id"],
         "mapping": li["mapping"], "portal": data["portal"], "sample": True,
+        "provider": provider, "provider_label": data["label"], "kind": data["kind"],
         "records": [{"id": r["id"], "properties": r["properties"], "values": map_record(r["properties"], li["mapping"])}
                     for r in li["records"]],
     }

@@ -51,16 +51,32 @@ async def test_batch_rejects_a_project_of_another_org(api):
 
 async def test_crm_sample_lists_map_to_template_values(api):
     await register(api)
-    [src] = (await api.get("/drafting/crm/sources")).json()
-    assert src["provider"] == "hubspot" and src["sample"] and not src["connected"]
-    lst = next(li for li in src["lists"] if li["template_id"] == "cdd-chantier")
+    sources = (await api.get("/drafting/crm/sources")).json()
+    hubspot = next(s for s in sources if s["provider"] == "hubspot")
+    assert hubspot["kind"] == "crm" and hubspot["sample"] and not hubspot["connected"]
+    lst = next(li for li in hubspot["lists"] if li["template_id"] == "cdd-chantier")
     body = (await api.get(f"/drafting/crm/hubspot/lists/{lst['id']}")).json()
-    assert len(body["records"]) == lst["count"]
+    assert len(body["records"]) == lst["count"] and body["provider_label"] == "HubSpot"
     first = body["records"][0]["values"]
     assert first["salarie"] and first["poste"] and first["date_debut"]
     preview = await api.post("/drafting/templates/cdd-chantier/batch",
                              json={"rows": [r["values"] for r in body["records"]]})
     assert preview.json()["summary"]["invalid"] == 0
+
+
+async def test_every_crm_and_recruitment_sample_gives_valid_rows_with_a_planted_gap(api):
+    await register(api)
+    sources = (await api.get("/drafting/crm/sources")).json()
+    assert {s["kind"] for s in sources} == {"crm", "ats"} and len(sources) == 10
+    for src in sources:
+        for li in src["lists"]:
+            body = (await api.get(f"/drafting/crm/{src['provider']}/lists/{li['id']}")).json()
+            res = await api.post(f"/drafting/templates/{li['template_id']}/batch",
+                                 json={"rows": [r["values"] for r in body["records"]]})
+            summary = res.json()["summary"]
+            # Each demo list maps cleanly, and keeps at least one gap the rules catch.
+            assert summary["invalid"] == 0, (src["provider"], res.json()["results"])
+            assert summary["flagged"] >= 1, src["provider"]
 
 
 async def _drafted_contract(api):

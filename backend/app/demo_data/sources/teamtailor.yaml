@@ -1,0 +1,130 @@
+# A Teamtailor company's hired candidates, for the demo.
+# Field names are Teamtailor's own; `mapping` turns a record into form values.
+provider: teamtailor
+label: Teamtailor
+kind: ats
+reads: Candidatures à l'étape Hired
+portal: career.batimed.dz
+note: Données d'exemple de l'espace de démonstration Batimed. Un compte Teamtailor connecté remplace ces listes.
+lists:
+- id: hired
+  label: Candidats embauchés — lot 3 et réseau d'eau
+  object: candidates
+  template_id: cdd-chantier
+  records:
+  - id: '55120'
+    properties:
+      first-name: Mehdi
+      last-name: Haddad
+      birthdate: '2001-08-23'
+      street: Hai Benboulaid
+      city: Boufarik
+      job-title: Carreleur
+      stage-name: Hired
+      motif-cdd: Exécution des travaux du lot 3 (blocs C et D), marché OPGI-2026-14 — contrat de travaux non renouvelable
+      start-date: '2027-01-11'
+      end-date: '2027-07-31'
+      salary: 50000
+      department-name: OPGI-2026-14
+      lot: '3'
+  - id: '55129'
+    properties:
+      first-name: Bilal
+      last-name: Ouali
+      birthdate: '1986-10-13'
+      street: Cité AADL
+      city: Douaouda
+      job-title: Maçon
+      stage-name: Hired
+      motif-cdd: Exécution des travaux de second œuvre du lycée de Koléa, marché DEP-TIP-2025-07 — contrat de travaux non renouvelable
+      start-date: '2027-01-18'
+      end-date: ''
+      salary: 51000
+      department-name: DEP-TIP-2025-07
+      lot: second œuvre
+  - id: '55138'
+    properties:
+      first-name: Khaled
+      last-name: Saidi
+      birthdate: '1994-08-25'
+      street: Lotissement El Wiam
+      city: Médéa
+      job-title: Manœuvre
+      stage-name: Hired
+      motif-cdd: Pose du réseau d'eau potable tranche 2, marché DRE-MED-2026-03 — contrat de travaux non renouvelable
+      start-date: '2027-02-01'
+      end-date: '2027-09-30'
+      salary: 38000
+      department-name: DRE-MED-2026-03
+      lot: tranche 2
+  - id: '55147'
+    properties:
+      first-name: Walid
+      last-name: Slimani
+      birthdate: '1993-01-13'
+      street: Hai El Nasr
+      city: Beni Mered
+      job-title: Maçon
+      stage-name: Hired
+      motif-cdd: Exécution des travaux du lot 3 (blocs C et D), marché OPGI-2026-14 — contrat de travaux non renouvelable
+      start-date: '2027-01-11'
+      end-date: '2027-07-31'
+      salary: 51000
+      department-name: OPGI-2026-14
+      lot: '3'
+  - id: '55156'
+    properties:
+      first-name: Anis
+      last-name: Kaci
+      birthdate: '1982-04-23'
+      street: Lotissement El Wiam
+      city: Fouka
+      job-title: Électricien
+      stage-name: Hired
+      motif-cdd: Exécution des travaux de second œuvre du lycée de Koléa, marché DEP-TIP-2025-07 — contrat de travaux non renouvelable
+      start-date: '2027-01-18'
+      end-date: '2027-06-30'
+      salary: 52000
+      department-name: DEP-TIP-2025-07
+      lot: second œuvre
+  - id: '55165'
+    properties:
+      first-name: Riad
+      last-name: Haddad
+      birthdate: '1998-06-07'
+      street: Hai El Nasr
+      city: Berrouaghia
+      job-title: Coffreur
+      stage-name: Hired
+      motif-cdd: Renfort, besoins du service
+      start-date: '2027-02-01'
+      end-date: '2027-09-30'
+      salary: 47000
+      department-name: DRE-MED-2026-03
+      lot: tranche 2
+  - id: '55174'
+    properties:
+      first-name: Mehdi
+      last-name: Benyahia
+      birthdate: '1985-07-12'
+      street: Cité 1er Novembre
+      city: Ouled Yaïch
+      job-title: Plombier
+      stage-name: Hired
+      motif-cdd: Exécution des travaux du lot 3 (blocs C et D), marché OPGI-2026-14 — contrat de travaux non renouvelable
+      start-date: '2027-01-11'
+      end-date: '2027-07-31'
+      salary: 51000
+      department-name: OPGI-2026-14
+      lot: '3'
+  mapping:
+    salarie: '{first-name} {last-name}'
+    salarie_naissance: birthdate
+    salarie_adresse: '{street}, {city}'
+    poste: job-title
+    motif: motif-cdd
+    date_debut: start-date
+    date_fin: end-date
+    salaire: salary
+    marche: department-name
+    lot: lot
