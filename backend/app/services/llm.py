@@ -67,14 +67,27 @@ def reasoning_sampling(reasoning: Reasoning) -> dict:
             "presence_penalty": 0,
             "extra_body": {"chat_template_kwargs": {"enable_thinking": False}},
         }
-    return {
-        "temperature": 1.0,
-        "top_p": 0.95,
-        "extra_body": {
-            "chat_template_kwargs": {"enable_thinking": True, "reasoning_effort": reasoning},
-            "top_k": 20,
-        },
+    extra_body = {
+        "chat_template_kwargs": {"enable_thinking": True, "reasoning_effort": reasoning},
+        "top_k": 20,
     }
+    # At temperature 1.0 a thinking pass now and then loops: one law-review
+    # call thought for ~5 minutes while its siblings took 30 s, and the whole
+    # compliance job waited on it. vLLM's thinking_token_budget ends the
+    # thinking at the cap and lets the model answer, so a loop costs at most
+    # the budget. 0 leaves thinking uncapped.
+    budget = thinking_budget(reasoning)
+    if budget > 0:
+        extra_body["thinking_token_budget"] = budget
+    return {"temperature": 1.0, "top_p": 0.95, "extra_body": extra_body}
+
+
+def thinking_budget(reasoning: Reasoning) -> int:
+    return {
+        "low": settings.BREV_THINKING_BUDGET_LOW,
+        "medium": settings.BREV_THINKING_BUDGET_MEDIUM,
+        "xhigh": settings.BREV_THINKING_BUDGET_XHIGH,
+    }.get(reasoning, 0)
 
 
 def _brev_model(reasoning: Reasoning) -> OpenAILike:

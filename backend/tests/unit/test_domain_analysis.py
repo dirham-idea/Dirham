@@ -125,6 +125,33 @@ async def test_run_domain_scopes_retrieval_and_tags_findings(monkeypatch):
     assert run.findings[0]["finding_id"].startswith("labor:")
 
 
+async def test_run_domain_runs_reasoning_and_checklist_side_by_side(monkeypatch):
+    # Each review waits for the other to start: run one after the other,
+    # the barrier times out and the domain fails.
+    import threading
+
+    barrier = threading.Barrier(2, timeout=5)
+
+    async def resolve(*a, **k):
+        return LawContext(jurisdiction="DZ", articles=[_art("A1", ["1"])])
+
+    def reasoning(c, law):
+        barrier.wait()
+        return [_f("legal_reasoning_agent", "1", "A1")], {"status": "done"}, []
+
+    def checklist(c, law):
+        barrier.wait()
+        return [_f("law_checklist", "1", "A1")], {"status": "done"}, ["Checklist: y"]
+
+    monkeypatch.setattr(da, "run_legal_reasoning", reasoning)
+    monkeypatch.setattr(da, "run_checklist", checklist)
+    run = await da.run_domain("labor", CLAUSES[:1], CLAUSES, resolve=resolve, qdrant=None, graph_driver_factory=None,
+                              category=None, coverage=SimpleNamespace(kind="covered"))
+    assert run.status == "done" and run.exception is None
+    assert [f["source"] for f in run.legal_findings] == ["legal_reasoning_agent", "law_checklist"]
+    assert run.failed_checks == ["Checklist: y"]
+
+
 async def test_run_domain_failure_is_recorded_not_raised(monkeypatch):
     async def resolve(*a, **k):
         return LawContext(jurisdiction="DZ", articles=[_art("A1", ["1"])])
