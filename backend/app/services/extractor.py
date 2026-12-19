@@ -9,6 +9,7 @@ from PIL import Image
 import pypdfium2 as pdfium
 import pypdfium2.raw as pdfium_c
 import requests
+import time
 from app.config import settings, Config
 from app.exceptions import ExtractionFailed
 
@@ -16,6 +17,8 @@ from app.exceptions import ExtractionFailed
 SCANNED_IMAGE_EXTENSIONS = {'.jpg', '.jpeg', '.png', '.webp', '.heic', '.bmp', '.tiff'}
 
 NVIDIA_NIM_OCR_URL = "https://ai.api.nvidia.com/v1/cv/nvidia/nemoretriever-ocr"
+NIM_OCR_ATTEMPTS = 3
+NIM_OCR_RETRY_DELAY = 2.0  # seconds, times the attempt number
 
 # Beyond this, nemoretriever-ocr's internal preprocessing downsamples the
 # image so much that small text becomes illegible and it silently returns
@@ -208,25 +211,33 @@ class DocumentExtractor:
             raise ExtractionFailed("NVIDIA_NIM_API_KEY is not configured.")
 
         encoded_image = base64.b64encode(jpeg).decode("utf-8")
-        try:
-            response = requests.post(
-                NVIDIA_NIM_OCR_URL,
-                headers={
-                    "Authorization": f"Bearer {settings.NVIDIA_NIM_API_KEY}",
-                    "Accept": "application/json",
-                    "Content-Type": "application/json",
-                },
-                json={
-                    "input": [
-                        {"type": "image_url", "url": f"data:image/jpeg;base64,{encoded_image}"}
-                    ],
-                    "merge_levels": ["paragraph"],
-                },
-                timeout=60,
-            )
-            response.raise_for_status()
-        except requests.RequestException as e:
-            raise ExtractionFailed(f"NVIDIA NIM OCR request failed: {e}") from e
+        payload = {
+            "input": [{"type": "image_url", "url": f"data:image/jpeg;base64,{encoded_image}"}],
+            "merge_levels": ["paragraph"],
+        }
+        # The hosted endpoint now and then lets one request hang or answers
+        # 429/5xx; one such page used to fail the whole upload. Transient
+        # errors are retried; a real refusal (bad key, bad image) is not.
+        for attempt in range(1, NIM_OCR_ATTEMPTS + 1):
+            try:
+                response = requests.post(
+                    NVIDIA_NIM_OCR_URL,
+                    headers={
+                        "Authorization": f"Bearer {settings.NVIDIA_NIM_API_KEY}",
+                        "Accept": "application/json",
+                        "Content-Type": "application/json",
+                    },
+                    json=payload,
+                    timeout=(10, 60),
+                )
+                response.raise_for_status()
+                break
+            except requests.RequestException as e:
+                status = getattr(getattr(e, "response", None), "status_code", None)
+                transient = status is None or status == 429 or status >= 500
+                if not transient or attempt == NIM_OCR_ATTEMPTS:
+                    raise ExtractionFailed(f"NVIDIA NIM OCR request failed: {e}") from e
+                time.sleep(NIM_OCR_RETRY_DELAY * attempt)
 
         results = response.json().get("data", [])
         if not results:
