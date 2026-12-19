@@ -59,6 +59,7 @@ class TemplateRepository:
         q: Optional[str] = None,
         status: Optional[PoStatus] = None,
         created_by: Optional[str] = None,
+        created_by_in: Optional[List[str]] = None,
     ) -> List[Template]:
         query = Template.find({})
         if country:
@@ -73,6 +74,10 @@ class TemplateRepository:
             # Scopes to "my library" (the caller's own created/imported
             # policies) — omitted entirely for the global discovery browse.
             query = query.find(Template.created_by == created_by)
+        if created_by_in is not None:
+            # The shared library: the caller's, their teammates' and the
+            # starter policies (services/policy_access.py).
+            query = query.find({"created_by": {"$in": created_by_in}})
         if q:
             # Escape so a literal substring search can't be broken (e.g. an
             # unmatched "[") or turned into an expensive regex pattern.
