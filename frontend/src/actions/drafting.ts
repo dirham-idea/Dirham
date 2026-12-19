@@ -169,3 +169,74 @@ export function articleLabel(articleId: string): string {
   const kind = kinds[m[1]] ?? m[1];
   return `${kind} ${m[2]}, art. ${m[3]}`;
 }
+
+// ============= Batch creation (CSV or CRM) =============
+
+export type BatchRowStatus = "ok" | "flagged" | "invalid";
+
+export interface BatchRowResult {
+  row: number;
+  title: string;
+  values: DraftValues;
+  status: BatchRowStatus;
+  errors: DraftFieldError[];
+  score: number | null;
+  findings: { finding_id: string; severity: string; title: string; article_id: string | null }[];
+  contract_id?: string;
+}
+
+export interface BatchResult {
+  dry_run: boolean;
+  batch_id: string | null;
+  summary: { total: number; ok: number; flagged: number; invalid: number };
+  results: BatchRowResult[];
+}
+
+export interface CrmListSummary {
+  id: string;
+  label: string;
+  object: string;
+  template_id: string;
+  count: number;
+}
+
+export interface CrmSource {
+  provider: string;
+  label: string;
+  portal: string;
+  note: string;
+  connected: boolean;
+  sample: boolean;
+  lists: CrmListSummary[];
+}
+
+export interface CrmList {
+  id: string;
+  label: string;
+  object: string;
+  template_id: string;
+  portal: string;
+  sample: boolean;
+  mapping: Record<string, string>;
+  records: { id: string; properties: Record<string, unknown>; values: DraftValues }[];
+}
+
+export const batchActions = {
+  run(
+    templateId: string,
+    body: {
+      rows: DraftValues[];
+      dry_run: boolean;
+      project_id?: string | null;
+      source?: { kind: "csv" | "crm"; label?: string };
+    },
+  ): Promise<BatchResult> {
+    return api.post<BatchResult>(`/drafting/templates/${templateId}/batch`, body);
+  },
+  crmSources(): Promise<CrmSource[]> {
+    return api.get<CrmSource[]>("/drafting/crm/sources");
+  },
+  crmList(provider: string, listId: string): Promise<CrmList> {
+    return api.get<CrmList>(`/drafting/crm/${provider}/lists/${listId}`);
+  },
+};

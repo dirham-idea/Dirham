@@ -87,7 +87,7 @@ lists:
       jobtitle: Coffreur boiseur
       dirham_poste: Coffreur
       hs_lead_status: OPEN_DEAL
-      dirham_motif_recrutement: Renfort équipe
+      dirham_motif_recrutement: Renfort équipe, besoins du service
       dirham_date_embauche: '2027-01-11'
       dirham_fin_prevue: ''
       dirham_salaire_base: 49000

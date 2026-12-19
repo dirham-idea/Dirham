@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useHeader } from "@/stores/header";
+import { Link } from "@tanstack/react-router";
+import { ArrowRightIcon, StackIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { draftingActions } from "@/actions/drafting";
 import { TemplateCards } from "@/components/drafting/template-cards";
@@ -41,6 +43,25 @@ function RouteComponent() {
           <TemplateCards templates={templates.data ?? []} />
         )}
       </section>
+
+      <Link
+        to="/contracts/create/batch"
+        className="group flex items-center gap-4 p-5 bg-card border rounded-xl shadow-island transition-[border-color,transform] duration-300 hover:border-primary/40 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      >
+        <span className="size-12 shrink-0 rounded-2xl bg-primary/10 grid place-items-center">
+          <StackIcon className="size-6" />
+        </span>
+        <span className="flex flex-col gap-0.5 flex-1 min-w-0">
+          <span className="font-title text-lg font-bold leading-tight">Créer en lot depuis un fichier ou un CRM</span>
+          <span className="text-sm text-muted-foreground text-pretty">
+            Un CSV de 54 salariés ou une liste HubSpot devient 54 contrats rédigés et vérifiés, en une fois.
+          </span>
+        </span>
+        <span className="inline-flex items-center gap-1.5 text-sm font-medium shrink-0">
+          Importer
+          <ArrowRightIcon className="size-4 transition-transform duration-300 group-hover:translate-x-0.5" />
+        </span>
+      </Link>
 
       <section className="flex flex-col gap-3">
         <h2 className="text-sm font-semibold text-muted-foreground">Autres façons de commencer</h2>

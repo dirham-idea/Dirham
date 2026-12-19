@@ -29,6 +29,7 @@ import { Route as appContractsCreateIndexRouteImport } from './routes/(app)/cont
 import { Route as appContractsCreateWriteRouteImport } from './routes/(app)/contracts.create.write'
 import { Route as appContractsCreateUploadRouteImport } from './routes/(app)/contracts.create.upload'
 import { Route as appContractsCreateDraftRouteImport } from './routes/(app)/contracts.create.draft'
+import { Route as appContractsCreateBatchRouteImport } from './routes/(app)/contracts.create.batch'
 
 const RegisterRoute = RegisterRouteImport.update({
   id: '/register',
@@ -130,6 +131,11 @@ const appContractsCreateDraftRoute = appContractsCreateDraftRouteImport.update({
   path: '/contracts/create/draft',
   getParentRoute: () => appRouteRoute,
 } as any)
+const appContractsCreateBatchRoute = appContractsCreateBatchRouteImport.update({
+  id: '/contracts/create/batch',
+  path: '/contracts/create/batch',
+  getParentRoute: () => appRouteRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -147,6 +153,7 @@ export interface FileRoutesByFullPath {
   '/projects/$id': typeof appProjectsIdRoute
   '/contracts': typeof appContractsIndexRoute
   '/projects': typeof appProjectsIndexRoute
+  '/contracts/create/batch': typeof appContractsCreateBatchRoute
   '/contracts/create/draft': typeof appContractsCreateDraftRoute
   '/contracts/create/upload': typeof appContractsCreateUploadRoute
   '/contracts/create/write': typeof appContractsCreateWriteRoute
@@ -168,6 +175,7 @@ export interface FileRoutesByTo {
   '/projects/$id': typeof appProjectsIdRoute
   '/contracts': typeof appContractsIndexRoute
   '/projects': typeof appProjectsIndexRoute
+  '/contracts/create/batch': typeof appContractsCreateBatchRoute
   '/contracts/create/draft': typeof appContractsCreateDraftRoute
   '/contracts/create/upload': typeof appContractsCreateUploadRoute
   '/contracts/create/write': typeof appContractsCreateWriteRoute
@@ -191,6 +199,7 @@ export interface FileRoutesById {
   '/(app)/projects/$id': typeof appProjectsIdRoute
   '/(app)/contracts/': typeof appContractsIndexRoute
   '/(app)/projects/': typeof appProjectsIndexRoute
+  '/(app)/contracts/create/batch': typeof appContractsCreateBatchRoute
   '/(app)/contracts/create/draft': typeof appContractsCreateDraftRoute
   '/(app)/contracts/create/upload': typeof appContractsCreateUploadRoute
   '/(app)/contracts/create/write': typeof appContractsCreateWriteRoute
@@ -214,6 +223,7 @@ export interface FileRouteTypes {
     | '/projects/$id'
     | '/contracts'
     | '/projects'
+    | '/contracts/create/batch'
     | '/contracts/create/draft'
     | '/contracts/create/upload'
     | '/contracts/create/write'
@@ -235,6 +245,7 @@ export interface FileRouteTypes {
     | '/projects/$id'
     | '/contracts'
     | '/projects'
+    | '/contracts/create/batch'
     | '/contracts/create/draft'
     | '/contracts/create/upload'
     | '/contracts/create/write'
@@ -257,6 +268,7 @@ export interface FileRouteTypes {
     | '/(app)/projects/$id'
     | '/(app)/contracts/'
     | '/(app)/projects/'
+    | '/(app)/contracts/create/batch'
     | '/(app)/contracts/create/draft'
     | '/(app)/contracts/create/upload'
     | '/(app)/contracts/create/write'
@@ -414,6 +426,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof appContractsCreateDraftRouteImport
       parentRoute: typeof appRouteRoute
     }
+    '/(app)/contracts/create/batch': {
+      id: '/(app)/contracts/create/batch'
+      path: '/contracts/create/batch'
+      fullPath: '/contracts/create/batch'
+      preLoaderRoute: typeof appContractsCreateBatchRouteImport
+      parentRoute: typeof appRouteRoute
+    }
   }
 }
 
@@ -428,6 +447,7 @@ interface appRouteRouteChildren {
   appProjectsIdRoute: typeof appProjectsIdRoute
   appContractsIndexRoute: typeof appContractsIndexRoute
   appProjectsIndexRoute: typeof appProjectsIndexRoute
+  appContractsCreateBatchRoute: typeof appContractsCreateBatchRoute
   appContractsCreateDraftRoute: typeof appContractsCreateDraftRoute
   appContractsCreateUploadRoute: typeof appContractsCreateUploadRoute
   appContractsCreateWriteRoute: typeof appContractsCreateWriteRoute
@@ -445,6 +465,7 @@ const appRouteRouteChildren: appRouteRouteChildren = {
   appProjectsIdRoute: appProjectsIdRoute,
   appContractsIndexRoute: appContractsIndexRoute,
   appProjectsIndexRoute: appProjectsIndexRoute,
+  appContractsCreateBatchRoute: appContractsCreateBatchRoute,
   appContractsCreateDraftRoute: appContractsCreateDraftRoute,
   appContractsCreateUploadRoute: appContractsCreateUploadRoute,
   appContractsCreateWriteRoute: appContractsCreateWriteRoute,
