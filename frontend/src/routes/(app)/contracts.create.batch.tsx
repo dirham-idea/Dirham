@@ -40,6 +40,14 @@ import { projectActions } from "@/actions/projects";
 import { extractErrorMessage } from "@/actions/api";
 import { autoMap, downloadText, mapRows, parseCsv, templateCsv, type ParsedCsv } from "@/components/drafting/batch-csv";
 import { cn } from "@/lib/utils";
+import hubspotLogo from "@/assets/crm-logos/hubspot.svg";
+import odooLogo from "@/assets/crm-logos/odoo.svg";
+import zohoLogo from "@/assets/crm-logos/zoho.svg";
+import pipedriveLogo from "@/assets/crm-logos/pipedrive.png";
+import bitrix24Logo from "@/assets/crm-logos/bitrix24.svg";
+import workableLogo from "@/assets/crm-logos/workable.svg";
+import recruiteeLogo from "@/assets/crm-logos/recruitee.png";
+import teamtailorLogo from "@/assets/crm-logos/teamtailor.svg";
 
 export const Route = createFileRoute("/(app)/contracts/create/batch")({
   component: RouteComponent,
@@ -305,7 +313,22 @@ const KIND_TABS = [
   { kind: "crm", label: "CRM", icon: UsersThreeIcon, hint: "Les affaires signées deviennent des contrats de sous-traitance." },
 ] as const;
 
-// Initials as the tool's mark: no logo is drawn rather than a fake one.
+// Each tool's own mark, bundled from the vendor (Simple Icons for HubSpot,
+// Odoo and Zoho; the vendor's site icon for the rest). A tool without one
+// falls back to its initials rather than a made-up logo.
+const TOOL_LOGOS: Record<string, string> = {
+  hubspot: hubspotLogo,
+  odoo: odooLogo,
+  "odoo-recrutement": odooLogo,
+  "zoho-crm": zohoLogo,
+  "zoho-recruit": zohoLogo,
+  pipedrive: pipedriveLogo,
+  bitrix24: bitrix24Logo,
+  workable: workableLogo,
+  recruitee: recruiteeLogo,
+  teamtailor: teamtailorLogo,
+};
+
 const monogram = (label: string) =>
   label
     .split(/\s+/)
@@ -416,15 +439,21 @@ function ConnectorPanel({
                     on ? "bg-card border-primary/50 shadow-island" : "bg-background hover:bg-accent",
                   )}
                 >
-                  <span
-                    className={cn(
-                      "size-9 rounded-lg grid place-items-center font-title text-sm font-bold transition-colors",
-                      on ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
-                    )}
-                    aria-hidden
-                  >
-                    {monogram(t.label)}
-                  </span>
+                  {TOOL_LOGOS[t.provider] ? (
+                    <span className="size-9 rounded-lg grid place-items-center overflow-hidden bg-white" aria-hidden>
+                      <img src={TOOL_LOGOS[t.provider]} alt="" className="size-8 object-contain" draggable={false} />
+                    </span>
+                  ) : (
+                    <span
+                      className={cn(
+                        "size-9 rounded-lg grid place-items-center font-title text-sm font-bold transition-colors",
+                        on ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
+                      )}
+                      aria-hidden
+                    >
+                      {monogram(t.label)}
+                    </span>
+                  )}
                   <span className="text-xs font-medium leading-tight">{t.label}</span>
                 </button>
               );
