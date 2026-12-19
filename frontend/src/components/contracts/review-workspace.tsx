@@ -32,6 +32,9 @@ import { articleNumber, langProps, lawIdLabel } from "@/components/contracts/law
 import { ViewJoPageButton } from "@/components/law/jo-page-viewer";
 import { inlineWordDiff, type DiffPart } from "@/lib/word-diff";
 import { cn } from "@/lib/utils";
+import type { ArticleText } from "@/actions/drafting";
+import { LawChip } from "@/components/drafting/law-chip";
+import { ContractPaper, PaperClause, PaperText, articleTexts } from "@/components/document/contract-paper";
 
 // ─── Grouping ───────────────────────────────────────────────────────────────
 // The check runs several agents, so one bad clause often carries two or three
@@ -248,6 +251,7 @@ export function ReviewWorkspace({ contract, canEdit, onOpenLawArticle, onEditTex
     () => new Map((law?.articles ?? []).map((a) => [a.article_id, a])),
     [law?.articles]
   );
+  const lawArticles = useMemo(() => articleTexts(law?.articles), [law?.articles]);
 
   const [view, setView] = useState<"open" | "fixed">("open");
   const openGroups = groups.filter((g) => !g.fixed);
@@ -318,21 +322,18 @@ export function ReviewWorkspace({ contract, canEdit, onOpenLawArticle, onEditTex
         canEdit={canEdit}
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] gap-4 items-start">
-        {/* The contract, as a document */}
-        <article className="bg-card border rounded-xl shadow-island" aria-label="Contract text">
-          <div className="flex items-center justify-between gap-3 px-6 py-4 border-b">
-            <p className="text-sm font-semibold">The contract</p>
-            <p className="text-xs text-muted-foreground tabular-nums">
-              {clauses.length} clauses · v{contract.version}
-            </p>
-          </div>
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.7fr)_minmax(22rem,1fr)] gap-4 items-start">
+        {/* The contract, as a sheet of paper: the same view as drafting */}
+        <div className="bg-card border rounded-xl shadow-island" aria-label="Contract text">
           {clauses.length === 0 ? (
             <p className="p-10 text-center text-sm text-muted-foreground">
               No clauses yet. Once the contract is read, its clauses show here.
             </p>
           ) : (
-            <div className="px-4 py-4 sm:px-8 sm:py-6 flex flex-col gap-1">
+            <ContractPaper
+              title={contract.file_name || "Contrat"}
+              meta={`${clauses.length} clauses · v${contract.version}`}
+            >
               {clauses.map((clause, i) => {
                 const g = groupByClause.get(String(clause.clause_id));
                 return (
@@ -343,17 +344,18 @@ export function ReviewWorkspace({ contract, canEdit, onOpenLawArticle, onEditTex
                     group={g}
                     active={!!g && g.key === selected}
                     onSelect={() => g && select(g.key, "doc")}
+                    lawArticles={lawArticles}
                   />
                 );
               })}
-            </div>
+            </ContractPaper>
           )}
-        </article>
+        </div>
 
         {/* Findings and fixes */}
         <aside
           ref={panelRef}
-          className="lg:sticky lg:top-2 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto flex flex-col gap-3 pe-1"
+          className="xl:sticky xl:top-2 xl:max-h-[calc(100vh-7rem)] xl:overflow-y-auto flex flex-col gap-3 pe-1"
           aria-label="Findings"
         >
           {!checked ? (
@@ -554,52 +556,87 @@ function DocClause({
   group,
   active,
   onSelect,
+  lawArticles,
 }: {
   clause: Clause;
   next?: Clause;
   group?: Group;
   active: boolean;
   onSelect: () => void;
+  lawArticles: Record<string, ArticleText>;
 }) {
   const { title, body } = presentClause(clause, next);
   const flagged = !!group && !group.fixed;
-  const Tag = group ? "button" : "div";
   return (
-    <Tag
+    <PaperClause
       id={`doc-clause-${clause.clause_id}`}
-      type={group ? "button" : undefined}
-      onClick={group ? onSelect : undefined}
+      heading={title || clauseLabel(clause)}
+      rule={flagged ? SEVERITY_RULE[group.severity] : group?.fixed ? "border-s-green-500" : undefined}
+      active={active}
+      onSelect={group ? onSelect : undefined}
+      margin={group && <FindingNote group={group} active={active} onSelect={onSelect} lawArticles={lawArticles} />}
+    >
+      {body && <PaperText className="font-serif">{body}</PaperText>}
+    </PaperClause>
+  );
+}
+
+/** What the check says about a clause, in its margin: the same note as the
+ * drafting page's. The full finding and its fix open in the side panel. */
+function FindingNote({
+  group,
+  active,
+  onSelect,
+  lawArticles,
+}: {
+  group: Group;
+  active: boolean;
+  onSelect: () => void;
+  lawArticles: Record<string, ArticleText>;
+}) {
+  if (group.fixed) {
+    return (
+      <div className="flex gap-2 text-xs">
+        <CheckCircleIcon weight="fill" className="size-4 shrink-0 text-green-700" />
+        <span className="font-medium leading-4 text-green-700">
+          Corrigée{group.fixedIn ? ` en v${group.fixedIn}` : ""}
+        </span>
+      </div>
+    );
+  }
+  const f = headline(group);
+  const serious = group.severity === "critical" || group.severity === "high";
+  const Icon = serious ? WarningCircleIcon : WarningIcon;
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={onSelect}
+      onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onSelect())}
       className={cn(
-        "group/clause relative w-full text-start rounded-lg border-s-[3px] px-4 py-3 transition-colors scroll-mt-24",
-        flagged ? SEVERITY_RULE[group.severity] : group?.fixed ? "border-s-green-500" : "border-s-transparent",
-        group && "cursor-pointer hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-orange-700/40",
-        active && "bg-primary/5 hover:bg-primary/5"
+        "cursor-pointer text-start rounded-lg p-3 flex flex-col gap-1.5 text-xs transition-shadow",
+        serious ? "bg-red-500/10" : "bg-amber-500/10",
+        active && (serious ? "ring-2 ring-red-500/40" : "ring-2 ring-amber-500/40"),
       )}
     >
-      <div className="flex items-start justify-between gap-3 mb-1.5">
-        <h3 className="font-serif text-[15px] font-semibold leading-snug text-foreground" dir="auto">
-          {title || clauseLabel(clause)}
-        </h3>
-        {flagged && (
-          <span className={cn("shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium", SEVERITY_PILL[group.severity])}>
-            <WarningIcon className="size-3" weight="bold" />
-            {SEVERITY_LABEL[group.severity]}
-            {group.findings.length > 1 && <span className="tabular-nums">· {group.findings.length}</span>}
-          </span>
-        )}
-        {group?.fixed && (
-          <span className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-green-500/10 text-green-700">
-            <CheckCircleIcon className="size-3" weight="fill" />
-            Fixed{group.fixedIn ? ` in v${group.fixedIn}` : ""}
-          </span>
-        )}
-      </div>
-      {body && (
-        <p className="font-serif text-[15px] leading-7 text-foreground/85 whitespace-pre-line text-pretty max-w-prose" dir="auto">
-          {body}
-        </p>
+      <span className={cn("flex gap-1.5 font-semibold leading-4", serious ? "text-red-700" : "text-amber-700")}>
+        <Icon weight="fill" className="size-4 shrink-0" />
+        <span className="text-pretty">
+          {headlineTitle(f)}
+          {group.findings.length > 1 && <span className="font-normal opacity-75"> · {group.findings.length}</span>}
+        </span>
+      </span>
+      {f.business_consequence && (
+        <span className="text-foreground/80 leading-relaxed text-pretty line-clamp-3">{f.business_consequence}</span>
       )}
-    </Tag>
+      {lawRefsOf(group).length > 0 && (
+        <span className="flex flex-wrap gap-1">
+          {lawRefsOf(group).map((r) => (
+            <LawChip key={r.article_id} articleId={r.article_id} quote={r.quote} articles={lawArticles} tone="danger" />
+          ))}
+        </span>
+      )}
+    </div>
   );
 }
 
