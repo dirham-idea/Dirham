@@ -1,5 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CaretRightIcon, MicrophoneIcon, SignOutIcon } from "@phosphor-icons/react";
+import { CaretRightIcon, MicrophoneIcon, PlayCircleIcon, SignOutIcon } from "@phosphor-icons/react";
+import { useState } from "react";
+import { DEMO_CLIENT } from "../demo";
 import { api, errorText, type LegalCase, type User } from "../api";
 import { navigate } from "../router";
 import { BottomBar, Button, Card, Failure, Header, Pill, Skeleton } from "../ui";
@@ -28,6 +30,19 @@ export function CasesScreen({ user }: { user: User }) {
   const cases = useQuery({ queryKey: ["cases"], queryFn: api.cases });
   const catalog = useCatalog();
   const typeLabel = (slug: string | null) => catalog.data?.case_types.find((t) => t.slug === slug)?.label ?? "Nature à préciser";
+
+  const [starting, setStarting] = useState(false);
+  // The demo is a real case: the agent's interview fills it like any other.
+  async function demo() {
+    setStarting(true);
+    try {
+      const c = await api.create(DEMO_CLIENT, "");
+      qc.setQueryData(["case", c.id], c);
+      navigate(`/cases/${c.id}/live?demo=1`);
+    } catch {
+      setStarting(false);
+    }
+  }
 
   async function signOut() {
     await api.logout().catch(() => undefined);
@@ -83,6 +98,10 @@ export function CasesScreen({ user }: { user: User }) {
       </div>
 
       <BottomBar>
+        <Button big variant="outline" disabled={starting} onClick={demo} aria-label="Voir la démo">
+          <PlayCircleIcon size={22} weight="fill" className="text-gold" />
+          Démo
+        </Button>
         <Button big className="flex-1" onClick={() => navigate("/new")}>
           <MicrophoneIcon size={22} weight="fill" className="text-gold-bright" />
           Nouvel entretien
