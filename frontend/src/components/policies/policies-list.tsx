@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   usePolicies,
   useUpdatePolicy,
-  usePolicyFacets,
+  usePolicyCatalog,
 } from "@/actions/hooks/use-policies";
 import { currentUserQueryOptions } from "@/routes/(app)/route";
 import { PolicyStatus } from "@/actions/policies";
@@ -26,7 +26,7 @@ const ANY_VALUE = "__any__";
 export function PoliciesList({ onEdit }: { onEdit: (policyId: string) => void }) {
   const [country, setCountry] = useState("");
   const [policyType, setPolicyType] = useState("");
-  const { data: facets } = usePolicyFacets();
+  const { data: facets } = usePolicyCatalog();
   const { data: currentUser } = useQuery(currentUserQueryOptions);
   const {
     data: policies,

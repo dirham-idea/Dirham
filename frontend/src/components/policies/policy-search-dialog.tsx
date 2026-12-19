@@ -66,12 +66,7 @@ export function PolicySearchDialog({
 
   // The full catalog, not the facets: a new organization has no policy yet, so
   // the values in use would offer no country at all, not even Algeria.
-  const { data: catalog } = usePolicyCatalog();
-  const facets = catalog && {
-    ...catalog,
-    // Algeria first: it is the jurisdiction every check runs against.
-    countries: [...catalog.countries].sort((a, b) => Number(b === "Algeria") - Number(a === "Algeria")),
-  };
+  const { data: facets } = usePolicyCatalog();
 
   const { data: libraryMatches = [] } = usePolicies({
     country: country || undefined,

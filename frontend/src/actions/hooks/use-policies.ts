@@ -110,6 +110,11 @@ export function usePolicyCatalog() {
     queryKey: policyKeys.catalog(),
     queryFn: () => policyActions.getCatalog(),
     staleTime: 60 * 60_000,
+    // Algeria first: it is the jurisdiction every check runs against.
+    select: (catalog) => ({
+      ...catalog,
+      countries: [...catalog.countries].sort((a, b) => Number(b === "Algeria") - Number(a === "Algeria")),
+    }),
   });
 }
 

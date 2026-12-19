@@ -30,7 +30,7 @@ import {
   useCreatePolicy,
   useUpdatePolicy,
   useDeletePolicy,
-  usePolicyFacets,
+  usePolicyCatalog,
 } from "@/actions/hooks/use-policies";
 import type { PolicyCreate, PolicyUpdate } from "@/actions/policies";
 import { PolicyStatus } from "@/actions/policies";
@@ -110,11 +110,10 @@ export function PolicyForm({
   const createPolicy = useCreatePolicy();
   const updatePolicy = useUpdatePolicy();
   const deletePolicy = useDeletePolicy();
-  const { data: facets } = usePolicyFacets();
+  const { data: facets } = usePolicyCatalog();
 
-  const countryOptions = Array.from(
-    new Set([...(facets?.countries || []), ...FALLBACK_COUNTRIES])
-  ).sort();
+  // The catalog comes Algeria first; the fallback only fills the gap while it loads.
+  const countryOptions = facets?.countries.length ? facets.countries : ["Algeria", ...FALLBACK_COUNTRIES];
   const policyTypeOptions = Array.from(
     new Set([...(facets?.policy_types || []), ...FALLBACK_POLICY_TYPES])
   ).sort();
