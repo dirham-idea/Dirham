@@ -98,6 +98,7 @@ async def db():
     from app.models.project import Project
     from app.models.legal_case import LegalCase
     from app.models.user import User
+    from app.models.vault import VaultDocument
 
     client = AsyncMongoClient(TEST_MONGO_URI, serverSelectionTimeoutMS=2000)
     try:
@@ -115,6 +116,7 @@ async def db():
             Notification, NotificationPreferences, Template, ContractDocument, User,
             ProcessingJob, Organization, Membership, Invite, ActivityLog, ContractVersion, ContractAnalysis, ReviewRound, FindingDecision, OwnerRequirement, OrgSettings, UserSettings,
             Comment, Approval, ContractPresence, Integration, IntegrationSyncLog, Project, LegalCase, LawyerHandoff,
+            VaultDocument,
         ],
     )
     yield client[name]

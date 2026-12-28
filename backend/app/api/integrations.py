@@ -1,10 +1,14 @@
+from beanie import PydanticObjectId
 from fastapi import APIRouter, Body, Depends, HTTPException, Query
 
+from app.api.vault import pdf_response, vault_response
 from app.deps.deps import get_current_user
 from app.models.integrations import Integration, IntegrationProvider, IntegrationSyncLog
 from app.models.organization import Role
 from app.models.user import User
-from app.services.integrations import hubspot, webhook
+from app.models.vault import VaultDocument
+from app.services import vault
+from app.services.integrations import api_key, hubspot, webhook
 from app.services.organizations import get_or_create_personal_org, get_user_role_in_org
 
 router = APIRouter(prefix="/integrations", tags=["Integrations"])
@@ -27,6 +31,8 @@ def _integration_response(integration: Integration) -> dict:
             "url": integration.config.get("url"),
             "events": integration.config.get("events", []),
         }
+    elif integration.provider == IntegrationProvider.API:
+        safe_config = {"hint": integration.config.get("hint")}
     return {
         "provider": integration.provider.value,
         "status": integration.status.value,
@@ -88,6 +94,40 @@ async def disconnect_webhook_endpoint(user: User = Depends(get_current_user)):
     org_id = await _require_admin(user)
     await webhook.disconnect(org_id, IntegrationProvider.WEBHOOK)
     return {"status": "disconnected"}
+
+
+@router.post("/api/connect")
+async def create_api_key_endpoint(user: User = Depends(get_current_user)):
+    """The only response that ever contains the key itself."""
+    org_id = await _require_admin(user)
+    integration, key = await api_key.create_key(org_id, str(user.id))
+    return {**_integration_response(integration), "api_key": key}
+
+
+@router.post("/api/disconnect")
+async def revoke_api_key_endpoint(user: User = Depends(get_current_user)):
+    org_id = await _require_admin(user)
+    await webhook.disconnect(org_id, IntegrationProvider.API)
+    return {"status": "disconnected"}
+
+
+# Deposited files hold the partner's customer data: admins only.
+@router.get("/api/documents")
+async def list_vault_documents(
+    skip: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=200), user: User = Depends(get_current_user)
+):
+    org_id = await _require_admin(user)
+    docs = (
+        await VaultDocument.find(VaultDocument.org_id == org_id)
+        .sort("-created_at").skip(skip).limit(limit).to_list()
+    )
+    return [vault_response(d) for d in docs]
+
+
+@router.get("/api/documents/{document_id}/file")
+async def get_vault_document_file(document_id: PydanticObjectId, user: User = Depends(get_current_user)):
+    org_id = await _require_admin(user)
+    return pdf_response(*await vault.read(org_id, document_id))
 
 
 @router.get("/hubspot/connect")
