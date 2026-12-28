@@ -43,6 +43,7 @@ const ACTION_LABELS: Record<string, string> = {
   "settings.user_updated": "updated their preferences",
   "settings.org_updated": "updated org defaults",
   "auth.login": "logged in",
+  "vault.document_deposited": "deposited a document through the vault API",
   "audit.purged": "purged old activity entries",
 };
 

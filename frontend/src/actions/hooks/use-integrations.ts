@@ -6,6 +6,7 @@ import { integrationsActions } from "../integrations";
 export const integrationsKeys = {
   list: ["integrations"] as const,
   logs: ["integrations", "logs"] as const,
+  vault: ["integrations", "vault"] as const,
 };
 
 export function useIntegrations() {
@@ -74,6 +75,40 @@ export function useDisconnectHubspot() {
     onError: (error) => {
       toast.error(extractErrorMessage(error) || "Couldn't disconnect HubSpot");
     },
+  });
+}
+
+export function useCreateApiKey() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: integrationsActions.createApiKey,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: integrationsKeys.list });
+    },
+    onError: (error) => {
+      toast.error(extractErrorMessage(error) || "Couldn't create the API key");
+    },
+  });
+}
+
+export function useRevokeApiKey() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: integrationsActions.revokeApiKey,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: integrationsKeys.list });
+      toast.success("API key revoked");
+    },
+    onError: (error) => {
+      toast.error(extractErrorMessage(error) || "Couldn't revoke the API key");
+    },
+  });
+}
+
+export function useVaultDocuments() {
+  return useQuery({
+    queryKey: integrationsKeys.vault,
+    queryFn: integrationsActions.listVaultDocuments,
   });
 }
 

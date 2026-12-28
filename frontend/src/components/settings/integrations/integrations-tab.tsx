@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
+import { toast } from "sonner";
 import {
   ArrowCounterClockwiseIcon,
   CircleNotchIcon,
+  KeyIcon,
   LinkSimpleIcon,
   PlugsConnectedIcon,
   WebhooksLogoIcon,
@@ -13,14 +15,17 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { organizationsActions } from "@/actions/organizations";
-import { WEBHOOK_EVENTS, type Integration } from "@/actions/integrations";
+import { WEBHOOK_EVENTS, integrationsActions, type Integration } from "@/actions/integrations";
 import {
   useConnectHubspot,
   useConnectWebhook,
+  useCreateApiKey,
   useDisconnectHubspot,
   useDisconnectWebhook,
   useIntegrationLogs,
   useIntegrations,
+  useRevokeApiKey,
+  useVaultDocuments,
 } from "@/actions/hooks/use-integrations";
 
 const EVENT_LABELS: Record<string, string> = {
@@ -192,6 +197,136 @@ function HubspotCard({ integration, isAdmin }: { integration?: Integration; isAd
   );
 }
 
+function ApiKeyCard({ integration, isAdmin }: { integration?: Integration; isAdmin: boolean }) {
+  const connected = integration?.status === "connected";
+  const create = useCreateApiKey();
+  const revoke = useRevokeApiKey();
+  const newKey = connected ? create.data?.api_key : undefined;
+
+  const createKey = () => {
+    if (connected && !window.confirm("Replace the current key? The application using it stops working until you give it the new one.")) return;
+    create.mutate();
+  };
+
+  return (
+    <div className="p-5 border rounded-xl shadow-island bg-card">
+      <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center gap-2">
+          <KeyIcon className="size-5 text-primary" />
+          <h4 className="font-semibold">Vault API</h4>
+        </div>
+        {integration && <StatusPill status={integration.status} />}
+      </div>
+      <div className="space-y-3">
+        <p className="text-sm text-muted-foreground">
+          Let another application deposit finished PDFs here and read them back.
+        </p>
+        {newKey ? (
+          <div className="space-y-1.5">
+            <Label htmlFor="vault-api-key">Copy this key now, it won't be shown again</Label>
+            <div className="flex gap-2">
+              <Input id="vault-api-key" readOnly value={newKey} className="font-mono" onFocus={(e) => e.target.select()} />
+              <Button
+                variant="outline"
+                onClick={() =>
+                  navigator.clipboard.writeText(newKey).then(
+                    () => toast.success("Key copied"),
+                    () => toast.error("Couldn't copy, select the key and copy it yourself"),
+                  )
+                }
+              >
+                Copy
+              </Button>
+            </div>
+          </div>
+        ) : (
+          connected && <p className="text-sm font-mono">drh_…{integration.config.hint}</p>
+        )}
+        {isAdmin ? (
+          <div className="flex gap-2">
+            <Button size="sm" variant={connected ? "outline" : "default"} disabled={create.isPending} onClick={createKey}>
+              {create.isPending ? "Creating…" : connected ? "Replace key" : "Create API key"}
+            </Button>
+            {connected && (
+              <Button size="sm" variant="outline" disabled={revoke.isPending} onClick={() => revoke.mutate()}>
+                Revoke
+              </Button>
+            )}
+          </div>
+        ) : (
+          !connected && <p className="text-sm text-muted-foreground">Admin role required to create a key.</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function VaultTable() {
+  const { data: documents, isLoading, error, refetch } = useVaultDocuments();
+
+  const download = async (reference: string) => {
+    try {
+      const url = URL.createObjectURL(await integrationsActions.getVaultDocumentFile(reference));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${reference}.pdf`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      toast.error("Couldn't download this document");
+    }
+  };
+
+  if (isLoading) return <div className="h-10 bg-muted rounded-lg animate-pulse" />;
+
+  if (error) {
+    return (
+      <div className="text-center py-6">
+        <p className="text-sm text-muted-foreground mb-3">Couldn't load the deposited documents.</p>
+        <Button variant="outline" size="sm" onClick={() => refetch()}>
+          <ArrowCounterClockwiseIcon className="size-4" />
+          Retry
+        </Button>
+      </div>
+    );
+  }
+
+  if (!documents?.length) {
+    return <p className="text-sm text-muted-foreground py-4">No documents deposited yet.</p>;
+  }
+
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="bg-muted/60">
+            <th className="p-3 text-left font-semibold">Document</th>
+            <th className="p-3 text-left font-semibold">Their reference</th>
+            <th className="p-3 text-left font-semibold">SHA-256</th>
+            <th className="p-3 text-left font-semibold">Deposited</th>
+            <th className="p-3" />
+          </tr>
+        </thead>
+        <tbody>
+          {documents.map((d) => (
+            <tr key={d.reference} className="border-t border-border/50">
+              <td className="p-3">{d.title}</td>
+              <td className="p-3 font-mono text-xs">{d.external_ref}</td>
+              <td className="p-3 font-mono text-xs text-muted-foreground" title={d.sha256}>{d.sha256.slice(0, 16)}…</td>
+              <td className="p-3 text-muted-foreground text-xs">{format(new Date(d.archived_at), "MMM d, h:mm a")}</td>
+              <td className="p-3 text-right">
+                <Button variant="outline" size="sm" aria-label={`Download ${d.title}`} onClick={() => download(d.reference)}>
+                  Download
+                </Button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function SyncLogTable() {
   const { data: logs, isLoading, error, refetch } = useIntegrationLogs();
 
@@ -265,6 +400,7 @@ export function IntegrationsTab() {
 
   const webhookIntegration = integrations?.find((i) => i.provider === "webhook");
   const hubspotIntegration = integrations?.find((i) => i.provider === "hubspot");
+  const apiIntegration = integrations?.find((i) => i.provider === "api");
 
   return (
     <div className="space-y-6">
@@ -289,7 +425,15 @@ export function IntegrationsTab() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <WebhookCard integration={webhookIntegration} isAdmin={isAdmin} />
             <HubspotCard integration={hubspotIntegration} isAdmin={isAdmin} />
+            <ApiKeyCard integration={apiIntegration} isAdmin={isAdmin} />
           </div>
+
+          {isAdmin && (
+            <div className="p-5 border rounded-xl shadow-island bg-card">
+              <h4 className="font-semibold mb-4">Deposited documents</h4>
+              <VaultTable />
+            </div>
+          )}
 
           <div className="p-5 border rounded-xl shadow-island bg-card">
             <h4 className="font-semibold mb-4">Delivery log</h4>
