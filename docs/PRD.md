@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | **Product** | Derham: AI-assisted contract lifecycle management (CLM) |
-| **Version** | 4.7 |
-| **Last updated** | 2026-12-18 |
+| **Version** | 4.8 |
+| **Last updated** | 2026-12-28 |
 | **Source of truth** | This file defines **what** Derham must do. **Progress lives only in GitHub issues** (open = to do, closed = done). This PRD never tracks issue or implementation status. If an issue and this PRD disagree, this PRD wins until someone updates it. |
 | **Repo** | `wailbentafat/Contract-Lifecycle-Management` |
 
@@ -257,6 +257,7 @@ Agents must **not** build these unless this section is changed first:
 |  FR-INT-02 | THE SYSTEM SHALL provide a HubSpot connector first (OAuth, push approved contract plus compliance summary, manual and auto sync). |
 |  FR-INT-03 | THE SYSTEM SHALL provide a Salesforce connector, then inbound prefill and two-way sync. |
 |  FR-INT-04 | Credentials SHALL be encrypted per org and never sent to the frontend. |
+|  FR-INT-05 | THE SYSTEM SHALL let another application deposit finished PDFs with a per-org API key (`POST /vault/documents`) and read the exact bytes back (`GET /vault/documents/{id}/file`). It SHALL refuse a file that does not match the SHA-256 sent with it, SHALL treat a repeated deposit as the same document, and SHALL return an error rather than a file that no longer matches its fingerprint. The key is shown once, stored only as a hash, and revocable by an Admin. |
 
 ### 8.12 Billing — `FR-BILL`
 
@@ -511,6 +512,7 @@ These are measured after launch; they are not release gates.
 
 | Date | Version | Change |
 |---|---|---|
+| 2026-12-28 | 4.8 | Added FR-INT-05: vault API, so another application can deposit finished PDFs with an API key and read them back. |
 | 2026-12-18 | 4.7 | Dropped FR-LAW-19 (lawyer directory and the law assistant's lawyer suggestions). |
 | 2026-12-18 | 4.6 | One assistant: the law assistant and the contract chat are merged (FR-LAW-17 reworded, FR-LAW-19 follows). Two chats on the same engine made people pick one for no benefit, and a contract question often turns into a law question. |
 | 2026-12-18 | 4.5 | Law assistant and lawyers. New FR-LAW-17 ("Ask the law": a law-only assistant separate from the contract chat), FR-LAW-18 (open the real Journal Officiel page of a citation, quote highlighted) and FR-LAW-19 (self-listed lawyer directory, suggested by the law assistant per law domain). |

@@ -9,6 +9,7 @@ from pydantic import Field
 class IntegrationProvider(str, Enum):
     WEBHOOK = "webhook"
     HUBSPOT = "hubspot"
+    API = "api"  # inbound: another application calls us with a key
 
 
 class IntegrationStatus(str, Enum):
