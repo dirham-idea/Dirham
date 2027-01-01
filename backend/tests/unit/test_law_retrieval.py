@@ -101,6 +101,9 @@ def test_prompt_block_labels_each_article_with_its_id_status_and_amendments():
                     "later amended by DZ-LOI-25-11 | text draft, not yet reviewed | cited by a retrieved article | nature unknown]")
     assert (fr, ar) == ("FR: FR text", "AR: نص")
     assert lr.format_law_context(lr.LawContext(jurisdiction="DZ")) is None
+    a.reading_note = "six months, not ten"
+    block = lr.format_law_context(lr.LawContext(jurisdiction="DZ", articles=[a]))
+    assert block.endswith("HOW TO READ IT: six months, not ten")
 
 
 # ---- resolve_law_context ----------------------------------------------------

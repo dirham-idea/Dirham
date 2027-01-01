@@ -461,6 +461,8 @@ export interface LawSliceArticle {
   review_status: "draft" | "machine_verified" | "reviewed" | null;
   in_force: boolean | null;
   needs_review_ar: string[] | null;
+  // Which version prevails, when the French and Arabic texts disagree.
+  reading_note?: string | null;
   law_label: string | null;
   law_title: string | null;
   jo_ref: string | null;

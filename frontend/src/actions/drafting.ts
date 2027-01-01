@@ -49,6 +49,8 @@ export interface TemplateExample {
 export interface ArticleText {
   article_id: string;
   law_title: string | null;
+  // Which version prevails, when the French and Arabic texts disagree.
+  note?: string | null;
   number: number;
   text: string;
 }

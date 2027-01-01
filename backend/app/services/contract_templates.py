@@ -556,12 +556,15 @@ def article_texts(template: ContractTemplate, max_chars: int = 900) -> Dict[str,
         if not art:
             continue
         text = (art.text_fr or art.text_ar or "").strip()
+        # Quoted in Arabic: the card shows the version the quote is in.
+        if ref.quote and art.text_ar and normalize(ref.quote) in normalize(art.text_ar):
+            text = art.text_ar.strip()
         if len(text) > max_chars:
             at = normalize(text).find(normalize(ref.quote)) if ref.quote else -1
             start = max(0, min(at - 200, len(text) - max_chars)) if at >= 0 else 0
             text = ("… " if start else "") + text[start:start + max_chars].strip() + " …"
         out[ref.article_id] = {"article_id": ref.article_id, "law_title": law.title_fr,
-                               "number": ref.number, "text": text}
+                               "number": ref.number, "text": text, "note": art.reading_note}
     return out
 
 

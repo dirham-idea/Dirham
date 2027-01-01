@@ -85,6 +85,7 @@ def merge_article_points(payloads: List[Dict[str, Any]]) -> List[Dict[str, Any]]
             "amended_since": p.get("amended_by") or [],
             "nature": p.get("nature"),
             "review_status": p.get("review_status"),
+            "reading_note": p.get("reading_note"),
             "text_fr": None,
             "text_ar": None,
             "source_url_fr": None,

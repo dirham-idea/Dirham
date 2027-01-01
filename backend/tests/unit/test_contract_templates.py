@@ -39,7 +39,7 @@ def test_every_cited_article_exists_and_every_quote_is_verbatim(template_id):
         article = next((a for a in law.articles if a.number == ref.number), None)
         assert article, f"{ref.article_id} is not in the law library"
         if ref.quote:
-            assert normalize(ref.quote) in normalize(article.text_fr or article.text_ar or ""), ref.article_id
+            assert any(normalize(ref.quote) in normalize(x or "") for x in (article.text_fr, article.text_ar)), ref.article_id
 
 
 def test_both_demo_templates_ship():
@@ -83,6 +83,18 @@ def test_a_value_beyond_a_legal_limit_does_not_block_but_becomes_a_finding():
     assert f["law_references"][0]["article_id"] == "DZ-LOI-90-11-art-18"
     assert "12 mois" in f["title"]
     assert f["affected_clauses"][0]["heading"].endswith("Période d'essai")
+
+
+@pytest.mark.parametrize("months,flagged", [(6, False), (7, True), (10, True)])
+def test_the_trial_limit_is_the_arabic_texts_six_months(months, flagged):
+    t = ct.get_template("cdd-chantier")
+    found = ct.assess(t, _values(t, essai_mois=months))["findings"]
+    assert [f["finding_id"] for f in found] == (["LIM-cdd-chantier-essai_mois"] if flagged else [])
+
+
+def test_the_article_card_shows_the_quoted_version_and_how_to_read_it():
+    card = ct.article_texts(ct.get_template("cdd-chantier"))["DZ-LOI-90-11-art-18"]
+    assert "ستة (06) اشهر" in card["text"] and "six (6) mois" in card["note"]
 
 
 def test_missing_required_field_and_reversed_dates_are_refused():
@@ -163,7 +175,7 @@ def test_hover_text_is_the_stored_article_text(template_id):
         assert ref.article_id in texts
         stored = next(a for a in LAWS[ref.law_id].articles if a.number == ref.number)
         shown = texts[ref.article_id]["text"].strip("… ")
-        assert shown[:60] in (stored.text_fr or stored.text_ar)
+        assert any(shown[:60] in (x or "") for x in (stored.text_fr, stored.text_ar))
         if ref.quote:
             assert normalize(ref.quote) in normalize(texts[ref.article_id]["text"])
 
