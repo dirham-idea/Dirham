@@ -111,5 +111,6 @@ async def test_starter_policy_starts_a_check_and_a_strangers_does_not(api, publi
     assert res.status_code == 202, res.text
 
     stranger = await _policy({"email": "stranger@example.com"}, name="Stranger's")
-    res = await _check(api, contract, stranger)
+    # Another contract: the first one's check is still running, which is a 409.
+    res = await _check(api, await _contract(user), stranger)
     assert res.status_code == 400 and "do not exist in your library" in res.text

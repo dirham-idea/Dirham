@@ -36,12 +36,12 @@ async def test_library_lists_mine_my_teammates_and_the_starter_policies(api):
                         (SEED_CREATED_BY, "Starter"), ("stranger@example.com", "Stranger's")]:
         await _policy(owner, name)
 
-    res = await api.get("/templates", params={"library": "true"})
+    res = await api.get("/templates/", params={"library": "true"})
     assert res.status_code == 200, res.text
     assert sorted(p["name"] for p in res.json()) == ["Mine", "Starter", "Teammate's"]
 
     # Without library the filters behave as before.
-    res = await api.get("/templates", params={"created_by": me["email"]})
+    res = await api.get("/templates/", params={"created_by": me["email"]})
     assert [p["name"] for p in res.json()] == ["Mine"]
 
 
