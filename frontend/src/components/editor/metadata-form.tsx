@@ -39,14 +39,14 @@ export function MetadataForm({
           Enter the details of the contract you are drafting.
         </p>
       </div>
-      <div className="flex gap-3">
+      {/* A column, like the drafting form beside the contract's sheet. */}
+      <div className="flex flex-col gap-3">
         <Input
           placeholder="Contract title"
           value={metadata.title}
           onChange={(e) =>
             onMetadataChange({ ...metadata, title: e.target.value })
           }
-          className="max-w-xs"
         />
 
         <Select
@@ -55,7 +55,7 @@ export function MetadataForm({
             onMetadataChange({ ...metadata, category: value })
           }
         >
-          <SelectTrigger>
+          <SelectTrigger className="w-full">
             <SelectValue placeholder="Category" />
           </SelectTrigger>
           <SelectContent>
@@ -69,10 +69,11 @@ export function MetadataForm({
           </SelectContent>
         </Select>
 
+        <div className="flex flex-wrap gap-2">
         <Button
           variant="outline"
           onClick={onTemplatesClick}
-          className="justify-start ms-auto"
+          className="justify-start"
         >
           <ClockCounterClockwiseIcon className="size-4" /> Templates
         </Button>
@@ -88,6 +89,7 @@ export function MetadataForm({
           )}
           {showSuggestions ? "Hide suggestions" : "Show suggestions"}
         </Button>
+        </div>
       </div>
     </div>
   );

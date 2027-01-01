@@ -14,6 +14,7 @@ import type {
 } from "@/actions/drafting";
 import { cn } from "@/lib/utils";
 import { LawChip } from "./law-chip";
+import { ContractPaper, PaperClause } from "@/components/document/contract-paper";
 
 type Note =
   | { kind: "finding"; finding: DraftFinding }
@@ -181,47 +182,16 @@ export function DraftDocument({
   const warned = new Set(preview.warnings.map((w) => w.key));
 
   return (
-    <article className="px-10 pt-12 pb-10">
-      <header className="text-center flex flex-col items-center gap-1.5 mb-10">
-        <h2 className="font-title text-2xl font-bold tracking-wide uppercase text-balance">{template.title}</h2>
-        {template.title_ar && (
-          <p dir="rtl" lang="ar" className="text-sm text-muted-foreground">
-            {template.title_ar}
-          </p>
-        )}
-      </header>
-
-      <div className="flex flex-col">
-        {preview.clauses.map((c) => {
-          const clauseNotes = notes.get(c) ?? [];
-          return (
-            <motion.section
-              layout="position"
-              key={c.template_clause}
-              className="grid grid-cols-[minmax(0,1fr)_15rem] gap-8 py-4 border-t first:border-t-0 border-border/70"
-            >
-              <div className="flex flex-col gap-1.5 min-w-0">
-                {c.omitted ? (
-                  <div className="rounded-lg border border-dashed border-red-500/40 bg-red-500/5 px-4 py-3">
-                    <p className="text-sm font-semibold text-red-700">Clause absente — {c.heading}</p>
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      Ses champs sont vides : elle ne figurera pas dans le contrat.
-                    </p>
-                  </div>
-                ) : (
-                  <>
-                    <h3 className="text-sm font-semibold tracking-tight">{c.heading}</h3>
-                    <ClauseText
-                      clause={c}
-                      template={template}
-                      activeField={activeField}
-                      warned={warned}
-                      onFieldClick={onFieldClick}
-                    />
-                  </>
-                )}
-              </div>
-              <aside className="flex flex-col gap-3 border-l border-dashed pl-5 min-h-6">
+    <ContractPaper title={template.title} titleAr={template.title_ar}>
+      {preview.clauses.map((c) => {
+        const clauseNotes = notes.get(c) ?? [];
+        return (
+          <PaperClause
+            key={c.template_clause}
+            layoutKey={c.template_clause}
+            heading={c.omitted ? undefined : c.heading}
+            margin={
+              <>
                 <AnimatePresence initial={false} mode="popLayout">
                   {clauseNotes.map((n) => (
                     <motion.div
@@ -242,15 +212,28 @@ export function DraftDocument({
                     ))}
                   </div>
                 )}
-              </aside>
-            </motion.section>
-          );
-        })}
-      </div>
-
-      <footer className="mt-8 pt-4 border-t text-[11px] text-muted-foreground leading-snug">
-        Outil documentaire, pas un avis juridique. Faites valider le contrat par un avocat avant signature.
-      </footer>
-    </article>
+              </>
+            }
+          >
+            {c.omitted ? (
+              <div className="rounded-lg border border-dashed border-red-500/40 bg-red-500/5 px-4 py-3">
+                <p className="text-sm font-semibold text-red-700">Clause absente — {c.heading}</p>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Ses champs sont vides : elle ne figurera pas dans le contrat.
+                </p>
+              </div>
+            ) : (
+              <ClauseText
+                clause={c}
+                template={template}
+                activeField={activeField}
+                warned={warned}
+                onFieldClick={onFieldClick}
+              />
+            )}
+          </PaperClause>
+        );
+      })}
+    </ContractPaper>
   );
 }

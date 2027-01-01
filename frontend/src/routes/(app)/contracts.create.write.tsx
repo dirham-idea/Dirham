@@ -9,6 +9,7 @@ import type { ClauseSuggestion } from "@/lib/mocks";
 import { suggestionsActions } from "@/actions/suggestions";
 import { MetadataForm } from "@/components/editor/metadata-form";
 import { TextEditor } from "@/components/editor/text-editor";
+import { ContractPaper } from "@/components/document/contract-paper";
 import { ClauseSuggestions } from "@/components/editor/clause-suggestions";
 import { TemplateDialog } from "@/components/editor/template-dialog";
 import { AnimatePresence, motion } from "motion/react";
@@ -703,19 +704,11 @@ function RouteComponent() {
     );
   }
 
+  // The drafting page's layout: what to write on the left, the contract on
+  // its sheet of paper on the right.
   return (
-    <motion.div
-      className="grid gap-4 h-[calc(95vh-5rem)]"
-      style={{
-        gridTemplateColumns:
-          content.length > 0 && showSuggestions ? "5fr 3fr" : "1fr",
-      }}
-      transition={{ duration: 0.3, ease: "easeInOut" }}
-      layout
-    >
-      {/* Main Editor */}
-      <motion.div className="space-y-4" layout>
-        {/* Error Message */}
+    <div className="grid grid-cols-1 lg:grid-cols-[minmax(20rem,26rem)_minmax(0,1fr)] gap-4 items-start">
+      <div className="flex flex-col gap-4 lg:sticky lg:top-2 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto overscroll-contain">
         {error && (
           <div className="p-4 border border-destructive/50 bg-destructive/10 rounded-xl text-sm text-destructive">
             {error}
@@ -730,52 +723,36 @@ function RouteComponent() {
           onTemplatesClick={() => setIsTemplateDialogOpen(true)}
         />
 
-        <TextEditor
-          content={content}
-          onContentChange={setContent}
-          textareaRef={textareaRef}
-        />
+        <AnimatePresence mode="popLayout">
+          {content.length > 0 && showSuggestions && (
+            <motion.div key="clause-suggestions" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+              <ClauseSuggestions
+                suggestions={suggestions}
+                insertedIds={insertedSuggestionIds}
+                paragraph={suggestionsParagraph}
+                onInsertClause={handleInsertClause}
+                onAskAI={handleAskAI}
+                isLoading={isSuggesting}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
 
-        {/* Compliance & Actions */}
         <div className="flex items-center justify-end gap-2">
-          <Button
-            variant="outline"
-            onClick={() => navigate({ to: "/contracts/create" })}
-          >
+          <Button variant="outline" onClick={() => navigate({ to: "/contracts/create" })}>
             Cancel
           </Button>
-          <Button
-            variant="default"
-            onClick={handleContinue}
-            disabled={!content.trim()}
-          >
+          <Button variant="default" onClick={handleContinue} disabled={!content.trim()}>
             Continue <CaretRightIcon className="size-4" />
           </Button>
         </div>
-      </motion.div>
+      </div>
 
-      {/* AI Suggestions Panel */}
-      <AnimatePresence mode="popLayout">
-        {content.length > 0 && showSuggestions && (
-          <motion.div
-            layout
-            key="clause-suggestions"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="max-h-[calc(95vh-4rem)]"
-          >
-            <ClauseSuggestions
-              suggestions={suggestions}
-              insertedIds={insertedSuggestionIds}
-              paragraph={suggestionsParagraph}
-              onInsertClause={handleInsertClause}
-              onAskAI={handleAskAI}
-              isLoading={isSuggesting}
-            />
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <div className="bg-card border rounded-xl shadow-island">
+        <ContractPaper title={metadata.title || "Nouveau contrat"}>
+          <TextEditor content={content} onContentChange={setContent} textareaRef={textareaRef} paper />
+        </ContractPaper>
+      </div>
 
       {/* Template Dialog */}
       <TemplateDialog
@@ -786,6 +763,6 @@ function RouteComponent() {
 
       {/* Confirm Dialog */}
       {confirmDialog}
-    </motion.div>
+    </div>
   );
 }

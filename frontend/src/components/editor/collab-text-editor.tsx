@@ -160,7 +160,14 @@ interface CollabTextEditorProps {
   initialContent: string;
   collaborator: Collaborator;
   onContentChange: (content: string) => void;
+  /** Sits on a ContractPaper: no frame of its own, the paper's type. */
+  paper?: boolean;
 }
+
+// On the paper the text reads like the document it is, and grows with it.
+const PAPER_AREA =
+  "min-h-[60vh] [&_.cm-scroller]:font-serif! [&_.cm-content]:text-[15px]! [&_.cm-content]:leading-7! [&_.cm-editor]:outline-none! [&_.cm-editor]:bg-transparent! [&_.cm-gutters]:hidden";
+const BOX_AREA = "min-h-[250px] h-[calc(95vh-30.5rem)] overflow-y-auto rounded-md border border-border";
 
 const STATUS_LABEL: Record<CollabStatus, string> = {
   connecting: "Connecting…",
@@ -171,7 +178,7 @@ const STATUS_LABEL: Record<CollabStatus, string> = {
 };
 
 export const CollabTextEditor = forwardRef<CollabEditorHandle, CollabTextEditorProps>(
-  function CollabTextEditor({ contractId, initialContent, collaborator, onContentChange }, ref) {
+  function CollabTextEditor({ contractId, initialContent, collaborator, onContentChange, paper = false }, ref) {
     const [mode, setMode] = useState<"write" | "preview">("write");
     const [docText, setDocText] = useState("");
     const [status, setStatus] = useState<CollabStatus>("connecting");
@@ -358,8 +365,13 @@ export const CollabTextEditor = forwardRef<CollabEditorHandle, CollabTextEditorP
     const toolbarDisabled = mode !== "write" || status === "denied" || !viewRef.current;
 
     return (
-      <div className="p-3 border rounded-xl shadow-island bg-card">
-        <div className="flex items-center gap-2 flex-wrap mb-2">
+      <div className={paper ? "" : "p-3 border rounded-xl shadow-island bg-card"}>
+        <div
+          className={cn(
+            "flex items-center gap-2 flex-wrap mb-2",
+            paper && "sticky top-0 z-10 -mx-6 sm:-mx-10 px-6 sm:px-10 py-2 mb-4 bg-card/95 backdrop-blur border-b"
+          )}
+        >
           <div className="flex items-center rounded-lg border p-0.5 bg-muted/60">
             <button
               type="button"
@@ -466,14 +478,14 @@ export const CollabTextEditor = forwardRef<CollabEditorHandle, CollabTextEditorP
 
         {mode === "write" ? (
           status === "denied" ? (
-            <div className="min-h-[250px] h-[calc(95vh-30.5rem)] overflow-y-auto rounded-md border border-border bg-muted/50 p-4 text-sm whitespace-pre-wrap opacity-80">
+            <div className={cn(paper ? PAPER_AREA + " font-serif text-[15px] leading-7" : BOX_AREA + " bg-muted/50 p-4 text-sm", "whitespace-pre-wrap opacity-80")}>
               {initialContent || "You don't have permission to edit this contract."}
             </div>
           ) : (
             <div className="relative">
               <div
                 ref={editorParentRef}
-                className="min-h-[250px] h-[calc(95vh-30.5rem)] overflow-y-auto rounded-md border border-border bg-muted/80 [&_.cm-editor]:h-full [&_.cm-editor]:outline-none"
+                className={cn(paper ? PAPER_AREA : BOX_AREA + " bg-muted/80 [&_.cm-editor]:h-full [&_.cm-editor]:outline-none")}
               />
               {!synced && (
                 <p className="absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">
@@ -483,7 +495,7 @@ export const CollabTextEditor = forwardRef<CollabEditorHandle, CollabTextEditorP
             </div>
           )
         ) : (
-          <div className="min-h-[250px] h-[calc(95vh-30.5rem)] overflow-y-auto rounded-md border border-border bg-muted/80 p-4">
+          <div className={cn(paper ? PAPER_AREA + " font-serif" : BOX_AREA + " bg-muted/80 p-4")}>
             <MarkdownPreview content={status === "denied" ? initialContent : docText} />
           </div>
         )}
