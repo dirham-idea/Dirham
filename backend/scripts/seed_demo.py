@@ -109,12 +109,19 @@ def _cdd_finding(clause_id: str) -> dict:
     }
 
 
+# A contract's category (segmenter.ContractCategory) picks its law domains:
+# a CDD is under labor law, the public contract under procurement law. The
+# dossier role is not a category: storing it there left every demo contract
+# with only the law any contract can call for (personal data).
+CATEGORY_FOR_ROLE = {"cdd": "Employment", "public": "Procurement", "subcontract": "Commercial", "order": "Commercial"}
+
+
 def _contract(*, name, role, counterparty, clauses, findings, score, now, offset_days) -> dict:
     blocking = any(f["severity"] in ("critical", "high") for f in findings)
     return {
         "file_name": name,
         "file_id": "demo-seed",
-        "category": role,
+        "category": CATEGORY_FOR_ROLE.get(role, "Commercial"),
         "project_role": role,
         "counterparty": counterparty,
         "clauses": clauses,
