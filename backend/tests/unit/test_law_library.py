@@ -433,3 +433,19 @@ def test_overriding_travels_to_the_graph_and_the_payload(embedder):
     one, two = dict(lib.graph_statements(law)[2:3])[lib._Q_ARTICLES]["articles"]
     assert (one["props"]["overriding"], two["props"]["overriding"]) == (True, False)
     assert [p.payload["overriding"] for p in lib.passages(law)] == [True, False]
+
+
+def test_the_trial_period_limit_and_its_reading_note_reach_graph_and_search():
+    """Loi 90-11 art. 18: the French JO prints ten months, the Arabic six."""
+    from pathlib import Path
+    law = lib.load_law_file(Path("app/law_corpus/dz/loi-90-11.yaml"))
+    art = next(a for a in law.articles if a.number == 18)
+    [limit] = art.numeric_limits
+    assert (limit.max, limit.unit) == (6, "month") and limit.quote in art.text_ar
+    assert "dix (10) mois" in art.text_fr  # kept as printed
+    points = [p.payload for p in lib.passages(law) if p.number == 18]
+    assert {p["lang"] for p in points} == {"fr", "ar"}
+    assert {p["reading_note"] for p in points} == {art.reading_note}
+    props = next(r["props"] for _, params in lib.graph_statements(law) for r in params.get("articles", [])
+                 if r["article_id"] == "DZ-LOI-90-11-art-18")
+    assert props["reading_note"] == art.reading_note

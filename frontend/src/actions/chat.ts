@@ -19,6 +19,7 @@ export interface ChatLawSource {
   in_force?: boolean;
   wording_of?: string | null;
   amended_since?: string[];
+  reading_note?: string | null;
   text_fr?: string | null;
   text_ar?: string | null;
   source_url_fr?: string | null;

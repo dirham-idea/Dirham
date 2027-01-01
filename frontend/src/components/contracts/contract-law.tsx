@@ -565,6 +565,11 @@ function ArticlePanel({
             Original text. Later amended by {article.amended_by.map(lawIdLabel).join(", ")}, not yet folded into this text.
           </Notice>
         )}
+        {article.reading_note && (
+          <Notice tone="amber" icon={<WarningIcon className="size-4 shrink-0" />}>
+            <span lang="fr">{article.reading_note}</span>
+          </Notice>
+        )}
       </div>
 
       {article.text_fr && (

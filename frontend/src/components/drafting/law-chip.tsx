@@ -91,9 +91,14 @@ export function LawChip({
           {article.law_title && (
             <p className="text-xs text-muted-foreground mb-2 line-clamp-2 text-pretty">{article.law_title}</p>
           )}
-          <p className="text-[13px] leading-relaxed text-foreground/90 whitespace-pre-line max-h-72 overflow-hidden text-pretty">
+          <p dir="auto" className="text-[13px] leading-relaxed text-foreground/90 whitespace-pre-line max-h-72 overflow-hidden text-pretty">
             <Highlighted text={article.text} quote={quote} />
           </p>
+          {article.note && (
+            <p lang="fr" className="mt-2 text-xs text-amber-700 text-pretty">
+              {article.note}
+            </p>
+          )}
         </TooltipPrimitive.Content>
       </TooltipPrimitive.Portal>
     </TooltipPrimitive.Root>

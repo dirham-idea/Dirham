@@ -36,10 +36,10 @@ fields:
     limit:
       law_id: DZ-LOI-90-11
       number: 18
-      max: 10
-      quote: "dont la durée ne peut excéder dix (10) mois"
+      max: 6
+      quote: "لمدة تجريبية لاتتعدى ستة (06) اشهر"
       title_fr: "Période d'essai de {value} mois : au-delà de la limite légale"
-      description_fr: "La période d'essai prévue ({value} mois) dépasse les {bound} mois que permet la loi. Pendant l'essai, le salarié peut être renvoyé sans indemnité : un essai trop long est contestable devant l'inspection du travail."
+      description_fr: "La période d'essai prévue ({value} mois) dépasse les {bound} mois que permet la loi (12 pour un poste de haute qualification). Pendant l'essai, le salarié peut être renvoyé sans indemnité : un essai trop long est contestable devant l'inspection du travail."
       consequence_fr: "La clause peut être écartée, et une rupture pendant l'essai requalifiée en licenciement abusif."
       fix_fr: "Ramener la période d'essai à {bound} mois au plus (un mois suffit pour un poste d'ouvrier)."
   - key: amplitude

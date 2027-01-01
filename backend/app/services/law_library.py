@@ -159,6 +159,9 @@ class LawArticle(BaseModel):
     overriding_justification: Optional[str] = None
     mandatory_elements: List[MandatoryElement] = []
     needs_review_ar: List[str] = []  # extraction defects the reviewer must fix
+    # How to read the article when its two official versions disagree (the
+    # texts stay as printed). Goes wherever the text goes: agents, chat, UI.
+    reading_note: Optional[str] = None
     # Domains this article also belongs to, beyond its law's (FR-FIELD-01),
     # e.g. a labor-code article on personal data in `data`.
     also_domains: List[str] = []
@@ -383,6 +386,7 @@ def passages(law: LawSource) -> List[Passage]:
                     "source_url": source_link(article_source(law, a, lang), getattr(a, f"page_{lang}")),
                     "review_status": law.review.status,
                     "needs_review": a.needs_review_ar if lang == "ar" else [],
+                    "reading_note": a.reading_note,
                     "consolidated": law.consolidated,
                     "amended_by": pending_amendments(law),
                     "embed_model": settings.EMBED_MODEL,
@@ -502,6 +506,7 @@ def graph_statements(law: LawSource) -> List[Tuple[str, Dict[str, Any]]]:
                 "source_url_fr": source_link(article_source(law, a, "fr"), a.page_fr),
                 "source_url_ar": source_link(article_source(law, a, "ar"), a.page_ar),
                 "review_status": law.review.status, "needs_review_ar": a.needs_review_ar,
+                "reading_note": a.reading_note,
                 # Neo4j properties can't hold maps: the rule engine reads it back as JSON.
                 "numeric_limits_json": json.dumps([lim.model_dump() for lim in a.numeric_limits], ensure_ascii=False)
                 if a.numeric_limits else None,

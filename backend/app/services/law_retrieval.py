@@ -122,6 +122,7 @@ class LawArticleContext:
     label: Optional[str] = None  # "41 bis"; the number as the JO prints it
     wording_of: Optional[str] = None  # the amending law this text's wording comes from
     overriding: bool = False  # applies whatever the governing law (FR-LAW-16)
+    reading_note: Optional[str] = None  # which version prevails when FR and AR disagree
 
     @property
     def display_number(self) -> str:
@@ -240,6 +241,7 @@ def _context_from_props(props: Dict[str, Any], law: Optional[Dict[str, Any]], sc
         label=props.get("label"),
         wording_of=props.get("wording_of"),
         overriding=bool(props.get("overriding")),
+        reading_note=props.get("reading_note"),
     )
 
 
@@ -468,6 +470,8 @@ def format_law_context(ctx: LawContext) -> Optional[str]:
             body.append(f"FR: {a.text_fr}")
         if a.text_ar:
             body.append(f"AR: {a.text_ar}")
+        if a.reading_note:
+            body.append(f"HOW TO READ IT: {a.reading_note}")
         lines.append(f"[Law article_id={a.article_id} | {' | '.join(m for m in meta if m)}]\n" + "\n".join(body))
     return "\n\n".join(lines)
 
@@ -543,7 +547,7 @@ _Q_SLICE = """
 MATCH (a:Article) WHERE a.article_id IN $ids
 OPTIONAL MATCH (l:Law)-[:HAS_ARTICLE]->(a)
 RETURN a { .article_id, .law_id, .number, .text_fr, .text_ar, .source_url_fr, .source_url_ar,
-           .review_status, .in_force, .needs_review_ar, .nature, .label, .wording_of } AS article,
+           .review_status, .in_force, .needs_review_ar, .nature, .label, .wording_of, .reading_note } AS article,
        l { .law_id, .kind, .number, .title_fr, .title_ar, .jo_ref, .signature_date, .consolidated } AS law,
        exists { (a)-[:REPEALED_BY]->() } OR (l IS NOT NULL AND exists { (l)-[:REPEALED_BY]->() }) AS repealed,
        [(a)-[r:REFERS_TO|AMENDED_BY]->(b:Article) WHERE b.article_id IN $ids | {type: type(r), to: b.article_id}] AS out,

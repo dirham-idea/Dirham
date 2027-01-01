@@ -123,7 +123,7 @@ class Batch:
 
 
 def _article_chars(a) -> int:
-    return len(a.text_fr or "") + len(a.text_ar or "")
+    return len(a.text_fr or "") + len(a.text_ar or "") + len(a.reading_note or "")
 
 
 def plan_batches(clauses: List[Any], law, max_chars: int) -> List[Batch]:
@@ -159,7 +159,8 @@ def plan_batches(clauses: List[Any], law, max_chars: int) -> List[Batch]:
 def _article_block(a) -> str:
     meta = [a.article_id, f"nature {a.nature}" if a.nature else "nature unknown",
             f"{a.law_title or a.law_id}, article {a.display_number}"]
-    body = [f"FR: {a.text_fr}" if a.text_fr else "", f"AR: {a.text_ar}" if a.text_ar else ""]
+    body = [f"FR: {a.text_fr}" if a.text_fr else "", f"AR: {a.text_ar}" if a.text_ar else "",
+            f"HOW TO READ IT: {a.reading_note}" if a.reading_note else ""]
     return f"[{' | '.join(m for m in meta if m)}]\n" + "\n".join(b for b in body if b)
 
 

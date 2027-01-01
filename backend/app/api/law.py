@@ -32,6 +32,7 @@ RETURN size(rows) AS total,
          article_id: r.article.article_id, law_id: r.law.law_id, number: r.article.number,
          domains: r.article.domains, in_force: r.article.in_force, review_status: r.article.review_status,
          text_fr: r.article.text_fr, text_ar: r.article.text_ar,
+         reading_note: r.article.reading_note,
          source_url_fr: r.article.source_url_fr, source_url_ar: r.article.source_url_ar,
          law_title_fr: r.law.title_fr, law_title_ar: r.law.title_ar, jo_ref: r.law.jo_ref
        }] AS articles

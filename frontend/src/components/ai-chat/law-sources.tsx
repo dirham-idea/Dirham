@@ -85,6 +85,11 @@ function ArticleCard({ n, source, quote }: { n: number; source: ChatLawSource; q
           </span>
         )}
       </div>
+      {source.reading_note && (
+        <p lang="fr" className="text-xs text-amber-700 text-pretty">
+          {source.reading_note}
+        </p>
+      )}
       {arabicFirst ? <Excerpt text={source.text_ar} /> : <Excerpt text={source.text_fr ?? source.text_ar} />}
       {arabicFirst ? <Excerpt text={source.text_fr} /> : source.text_fr && <Excerpt text={source.text_ar} />}
       <div className="flex flex-wrap items-center gap-3">

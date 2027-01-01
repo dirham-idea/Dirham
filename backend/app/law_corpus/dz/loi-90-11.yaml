@@ -8,6 +8,7 @@ title_fr: Relative aux relations de travail.
 signature_date: '1990-04-21'
 jo_ref: JO n°17 du 1990-04-25
 source_url_fr: https://www.joradp.dz/FTP/jo-francais/1990/F1990017.pdf
+source_url_ar: https://www.joradp.dz/FTP/jo-arabe/1990/A1990017.pdf
 corpus_text_id: '047173'
 consolidated: false
 relations:
@@ -36,7 +37,7 @@ relations:
 review:
   status: draft
   reviewed_by: null
-  notes: 'French text read by OCR (Tesseract 5 tessdata_best fra, 300 dpi) from the official JO scan F1990017.pdf, issue pre-2002 with no text layer (#42). Original 1990 version, not consolidated: later amendments (Loi 91-29, DL 94-03, Ord. 96-21, Ord. 97-02, Loi 22-16) are not folded in: the 1991-1997 ones exist only as scans without a text layer (#42), so every article is cited as the original text. Articles 48, 54, 82, 96, 153, 155 not split by the OCR pass yet. No Arabic text yet. Check every article against the PDF before marking reviewed.'
+  notes: 'French text read by OCR (Tesseract 5 tessdata_best fra, 300 dpi) from the official JO scan F1990017.pdf, issue pre-2002 with no text layer (#42). Original 1990 version, not consolidated: later amendments (Loi 91-29, DL 94-03, Ord. 96-21, Ord. 97-02, Loi 22-16) are not folded in: the 1991-1997 ones exist only as scans without a text layer (#42), so every article is cited as the original text. Articles 48, 54, 82, 96, 153, 155 not split by the OCR pass yet. Arabic text for article 18 only, copied from the scan A1990017.pdf: it says six (06) months where the French print says ten (see its reading_note). Check every article against the PDF before marking reviewed.'
 articles:
 - number: 1
   text_fr: La présente loi a pour objet de régir les relations individuelles et collectives de travail entre les travailleurs salariés et les employeurs.
@@ -161,13 +162,18 @@ articles:
   refers_to: []
 - number: 18
   text_fr: Le travailleur nouvellement recruté peut être soumis à une période d’essai dont la durée ne peut excéder dix (10) mois. Cette période peut être portée à douze (12) mois pour les postes de travail de haute qualification. La période d’essai est déterminée par voie de négociation collective pour chacune des catégories de travailleurs ou pour l’ensemble des travailleurs.
+  text_ar: |-
+    يمكن ان يخضع العامل الجديد توظيفه لمدة تجريبية لاتتعدى ستة (06) اشهر، كما يمكن ان ترفع هذه المدة الى اثني عشر (12) شهرا لمناصب العمل ذات التأهيل العالي.
+    تحدد المدة التجريبية لكل فئة من فئات العمال أو لمجموع العمال عن طريق التفاوض الجماعي.
   page_fr: 4
+  page_ar: 4
   refers_to: []
+  reading_note: Le JO en français imprime « dix (10) mois », le JO en arabe « ستة (06) اشهر », six mois. Le texte arabe fait foi, la limite est donc de six (6) mois, douze (12) pour les postes de haute qualification.
   numeric_limits:
   - topic: employment.trial_period
-    max: 10
+    max: 6
     unit: month
-    quote: dont la durée ne peut excéder dix (10) mois
+    quote: لمدة تجريبية لاتتعدى ستة (06) اشهر
     exceptions:
     - douze (12) mois pour les postes de travail de haute qualification
 - number: 19
